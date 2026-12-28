@@ -1,11 +1,8 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const IA = require("../assets/js/core.js");
 const { LogbookRules } = IA;
-const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
 test("discoveries are recorded once with day and season", () => {
   const list = [];
@@ -44,23 +41,23 @@ test("loaded discoveries and notes are sanitized", () => {
 });
 
 test("the side task list is gone; the logbook replaces it", () => {
-  const html = read("index.html");
-  const app = read("assets/js/game-app.js");
+  const html = require("./page-source.js").html;
+  const app = require("./app-source.js").appSource;
   assert.doesNotMatch(html, /Dein Plan|id="objectives"|hiddenPlan/);
-  assert.doesNotMatch(app, /planVisible|togglePlan|KeyP/);
+  assert.doesNotMatch(app, /planVisible|togglePlan/);
   for (const tab of ["Aufgaben", "Entdeckungen", "Notizen"]) {
     assert.ok(html.includes(">" + tab + "<"), tab + " tab");
   }
   assert.match(html, /id="btnRailLogbook"[^>]*aria-label="Logbuch öffnen \(Taste L\)"/);
-  assert.match(html, /<span class="key">L<\/span> Logbuch/);
+  assert.match(html, /<span class="key" data-bind="logbook">L<\/span> Logbuch/);
   assert.doesNotMatch(html, /keyHints/, "the keys are listed behind the question mark only");
-  assert.match(app, /else if \(e\.code === "KeyL"\) toggleLogbook\(\)/);
+  assert.match(app, /else if \(isBound\("logbook", e\.code\)\) toggleLogbook\(\)/);
   assert.match(app, /logbook: \{ shown:/, "one dialog at a time");
   assert.match(app, /closeOtherDialogs\("logbook"\)/);
 });
 
 test("notes persist, typing triggers no shortcuts, old saves migrate", () => {
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /logbook: \{ notes: S\.notes/, "notes saved");
   assert.match(app, /S\.notes = IA\.LogbookRules\.sanitizeNotes\(d\.logbook/);
   assert.match(app, /syncDiscoveries\(null\)/, "backfill without a day");

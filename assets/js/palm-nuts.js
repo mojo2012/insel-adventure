@@ -7,6 +7,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   class PalmNuts {
@@ -37,13 +38,13 @@
     restore(list, now) {
       this.reset();
       if (!Array.isArray(list)) return;
-      list.forEach(function (entry) {
+      list.forEach((entry) => {
         if (!Array.isArray(entry) || !Number.isInteger(entry[0]) || entry[0] < 0) return;
         var times = entry.slice(1, 1 + PalmNuts.MOST).filter(function (at) {
           return typeof at === "number" && at > now && at <= now + PalmNuts.REGROW_HOURS + 1;
         });
         if (times.length) this.picked.set(entry[0], times);
-      }, this);
+      });
     }
   }
   PalmNuts.MOST = 4;            // of one palm, however many hang there

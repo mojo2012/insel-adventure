@@ -40,8 +40,44 @@ test("work movements take a realistic time and hit before they can be left", () 
 });
 
 test("every tool on the belt has a place in the fist", () => {
-  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../assets/js/player-animation.js"), "utf8");
-  const fist = source.match(/var FIST = \{([\s\S]*?)\};/)[1];
-  const { Catalogs } = require("../assets/js/core.js");
-  for (const tool of Catalogs.toolOrder) assert.ok(fist.includes(tool + ":"), tool);
+  const { Tools } = require("../assets/js/core.js");
+  for (const { id, grip } of Tools.all()) assert.ok(grip[0] < grip[1] && grip[1] - grip[0] < Math.PI, id);
+});
+
+test("turning on the spot: one foot at a time steps, the other stays planted", () => {
+  const { footwork } = require("../assets/js/player-animation.js");
+  for (const way of [1, -1]) for (const rate of [1, 2.5, 4.5]) {
+    const feet = footwork(), dt = 1 / 60;
+    const /** @type {any[]} */ steps = [];
+    let face = 0, before = null, lifted = "";
+    for (let i = 0; i < 240; i++) {
+      const left = way * rate * 1.5 - face, v = Math.max(-rate, Math.min(rate, left * 7));
+      face += v * dt;
+      const f = { ...feet.update(dt, face, v) };
+      assert.ok(!(f.liftL > 0.001 && f.liftR > 0.001), "both feet in the air");
+      if (before) for (const [k, lift] of [["l", "liftL"], ["r", "liftR"]]) {
+        if (f[lift] < 1e-6 && before[lift] < 1e-6) assert.ok(Math.abs(f[k] + face - before.world[k]) < 1e-6, "foot slides at " + rate);
+      }
+      const up = f.liftL > 0.001 ? "l" : f.liftR > 0.001 ? "r" : "";
+      if (up && up !== lifted) steps.push(up);
+      lifted = up;
+      before = { ...f, world: { l: f.l + face, r: f.r + face } };
+    }
+    assert.equal(steps[0], way > 0 ? "l" : "r", "the foot on the side of the turn begins");
+    /* A short correction at the end may be made by the same foot. */
+    const again = steps.filter((s, i) => i && s === steps[i - 1]).length;
+    assert.ok(steps.length >= 4 && again <= 1, "feet alternate: " + steps.join(""));
+    assert.ok(Math.abs(before.l) < 0.08 && Math.abs(before.r) < 0.08, "feet end under the body");
+  }
+});
+
+test("sitting and lying begin where the other ends, and one lies on top of the bed", () => {
+  const { RESTS, LIE_TIME } = require("../assets/js/player-animation.js");
+  assert.ok(LIE_TIME > 1.5);
+  for (const [name, rest] of Object.entries(RESTS)) {
+    const seated = rest.sit[rest.sit.length - 1][1], lying = rest.lie[rest.lie.length - 1][1];
+    assert.deepEqual(rest.lie[0][1], seated, name);
+    assert.ok(lying.hrx < -1.3 && lying.hy > rest.top && lying.hy < rest.top + 0.2, name);
+    for (const [, p] of rest.lie.slice(1)) assert.ok(Math.min(p.ly, p.ry) > rest.top - 0.1, name + ": no foot through the bed");
+  }
 });

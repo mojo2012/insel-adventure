@@ -5,7 +5,7 @@ require("../assets/js/core.js");
 require("../assets/js/terrain-model.js");
 const { DeadwoodRules, StormRules } = require("../assets/js/deadwood.js");
 
-const site = (over) => Object.assign({ forest: () => 0.8, palms: () => false, height: (x, z) => 10 + x * 0.1, free: () => true }, over);
+const site = (over) => Object.assign({ forest: () => 0.8, palms: () => false, height: (x) => 10 + x * 0.1, free: () => true }, over);
 const squares = Array.from({ length: 60 }, (_, i) => ({ x: (i % 8) * 144 - 500, z: Math.floor(i / 8) * 144 - 500, size: 144 }));
 const all = (s) => squares.flatMap((q) => DeadwoodRules.plan(q, s));
 
@@ -26,7 +26,7 @@ test("no trunks on meadows, on trees or across a hump; palms where palms grow", 
   const square = squares[0], x = square.x + 60, z = square.z + 60;
   const over = (height) => DeadwoodRules.lay("mossy", x, z, 0, 1, square, site({ height }));
   assert.ok(over(() => 3));
-  assert.equal(over((px, pz) => 3 + Math.exp(-((pz - z - 4) ** 2))), null, "a hump in the middle");
+  assert.equal(over((_px, pz) => 3 + Math.exp(-((pz - z - 4) ** 2))), null, "a hump in the middle");
   const palms = all(site({ palms: () => true }));
   assert.ok(palms.length > 5 && palms.every((l) => l.kind === "palm"));
 });

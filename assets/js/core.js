@@ -2,14 +2,16 @@
  * Insel Adventure - domain core.
  *
  * This file intentionally has no DOM and no Three.js dependency. It owns
- * configuration, catalogs and pure game rules so they can be reasoned about
+ * configuration and pure game rules (what they are about is in data/) so they can be reasoned about
  * and tested without rendering the island. Presentation code lives in
  * game-app.js and translates these rules into meshes and HUD elements.
  */
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   /** Small numeric helpers shared by domain and presentation code. */
   class MathUtils {
@@ -34,11 +36,6 @@
     /** Shortest signed turn from one heading to another, -PI..PI. */
     static turn(from, to) {
       return Math.atan2(Math.sin(to - from), Math.cos(to - from));
-    }
-
-    static roundTo(value, digits) {
-      var factor = Math.pow(10, digits);
-      return Math.round(value * factor) / factor;
     }
   }
 
@@ -167,214 +164,35 @@
       return aliases[id] || "normal";
     }
 
-    /**
-     * Resolve the island size before world generation.
-     * An existing save wins so continuing a game always rebuilds the same
-     * island. For a new game, ?island=small|normal|large|huge can
-     * preselect the size; ?insel= still works for old links.
-     */
-    static fromSaveAndUrl(save, search) {
-      if (save && save.islandSize) return new GameConfig(save.islandSize);
-      var params = new URLSearchParams(search || "");
-      return new GameConfig(params.get("island") || params.get("insel") || "normal");
-    }
   }
 
+  /** The one island of the game. The other sizes only prove in tests that the world scales. */
+  GameConfig.ISLAND = "normal";
   GameConfig.PRESETS = Object.freeze({
-    small: Object.freeze({ id: "small", label: "Klein", scale: 0.55 }),
-    normal: Object.freeze({ id: "normal", label: "Normal", scale: 1 }),
-    large: Object.freeze({ id: "large", label: "Groß", scale: 1.35 }),
-    huge: Object.freeze({ id: "huge", label: "Riesig", scale: 1.7 })
+    small: Object.freeze({ id: "small", label: phrase("core.small"), scale: 0.55 }),
+    normal: Object.freeze({ id: "normal", label: phrase("core.normal"), scale: 1 }),
+    large: Object.freeze({ id: "large", label: phrase("core.large"), scale: 1.35 }),
+    huge: Object.freeze({ id: "huge", label: phrase("core.huge"), scale: 1.7 })
   });
 
-  /**
-   * Static game catalogs. Labels are player-facing standard German; keys and
-   * structure are English domain data.
-   */
-  var Catalogs = Object.freeze({
-    /* What tree fruit and nuts do for hunger, thirst and health when eaten. */
-    treeFruit: Object.freeze({
-      apple: { hunger: 20, thirst: 7, health: 5, eaten: "Apfel gegessen. Knackig und süß!" },
-      pear: { hunger: 20, thirst: 9, health: 5, eaten: "Birne gegessen. Weich und saftig!" },
-      plum: { hunger: 12, thirst: 6, health: 4, eaten: "Pflaume gegessen. Süß und saftig!" },
-      cherry: { hunger: 8, thirst: 5, health: 4, eaten: "Kirschen gegessen. Kerne ausgespuckt!" },
-      orange: { hunger: 14, thirst: 14, health: 7, eaten: "Orange gegessen. Saftig, das löscht auch den Durst!" },
-      walnut: { hunger: 18, thirst: 0, health: 5, eaten: "Walnuss geknackt und gegessen. Die gibt Kraft!" },
-      chestnut: { hunger: 18, thirst: 0, health: 4, eaten: "Kastanie gegessen. Mehlig und sättigend!" },
-      hazelnut: { hunger: 12, thirst: 0, health: 4, eaten: "Haselnuss geknackt und gegessen. Knusprig!" }
-    }),
-    items: Object.freeze({
-      coconut: { label: "Kokosnuss", plural: "Kokosnüsse", give: 1, respawn: 90, verb: "sammeln" },
-      apple: { label: "Apfel", plural: "Äpfel", give: 3, respawn: 150, verb: "pflücken" },
-      pear: { label: "Birne", plural: "Birnen", give: 3, respawn: 150, verb: "pflücken" },
-      plum: { label: "Pflaume", plural: "Pflaumen", give: 4, respawn: 150, verb: "pflücken" },
-      cherry: { label: "Kirsche", plural: "Kirschen", give: 6, respawn: 150, verb: "pflücken" },
-      orange: { label: "Orange", plural: "Orangen", give: 3, respawn: 150, verb: "pflücken" },
-      walnut: { label: "Walnuss", plural: "Walnüsse", give: 5, respawn: 150, verb: "pflücken" },
-      chestnut: { label: "Kastanie", plural: "Kastanien", give: 5, respawn: 150, verb: "pflücken" },
-      hazelnut: { label: "Haselnuss", plural: "Haselnüsse", give: 6, respawn: 150, verb: "pflücken" },
-      berry: { label: "Beeren", plural: "Beeren", give: 2, respawn: 80, verb: "pflücken" },
-      wood: { label: "Holz", plural: "Holz", give: 2, respawn: 110, verb: "sammeln" },
-      stone: { label: "Stein", plural: "Steine", give: 2, respawn: 110, verb: "sammeln" },
-      fish: { label: "Fisch", plural: "Fische", give: 1, respawn: 150, verb: "fangen" },
-      crab: { label: "Krebs", plural: "Krebse", give: 1, respawn: 180, verb: "aufnehmen" },
-      starfish: { label: "Seestern", plural: "Seesterne", give: 1, respawn: 240, verb: "aufnehmen" },
-      shell: { label: "Muschel", plural: "Muscheln", give: 1, respawn: 200, verb: "aufnehmen" },
-      porcini: { label: "Steinpilz", plural: "Steinpilze", give: 1, respawn: 300, verb: "pflücken" },
-      chanterelle: { label: "Pfifferling", plural: "Pfifferlinge", give: 1, respawn: 300, verb: "pflücken" },
-      parasol: { label: "Parasol", plural: "Parasole", give: 1, respawn: 340, verb: "pflücken" },
-      russula: { label: "Täubling", plural: "Täublinge", give: 1, respawn: 300, verb: "pflücken" },
-      flyAgaric: { label: "Fliegenpilz", plural: "Fliegenpilze", give: 1, respawn: 340, verb: "pflücken" },
-      daisy: { label: "Gänseblümchen", plural: "Gänseblümchen", give: 1, respawn: 240, verb: "pflücken" },
-      poppy: { label: "Mohnblume", plural: "Mohnblumen", give: 1, respawn: 240, verb: "pflücken" },
-      cornflower: { label: "Kornblume", plural: "Kornblumen", give: 1, respawn: 240, verb: "pflücken" },
-      buttercup: { label: "Hahnenfuß", plural: "Hahnenfuß", give: 1, respawn: 240, verb: "pflücken" },
-      lavender: { label: "Lavendel", plural: "Lavendel", give: 1, respawn: 280, verb: "pflücken" },
-      clover: { label: "Kleeblüte", plural: "Kleeblüten", give: 1, respawn: 240, verb: "pflücken" },
-      birchBark: { label: "Birkenrinde", plural: "Birkenrinde", give: 1, respawn: 0, verb: "schneiden" },
-      reed: { label: "Schilf", plural: "Schilf", give: 2, respawn: 0, verb: "schneiden" },
-      grain: { label: "Körner", plural: "Körner", give: 1, respawn: 0, verb: "ernten" },
-      flour: { label: "Mehl", plural: "Mehl", give: 1, respawn: 0, verb: "mahlen" },
-      bread: { label: "Brot", plural: "Brote", give: 1, respawn: 0, verb: "backen" },
-      sleepMat: { label: "Matte", plural: "Matten", give: 1, respawn: 0, verb: "einrollen" },
-      clay: { label: "Lehm", plural: "Lehm", give: 1, respawn: 0, verb: "ausgraben" },
-      clayPot: { label: "Tongefäß", plural: "Tongefäße", give: 1, respawn: 0, verb: "herstellen" },
-      birchGlue: { label: "Birkenkleber", plural: "Birkenkleber", give: 1, respawn: 0, verb: "herstellen" },
-      torch: { label: "Fackel", plural: "Fackeln", give: 1, respawn: 0, verb: "herstellen" },
-      branch: { label: "Ast", plural: "Äste", give: 1, respawn: 0, verb: "abschneiden" },
-      grassTuft: { label: "Grasbüschel", plural: "Grasbüschel", give: 1, respawn: 0, verb: "schneiden" },
-      arrow: { label: "Pfeil", plural: "Pfeile", give: 1, respawn: 0, verb: "herstellen" },
-      meat: { label: "Rohes Fleisch", plural: "Rohes Fleisch", give: 1, respawn: 0, verb: "zerlegen" },
-      roast: { label: "Braten", plural: "Braten", give: 1, respawn: 0, verb: "braten" },
-      smokedFish: { label: "Geräucherter Fisch", plural: "Geräucherte Fische", give: 1, respawn: 0, verb: "räuchern" },
-      smokedMeat: { label: "Geräuchertes Fleisch", plural: "Geräuchertes Fleisch", give: 1, respawn: 0, verb: "räuchern" },
-      smokedCrab: { label: "Geräucherter Krebs", plural: "Geräucherte Krebse", give: 1, respawn: 0, verb: "räuchern" },
-      coal: { label: "Kohle", plural: "Kohle", give: 1, respawn: 0, verb: "abbauen" },
-      quartz: { label: "Quarzkristall", plural: "Quarzkristalle", give: 1, respawn: 0, verb: "abbauen" },
-      ironOre: { label: "Eisenerz", plural: "Eisenerz", give: 1, respawn: 0, verb: "abbauen" },
-      copperOre: { label: "Kupfererz", plural: "Kupfererz", give: 1, respawn: 0, verb: "abbauen" },
-      sulfur: { label: "Schwefel", plural: "Schwefel", give: 1, respawn: 0, verb: "abbauen" },
-      goldNugget: { label: "Goldklumpen", plural: "Goldklumpen", give: 1, respawn: 0, verb: "abbauen" },
-      brick: { label: "Ziegel", plural: "Ziegel", give: 1, respawn: 0, verb: "brennen" },
-      charcoal: { label: "Holzkohle", plural: "Holzkohle", give: 1, respawn: 0, verb: "köhlern" },
-      ironBar: { label: "Eisenbarren", plural: "Eisenbarren", give: 1, respawn: 0, verb: "schmelzen" },
-      copperBar: { label: "Kupferbarren", plural: "Kupferbarren", give: 1, respawn: 0, verb: "schmelzen" },
-      metalParts: { label: "Metallteile", plural: "Metallteile", give: 1, respawn: 0, verb: "schmieden" },
-      fishTrap: { label: "Fischreuse", plural: "Fischreusen", give: 1, respawn: 0, verb: "auslegen" },
-      salt: { label: "Salz", plural: "Salz", give: 1, respawn: 0, verb: "sieden" },
-      saltedFish: { label: "Gesalzener Fisch", plural: "Gesalzene Fische", give: 1, respawn: 0, verb: "salzen" },
-      saltedMeat: { label: "Gesalzenes Fleisch", plural: "Gesalzenes Fleisch", give: 1, respawn: 0, verb: "salzen" }
-    }),
-    tools: Object.freeze({
-      axe: { label: "Axt", cost: { wood: 3, stone: 2 }, craftTime: 3, desc: "Bäume fällen und Holz gewinnen" },
-      shovel: { label: "Schaufel", cost: { wood: 2, stone: 3 }, craftTime: 3.5, desc: "Löcher graben und Äpfel pflanzen" },
-      hammer: { label: "Hammer", cost: { wood: 4, stone: 3 }, craftTime: 4, desc: "Nötig für Bett, Schrank, Hütte, Haus und Brunnen; zertrümmert große Felsen" },
-      rod: { label: "Angel", cost: { wood: 4 }, craftTime: 4, desc: "Am Ufer auswerfen (Taste E), warten und beim Biss einholen — wo Fische sichtbar sind, beißt es viel öfter" },
-      knife: { label: "Messer", cost: { wood: 1, stone: 1 }, craftTime: 2.5, desc: "Schilf am Ufer und Birkenrinde von lebenden Birken schneiden (Taste 5, dann E)" },
-      saw: { label: "Säge", cost: { wood: 1, stone: 2 }, craftTime: 3, desc: "Liegende Stämme in Stücke sägen (Taste 6, dann E): mehr Holz je Stück und weniger anstrengend als die Axt" },
-      bow: { label: "Bogen", cost: { branch: 3, reed: 2 }, craftTime: 4, desc: "Mit Pfeilen schießen (Taste 7, dann E): ziele mit der Blickrichtung, der Pfeil fliegt im Bogen" },
-      spear: { label: "Speer", cost: { branch: 2, stone: 1 }, craftTime: 3.5, desc: "Zum Jagen stoßen oder werfen (Taste 8, dann E): Hirsche, Wildschweine und Leguane. Schleich dich geduckt an (C) — bei ahnungslosen Tieren wirkt ein Treffer stärker. Den Speer wieder aufheben, die Beute mit dem Messer zerlegen" },
-      sickle: { label: "Sichel", cost: { branch: 1, stone: 2 }, craftTime: 3, desc: "Schilf und hohes Gras schnell schneiden (Taste 9, dann E): mehr Ertrag, weniger Ausdauer" },
-      trowel: { label: "Handschaufel", cost: { branch: 1, stone: 1 }, craftTime: 2.5, desc: "Klein graben, Lehm suchen und sammeln (Taste Q oder Inventar): wenig Ausdauer, ersetzt aber kein großes Loch und keinen Brunnen" },
-      machete: { label: "Machete", cost: { branch: 1, stone: 3 }, craftTime: 3.5, desc: "Hohes Gras freischneiden und Äste von lebenden Bäumen abschneiden (Taste Q oder Inventar), ohne den Baum zu fällen" },
-      bandsaw: { label: "Bandsäge", cost: { wood: 3, branch: 2, ironOre: 2 }, craftTime: 6, desc: "Nur damit lassen sich die ganz großen, uralten Riesenbäume fällen — Axt und normale Säge kommen durch den dicken Stamm nicht durch. Am liegenden Stamm gibt sie am meisten Holz (Taste Q oder Inventar)" },
-      hoe: { label: "Hacke", cost: { wood: 2, stone: 2 }, craftTime: 3, desc: "Wiese zu einem Feld umackern und Körner säen (Taste Q oder Inventar, dann E)" },
-      scythe: { label: "Sense", cost: { wood: 3, stone: 2 }, craftTime: 3.5, desc: "Reifes Getreide ernten und hohes Gras mähen (Taste Q oder Inventar, dann E)" }
-    }),
-    toolOrder: Object.freeze(["axe", "shovel", "hammer", "rod", "knife", "saw", "bow", "spear", "sickle", "trowel", "machete", "bandsaw", "hoe", "scythe"]),
-    /* Hand-crafted materials. The clay pot is a work vessel for making
-       birch glue at a campfire, not a drinking vessel. */
-    recipes: Object.freeze({
-      clayPot: { label: "Tongefäß", cost: { clay: 3 }, craftTime: 4,
-        desc: "Arbeitsgefäß aus Lehm — zum Birkenkleber-Herstellen am Lagerfeuer, nicht zum Trinken" },
-      birchGlue: { label: "Birkenkleber", cost: { birchBark: 2 }, craftTime: 6,
-        requiresFire: true, requiresItem: "clayPot",
-        desc: "Werkstoff aus Birkenrinde, im Tongefäß über dem Lagerfeuer ausgeschmolzen" },
-      /* A torch is crafted ahead of time, never lit straight from a
-         piece of wood: birch glue binds the head to the stick, and
-         one batch makes two torches. Lighting one (key T) consumes
-         it; it then burns for five minutes. */
-      torch: { label: "Fackel", cost: { birchGlue: 1, wood: 1 }, craftTime: 3,
-        yield: 2,
-        desc: "Ergibt 2 Fackeln: Holzstab mit Birkenkleber-Kopf. Mit T anzünden, jede brennt fünf Minuten" },
-      arrow: { label: "Pfeile", cost: { branch: 1, stone: 1, grassTuft: 1 }, craftTime: 2.5,
-        yield: 3,
-        desc: "Ergibt 3 Pfeile: Ast mit Steinspitze und Grasbüschel als Befiederung. Für den Bogen (Taste 7)" },
-      /* Bricks are fired in a furnace: clay plus one piece of fuel,
-         wood first so rare coal is kept. One batch makes two. */
-      brick: { label: "Ziegel", cost: { clay: 2 }, fuel: ["wood", "charcoal", "coal"],
-        requiresFurnace: true, craftTime: 8, yield: 2,
-        desc: "Ergibt 2 Ziegel: 2 Lehm mit 1 Holz, 1 Holzkohle oder 1 Kohle im Schmelzofen brennen — dafür musst du am Ofen stehen. Mit Holzkohle wird es heißer und ergibt 3 Ziegel. Baustoff für Fundamente und Wände aus Stein (Bauteile, Taste B)" },
-      /* Charcoal is made in the kiln, slowly and with much smoke;
-         it burns hotter than wood and is the forge fuel. */
-      charcoal: { label: "Holzkohle", cost: { wood: 3 }, requiresKiln: true,
-        craftTime: 20, yield: 2,
-        desc: "Ergibt 2 Holzkohle: 3 Holz im Kohlenmeiler der Köhlerei langsam verkohlen lassen — dafür musst du in der Nähe bleiben. Heißer Brennstoff für Schmelzofen und Schmiede" },
-      ironBar: { label: "Eisenbarren", cost: { ironOre: 2 },
-        fuel: ["charcoal", "coal"], requiresForge: true, craftTime: 12, yield: 1,
-        desc: "2 Eisenerz mit 1 Holzkohle oder 1 Kohle in der Schmiede schmelzen — dafür musst du an der Schmiede stehen. Holz allein wird dafür nicht heiß genug" },
-      copperBar: { label: "Kupferbarren", cost: { copperOre: 2 },
-        fuel: ["charcoal", "coal"], requiresForge: true, craftTime: 12, yield: 1,
-        desc: "2 Kupfererz mit 1 Holzkohle oder 1 Kohle in der Schmiede schmelzen — dafür musst du an der Schmiede stehen" },
-      metalParts: { label: "Metallteile", cost: { ironBar: 1, copperBar: 1 },
-        requiresForge: true, craftTime: 10, yield: 4,
-        desc: "Ergibt 4 Metallteile: 1 Eisenbarren und 1 Kupferbarren am Amboss der Schmiede zu Beschlägen schmieden. Für Türen, Böden und Treppen aus Stein (Bauteile, Taste B)" },
-      /* Smoking: two raw pieces hang in the smokehouse over one
-         piece of wood or charcoal and come out far more filling
-         than raw, and they keep in the cabinet as a reserve. */
-      smokedFish: { label: "Geräucherter Fisch", cost: { fish: 2 },
-        fuel: ["wood", "charcoal"], requiresSmokehouse: true,
-        craftTime: 18, yield: 2,
-        desc: "Ergibt 2 geräucherte Fische: 2 rohe Fische mit 1 Holz oder 1 Holzkohle im Räucherofen hängen lassen — dafür musst du in der Nähe bleiben. Geräucherter Fisch macht deutlich satter als roher und lässt sich im Schrank als Vorrat einlagern" },
-      smokedMeat: { label: "Geräuchertes Fleisch", cost: { meat: 2 },
-        fuel: ["wood", "charcoal"], requiresSmokehouse: true,
-        craftTime: 20, yield: 2,
-        desc: "Ergibt 2-mal geräuchertes Fleisch: 2-mal rohes Fleisch mit 1 Holz oder 1 Holzkohle im Räucherofen hängen lassen — dafür musst du in der Nähe bleiben. Geräuchertes Fleisch macht deutlich satter als rohes und lässt sich im Schrank als Vorrat einlagern" },
-      smokedCrab: { label: "Geräucherter Krebs", cost: { crab: 2 },
-        fuel: ["wood", "charcoal"], requiresSmokehouse: true,
-        craftTime: 16, yield: 2,
-        desc: "Ergibt 2 geräucherte Krebse: 2 rohe Krebse mit 1 Holz oder 1 Holzkohle im Räucherofen hängen lassen — dafür musst du in der Nähe bleiben. Geräucherter Krebs macht deutlich satter als roher und lässt sich im Schrank als Vorrat einlagern" },
-      flour: { label: "Mehl", cost: { grain: 3 }, craftTime: 3,
-        desc: "Körner zwischen zwei Steinen gemahlen — zum Brotbacken (Taste B, Versorgung)" },
-      roast: { label: "Braten", cost: { meat: 1 }, craftTime: 6, requiresFire: true,
-        desc: "Rohes Fleisch vom Jagen, am Lagerfeuer gebraten. Macht richtig satt und gibt Kraft; im Schrank einlagerbar" },
-      bread: { label: "Brot", cost: { flour: 2 }, craftTime: 8, requiresFire: true,
-        desc: "Am Lagerfeuer gebacken. Macht richtig satt und lässt sich im Schrank als Vorrat einlagern" },
-      /* A woven fish trap is carried to the water and laid in the
-         shallows; it then fishes passively until collected. */
-      fishTrap: { label: "Fischreuse", cost: { branch: 4, reed: 4 }, craftTime: 6,
-        desc: "Aus Ästen und Schilf geflochtene Reuse mit Schwimmer und Stange. Im Flachwasser von Meer, Fluss oder See auslegen (im Inventar oder mit leerer Hand und E) — sie fängt von selbst Fische und im Meer auch Krebse, bis du sie mit E leerst. Nach einigen Leerungen ist sie abgenutzt und lässt sich mit 2 Schilf und 1 Ast reparieren (Taste G an der Reuse)" },
-      /* Salt is boiled from seawater in the salt pan: the pan must
-         stand near the sea, and one firing over wood or charcoal
-         leaves two portions of salt. */
-      salt: { label: "Salz", cost: {}, fuel: ["wood", "charcoal"],
-        requiresSaltPan: true, requiresSea: true, craftTime: 14, yield: 2,
-        desc: "Ergibt 2 Salz: Meerwasser in der Salzsiedepfanne mit 1 Holz oder 1 Holzkohle einkochen — die Pfanne muss dafür nahe am Meer stehen, und du bleibst in der Nähe. Mit Salz machst du Fisch und Fleisch haltbar und sättigender" },
-      saltedFish: { label: "Gesalzener Fisch", cost: { fish: 2, salt: 1 },
-        craftTime: 4, yield: 2,
-        desc: "Ergibt 2 gesalzene Fische: 2 rohe Fische mit 1 Salz einreiben. Macht deutlich satter als roher Fisch, hält als Vorrat im Schrank — macht aber durstig" },
-      saltedMeat: { label: "Gesalzenes Fleisch", cost: { meat: 2, salt: 1 },
-        craftTime: 4, yield: 2,
-        desc: "Ergibt 2-mal gesalzenes Fleisch: 2-mal rohes Fleisch mit 1 Salz einreiben. Macht deutlich satter als rohes Fleisch, hält als Vorrat im Schrank — macht aber durstig" }
-    }),
-    recipeOrder: Object.freeze(["clayPot", "birchGlue", "torch", "arrow", "brick", "charcoal", "ironBar", "copperBar", "metalParts", "smokedFish", "smokedMeat", "smokedCrab", "fishTrap", "salt", "saltedFish", "saltedMeat", "flour", "roast", "bread"]),
-    buildings: Object.freeze({
-      fire: { label: "Lagerfeuer", cost: { wood: 5, stone: 3 }, buildTime: 5, desc: "Wärmt dich in der Nacht — geht überall auf der Insel" },
-      mat: { label: "Schilfmatte", cost: { reed: 6 }, buildTime: 4, desc: "Aus Schilf gebundene Schlafmatte. Lässt sich einrollen und mitnehmen — Schilf schneidest du mit dem Messer an Seen und Flüssen" },
-      bed: { label: "Bett", cost: { wood: 10, stone: 0 }, buildTime: 8, desc: "Bequem schlafen und gut erholen", hammer: true },
-      cabinet: { label: "Schrank", cost: { wood: 12, stone: 0 }, buildTime: 10, desc: "Holzschrank mit Türen und Regalen — Vorräte einlagern (24 Fächer)", hammer: true },
-      hut: { label: "Hütte", cost: { wood: 10, stone: 4 }, buildTime: 14, desc: "Groß genug zum Hineingehen und Schlafen", hammer: true },
-      house: { label: "Haus", cost: { wood: 15, stone: 4 }, buildTime: 18, desc: "Richtiges Haus mit Fenstern, Schornstein und Veranda", hammer: true },
-      well: { label: "Brunnen", cost: { wood: 0, stone: 12 }, buildTime: 12, desc: "Steinbrunnen mit frischem Wasser — trinken und Trinkgefäß füllen", hammer: true, shovel: true },
-      furnace: { label: "Schmelzofen", cost: { stone: 10, clay: 2 }, buildTime: 12, desc: "Ofen aus Stein und Lehm: Darin brennst du Ziegel aus Lehm mit Holz, Holzkohle oder Kohle (am Ofen E drücken). Ziegel sind Baustoff für Fundamente und Wände aus Stein", hammer: true },
-      kiln: { label: "Köhlerei", cost: { wood: 8, stone: 4, clay: 2 }, buildTime: 12, desc: "Kohlenmeiler aus Holz, Erde und Stein: Darin verkohlt Holz langsam zu Holzkohle (an der Köhlerei E drücken) — heißer Brennstoff für Schmelzofen und Schmiede", hammer: true },
-      forge: { label: "Schmiede", cost: { stone: 8, wood: 6, clay: 4 }, buildTime: 16, desc: "Schmiede aus Stein, Holz und Lehm mit Esse, Blasebalg und Amboss: Eisenerz und Kupfererz mit Holzkohle oder Kohle zu Barren schmelzen und Metallteile schmieden (an der Schmiede E drücken)", hammer: true },
-      smokehouse: { label: "Räucherofen", cost: { stone: 6, wood: 6, clay: 3 }, buildTime: 14, desc: "Räucherkammer aus Stein, Holz und Lehm mit Feuerstelle unten und Stangen zum Aufhängen oben: Roher Fisch, rohes Fleisch und rohe Krebse werden hier über Holz- oder Holzkohlerauch zu haltbarem, besonders sättigendem Vorrat (am Räucherofen E drücken)", hammer: true },
-      saltPan: { label: "Salzsiedepfanne", cost: { stone: 6, clay: 4, wood: 2 }, buildTime: 12, desc: "Flache Pfanne aus Stein und Lehm über einer eigenen Feuerstelle: Baue sie nahe am Meer und koche darin Meerwasser mit Holz oder Holzkohle zu Salz ein (an der Pfanne E drücken). Mit Salz machst du Fisch und Fleisch haltbar", hammer: true }
-    }),
-    buildOrder: Object.freeze(["fire", "mat", "bed", "cabinet", "hut", "house", "well", "furnace", "kiln", "forge", "smokehouse", "saltPan"]),
-    vesselCraftTime: 2.5
-  });
+  /* The things of the game: data/ and the texts of lang/, put together. */
+  if (typeof require === "function" && !InselAdventure.Catalogs) require("./catalogs.js");
+  if (typeof require === "function" && !InselAdventure.GameData.fishing) {
+    require("./data/planting.js");
+    require("./data/finds.js");
+    require("./data/fishing.js");
+    require("./data/forestry.js");
+    require("./data/digging.js");
+    require("./data/needs.js");
+  }
+  var FISHING = InselAdventure.GameData.fishing, FINDS = InselAdventure.GameData.finds, PALM_BEACH = InselAdventure.GameData.planting.palmBeach;
+  var FORESTRY = InselAdventure.GameData.forestry, DIGGING = InselAdventure.GameData.digging, NEEDS = InselAdventure.GameData.needs;
+  var Catalogs = InselAdventure.Catalogs;
+
+  /** How far a value is on the way [none, full], 0 to 1; the range may run downwards. */
+  function along(range, value) { return MathUtils.clamp((value - range[0]) / (range[1] - range[0]), 0, 1); }
+  /** The same, starting and ending gently. */
+  function eased(range, value) { return MathUtils.smooth(range[0], range[1], value); }
 
   /** Inventory rules operating on the plain serializable game state. */
   class Inventory {
@@ -473,37 +291,45 @@
   }
 
   /**
-   * Storage rules for one placed cabinet ("Schrank").
+   * Storage rules for one placed cabinet ("Schrank") or chest ("Kiste").
    *
-   * A cabinet has 24 compartments (slots); each compartment holds up to
-   * 20 units of a single stackable item type. Only the five stackable
-   * inventory items can be stored - tools stay on the tool belt and the
-   * drinking vessel stays with the player, so equipped state can never
-   * desync from storage. Every cabinet owns its own `contents` object;
+   * A cabinet has 24 compartments (slots), a chest 12; each holds up to
+   * 20 units of a single stackable item type. Tools and weapons can be
+   * stored too: each one takes a whole compartment, leaves the tool
+   * belt (equipped/stowed cleared) and comes back onto the belt when
+   * taken out again. The drinking vessel stays with the player. Every
+   * cabinet owns its own `contents` object;
    * transfers move an amount that is computed up front and then applied
    * to both sides, so items are never lost or duplicated, including
    * when the cabinet is (nearly) full: only what fits is deposited.
    */
   class CabinetStorage {
-    constructor(contents) {
-      this.contents = CabinetStorage.normalize(contents);
+    constructor(contents, slots) {
+      this.slots = slots || CabinetStorage.SLOTS;
+      this.contents = CabinetStorage.normalize(contents, this.slots);
     }
 
     /** Slots occupied by the current contents. */
     usedSlots() {
       var slots = 0;
-      CabinetStorage.ITEMS.forEach(function (type) {
-        slots += Math.ceil(this.contents[type] / CabinetStorage.STACK_SIZE);
-      }, this);
+      CabinetStorage.STORABLE.forEach((type) => {
+        slots += CabinetStorage.isTool(type)
+          ? this.contents[type]
+          : Math.ceil(this.contents[type] / CabinetStorage.STACK_SIZE);
+      });
       return slots;
+    }
+    static isTool(type) {
+      return CabinetStorage.TOOLS.indexOf(type) >= 0;
     }
 
     freeSlots() {
-      return Math.max(0, CabinetStorage.SLOTS - this.usedSlots());
+      return Math.max(0, this.slots - this.usedSlots());
     }
 
     /** How many more units of `type` fit right now. */
     freeCapacityFor(type) {
+      if (CabinetStorage.isTool(type)) return this.freeSlots();
       if (CabinetStorage.ITEMS.indexOf(type) < 0) return 0;
       var count = this.contents[type];
       var partial = count % CabinetStorage.STACK_SIZE;
@@ -544,12 +370,40 @@
       return moved;
     }
 
+    /**
+     * Put the tool `type` from the belt (`tools` state) into this
+     * storage: it leaves the belt, and an equipped or swim-stowed
+     * tool becomes the bare hand. Returns 1 when it moved.
+     */
+    depositTool(tools, type) {
+      if (!CabinetStorage.isTool(type) || !tools || !tools[type]) return 0;
+      if (this.freeCapacityFor(type) < 1) return 0;
+      tools[type] = false;
+      if (tools.equipped === type) tools.equipped = "hand";
+      if (tools.stowed === type) tools.stowed = null;
+      this.contents[type] += 1;
+      return 1;
+    }
+
+    /**
+     * Take a stored tool back onto the belt. Refused while the same
+     * tool is already on the belt, so a spare stays stored instead
+     * of merging into the one carried. Returns 1 when it moved.
+     */
+    withdrawTool(tools, type) {
+      if (!CabinetStorage.isTool(type) || !tools || tools[type]) return 0;
+      if (this.contents[type] < 1) return 0;
+      this.contents[type] -= 1;
+      tools[type] = true;
+      return 1;
+    }
+
     /** Plain serializable copy for the save game. */
     serialize() {
       var out = {};
-      CabinetStorage.ITEMS.forEach(function (type) {
+      CabinetStorage.STORABLE.forEach((type) => {
         out[type] = this.contents[type];
-      }, this);
+      });
       return out;
     }
 
@@ -558,12 +412,19 @@
      * non-negative integers, and never more than the slot capacity.
      * Excess from a corrupt save is trimmed item by item.
      */
-    static normalize(contents) {
+    static normalize(contents, slots) {
       var out = {};
-      var slotsLeft = CabinetStorage.SLOTS;
-      CabinetStorage.ITEMS.forEach(function (type) {
+      var slotsLeft = slots || CabinetStorage.SLOTS;
+      CabinetStorage.STORABLE.forEach(function (type) {
         var raw = contents && typeof contents === "object" ? Number(contents[type]) : 0;
         var count = isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
+        if (CabinetStorage.isTool(type)) {
+          /* A tool takes a whole compartment, never a stack. */
+          count = Math.min(count, slotsLeft);
+          out[type] = count;
+          slotsLeft -= count;
+          return;
+        }
         var maxHere = slotsLeft * CabinetStorage.STACK_SIZE;
         count = Math.min(count, maxHere);
         out[type] = count;
@@ -573,18 +434,14 @@
     }
   }
   CabinetStorage.SLOTS = 24;
+  CabinetStorage.CHEST_SLOTS = 12;
   CabinetStorage.STACK_SIZE = 20;
-  CabinetStorage.ITEMS = Object.freeze(
-    ["coconut", "apple", "berry", "wood", "stone",
-     "fish", "crab", "starfish", "shell",
-     "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
-     "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover",
-     "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat",
-     "branch", "grassTuft", "arrow", "meat",
-     "coal", "quartz", "ironOre", "copperOre", "sulfur", "goldNugget", "brick",
-     "charcoal", "ironBar", "copperBar", "metalParts", "grain", "smokedFish", "smokedMeat", "smokedCrab", "flour", "bread", "roast",
-     "pear", "plum", "cherry", "orange", "walnut", "chestnut", "hazelnut",
-     "fishTrap", "salt", "saltedFish", "saltedMeat"]);
+  CabinetStorage.ITEMS = Object.freeze(Object.keys(Catalogs.items));
+  /* Tools/weapons that can be stored, in belt order. Kept apart from
+     ITEMS: they are no stackable inventory entries, so the inventory,
+     the starter kit and the carried counts never see them. */
+  CabinetStorage.TOOLS = Catalogs.toolOrder;
+  CabinetStorage.STORABLE = Object.freeze(CabinetStorage.ITEMS.concat(CabinetStorage.TOOLS));
 
   /**
    * Rules for designated large boulders that can be smashed with the
@@ -595,19 +452,21 @@
   class BoulderRules {
     /** Hits a boulder of the given size (radius scale) withstands. */
     static maxHits(size) {
-      return MathUtils.clamp(Math.round(size * size * 1.7), 6, 20);
+      var boulder = DIGGING.boulder;
+      return MathUtils.clamp(Math.round(size * size * boulder.blows), boulder.range[0], boulder.range[1]);
     }
 
     /** Stones from one hammer hit: uniform 1, 2 or 3. */
     static yieldFor(randomValue) {
       var r = randomValue == null ? Math.random() : randomValue;
-      return 1 + Math.min(2, Math.floor(MathUtils.clamp(r, 0, 0.999999) * 3));
+      var stones = DIGGING.boulder.stones;
+      return stones[0] + Math.floor(MathUtils.clamp(r, 0, 0.999999) * (stones[1] - stones[0] + 1));
     }
 
     /** Remaining visual/collision scale for a damaged boulder. */
     static scaleFor(hitsLeft, maxHits) {
       if (hitsLeft <= 0) return 0;
-      return 0.55 + 0.45 * (hitsLeft / Math.max(1, maxHits));
+      return MathUtils.lerp(DIGGING.boulder.left, 1, hitsLeft / Math.max(1, maxHits));
     }
   }
 
@@ -620,14 +479,12 @@
    * half-grown trees, mature trees, large old trees, occasional
    * huge veterans and rare ancient giants that reach about twice
    * the previous maximum height (in addition to the landmark
-   * giants). The caller mixes a per-tree random roll with grove
+   * giants), see ages in data/forestry.js. The caller mixes a per-tree random roll with grove
    * noise and a forest-edge bias, so age classes form natural
    * clusters and saplings favour clearings and edges instead of a
    * checkerboard. Because the grove noise can push the roll past 1,
    * the ancient threshold sits above 1: that keeps ancient giants
    * rare (a few per thousand trees) instead of several percent.
-   * Approximate shares: 16% saplings, 26% half-grown, 48% mature,
-   * 8% large, 3% huge, 0.3% ancient.
    */
   class TreeAgeRules {
     /**
@@ -636,15 +493,9 @@
      * @returns {{factor:number, ageClass:string}}
      */
     static ageFor(roll, within) {
-      var r = MathUtils.clamp(roll, 0, 1.3);
-      var w = MathUtils.clamp(within, 0, 1);
-      if (r < 0.16) return { factor: 0.16 + w * 0.18, ageClass: "sapling" };
-      if (r < 0.42) return { factor: 0.42 + w * 0.26, ageClass: "half" };
-      if (r < 0.90) return { factor: 0.78 + w * 0.44, ageClass: "mature" };
-      if (r < 0.985) return { factor: 1.30 + w * 0.35, ageClass: "large" };
-      if (r < 1.12) return { factor: 1.80 + w * 0.50, ageClass: "huge" };
-      /* Ancient giants: up to about twice the old maximum factor. */
-      return { factor: 2.70 + w * 1.70, ageClass: "ancient" };
+      var w = MathUtils.clamp(within, 0, 1), ages = FORESTRY.ages;
+      var age = ages.find(function (a) { return roll < a.upTo; }) || ages[ages.length - 1];
+      return { factor: MathUtils.lerp(age.size[0], age.size[1], w), ageClass: age.age };
     }
 
     /**
@@ -653,16 +504,12 @@
      * grows, so they read as towering old trees and not as barrels.
      */
     static trunkWidthFactor(factor) {
-      if (factor < 1) return 0.55 + 0.45 * factor;
-      if (factor <= 2.3) return 1 + (factor - 1) * 0.28;
-      return 1.364 + (factor - 2.3) * 0.18;
+      return shareAt(FORESTRY.trunk, factor);
     }
 
     /** Relative crown width: young crowns are small, old ones broad. */
     static crownFactor(factor) {
-      if (factor < 1) return 0.68 + 0.32 * factor;
-      if (factor <= 2.3) return 1 + (factor - 1) * 0.16;
-      return 1.208 + (factor - 2.3) * 0.10;
+      return shareAt(FORESTRY.crown, factor);
     }
 
     /**
@@ -671,16 +518,25 @@
      */
     static hitsFor(factor, matureHits) {
       return Math.max(1, Math.round(
-        matureHits * MathUtils.clamp(factor, 0.22, 4.4)));
+        matureHits * MathUtils.clamp(factor, FORESTRY.blows.size[0], FORESTRY.blows.size[1])));
     }
 
     /** Wood yield scaled by size; tiny saplings give almost none. */
     static woodFor(factor, matureWood) {
-      if (factor < 0.25) return 0;
-      if (factor < 0.42) return 1;
+      var wood = FORESTRY.wood;
+      if (factor < wood.none) return 0;
+      if (factor < wood.one) return 1;
       return Math.max(1, Math.round(
-        matureWood * MathUtils.clamp(factor * factor, 0.18, 8)));
+        matureWood * MathUtils.clamp(factor * factor, wood.square[0], wood.square[1])));
     }
+  }
+
+  /** On the line through the points [size, share]; past the last it goes on as before. */
+  function shareAt(points, size) {
+    var i = 1;
+    while (i < points.length - 1 && size > points[i][0]) i++;
+    var a = points[i - 1], b = points[i];
+    return MathUtils.lerp(a[1], b[1], (size - a[0]) / (b[0] - a[0]));
   }
 
   /**
@@ -691,17 +547,17 @@
    */
   class TreeSpacingRules {
     static radiusFor(height, kind) {
-      var h = Math.min(height, 75);
-      if (kind === "pine") return 0.7 + 0.125 * h;
-      if (kind === "palm") return 0.6 + 0.09 * h;
-      return 0.8 + 0.17 * h;
+      var room = FORESTRY.room, own = kind === "pine" ? room.pine : kind === "palm" ? room.palm : room.broadleaf;
+      return own[0] + own[1] * Math.min(height, room.tallest);
     }
   }
+
+  var DAY = NEEDS.day, NIGHT = DAY.night, SEASONS = 4;
 
   /** Day/night clock rules. One game day lasts 20 real minutes. */
   class TimeSystem {
     static isNight(state) {
-      return state.hour >= 19.2 || state.hour < 6.2;
+      return state.hour >= NIGHT[0] || state.hour < NIGHT[1];
     }
 
     /**
@@ -709,9 +565,39 @@
      * then summer, autumn, winter, and spring again on day 61.
      */
     static seasonForDay(day) {
-      var seasons = ["Frühling", "Sommer", "Herbst", "Winter"];
-      var index = Math.floor((Math.max(1, Math.floor(day) || 1) - 1) / 15) % 4;
-      return seasons[index];
+      var seasons = [phrase("core.spring"), phrase("core.summer"), phrase("core.fall"), phrase("core.winter")];
+      return seasons[TimeSystem.seasonIndexForDay(day)];
+    }
+
+    /** 0 spring, 1 summer, 2 autumn, 3 winter; day 1 starts in spring. */
+    static seasonIndexForDay(day) {
+      return Math.floor(TimeSystem.dayOfYear(day) / DAY.season);
+    }
+
+    /** Day within the sixty-day year, 0..59 (day 1 is 0). */
+    static dayOfYear(day) {
+      var n = Math.floor(day) || 1;
+      var year = SEASONS * DAY.season;
+      return ((n - 1) % year + year) % year;
+    }
+
+    /**
+     * Nights that stay warm: late spring (the last five days), all of
+     * summer and early autumn (the first five days). `day` is the day
+     * the evening belongs to, so the warm spell is one unbroken run of
+     * nights from the evening of spring day 11 to the morning after
+     * autumn day 5.
+     */
+    static warmNight(day) {
+      var ofYear = TimeSystem.dayOfYear(day);
+      return ofYear >= DAY.warm[0] && ofYear < DAY.warm[1];
+    }
+
+    /** Night cold that can hurt: a night outside the warm spell. */
+    static coldNight(state) {
+      if (!TimeSystem.isNight(state)) return false;
+      var evening = state.hour >= NIGHT[0] ? state.day : state.day - 1;
+      return !TimeSystem.warmNight(evening);
     }
 
     static absoluteHours(state) {
@@ -721,7 +607,7 @@
     /** Advance time and return transition flags for presentation feedback. */
     static advance(state, dt) {
       var previousHour = state.hour;
-      state.hour += dt * (24 / 1200);
+      state.hour += dt * (24 / DAY.seconds);
       var newDay = false;
       if (state.hour >= 24) {
         state.hour -= 24;
@@ -729,7 +615,7 @@
         newDay = true;
       }
       if (TimeSystem.isNight(state)) state.wasNight = true;
-      var survivedNight = state.wasNight && previousHour < 6.5 && state.hour >= 6.5;
+      var survivedNight = state.wasNight && previousHour < DAY.survived && state.hour >= DAY.survived;
       if (survivedNight) state.wasNight = false;
       return { previousHour: previousHour, newDay: newDay, survivedNight: survivedNight };
     }
@@ -746,64 +632,119 @@
   }
 
   /**
+   * Heat near lava: how strong it is at a distance from its edge, and
+   * what it does. The share is 1 at the edge and fades to nothing at
+   * the range. Between NEEDS.heat.warms and NEEDS.heat.hurts it is
+   * pleasant: warm enough against the night cold, not hot enough to
+   * hurt. Above that the damage grows with its square, so standing
+   * back a few metres already helps a lot. Touching lava is death.
+   */
+  class HeatRules {
+    static fromDistance(distance, range) {
+      if (!(range > 0)) return 0;
+      return MathUtils.clamp(1 - Math.max(0, distance) / range, 0, 1);
+    }
+    /** Health per second at this share of heat; nothing in the pleasant band. */
+    static damage(heat) {
+      var share = MathUtils.clamp(heat || 0, 0, 1), hurts = NEEDS.heat.hurts;
+      if (share <= hurts) return 0;
+      var over = (share - hurts) / (1 - hurts);
+      return NEEDS.heat.health * over * over;
+    }
+    /** Does this much lava heat keep the night cold away? @param {number} heat */
+    static warms(heat) { return (heat || 0) >= NEEDS.heat.warms; }
+  }
+
+  /**
    * Survival rules for hunger, thirst, stamina, cold and health.
    * The caller supplies context (movement, shelter, fire) and turns the
    * returned flags into toasts/sound; this class never touches the DOM.
    */
   class SurvivalSystem {
+    /** Share of the original hunger and thirst that still counts: needs stay in the background of the adventure. */
+    static get NEED() { return NEEDS.share.needs; }
+    /** Share of the original strain of running, climbing and working. */
+    static get EFFORT() { return NEEDS.share.effort; }
+
     static tick(state, dt, context) {
       var clamp = MathUtils.clamp;
       var flags = {};
       // Already dead (e.g. from a fall): regeneration must not revive.
       if (state.health <= 0) return flags;
 
-      state.hunger = clamp(state.hunger - dt * 0.045, 0, 100);
-      var thirstRate = 0.052 +
-        (state.hour > 10 && state.hour < 16.5 ? 0.022 : 0) +
-        (state.speedNow > 0.4 ? 0.02 : 0) +
-        (context.sprinting ? 0.032 : 0);
-      state.thirst = clamp(state.thirst - dt * thirstRate, 0, 100);
+      var thirst = NEEDS.thirst, midday = thirst.midday, resting = NEEDS.resting, standing = NEEDS.standing;
+      state.hunger = clamp(state.hunger - dt * NEEDS.hunger.always * SurvivalSystem.NEED, 0, 100);
+      var thirstRate = thirst.always +
+        (state.hour > midday.hours[0] && state.hour < midday.hours[1] ? midday.more : 0) +
+        (state.speedNow > 0.4 ? thirst.walking : 0) +
+        (context.sprinting ? thirst.sprinting : 0);
+      state.thirst = clamp(state.thirst - dt * thirstRate * SurvivalSystem.NEED, 0, 100);
 
       if (state.resting) {
-        var restRate = (state.restingOn === "bed" || state.restingOn === "mat") ? 17 : 11;
-        if (state.thirst < 20) restRate *= 0.55;
+        var rest = InselAdventure.Abilities.SleepingPlace.of(state.restingOn) ? resting.soft : resting;
+        var restRate = rest.stamina * (state.thirst < resting.thirsty.below ? resting.thirsty.times : 1);
         state.stamina = clamp(state.stamina + dt * restRate, 0, 100);
-        if (state.hunger > 40 && state.thirst > 40 && !state.cold) {
-          state.health = clamp(state.health + dt *
-            ((state.restingOn === "bed" || state.restingOn === "mat") ? 0.6 : 0.35), 0, 100);
+        if (state.hunger > resting.fed && state.thirst > resting.fed && !state.cold) {
+          state.health = clamp(state.health + dt * rest.health, 0, 100);
         }
       } else if (state.speedNow <= 0.4 && !state.swimming && state.grounded && !context.climbing) {
         state.stamina = clamp(state.stamina +
-          dt * 4.6 * (state.thirst < 20 ? 0.5 : 1), 0, 100);
+          dt * standing.stamina * (state.thirst < standing.thirsty.below ? standing.thirsty.times : 1), 0, 100);
       }
 
-      state.cold = TimeSystem.isNight(state) && !context.nearFire && !context.sheltered;
+      state.heat = clamp(context.heat || 0, 0, 1);
+      state.cold = TimeSystem.coldNight(state) && !context.nearFire && !context.sheltered &&
+        !HeatRules.warms(state.heat);
+      state.lavaTouch = !!context.lavaTouch;
+      if (state.lavaTouch) {
+        state.heat = 1;
+        state.health = context.undying ? 1 : 0;
+        if (!context.undying) flags.lavaDeath = true;
+        return flags;
+      }
 
       if (state.hunger <= 0) {
-        state.health -= dt * 1.1;
+        state.health -= dt * NEEDS.empty.hunger;
         if (!state.announced.starve) {
           state.announced.starve = true;
           flags.starving = true;
         }
-      } else if (state.hunger > 35) state.announced.starve = false;
+      } else if (state.hunger > NEEDS.empty.again) state.announced.starve = false;
 
       if (state.thirst <= 0) {
-        state.health -= dt * 0.9;
+        state.health -= dt * NEEDS.empty.thirst;
         if (!state.announced.thirst) {
           state.announced.thirst = true;
           flags.thirsty = true;
         }
-      } else if (state.thirst > 35) state.announced.thirst = false;
+      } else if (state.thirst > NEEDS.empty.again) state.announced.thirst = false;
 
-      if (state.cold) state.health -= dt * 0.42;
-      if (state.resting && (state.cold || state.hunger <= 0 || state.thirst <= 0)) {
+      if (state.cold) state.health -= dt * NEEDS.cold.health;
+      if (state.heat > 0) {
+        state.health -= dt * HeatRules.damage(state.heat);
+        if (state.heat > NEEDS.heat.warns && !state.announced.heat) {
+          state.announced.heat = true;
+          flags.heat = true;
+        }
+      }
+      if (state.heat < NEEDS.heat.again) state.announced.heat = false;
+      if (state.resting && (state.cold || state.heat > NEEDS.heat.warns || state.hunger <= 0 || state.thirst <= 0)) {
         flags.mustStandUp = true;
       }
-      if (state.hunger > 68 && state.thirst > 55 && !state.cold) {
-        state.health = clamp(state.health + dt * 0.8, 0, 100);
+      var healing = NEEDS.healing;
+      if (state.hunger > healing.hunger && state.thirst > healing.thirst && !state.cold && state.heat < healing.heat) {
+        state.health = clamp(state.health + dt * healing.health, 0, 100);
       }
+      /* Debug mode: hurt, but never dead. */
+      if (context.undying && state.health < 1) state.health = 1;
       return flags;
     }
+  }
+
+  /** Hunger, thirst, stamina and health per hour of sleep on or in a kind of thing. @param {string} kind @returns {any} */
+  function restOn(kind) {
+    var { SleepingPlace, House } = InselAdventure.Abilities, of = InselAdventure.Entities.settings;
+    return SleepingPlace.of(kind) || of(kind, House).sleep;
   }
 
   /**
@@ -818,14 +759,9 @@
    */
   class SleepRules {
     static get OPTIONS() {
-      return [
-        { id: "evening", label: "Bis zum Abend", hour: 19 },
-        { id: "morning", label: "Bis zum Morgen", hour: 7 },
-        { id: "noon", label: "Bis zum Mittag", hour: 12 },
-        { id: "hours3", label: "3 Stunden", hours: 3 },
-        { id: "hours8", label: "8 Stunden", hours: 8 },
-        { id: "hours12", label: "12 Stunden", hours: 12 }
-      ];
+      return NEEDS.sleep.choices.map(function (choice) {
+        return Object.assign({ label: phrase("core.sleep." + choice.id) }, choice);
+      });
     }
 
     static plan(state, option) {
@@ -836,7 +772,7 @@
       var hours = found.hours;
       if (hours == null) {
         hours = (found.hour - state.hour + 24) % 24;
-        if (hours < 0.25) hours += 24;
+        if (hours < NEEDS.sleep.nap) hours += 24;
       }
       var wake = TimeSystem.absoluteHours(state) + hours;
       return {
@@ -854,62 +790,71 @@
 
     /** Hours of the interval [start, start + hours) that are night. */
     static nightHours(start, hours) {
+      return SleepRules.nightHoursWhere(start, hours, function () { return true; });
+    }
+
+    /**
+     * Hours of the interval that are a cold night: warm nights of late
+     * spring, summer and early autumn never count against the sleeper.
+     */
+    static coldNightHours(start, hours) {
+      return SleepRules.nightHoursWhere(start, hours, function (eveningDay) {
+        return !TimeSystem.warmNight(eveningDay);
+      });
+    }
+
+    static nightHoursWhere(start, hours, counts) {
       var total = 0, end = start + hours;
       for (var day = Math.floor(start / 24) - 1; day * 24 < end; day++) {
-        var from = Math.max(start, day * 24 + 19.2);
-        var to = Math.min(end, day * 24 + 24 + 6.2);
+        if (!counts(day + 1)) continue;   // the evening belongs to day + 1
+        var from = Math.max(start, day * 24 + NIGHT[0]);
+        var to = Math.min(end, day * 24 + 24 + NIGHT[1]);
         if (to > from) total += to - from;
       }
       return total;
     }
 
     /**
-     * Advance the sleeper to the plan's wake time. spotKind is mat, bed,
-     * hut or house; context says whether a fire or shelter keeps the
+     * Advance the sleeper to the plan's wake time. spotKind is a kind
+     * of thing with a SleepingPlace or a House; context says whether a fire or shelter keeps the
      * night cold away. Returns what changed, or null for a dead sleeper.
      */
     static apply(state, plan, spotKind, context) {
       if (!plan || state.health <= 0) return null;
       context = context || {};
       var clamp = MathUtils.clamp;
-      var rates = spotKind === "mat"
-        ? { hunger: 1.1, thirst: 1.45, stamina: 11, health: 1.3 }
-        : spotKind === "bed"
-          ? { hunger: 1.35, thirst: 1.45, stamina: 15, health: 2.9 }
-          : spotKind === "house"
-            ? { hunger: 1.35, thirst: 1.45, stamina: 14, health: 2.7 }
-            : { hunger: 1.35, thirst: 1.45, stamina: 13, health: 2.0 };
+      var sleep = NEEDS.sleep, least = sleep.least, rates = restOn(spotKind);
       var start = TimeSystem.absoluteHours(state);
       var coldHours = context.sheltered || context.nearFire
-        ? 0 : SleepRules.nightHours(start, plan.hours);
+        ? 0 : SleepRules.coldNightHours(start, plan.hours);
       var hungerBefore = state.hunger, thirstBefore = state.thirst;
       var staminaBefore = state.stamina, healthBefore = state.health;
-      state.hunger = clamp(state.hunger - rates.hunger * plan.hours, 4, 100);
-      state.thirst = clamp(state.thirst - rates.thirst * plan.hours, 4, 100);
+      state.hunger = clamp(state.hunger - rates.hunger * SurvivalSystem.NEED * plan.hours, least, 100);
+      state.thirst = clamp(state.thirst - rates.thirst * SurvivalSystem.NEED * plan.hours, least, 100);
       var nourished = Math.min(state.hunger, state.thirst);
-      var recovery = nourished <= 4 ? 0.35
-        : nourished < 20 ? 0.65
-        : nourished < 40 ? 0.85 : 1;
+      var gained = function (rule) {
+        if (nourished <= least) return rule.least;
+        var step = rule.below.find(function (s) { return nourished < s[0]; });
+        return step ? step[1] : 1;
+      };
       state.stamina = clamp(state.stamina +
-        rates.stamina * plan.hours * recovery, 0, 100);
-      var healthFactor = nourished <= 4 ? 0
-        : nourished < 20 ? 0.25
-        : nourished < 40 ? 0.6 : 1;
-      if (coldHours > 0) healthFactor *= 0.35;
-      var penalty = Math.min(4,
-        (nourished <= 4 ? 0.2 * plan.hours : 0) +
-        Math.min(3, 0.12 * coldHours));
+        rates.stamina * plan.hours * gained(sleep.stamina), 0, 100);
+      var healthFactor = gained(sleep.health);
+      if (coldHours > 0) healthFactor *= sleep.health.cold;
+      var harm = sleep.harm, penalty = Math.min(harm.most,
+        (nourished <= least ? harm.least * plan.hours : 0) +
+        Math.min(harm.coldMost, harm.cold * coldHours));
       state.health = clamp(
         state.health + rates.health * plan.hours * healthFactor - penalty,
         Math.min(healthBefore, 1), 100);
       state.day = plan.wakeDay;
       state.hour = plan.wakeHour;
       state.speedNow = 0;
-      state.cold = TimeSystem.isNight(state) &&
+      state.cold = TimeSystem.coldNight(state) &&
         !context.nearFire && !context.sheltered;
       state.wasNight = TimeSystem.isNight(state);
-      if (state.hunger > 35) state.announced.starve = false;
-      if (state.thirst > 35) state.announced.thirst = false;
+      if (state.hunger > NEEDS.empty.again) state.announced.starve = false;
+      if (state.thirst > NEEDS.empty.again) state.announced.thirst = false;
       return {
         hours: plan.hours, wakeDay: state.day, wakeHour: state.hour,
         hungerCost: hungerBefore - state.hunger,
@@ -922,15 +867,10 @@
   }
 
   /**
-   * Sea-life balance: real-world sizes and the two chance rules the
-   * player asked for. Everything here is pure and unit-tested; the
+   * Sea-life balance: the two chance rules the player asked for, with
+   * the numbers of data/fishing.js. Everything here is pure and unit-tested; the
    * presentation layer (sea-life.js, game-app.js) only feeds in how
    * many animals are actually visible near the bobber or the diver.
-   *
-   * Sizes are metres and deliberately life-size: a coconut gatherable
-   * is about 28 cm long, so shells (3-9 cm), starfish (8-15 cm),
-   * crabs (8-16 cm shell width) and the small fish (12-30 cm) all
-   * read clearly smaller than the existing gatherables.
    */
   class SeaLifeRules {
     /**
@@ -941,9 +881,12 @@
      * visible school raises it substantially; the curve is monotonic
      * and capped below certainty.
      */
-    static fishingChance(visibleScore) {
+    static fishingChance(visibleScore, hasBait) {
+      /* No worm on the hook, no bite: fish only react to bait.
+         Callers that do not say assume bait, as before. */
+      if (hasBait === false) return 0;
       var score = Math.max(0, Number(visibleScore) || 0);
-      return Math.min(0.80, 0.12 + 0.68 * (1 - Math.exp(-score / 2.6)));
+      return byFishSeen(FISHING.rod.chance, score);
     }
 
     /**
@@ -954,12 +897,13 @@
      */
     static diveFindChance(visibleCount) {
       var count = Math.max(0, Math.floor(Number(visibleCount) || 0));
-      if (count <= 0) return 0.14;
-      return Math.min(0.95, 0.84 + 0.04 * (count - 1));
+      var chance = FISHING.dive.chance;
+      if (count <= 0) return chance.blind;
+      return Math.min(chance.most, chance.seen + chance.more * (count - 1));
     }
 
     /** Seconds of breath underwater before it runs out. */
-    static breathSeconds() { return 30; }
+    static breathSeconds() { return FISHING.dive.breath; }
 
     /**
      * Fill missing inventory/total fields of an older save with zero
@@ -967,18 +911,8 @@
      * migrating never loses or duplicates anything.
      */
     static migrateInventory(inv, totals) {
-      var items = ["coconut", "apple", "berry", "wood", "stone",
-        "fish", "crab", "starfish", "shell",
-        "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
-        "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover",
-        "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat",
-        "branch", "grassTuft", "arrow", "meat",
-        "coal", "quartz", "ironOre", "copperOre", "sulfur", "goldNugget", "brick",
-        "charcoal", "ironBar", "copperBar", "metalParts", "grain", "smokedFish", "smokedMeat", "smokedCrab", "flour", "bread", "roast",
-        "pear", "plum", "cherry", "orange", "walnut", "chestnut", "hazelnut",
-        "fishTrap", "salt", "saltedFish", "saltedMeat"];
       var outInv = {};
-      items.forEach(function (type) {
+      CabinetStorage.ITEMS.forEach(function (type) {
         var raw = inv && typeof inv === "object" ? Number(inv[type]) : 0;
         outInv[type] = isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
       });
@@ -990,16 +924,42 @@
       return { inv: outInv, totals: outTotals };
     }
   }
-  SeaLifeRules.SIZES = Object.freeze({
-    coconut: Object.freeze([0.26, 0.30]),
-    fish: Object.freeze([0.12, 0.30]),
-    crab: Object.freeze([0.08, 0.16]),
-    starfish: Object.freeze([0.08, 0.15]),
-    shell: Object.freeze([0.03, 0.09])
-  });
-  SeaLifeRules.RESPAWN_HOURS = Object.freeze({
-    fish: 1.5, crab: 2.5, starfish: 4, shell: 3
-  });
+
+  /** From none, with no fish in sight, towards most, the more are seen. */
+  function byFishSeen(rule, score) {
+    return rule.none + (rule.most - rule.none) * (1 - Math.exp(-score / rule.score));
+  }
+
+  /**
+   * Earthworms as fishing bait: digging with the shovel (or the
+   * trowel) in a meadow sometimes turns some up. A meadow here is
+   * open, fairly flat grassland - low forest mask, away from the
+   * beach sand and the cliffs; moist meadow soil holds more worms
+   * than dry. Pure and unit-tested; the digging layer feeds in the
+   * measured site values.
+   */
+  class WormRules {
+    static isMeadow(site) {
+      if (!site) return false;
+      var on = FISHING.worms;
+      return site.height >= on.height[0] && site.height <= on.height[1] &&
+        site.slope <= on.slope && site.forest <= on.forest && site.shore >= on.shore;
+    }
+    /** Chance that one dig in this soil turns up worms. */
+    static chance(site) {
+      if (!WormRules.isMeadow(site)) return 0;
+      var range = FISHING.worms.moist, chance = FISHING.worms.chance;
+      var moist = MathUtils.clamp(((Number(site.moisture) || 0) - range[0]) / (range[1] - range[0]), 0, 1);
+      return MathUtils.lerp(chance[0], chance[1], moist);
+    }
+    /** Worms from one dig, 0 when the roll misses or no meadow. */
+    static yield(site, roll, countRoll) {
+      var r = roll == null ? Math.random() : roll;
+      if (r >= WormRules.chance(site)) return 0;
+      var c = countRoll == null ? Math.random() : countRoll;
+      return FISHING.worms.found.filter(function (n) { return c < n[1]; })[0][0];
+    }
+  }
 
   /**
    * Forage and placement rules: where things may lie, and what may be
@@ -1018,26 +978,27 @@
   class ForageRules {
     /** Metres from a palm trunk a fallen coconut may lie. */
     static coconutDripRadius(palmScale) {
-      return Math.min(3.0, Math.max(1.6, 1.5 * (palmScale || 1)));
+      var coconut = FINDS.piles.coconut;
+      return Math.min(coconut.under[1], Math.max(coconut.under[0], coconut.reach * (palmScale || 1)));
     }
     static isUnderPalm(distance, palmScale) {
       return distance <= ForageRules.coconutDripRadius(palmScale);
     }
     /** Loose wood: beside a tree and/or on dense forest floor. */
     static isWoodSpot(distanceToTree, forestMask) {
-      return distanceToTree <= 4.0 && forestMask >= 0.08 ||
-        distanceToTree <= 2.2;
+      var near = FINDS.piles.wood.near;
+      return distanceToTree <= near.wood && forestMask >= near.forest ||
+        distanceToTree <= near.anywhere;
     }
     /** Mushrooms need dense forest shade. */
     static isMushroomHabitat(forestMask, moisture, slope) {
-      return forestMask >= ForageRules.DENSE_FOREST &&
-        moisture > -0.38 && slope < 0.78;
+      var like = FINDS.mushrooms;
+      return forestMask >= like.forest && moisture > like.moist && slope < like.slope;
     }
     static isEdible(type) {
-      return ["porcini", "chanterelle", "parasol", "russula"]
-        .indexOf(type) >= 0;
+      return ForageRules.isMushroom(type) && !!Catalogs.items[type].food;
     }
-    static isPoisonous(type) { return type === "flyAgaric"; }
+    static isPoisonous(type) { return !!Catalogs.items[type].poisonous; }
     static isMushroom(type) {
       return ForageRules.MUSHROOMS.indexOf(type) >= 0;
     }
@@ -1045,14 +1006,9 @@
       return ForageRules.FLOWERS.indexOf(type) >= 0;
     }
   }
-  ForageRules.DENSE_FOREST = 0.55;
-  ForageRules.MUSHROOMS = Object.freeze(
-    ["porcini", "chanterelle", "parasol", "russula", "flyAgaric"]);
-  ForageRules.FLOWERS = Object.freeze(
-    ["daisy", "poppy", "cornflower", "buttercup", "lavender", "clover"]);
-  /* Life-size mushrooms: cap height roughly 5-20 cm per fruit body. */
-  ForageRules.MUSHROOM_SIZE = Object.freeze([0.05, 0.20]);
-  ForageRules.RESPAWN_HOURS = Object.freeze({ mushroom: 6, flower: 4 });
+  function typeOf(kind) { return kind.type; }
+  ForageRules.MUSHROOMS = Object.freeze(FINDS.mushrooms.kinds.map(typeOf));
+  ForageRules.FLOWERS = Object.freeze(FINDS.flowers.kinds.map(typeOf));
 
   /**
    * Palm habitat: palms grow only in the coastal beach band, never
@@ -1076,13 +1032,9 @@
      *   metres above sea level.
      */
     static isHabitat(spot) {
-      return spot.shoreDistance >= PalmHabitatRules.MIN_SHORE_DISTANCE &&
-        spot.shoreDistance <= PalmHabitatRules.MAX_SHORE_DISTANCE &&
-        spot.height >= PalmHabitatRules.MIN_HEIGHT &&
-        spot.height <= PalmHabitatRules.MAX_HEIGHT &&
-        spot.slope <= PalmHabitatRules.MAX_SLOPE &&
-        !spot.inLake &&
-        spot.riverDistance > PalmHabitatRules.MIN_RIVER_DISTANCE;
+      return spot.shoreDistance >= PALM_BEACH.shore[0] && spot.shoreDistance <= PALM_BEACH.shore[1] &&
+        spot.height >= PALM_BEACH.height[0] && spot.height <= PALM_BEACH.height[1] &&
+        spot.slope <= PALM_BEACH.slope && !spot.inLake && spot.riverDistance > PALM_BEACH.river;
     }
     /**
      * The low coastal strip where other trees keep out, so palm groves
@@ -1092,20 +1044,9 @@
      * limit keep their forest.
      */
     static isCoastalBand(shoreDistance, height) {
-      return shoreDistance <= PalmHabitatRules.BAND_SHORE_DISTANCE &&
-        height < PalmHabitatRules.BAND_MAX_HEIGHT;
+      return shoreDistance <= PALM_BEACH.belt.shore && height < PALM_BEACH.belt.height;
     }
   }
-  /* Metres inland from the sea shoreline a palm trunk may stand. */
-  PalmHabitatRules.MIN_SHORE_DISTANCE = 3;
-  PalmHabitatRules.MAX_SHORE_DISTANCE = 75;
-  /* Metres above sea level: beach and low dune, never cliff top. */
-  PalmHabitatRules.MIN_HEIGHT = 0.65;
-  PalmHabitatRules.MAX_HEIGHT = 7;
-  PalmHabitatRules.MAX_SLOPE = 0.6;
-  PalmHabitatRules.MIN_RIVER_DISTANCE = 10;
-  PalmHabitatRules.BAND_SHORE_DISTANCE = 82;
-  PalmHabitatRules.BAND_MAX_HEIGHT = 8.5;
 
   /**
    * Drinking rules: fresh water (river, lake, well) can be drunk and
@@ -1246,7 +1187,7 @@
       return Object.keys(PitRules.FRUITS).map(function (type) {
         var count = Math.max(0, Math.floor(Number(inv && inv[type]) || 0));
         var reason = count <= 0 ? "none"
-          : type === "coconut" && !palmHabitat ? "palmHabitat" : null;
+          : PitRules.FRUITS[type].beach && !palmHabitat ? "palmHabitat" : null;
         return { type: type, count: count, enabled: !reason, reason: reason };
       });
     }
@@ -1275,21 +1216,20 @@
      *   freshDistance metres to the nearest river or lake shore.
      */
     static waterChance(site) {
-      var clamp = MathUtils.clamp;
-      var chance = 0.08;
-      chance += clamp(site.moisture, -1, 1) * 0.18;
-      var near = clamp(1 - site.freshDistance / 140, 0, 1);
-      chance += 0.42 * Math.pow(near, 1.5);
-      chance += 0.18 * clamp(1 - (site.height - 4) / 36, 0, 1);
-      chance -= 0.15 * clamp((site.height - 40) / 60, 0, 1);
-      chance -= 0.25 * clamp(site.slope / 0.65, 0, 1);
-      chance += (clamp(site.depth, 1, PitRules.MAX_DEPTH) - 1) * 0.12;
-      return clamp(chance, 0.03, 0.92);
+      var rule = DIGGING.groundwater, chance = rule.always;
+      chance += MathUtils.clamp(site.moisture, -1, 1) * rule.moist;
+      chance += rule.fresh.more * Math.pow(along(rule.fresh.metres, site.freshDistance), 1.5);
+      chance += rule.low.more * along(rule.low.height, site.height);
+      chance -= rule.high.less * along(rule.high.height, site.height);
+      chance -= rule.steep.less * along(rule.steep.slope, site.slope);
+      chance += (MathUtils.clamp(site.depth, 1, PitRules.MAX_DEPTH) - 1) * rule.deeper;
+      return MathUtils.clamp(chance, rule.chance[0], rule.chance[1]);
     }
 
     /** True where groundwater would be brackish sea water. */
     static isSaltSite(site) {
-      return site.shoreDistance < 30 && site.height < 3;
+      var salt = DIGGING.groundwater.salt;
+      return site.shoreDistance < salt.shore && site.height < salt.height;
     }
 
     /**
@@ -1301,212 +1241,17 @@
       return PitRules.isSaltSite(site) ? "salt" : "fresh";
     }
 
-    /** Seep water (sips) after refilling for `hours`, capped. */
-    static refill(amount, hours) {
-      return MathUtils.clamp(
-        amount + Math.max(0, hours) * PitRules.REFILL_PER_HOUR,
-        0, PitRules.WATER_CAPACITY);
-    }
-
-    /**
-     * True for the brown loose-earth patch a filled-in pit leaves
-     * behind. A patch is not a pit any more: nothing to plant,
-     * drink from or fill in, but it stays in the save for good.
-     */
-    static isPatch(hole) {
-      return !!hole && hole.filledIn === true && hole.plantedAt == null;
-    }
-
-    /**
-     * True while a pit is still open and may be filled in again:
-     * fresh, deepened dry, or a seep with water. Planted and
-     * covered pits are never fillable, so no fruit can be lost,
-     * and a patch cannot be filled in a second time.
-     */
-    static canFillIn(hole) {
-      return !!hole && hole.plantedAt == null && !hole.fruit &&
-        !PitRules.isPatch(hole);
-    }
-
-    /** Stamina filling a pit in costs; deeper pits take more work. */
-    static fillInStamina(hole) {
-      var depth = Math.floor(MathUtils.clamp(
-        hole && isFinite(hole.depth) ? hole.depth : 1,
-        1, PitRules.MAX_DEPTH));
-      return 4 + depth;
-    }
-
-    /**
-     * The pit menu's fill-in option for one pit.
-     * @param ctx {{shovel:boolean, stamina:number}}
-     * @returns {{enabled:boolean, reason:string|null,
-     *   stamina:number, losesWater:boolean}} reason is "planted",
-     *   "shovel" or "stamina" when disabled; losesWater warns that
-     *   a seep and its water disappear with the pit.
-     */
-    static fillInOption(hole, ctx) {
-      var cost = PitRules.fillInStamina(hole);
-      var reason = !PitRules.canFillIn(hole) ? "planted"
-        : !ctx || !ctx.shovel ? "shovel"
-        : !(ctx.stamina >= cost) ? "stamina" : null;
-      return {
-        enabled: !reason, reason: reason, stamina: cost,
-        losesWater: !!hole && hole.water != null
-      };
-    }
-
-    /**
-     * Fill one pit in: on success the hole becomes a permanent
-     * loose-earth patch in place (same entry, so it persists in
-     * the save; a seep's water is lost). On failure nothing
-     * changes. The caller plays the shovel work, swaps the pit
-     * meshes for the patch and deducts the stamina cost.
-     * @returns the fillInOption() result plus {ok:boolean}
-     */
-    static fillIn(holes, hole, ctx) {
-      var option = PitRules.fillInOption(hole, ctx);
-      if (!option.enabled || !Array.isArray(holes) ||
-          holes.indexOf(hole) < 0) {
-        return {
-          ok: false, enabled: false,
-          reason: option.reason || "gone",
-          stamina: option.stamina, losesWater: option.losesWater
-        };
-      }
-      hole.plantedAt = null;
-      hole.fruit = null;
-      hole.water = null;
-      hole.waterAt = 0;
-      hole.filledIn = true;
-      return {
-        ok: true, enabled: true, reason: null,
-        stamina: option.stamina, losesWater: option.losesWater
-      };
-    }
-
-    /** The loose-earth patch within `radius` of a spot, or null. */
-    static patchNear(holes, x, z, radius) {
-      if (!Array.isArray(holes)) return null;
-      for (var i = 0; i < holes.length; i++) {
-        var hole = holes[i];
-        if (PitRules.isPatch(hole) &&
-            Math.hypot(hole.x - x, hole.z - z) < radius) return hole;
-      }
-      return null;
-    }
-
-    /**
-     * Digging again where a patch lies replaces it: removes the
-     * patch within `radius` of the new pit and returns it, so the
-     * caller can take its meshes out of the world. Open pits and
-     * planted holes are never touched.
-     */
-    static clearPatch(holes, x, z, radius) {
-      var patch = PitRules.patchNear(holes, x, z, radius);
-      if (patch) holes.splice(holes.indexOf(patch), 1);
-      return patch;
-    }
-
-    /**
-     * Save entry for one pit. The first four fields are the old
-     * format ([x, z, plantedAt, lastHarvest]); fruit, depth, seep
-     * water, its refill timestamp and the filled-in patch flag
-     * follow, so older builds ignore the tail and older saves
-     * migrate through migrateHole().
-     */
-    static serializeHole(hole) {
-      return [hole.x, hole.z,
-        hole.plantedAt == null ? null : hole.plantedAt,
-        hole.lastHarvest || 0,
-        hole.fruit || null,
-        hole.depth || 1,
-        hole.water == null ? null : hole.water,
-        hole.waterAt || 0,
-        PitRules.isPatch(hole) ? 1 : null];
-    }
-
-    /**
-     * Read a save entry of any age into pit state, or null when the
-     * entry is unusable. Old open pits migrate to the menu state
-     * (depth 1, no fruit, no water); old planted pits are apple
-     * trees, the only fruit that could be planted then.
-     */
-    static migrateHole(entry) {
-      if (!Array.isArray(entry) ||
-          !isFinite(entry[0]) || !isFinite(entry[1])) return null;
-      var plantedAt = entry[2] == null || !isFinite(entry[2])
-        ? null : Math.max(0, entry[2]);
-      /* A fruit only exists in a planted pit; a stray fruit field
-         on an open pit is dropped, never protected or planted. */
-      var fruit = plantedAt == null ? null
-        : PitRules.FRUITS[entry[4]] ? entry[4] : "apple";
-      /* A filled-in patch carries no fruit and no water, whatever
-         the tail says; a planted pit is never a patch. */
-      var filledIn = plantedAt == null && entry[8] === 1;
-      var water = plantedAt == null && !filledIn && isFinite(entry[6])
-        ? MathUtils.clamp(entry[6], 0, PitRules.WATER_CAPACITY) : null;
-      return {
-        x: entry[0], z: entry[1],
-        plantedAt: plantedAt,
-        lastHarvest: isFinite(entry[3]) ? Math.max(0, entry[3]) : 0,
-        fruit: filledIn ? null : fruit,
-        depth: Math.floor(MathUtils.clamp(
-          isFinite(entry[5]) ? entry[5] : 1, 1, PitRules.MAX_DEPTH)),
-        water: water,
-        waterAt: isFinite(entry[7]) ? Math.max(0, entry[7]) : 0,
-        filledIn: filledIn
-      };
-    }
   }
-  PitRules.MAX_DEPTH = 3;
+  PitRules.MAX_DEPTH = DIGGING.pit.deepest;
   /* Radius of a pit with its spoil heap, for overlap checks. */
-  PitRules.FOOTPRINT = 1.15;
-  /* Sips a seep holds at most; one sip is one drink or one vessel sip. */
-  PitRules.WATER_CAPACITY = 3;
-  /* One sip every three game hours: a full seep takes nine hours. */
-  PitRules.REFILL_PER_HOUR = 1 / 3;
-  PitRules.FRUITS = Object.freeze({
-    apple: Object.freeze({
-      plantLabel: "Apfel", treeLabel: "Apfelbaum", ownLabel: "Dein Apfelbaum", pronoun: "er",
-      sproutDays: 0.4, matureDays: 4, harvest: 3, regrowHours: 24
-    }),
-    pear: Object.freeze({
-      plantLabel: "Birne", treeLabel: "Birnbaum", ownLabel: "Dein Birnbaum", pronoun: "er",
-      sproutDays: 0.4, matureDays: 4, harvest: 3, regrowHours: 24
-    }),
-    plum: Object.freeze({
-      plantLabel: "Pflaume", treeLabel: "Pflaumenbaum", ownLabel: "Dein Pflaumenbaum", pronoun: "er",
-      sproutDays: 0.4, matureDays: 4, harvest: 4, regrowHours: 24
-    }),
-    cherry: Object.freeze({
-      plantLabel: "Kirsche", treeLabel: "Kirschbaum", ownLabel: "Dein Kirschbaum", pronoun: "er",
-      sproutDays: 0.4, matureDays: 4, harvest: 6, regrowHours: 24
-    }),
-    orange: Object.freeze({
-      plantLabel: "Orange", treeLabel: "Orangenbaum", ownLabel: "Dein Orangenbaum", pronoun: "er",
-      sproutDays: 0.4, matureDays: 5, harvest: 3, regrowHours: 24
-    }),
-    walnut: Object.freeze({
-      plantLabel: "Walnuss", treeLabel: "Walnussbaum", ownLabel: "Dein Walnussbaum", pronoun: "er",
-      sproutDays: 0.4, matureDays: 6, harvest: 5, regrowHours: 24
-    }),
-    chestnut: Object.freeze({
-      plantLabel: "Kastanie", treeLabel: "Kastanienbaum", ownLabel: "Dein Kastanienbaum", pronoun: "er",
-      sproutDays: 0.4, matureDays: 6, harvest: 5, regrowHours: 24
-    }),
-    hazelnut: Object.freeze({
-      plantLabel: "Haselnuss", treeLabel: "Haselstrauch", ownLabel: "Dein Haselstrauch", pronoun: "er",
-      sproutDays: 0.4, matureDays: 3, harvest: 6, regrowHours: 24
-    }),
-    berry: Object.freeze({
-      plantLabel: "Beeren", treeLabel: "Beerenstrauch", ownLabel: "Dein Beerenstrauch", pronoun: "er",
-      sproutDays: 0.4, matureDays: 2, harvest: 3, regrowHours: 24
-    }),
-    coconut: Object.freeze({
-      plantLabel: "Kokosnuss", treeLabel: "Palme", ownLabel: "Deine Palme", pronoun: "sie",
-      sproutDays: 1, matureDays: 6, harvest: 2, regrowHours: 48
-    })
-  });
+  PitRules.FOOTPRINT = DIGGING.pit.room;
+  /* What is planted, with its names. */
+  PitRules.FRUITS = Object.freeze(Object.keys(FORESTRY.planted).reduce(function (fruits, type) {
+    fruits[type] = Object.freeze(Object.assign({
+      plantLabel: phrase("core.planted." + type + ".fruit"), treeLabel: phrase("core.planted." + type + ".tree"), ownLabel: phrase("core.planted." + type + ".own")
+    }, FORESTRY.planted[type]));
+    return fruits;
+  }, {}));
 
   /**
    * Factory for the serializable player/game state. Transient interaction
@@ -1527,13 +1272,14 @@
   class BirchRules {
     /** Strips a birch of this age factor can give at once. */
     static maxStrips(ageFactor) {
-      var age = Number(ageFactor);
-      if (!isFinite(age) || age < 0.5) return 1;
-      return age < 1 ? 2 : 3;
+      var age = Number(ageFactor), bark = FORESTRY.bark;
+      if (!isFinite(age)) return bark.strips[0][1];
+      var step = bark.strips.find(function (s) { return age < s[0]; });
+      return step ? step[1] : bark.most;
     }
 
     /** Hours until a cut strip has grown back. */
-    static get REGROW_HOURS() { return 72; }
+    static get REGROW_HOURS() { return FORESTRY.bark.backHours; }
 
     /** Cut times that are still stripped at `now` (game hours). */
     static activeStrips(cuts, now) {
@@ -1558,7 +1304,7 @@
     static cutBark(state, ctx) {
       if (!state || !state.birch || state.felled) return { ok: false, reason: "tree" };
       if (!ctx || !ctx.knife) return { ok: false, reason: "knife" };
-      if ((ctx.stamina || 0) < 3) return { ok: false, reason: "stamina" };
+      if ((ctx.stamina || 0) < FORESTRY.bark.stamina) return { ok: false, reason: "stamina" };
       var now = ctx.now || 0;
       /* Prune in place: the caller's stored array stays the same. */
       var active = BirchRules.activeStrips(state.cuts, now);
@@ -1569,14 +1315,14 @@
         return { ok: false, reason: "stripped" };
       }
       state.cuts.push(now);
-      return { ok: true, bark: 1, stamina: 3,
+      return { ok: true, bark: 1, stamina: FORESTRY.bark.stamina,
         left: BirchRules.stripsLeft(state.ageFactor, state.cuts, now) };
     }
 
     /** Bark a felled birch still carries: never more than was left. */
     static fellingBark(ageFactor, cuts, now) {
       var left = BirchRules.stripsLeft(ageFactor, cuts, now);
-      return Math.min(left, (Number(ageFactor) >= 1 ? 2 : 1));
+      return Math.min(left, Number(ageFactor) >= 1 ? FORESTRY.bark.felled.grown : FORESTRY.bark.felled.young);
     }
 
     /**
@@ -1587,23 +1333,32 @@
      */
     static clayChance(site) {
       site = site || {};
-      var moist = MathUtils.smooth(-0.25, 0.55, site.moisture || 0);
-      var fresh = 1 - MathUtils.smooth(12, 190, site.freshDistance == null ? 9999 : site.freshDistance);
-      var low = 1 - MathUtils.smooth(14, 85, site.height || 0);
-      var flat = 1 - MathUtils.smooth(0.25, 0.8, site.slope || 0);
-      var inland = MathUtils.smooth(6, 55, site.shoreDistance == null ? 9999 : site.shoreDistance);
-      var chance = 0.02 + 0.52 * moist * (0.35 + 0.65 * fresh) +
-        0.16 * fresh * low + 0.04 * low;
-      chance *= (0.25 + 0.75 * flat) * (0.18 + 0.82 * inland);
-      if (site.deepening) chance *= 1.18;
-      return MathUtils.clamp(chance, 0.01, 0.82);
+      var clay = DIGGING.clay;
+      var moist = eased(clay.moist, site.moisture || 0);
+      var fresh = eased(clay.fresh, site.freshDistance == null ? 9999 : site.freshDistance);
+      var low = eased(clay.low, site.height || 0);
+      var flat = eased(clay.flat, site.slope || 0);
+      var inland = eased(clay.inland, site.shoreDistance == null ? 9999 : site.shoreDistance);
+      var chance = clay.always + clay.wet * moist * MathUtils.lerp(clay.away, 1, fresh) +
+        clay.nearLow * fresh * low + clay.lowland * low;
+      chance *= MathUtils.lerp(clay.steep, 1, flat) * MathUtils.lerp(clay.beach, 1, inland);
+      if (site.deepening) chance *= clay.deeper;
+      return MathUtils.clamp(chance, clay.chance[0], clay.chance[1]);
     }
 
     /** Clay found for two rolls 0..1: usually one lump, sometimes two. */
     static clayYield(site, roll, roll2) {
       var chance = BirchRules.clayChance(site);
       if ((roll == null ? Math.random() : roll) >= chance) return 0;
-      return (roll2 == null ? Math.random() : roll2) < chance - 0.38 ? 2 : 1;
+      return (roll2 == null ? Math.random() : roll2) < chance - DIGGING.clay.second ? 2 : 1;
+    }
+
+    /** The first place a recipe needs ("fire", "kiln", "sea", ...) that is not near, or null. */
+    static missingPlace(recipe, ctx) {
+      return ["fire"].concat(Object.keys(Catalogs.workshops), "sea").filter(function (place) {
+        var name = place.charAt(0).toUpperCase() + place.slice(1);
+        return recipe["requires" + name] && !ctx["near" + name];
+      })[0] || null;
     }
 
     /**
@@ -1615,36 +1370,20 @@
       if (!recipe) return { enabled: false, reason: "recipe" };
       ctx = ctx || {};
       var inv = ctx.inv || {};
-      if (recipe.requiresFire && !ctx.nearFire) {
-        return { enabled: false, reason: "fire", recipe: recipe };
-      }
-      if (recipe.requiresFurnace && !ctx.nearFurnace) {
-        return { enabled: false, reason: "furnace", recipe: recipe };
-      }
-      if (recipe.requiresKiln && !ctx.nearKiln) {
-        return { enabled: false, reason: "kiln", recipe: recipe };
-      }
-      if (recipe.requiresForge && !ctx.nearForge) {
-        return { enabled: false, reason: "forge", recipe: recipe };
-      }
-      if (recipe.requiresSmokehouse && !ctx.nearSmokehouse) {
-        return { enabled: false, reason: "smokehouse", recipe: recipe };
-      }
-      if (recipe.requiresSaltPan && !ctx.nearSaltPan) {
-        return { enabled: false, reason: "saltPan", recipe: recipe };
-      }
-      if (recipe.requiresSea && !ctx.nearSea) {
-        return { enabled: false, reason: "sea", recipe: recipe };
-      }
+      var missing = BirchRules.missingPlace(recipe, ctx);
+      if (missing) return { enabled: false, reason: missing, recipe: recipe };
       if (recipe.requiresItem && (inv[recipe.requiresItem] || 0) < 1) {
-        return { enabled: false, reason: "vessel", recipe: recipe };
+        return { enabled: false, reason: recipe.requiresItem === "pan" ? "pan" : "vessel", recipe: recipe };
       }
-      var afford = Object.keys(recipe.cost).every(function (item) {
-        return (inv[item] || 0) >= recipe.cost[item];
-      });
-      if (!afford) return { enabled: false, reason: "material", recipe: recipe };
+      /* Some things can be made of either of two materials. */
+      var chosen = [recipe.cost, recipe.altCost].filter(function (cost) {
+        return cost && Object.keys(cost).every(function (item) {
+          return (inv[item] || 0) >= cost[item];
+        });
+      })[0];
+      if (!chosen) return { enabled: false, reason: "material", recipe: recipe };
       /* Fuel recipes take one piece of the first fuel carried. */
-      var cost = Object.assign({}, recipe.cost), fuel = null;
+      var cost = Object.assign({}, chosen), fuel = null;
       if (recipe.fuel) {
         fuel = FurnaceRules.fuelFor(recipe, inv);
         if (!fuel) return { enabled: false, reason: "fuel", recipe: recipe };
@@ -1653,29 +1392,23 @@
       return { enabled: true, reason: null, recipe: recipe, cost: cost, fuel: fuel };
     }
 
+    /** Pieces one batch gives; some fuels burn hotter and give more. */
+    static yieldOf(recipe, fuel) {
+      return (recipe.yield || 1) + (recipe.bonus && recipe.bonus[fuel] || 0);
+    }
+
     /** Does a queued job still have what it needs to progress? */
     static jobCanProgress(type, ctx) {
       var recipe = Catalogs.recipes[type];
       if (!recipe) return true;
       ctx = ctx || {};
-      if (recipe.requiresFire && !ctx.nearFire) return false;
-      if (recipe.requiresFurnace && !ctx.nearFurnace) return false;
-      if (recipe.requiresKiln && !ctx.nearKiln) return false;
-      if (recipe.requiresForge && !ctx.nearForge) return false;
-      if (recipe.requiresSmokehouse && !ctx.nearSmokehouse) return false;
-      if (recipe.requiresSaltPan && !ctx.nearSaltPan) return false;
-      if (recipe.requiresSea && !ctx.nearSea) return false;
+      if (BirchRules.missingPlace(recipe, ctx)) return false;
       if (recipe.requiresItem && ((ctx.inv || {})[recipe.requiresItem] || 0) < 1) return false;
       return true;
     }
   }
 
-  /**
-   * Furnace rules: bricks are fired from clay with one piece of
-   * fuel (wood before rare coal) at a built furnace. The furnace
-   * keeps its heat for a while after a batch, so it visibly glows
-   * and the heat state persists in the save as seconds left.
-   */
+  /** Fuel: a recipe takes one piece of the first that is carried, wood before rare coal. */
   class FurnaceRules {
     /** First fuel of the recipe the inventory carries, or null. */
     static fuelFor(recipe, inv) {
@@ -1685,35 +1418,15 @@
       }
       return null;
     }
-    /** Full cost of one firing, or null without fuel. */
-    static firingCost(inv) {
-      var recipe = Catalogs.recipes.brick;
-      var fuel = FurnaceRules.fuelFor(recipe, inv);
-      if (!fuel) return null;
-      var cost = Object.assign({}, recipe.cost);
-      cost[fuel] = (cost[fuel] || 0) + 1;
-      return cost;
-    }
-    /** Seconds a furnace stays hot after one batch. */
-    static get HEAT_SECONDS() { return 90; }
-    /** Clean a loaded furnace list: [{x, z, rot, heat}] bounded. */
-    static normalizeFurnaces(list) {
-      var out = [];
-      (Array.isArray(list) ? list : []).slice(0, 200).forEach(function (f) {
-        if (!Array.isArray(f) || !isFinite(f[0]) || !isFinite(f[1])) return;
-        var rot = Number(f[2]), heat = Number(f[3]);
-        out.push({ x: f[0], z: f[1],
-          rot: isFinite(rot) ? MathUtils.clamp(rot, -20, 20) : 0,
-          heat: isFinite(heat) ? MathUtils.clamp(heat, 0, 600) : 0 });
-      });
-      return out;
-    }
-    /** Save form of one furnace with its remaining heat. */
-    static serializeFurnace(furnace, playTime) {
-      var left = Math.max(0, (furnace.heatUntil || 0) - (playTime || 0));
-      return [furnace.x, furnace.z, furnace.rot || 0,
-        Math.round(Math.min(left, 600) * 10) / 10];
-    }
+  }
+
+  /** { product: raw piece } of all recipes the test picks. */
+  function rawOf(picks) {
+    var raw = {};
+    Object.keys(Catalogs.recipes).forEach(function (type) {
+      if (picks(Catalogs.recipes[type])) raw[type] = Object.keys(Catalogs.recipes[type].cost)[0];
+    });
+    return Object.freeze(raw);
   }
 
   /**
@@ -1723,19 +1436,40 @@
    * and a storable reserve in the cabinet.
    */
   class SmokeRules {
-    static get RAW() {
-      return { smokedFish: "fish", smokedMeat: "meat", smokedCrab: "crab" };
-    }
     static isSmoked(type) {
       return Object.prototype.hasOwnProperty.call(SmokeRules.RAW, type);
     }
     /** Hunger restored by eating one piece, raw or smoked. */
     static hunger(type) {
-      var table = { fish: 36, meat: 42, crab: 24,
-        smokedFish: 58, smokedMeat: 68, smokedCrab: 42 };
-      return table[type] || 0;
+      return SmokeRules.isSmoked(type) || Object.values(SmokeRules.RAW).indexOf(type) >= 0 ? Catalogs.items[type].food.hunger : 0;
     }
   }
+  /* What comes out of the smokehouse, and the raw piece it is made from. */
+  SmokeRules.RAW = rawOf(function (recipe) { return recipe.requiresSmokehouse; });
+
+  /**
+   * Cooking at the campfire: fish, meat, crab and frogs are grilled on a
+   * stick, or fried in the pan, which gets more out of the same piece.
+   */
+  class CookRules {
+    static isCooked(type) {
+      return Object.prototype.hasOwnProperty.call(Catalogs.recipes, type) && !!Catalogs.recipes[type].dish;
+    }
+    static hunger(type) { return CookRules.isCooked(type) ? Catalogs.items[type].food.hunger : 0; }
+    static needsPan(type) {
+      return CookRules.isCooked(type) && Catalogs.recipes[type].requiresItem === "pan";
+    }
+    /** Raw pieces that go into a dish. */
+    static ingredients(type) { return Object.keys(Catalogs.recipes[type].cost); }
+    /** Dishes for which everything raw is at hand, with or without a pan. */
+    static possible(inv) {
+      return CookRules.TYPES.filter(function (type) {
+        var cost = Catalogs.recipes[type].cost;
+        return Object.keys(cost).every(function (item) { return ((inv || {})[item] || 0) >= cost[item]; });
+      });
+    }
+  }
+  CookRules.TYPES = Object.freeze(Object.keys(Catalogs.recipes).filter(CookRules.isCooked));
 
   /**
    * Salt rules: seawater boiled down in the salt pan leaves salt,
@@ -1744,18 +1478,13 @@
    * at the price of thirst.
    */
   class SaltRules {
-    static get RAW() {
-      return { saltedFish: "fish", saltedMeat: "meat" };
-    }
     static isSalted(type) {
       return Object.prototype.hasOwnProperty.call(SaltRules.RAW, type);
     }
     /** Hunger restored by eating one salted piece. */
-    static hunger(type) {
-      var table = { saltedFish: 52, saltedMeat: 62 };
-      return table[type] || 0;
-    }
+    static hunger(type) { return SaltRules.isSalted(type) ? Catalogs.items[type].food.hunger : 0; }
   }
+  SaltRules.RAW = rawOf(function (recipe) { return recipe.cost.salt; });
 
   /**
    * Fish trap ("Fischreuse") rules. A woven trap laid in shallow
@@ -1769,15 +1498,12 @@
    * so sleeping fills the trap exactly like waiting does.
    */
   class FishTrapRules {
-    static get MAX_CATCH() { return 4; }
-    static get MAX_DURABILITY() { return 6; }
-    static get MIN_DEPTH() { return 0.25; }
-    static get MAX_DEPTH() { return 1.7; }
-    static get REPAIR_COST() { return { reed: 2, branch: 1 }; }
+    static get MAX_CATCH() { return FISHING.trap.most; }
+    static get MAX_DURABILITY() { return FISHING.trap.lasts; }
+    static get REPAIR_COST() { return FISHING.trap.repair; }
     /** Shallow enough to wade to, deep enough to fish in. */
     static canPlace(depth) {
-      return isFinite(depth) && depth >= FishTrapRules.MIN_DEPTH &&
-        depth <= FishTrapRules.MAX_DEPTH;
+      return isFinite(depth) && depth >= FISHING.trap.depth[0] && depth <= FISHING.trap.depth[1];
     }
     /**
      * Catch per game hour. visibleScore weights the fish seen at
@@ -1785,9 +1511,9 @@
      * water still fishes, just slower.
      */
     static ratePerHour(habitat, visibleScore) {
-      var base = habitat === "sea" ? 0.42 : 0.30;
+      var base = habitat === "sea" ? FISHING.trap.perHour.sea : FISHING.trap.perHour.fresh;
       var seen = Math.max(0, Number(visibleScore) || 0);
-      return base * (0.75 + 0.55 * (1 - Math.exp(-seen / 2.6)));
+      return base * byFishSeen(FISHING.trap.seen, seen);
     }
     static totalCatch(trap) {
       return (trap.fish || 0) + (trap.crab || 0);
@@ -1818,7 +1544,7 @@
         trap.progress -= 1;
         caught += 1;
         var r = roll ? roll() : Math.random();
-        if (trap.habitat === "sea" && r < 0.25) trap.crab = (trap.crab || 0) + 1;
+        if (trap.habitat === "sea" && r < FISHING.trap.crab) trap.crab = (trap.crab || 0) + 1;
         else trap.fish = (trap.fish || 0) + 1;
       }
       if (FishTrapRules.totalCatch(trap) >= FishTrapRules.MAX_CATCH) {
@@ -1847,10 +1573,9 @@
       trap.soak = 0;
       return trap;
     }
-    /** A freshly laid trap at a measured spot. */
+    /** The state of one freshly laid at a measured spot. */
     static lay(spot, nowHours) {
       return {
-        x: spot.x, z: spot.z, rot: spot.rot || 0,
         habitat: spot.habitat === "sea" ? "sea" : "fresh",
         quality: Math.max(0, Number(spot.quality) || 0),
         fish: 0, crab: 0, progress: 0, soak: 0,
@@ -1858,40 +1583,29 @@
         lastHour: Number(nowHours) || 0
       };
     }
-    /** Save form: [x, z, rot, habitat, quality, fish, crab,
-        durability, lastHour, progress, soak]. */
-    static serializeTrap(trap) {
-      return [trap.x, trap.z, trap.rot || 0,
-        trap.habitat === "sea" ? 1 : 0,
+    /** Save form: [habitat, quality, fish, crab, durability, lastHour, progress, soak]. */
+    static serialize(trap) {
+      return [trap.habitat === "sea" ? 1 : 0,
         Math.round((trap.quality || 0) * 100) / 100,
         trap.fish || 0, trap.crab || 0, trap.durability || 0,
         Math.round((trap.lastHour || 0) * 10) / 10,
         Math.round((trap.progress || 0) * 100) / 100,
         Math.round((trap.soak || 0) * 10) / 10];
     }
-    /** Clean a loaded trap list: finite, bounded, capped catch. */
-    static normalizeTraps(list) {
-      var out = [];
-      (Array.isArray(list) ? list : []).slice(0, 100).forEach(function (e) {
-        if (!Array.isArray(e) || !isFinite(e[0]) || !isFinite(e[1])) return;
-        var fish = MathUtils.clamp(Math.floor(Number(e[5])) || 0, 0,
-          FishTrapRules.MAX_CATCH);
-        var crab = MathUtils.clamp(Math.floor(Number(e[6])) || 0, 0,
-          FishTrapRules.MAX_CATCH - fish);
-        out.push({
-          x: e[0], z: e[1],
-          rot: isFinite(Number(e[2])) ? MathUtils.clamp(Number(e[2]), -20, 20) : 0,
-          habitat: e[3] === 1 ? "sea" : "fresh",
-          quality: MathUtils.clamp(Number(e[4]) || 0, 0, 20),
-          fish: fish, crab: crab,
-          durability: MathUtils.clamp(Math.floor(Number(e[7])) || 0, 0,
-            FishTrapRules.MAX_DURABILITY),
-          lastHour: Math.max(0, Number(e[8]) || 0),
-          progress: MathUtils.clamp(Number(e[9]) || 0, 0, 0.99),
-          soak: MathUtils.clamp(Number(e[10]) || 0, 0, 24)
-        });
-      });
-      return out;
+    /** The state from its save form, which may be damaged: finite, bounded, capped catch. */
+    static normalize(saved) {
+      var e = Array.isArray(saved) ? saved : [];
+      var fish = MathUtils.clamp(Math.floor(Number(e[2])) || 0, 0, FishTrapRules.MAX_CATCH);
+      return {
+        habitat: e[0] === 1 ? "sea" : "fresh",
+        quality: MathUtils.clamp(Number(e[1]) || 0, 0, 20),
+        fish: fish,
+        crab: MathUtils.clamp(Math.floor(Number(e[3])) || 0, 0, FishTrapRules.MAX_CATCH - fish),
+        durability: MathUtils.clamp(Math.floor(Number(e[4])) || 0, 0, FishTrapRules.MAX_DURABILITY),
+        lastHour: Math.max(0, Number(e[5]) || 0),
+        progress: MathUtils.clamp(Number(e[6]) || 0, 0, 0.99),
+        soak: MathUtils.clamp(Number(e[7]) || 0, 0, 24)
+      };
     }
   }
 
@@ -1941,7 +1655,7 @@
      * an already known entry keeps its original day.
      */
     static addDiscovery(list, entry) {
-      var clean = LogbookRules.normalizeEntry(entry);
+      var /** @type {any} */ clean = LogbookRules.normalizeEntry(entry);
       if (!clean || !Array.isArray(list)) return false;
       var known = list.some(function (e) {
         return e.kind === clean.kind && e.key === clean.key;
@@ -1954,25 +1668,17 @@
     /** "Tag 17 · Sommer", or "" for backfilled entries without a day. */
     static dayLabel(entry) {
       if (!entry || !entry.day) return "";
-      return "Tag " + entry.day + " · " + TimeSystem.seasonForDay(entry.day);
+      return phrase("core.dayDaySeason", { day: entry.day, season: TimeSystem.seasonForDay(entry.day) });
     }
   }
 
   /**
-   * Island-map rules: coordinate conversion between the square map
-   * (fraction 0..1 across, north up) and world metres, plus the
-   * waypoint bearing/distance the HUD arrow shows. North is -z and
+   * Island-map rules: which waypoints are allowed, and the
+   * bearing/distance the HUD arrow shows (the drawing: paper-map.js). North is -z and
    * east is +x, matching how the map is drawn; a bearing runs
    * clockwise from north, like a compass.
    */
   class MapRules {
-    /** World point for a map fraction; range is the half-width in m. */
-    static worldFromFraction(fx, fy, range) {
-      return { x: (fx * 2 - 1) * range, z: (fy * 2 - 1) * range };
-    }
-    static fractionFromWorld(x, z, range) {
-      return { fx: (x / range + 1) / 2, fy: (z / range + 1) / 2 };
-    }
     /** Clean a loaded/clicked waypoint, or null. Clamped to the map. */
     static normalizeWaypoint(wp, range) {
       if (!wp || typeof wp !== "object") return null;
@@ -1981,6 +1687,14 @@
       var lim = Math.abs(range) || 2320;
       return { x: MathUtils.clamp(x, -lim, lim),
                z: MathUtils.clamp(z, -lim, lim) };
+    }
+    /** The place in a text like "979 / -183", as the performance plate writes it, or null. */
+    static parsePlace(text) {
+      var found = String(text || "").replace(/[\u2212\u2013]/g, "-").match(/-?\d+(?:\.\d+)?/g);
+      return found && found.length > 1 ? { x: Number(found[0]), z: Number(found[1]) } : null;
+    }
+    static placeText(place) {
+      return (Math.round(place.x) + " / " + Math.round(place.z)).replace(/-/g, "\u2212");
     }
     static distance(from, to) {
       return Math.hypot(to.x - from.x, to.z - from.z);
@@ -2003,34 +1717,48 @@
     }
     /** Within this many metres the waypoint counts as reached. */
     static get ARRIVED_METRES() { return 8; }
+    /**
+     * Where the F12 test teleport puts the feet at the waypoint: on the
+     * ground there, or swimming at the surface when the water over that
+     * ground is chest-deep. A floor above the water (a hut floor, say)
+     * stays dry, because the depth counts from the ground given, not
+     * from the bed under the water.
+     */
+    static teleportLanding(ground, waterLevel, waterDepth, swimDepth) {
+      var depth = Math.min(Number(waterDepth) || 0, waterLevel - ground);
+      if (depth > swimDepth) {
+        return { y: waterLevel - 0.95, depth: depth, swimming: true };
+      }
+      return { y: ground, depth: Math.max(0, depth), swimming: false };
+    }
   }
 
   /**
-   * Lying trunks (felled, storm-fallen and old deadwood) are worked
-   * segment by segment: every cut removes one visible segment and
-   * yields wood, until nothing is left. The saw yields one extra
-   * wood per segment over the axe and costs less stamina.
+   * Lying trunks (felled, storm-fallen and old deadwood, palm trunks
+   * included) are worked segment by segment: every cut removes one
+   * visible segment and yields wood, until nothing is left. Trees and
+   * palms yield three times the wood they used to, on every path that
+   * cuts a trunk up; what a better tool gives more counts threefold too.
    */
   class LogRules {
+    /** Every tree and palm gives three times its wood. */
+    static get YIELD_FACTOR() { return FORESTRY.logs.times; }
     /** Segments a trunk of this wood yield / height is cut into. */
     static segmentsFor(wood, height) {
-      var byWood = Math.round((Number(wood) || 0) / 3);
-      var byHeight = Math.round((Number(height) || 0) / 5);
-      return MathUtils.clamp(Math.max(byWood, byHeight), 2, 8);
+      var byWood = Math.round((Number(wood) || 0) / FORESTRY.logs.perWood);
+      var byHeight = Math.round((Number(height) || 0) / FORESTRY.logs.perMetres);
+      return MathUtils.clamp(Math.max(byWood, byHeight), FORESTRY.logs.pieces[0], FORESTRY.logs.pieces[1]);
     }
     /** Wood one cut gives: the trunk's total spread over its
-        segments (never zero), plus the saw bonus. leftBefore is the
-        segment count before this cut. */
-    static yieldFor(totalWood, totalSegments, leftBefore, tool) {
+        segments (never zero), plus what the tool gets more out of it. leftBefore
+        is the segment count before this cut. */
+    static yieldFor(totalWood, totalSegments, leftBefore, /** @type {number} */ more) {
       var segs = Math.max(1, Math.floor(totalSegments) || 1);
       var total = Math.max(segs, Math.floor(totalWood) || 0);
       var base = Math.floor(total / segs);
       var index = segs - Math.max(1, Math.floor(leftBefore) || 1);
       var gained = base + (index < total % segs ? 1 : 0);
-      return gained + (tool === "bandsaw" ? 2 : tool === "saw" ? 1 : 0);
-    }
-    static staminaFor(tool) {
-      return tool === "bandsaw" ? 0.9 : tool === "saw" ? 1.2 : 2.2;
+      return LogRules.YIELD_FACTOR * (gained + more);
     }
     /** Clean a stored segment count; null when absent (old save). */
     static normalizeLeft(value, total) {
@@ -2051,40 +1779,16 @@
   class ItemCatalog {
     static get CATEGORIES() {
       return [
-        { id: "all", label: "Alle" },
-        { id: "food", label: "Nahrung" },
-        { id: "materials", label: "Materialien" },
-        { id: "tools", label: "Werkzeuge" },
-        { id: "building", label: "Baustoffe" },
-        { id: "other", label: "Sonstiges" }
+        { id: "all", label: phrase("core.all") },
+        { id: "food", label: phrase("core.food") },
+        { id: "materials", label: phrase("core.materials") },
+        { id: "tools", label: phrase("core.tools") },
+        { id: "building", label: phrase("core.buildingMaterials") },
+        { id: "other", label: phrase("core.other") }
       ];
     }
-    static get RARE() {
-      return ["coal", "quartz", "ironOre", "copperOre", "sulfur", "goldNugget"];
-    }
-    static get HIDDEN_UNTIL_FOUND() {
-      return ItemCatalog.RARE.concat(["meat", "roast", "brick", "charcoal", "ironBar", "copperBar", "metalParts",
-        "smokedFish", "smokedMeat", "smokedCrab", "salt", "saltedFish", "saltedMeat"]);
-    }
     static categoryOf(type) {
-      if (Catalogs.tools[type] || type === "vessel" || type === "arrow" || type === "fishTrap") return "tools";
-      var map = {
-        pear: "food", plum: "food", cherry: "food", orange: "food", walnut: "food", chestnut: "food", hazelnut: "food",
-        coconut: "food", apple: "food", berry: "food", fish: "food",
-        crab: "food", grain: "food", flour: "food", bread: "food", smokedFish: "food",
-        smokedMeat: "food", smokedCrab: "food", roast: "food",
-        saltedFish: "food", saltedMeat: "food",
-        porcini: "food", chanterelle: "food",
-        parasol: "food", russula: "food", meat: "food",
-        birchBark: "materials", birchGlue: "materials", branch: "materials",
-        grassTuft: "materials", coal: "materials", quartz: "materials",
-        ironOre: "materials", copperOre: "materials", sulfur: "materials",
-        goldNugget: "materials", charcoal: "materials", ironBar: "materials", salt: "materials",
-        copperBar: "materials", metalParts: "materials",
-        wood: "building", stone: "building", reed: "building",
-        clay: "building", clayPot: "building", sleepMat: "building", brick: "building"
-      };
-      return map[type] || "other";
+      return Catalogs.items[type] ? Catalogs.items[type].category : Catalogs.tools[type] || type === "vessel" ? "tools" : "other";
     }
     /** Every inventory entry (stackables, tools, vessel) in order. */
     static allEntries() {
@@ -2134,6 +1838,11 @@
     }
   }
 
+  ItemCatalog.RARE = Object.freeze(CabinetStorage.ITEMS.filter(function (type) { return Catalogs.items[type].rare; }));
+  ItemCatalog.HIDDEN_UNTIL_FOUND = Object.freeze(CabinetStorage.ITEMS.filter(function (type) {
+    return Catalogs.items[type].rare || Catalogs.items[type].hidden;
+  }));
+
   /**
    * Rare bonus materials from smashing boulders and mining rock
    * faces: about 8% total chance per successful hammer hit for one
@@ -2141,15 +1850,6 @@
    * nugget. The normal 1-3 stones are always yielded on top.
    */
   class RareDropRules {
-    static get TABLE() {
-      return [
-        ["coal", 0.028], ["quartz", 0.020], ["ironOre", 0.014],
-        ["copperOre", 0.010], ["sulfur", 0.006], ["goldNugget", 0.002]
-      ];
-    }
-    static get TOTAL_CHANCE() {
-      return RareDropRules.TABLE.reduce(function (sum, e) { return sum + e[1]; }, 0);
-    }
     /** Bonus type for a roll 0..1, or null. factor scales the chance. */
     static roll(randomValue, factor) {
       var r = (randomValue == null ? Math.random() : randomValue) /
@@ -2163,6 +1863,8 @@
     }
   }
 
+  RareDropRules.TABLE = Object.freeze(ItemCatalog.RARE.map(function (type) { return [type, Catalogs.items[type].rare]; }));
+
   /**
    * Mining exposed rock faces with the hammer. The terrain never
    * deforms; instead each worked spot keeps crack marks that deepen
@@ -2172,10 +1874,10 @@
    * close, the list is bounded, and everything persists.
    */
   class MiningRules {
-    static get MAX_SPOTS() { return 120; }
-    static get MERGE_METRES() { return 2.4; }
-    static get EXHAUST_HITS() { return 6; }
-    static get REGEN_HOURS_PER_HIT() { return 24; }
+    static get MAX_SPOTS() { return DIGGING.mining.most; }
+    static get MERGE_METRES() { return DIGGING.mining.near; }
+    static get EXHAUST_HITS() { return DIGGING.mining.blows; }
+    static get REGEN_HOURS_PER_HIT() { return DIGGING.mining.backHours; }
     /**
      * Is this an exposed, steep rock face the hammer can work?
      * sample: { slopeAhead (rise per metre over the next metres),
@@ -2186,8 +1888,8 @@
     static isRockFace(sample) {
       if (!sample || sample.blocked || sample.swimming || sample.climbing) return false;
       if (!sample.hammer) return false;
-      return sample.slopeAhead >= 1.15 && sample.rise >= 2.2 &&
-        sample.facing >= 0.45;
+      var face = DIGGING.rockFace;
+      return sample.slopeAhead >= face.slope && sample.rise >= face.rise && sample.facing >= face.facing;
     }
     /** Hits still counting against a spot after regeneration. */
     static effectiveHits(spot, now) {
@@ -2207,10 +1909,10 @@
     static yieldFor(spot, now, stoneRoll, rareRoll) {
       var tired = MiningRules.exhausted(spot, now);
       var stone = BoulderRules.yieldFor(stoneRoll);
-      if (tired) stone = (stoneRoll == null ? Math.random() : stoneRoll) < 0.6 ? 1 : 0;
+      if (tired) stone = (stoneRoll == null ? Math.random() : stoneRoll) < DIGGING.mining.worn.stone ? 1 : 0;
       return {
         stone: stone,
-        rare: RareDropRules.roll(rareRoll, tired ? 0.25 : 1),
+        rare: RareDropRules.roll(rareRoll, tired ? DIGGING.mining.worn.rare : 1),
         exhausted: tired
       };
     }
@@ -2229,7 +1931,7 @@
      * new ones. Returns the spot.
      */
     static recordHit(spots, point, now) {
-      var spot = MiningRules.spotNear(spots, point.x, point.y, point.z);
+      var /** @type {any} */ spot = MiningRules.spotNear(spots, point.x, point.y, point.z);
       if (!spot) {
         spot = { x: point.x, y: point.y, z: point.z,
                  nx: point.nx || 0, nz: point.nz || 1,
@@ -2248,7 +1950,7 @@
       var out = [];
       (Array.isArray(list) ? list : []).forEach(function (e) {
         if (!e || !isFinite(e.x) || !isFinite(e.y) || !isFinite(e.z)) return;
-        var spot = MiningRules.spotNear(out, e.x, e.y, e.z);
+        var /** @type {any} */ spot = MiningRules.spotNear(out, e.x, e.y, e.z);
         if (spot) {
           spot.hits = Math.max(spot.hits, Math.floor(Number(e.hits)) || 0);
           spot.lastHour = Math.max(spot.lastHour, Number(e.lastHour) || 0);
@@ -2267,44 +1969,14 @@
   }
 
   /**
-   * Hunting with bow and spear. Animals stay peaceful otherwise;
-   * a hit startles the herd, enough hits bring the animal down
-   * and yield meat (fish yield a fish). Projectiles fly with
-   * gravity and are tested against a simple sphere per animal.
-   */
-  class HuntingRules {
-    static get HEALTH() {
-      return { deer: 3, boar: 3, monkey: 2, iguana: 1, macaw: 1, fish: 1 };
-    }
-    static get DAMAGE() { return { bow: 2, spearThrow: 2, spearMelee: 1 }; }
-    static lootFor(kind) {
-      if (kind === "fish") return { fish: 1 };
-      if (kind === "deer" || kind === "boar") return { meat: 2 };
-      if (kind === "monkey" || kind === "iguana" || kind === "macaw") return { meat: 1 };
-      return {};
-    }
-    /** Advance a projectile {x,y,z,vx,vy,vz} by dt seconds. */
-    static stepProjectile(p, dt) {
-      p.vy -= 9.8 * dt;
-      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-      return p;
-    }
-    static hitsSphere(p, centre, radius) {
-      return Math.hypot(p.x - centre.x, p.y - centre.y, p.z - centre.z) <= radius;
-    }
-  }
-
-  /**
-   * Tall grass and pruning. Tall-grass patches slow walking until
-   * cut with sickle or machete; cut patches regrow over days.
-   * Branches can be pruned from a living tree a few times without
-   * felling it; they regrow over days too. Both persist.
+   * Pruning: branches can be cut from a living tree a few times without
+   * felling it; they regrow over days. Saved. (Tall grass: tall-grass.js.)
    */
   class GrowthRules {
-    static get GRASS_REGROW_HOURS() { return 72; }
-    static get PRUNE_REGROW_HOURS() { return 72; }
-    static get PRUNE_MAX() { return 3; }
-    static slowFactor(inTallGrass) { return inTallGrass ? 0.55 : 1; }
+    static get PRUNE_REGROW_HOURS() { return FORESTRY.prune.backHours; }
+    static get PRUNE_MAX() { return FORESTRY.prune.times; }
+    /** Branches one pruning gives: three times the old two. */
+    static get PRUNE_BRANCHES() { return FORESTRY.prune.branches; }
     /** Cut times still in effect at `now` (game hours). */
     static activeCuts(cuts, now, regrowHours) {
       return (Array.isArray(cuts) ? cuts : []).filter(function (at) {
@@ -2339,11 +2011,13 @@
        test kit never grants them, so they only appear once found. */
     static items() {
       return CabinetStorage.ITEMS.filter(function (type) {
-        return ItemCatalog.HIDDEN_UNTIL_FOUND.indexOf(type) < 0;
+        /* One pan is enough. */
+        return !Catalogs.items[type].single && ItemCatalog.HIDDEN_UNTIL_FOUND.indexOf(type) < 0;
       });
     }
+    static tools() { return Catalogs.toolOrder.filter(function (type) { return Catalogs.foundTools.indexOf(type) < 0; }); }
     static apply(state) {
-      Catalogs.toolOrder.forEach(function (type) { state.tools[type] = true; });
+      StarterKit.tools().forEach(function (type) { state.tools[type] = true; });
       state.vessel.owned = true;
       if (!(state.vessel.water > 0)) state.vessel.water = 3;
       StarterKit.items().forEach(function (type) {
@@ -2367,7 +2041,7 @@
      */
     static migrateExpansion(state, alreadyApplied) {
       if (alreadyApplied) return false;
-      Catalogs.toolOrder.forEach(function (type) { state.tools[type] = true; });
+      StarterKit.tools().forEach(function (type) { state.tools[type] = true; });
       ["branch", "grassTuft", "arrow"].forEach(function (type) {
         state.inv[type] = Math.max(StarterKit.AMOUNT,
           Math.floor(state.inv[type]) || 0);
@@ -2378,6 +2052,12 @@
     static migrateTool(state, type, alreadyApplied) {
       if (alreadyApplied) return false;
       state.tools[type] = true;
+      return true;
+    }
+    /** One-time pan for saves from before cooking. */
+    static migratePan(state, alreadyApplied) {
+      if (alreadyApplied) return false;
+      state.inv.pan = Math.max(1, Math.floor(state.inv.pan) || 0);
       return true;
     }
     /**
@@ -2399,22 +2079,21 @@
   /**
    * Ancient giant trees (the ~55 m deciduous / ~65 m pine class and
    * the landmark giants) are far too thick for axe, saw or machete:
-   * only the bandsaw fells them, slowly. Normal trees are unaffected.
+   * only a tool that says so fells them, slowly (Fells in tool.js).
    */
   class GiantTreeRules {
     static isGiant(tree) {
       if (!tree) return false;
       return !!tree.giant || tree.ageClass === "ancient" ||
-        (tree.ageFactor || 0) > 2.3 || (tree.height || 0) >= 48;
-    }
-    static canFell(tool, tree) {
-      return !GiantTreeRules.isGiant(tree) || tool === "bandsaw";
+        (tree.ageFactor || 0) > FORESTRY.giant.size || (tree.height || 0) >= FORESTRY.giant.height;
     }
   }
-  GiantTreeRules.BANDSAW_DAMAGE = 3;
 
   class GameState {
     static create(spawn, groundY) {
+      var inv = {}, tools = { equipped: "axe", stowed: null }, kit = StarterKit.items();
+      CabinetStorage.ITEMS.forEach(function (type) { inv[type] = Catalogs.items[type].single ? 1 : kit.indexOf(type) >= 0 ? StarterKit.AMOUNT : 0; });
+      StarterKit.tools().forEach(function (type) { tools[type] = true; });
       return {
         mode: "menu",
         px: spawn.x, pz: spawn.z, py: groundY, vy: 0, grounded: true,
@@ -2422,44 +2101,44 @@
         health: 100, hunger: 85, thirst: 85, stamina: 100,
         resting: false, restingOn: null, restY: 0,
         vessel: { owned: true, water: 3 },
-        inv: { coconut: 5, apple: 5, berry: 5, wood: 5, stone: 5,
-               fish: 5, crab: 5, starfish: 5, shell: 5,
-               porcini: 5, chanterelle: 5, parasol: 5, russula: 5,
-               flyAgaric: 5, daisy: 5, poppy: 5, cornflower: 5,
-               buttercup: 5, lavender: 5, clover: 5,
-               birchBark: 5, clay: 5, clayPot: 5, birchGlue: 5, torch: 5, reed: 5, sleepMat: 5,
-               branch: 5, grassTuft: 5, arrow: 5, meat: 0,
-               coal: 0, quartz: 0, ironOre: 0, copperOre: 0, sulfur: 0, goldNugget: 0, brick: 0,
-               charcoal: 0, ironBar: 0, copperBar: 0, metalParts: 0, grain: 5,
-               smokedFish: 0, smokedMeat: 0, smokedCrab: 0, flour: 5, bread: 5, roast: 0,
-               pear: 5, plum: 5, cherry: 5, orange: 5, walnut: 5, chestnut: 5, hazelnut: 5,
-               fishTrap: 5, salt: 0, saltedFish: 0, saltedMeat: 0 },
+        inv: inv,
         knownItems: ItemCatalog.knownInitially(),
         totals: { food: 0, wood: 0, stone: 0, eaten: 0, sea: 0, forage: 0 },
-        hour: 7.5, day: 1, wasNight: false, cold: false, swimming: false,
+        hour: 7.5, day: 1, wasNight: false, cold: false, heat: 0, lavaTouch: false, swimming: false,
         diving: false, breath: 100,
-        speedNow: 0, playTime: 0, menuAngle: 0.6,
+        speedNow: 0, skid: null, playTime: 0, menuAngle: 0.6,
         // Test starting kit: every tool is on the belt from the
         // beginning (crafting replacements stays possible), and the
         // inventory above holds five of every stackable item.
-        tools: { axe: true, shovel: true, hammer: true, rod: true, knife: true, saw: true,
-                 bow: true, spear: true, sickle: true, trowel: true, machete: true,
-                 bandsaw: true, hoe: true, scythe: true,
-                 equipped: "axe", stowed: null },
+        tools: tools,
 
         nearNode: null, nearHut: null, nearAction: null, nearTree: null,
         nearHole: null, nearSleep: null, nearCabinet: null, nearBoulder: null,
-        buildOpen: false, buildKind: "fire", sleeping: false,
+        buildOpen: false, sleeping: false,
         inventoryOpen: false, logbookOpen: false, notes: "", discoveries: [], waypoint: null,
         announced: {}
       };
     }
   }
 
+  /* How far the camera stands behind the player (metres). */
+  var CameraDistance = {
+    START: 6.7, NEAREST: 4, FARTHEST: 20, STEP: 1.4,
+    /** One notch of the wheel; direction: 1 away, -1 closer. */
+    zoom: function (distance, direction) {
+      return MathUtils.clamp(distance + direction * CameraDistance.STEP, CameraDistance.NEAREST, CameraDistance.FARTHEST);
+    },
+    /** Of a saved game. 10.1 was the start distance before: whoever never zoomed gets the new one. */
+    restored: function (saved) {
+      if (typeof saved !== "number" || !isFinite(saved) || saved === 10.1) return CameraDistance.START;
+      return MathUtils.clamp(saved, CameraDistance.NEAREST, CameraDistance.FARTHEST);
+    }
+  };
+
   InselAdventure.MathUtils = MathUtils;
+  InselAdventure.CameraDistance = CameraDistance;
   InselAdventure.SeededRandom = SeededRandom;
   InselAdventure.GameConfig = GameConfig;
-  InselAdventure.Catalogs = Catalogs;
   InselAdventure.Inventory = Inventory;
   InselAdventure.ToolBelt = ToolBelt;
   InselAdventure.CabinetStorage = CabinetStorage;
@@ -2468,8 +2147,11 @@
   InselAdventure.TreeSpacingRules = TreeSpacingRules;
   InselAdventure.TimeSystem = TimeSystem;
   InselAdventure.SurvivalSystem = SurvivalSystem;
+  InselAdventure.HeatRules = HeatRules;
   InselAdventure.SleepRules = SleepRules;
   InselAdventure.SeaLifeRules = SeaLifeRules;
+  InselAdventure.WormRules = WormRules;
+  InselAdventure.CookRules = CookRules;
   InselAdventure.ForageRules = ForageRules;
   InselAdventure.PalmHabitatRules = PalmHabitatRules;
   InselAdventure.DrinkRules = DrinkRules;
@@ -2485,7 +2167,6 @@
   InselAdventure.ItemCatalog = ItemCatalog;
   InselAdventure.RareDropRules = RareDropRules;
   InselAdventure.MiningRules = MiningRules;
-  InselAdventure.HuntingRules = HuntingRules;
   InselAdventure.GrowthRules = GrowthRules;
   InselAdventure.GiantTreeRules = GiantTreeRules;
   InselAdventure.MapRules = MapRules;

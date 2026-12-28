@@ -1,7 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { Catalogs, StarterKit, SeaLifeRules, GameState } = require("../assets/js/core.js");
+const { Catalogs, StarterKit, SeaLifeRules, GameState, Tools, ToolAbilities } = require("../assets/js/core.js");
 const { Farm } = require("../assets/js/farming.js");
 
 test("a cell is tilled, sown, ripens and gives more than was sown", () => {
@@ -23,7 +23,7 @@ test("a cell is tilled, sown, ripens and gives more than was sown", () => {
 test("the scythe takes several cells with one stroke, the sickle fewer", () => {
   const farm = new Farm();
   for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { farm.till((i + 0.5) * 1.5, (j + 0.5) * 1.5, 0); farm.sow(farm.cells.get(i + "," + j), 0); }
-  const n = (tool) => farm.ripeNear(4, 4, Farm.TOOLS[tool].radius, 500).cells.length;
+  const n = (tool) => farm.ripeNear(4, 4, Tools.skill(tool, ToolAbilities.Reaps).settings.radius, 500).cells.length;
   assert.ok(n("scythe") >= 3 && n("scythe") > n("sickle"));
 });
 
@@ -70,9 +70,7 @@ test("hoe, scythe and grain belong to the game", () => {
 });
 
 test("older saves get hoe, scythe and grain exactly once", () => {
-  const fs = require("node:fs");
-  const path = require("node:path");
-  const old = GameState.create({ x: 0, z: 0 }, 0);
+      const old = GameState.create({ x: 0, z: 0 }, 0);
   old.tools.hoe = false; old.tools.scythe = false; old.inv.grain = 1;
   assert.equal(StarterKit.migrateFarming(old, false), true);
   assert.equal(old.tools.hoe, true);
@@ -81,12 +79,12 @@ test("older saves get hoe, scythe and grain exactly once", () => {
   old.inv.grain = 0;
   assert.equal(StarterKit.migrateFarming(old, true), false);
   assert.equal(old.inv.grain, 0, "flag stops repeats");
-  const app = fs.readFileSync(path.join(__dirname, "../assets/js/game-app.js"), "utf8");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /farmingKit: true/, "flag saved");
   assert.match(app, /migrateFarming\(S, !!d\.farmingKit\)/, "flag loaded");
   assert.match(app, /function buildSmokehouse|function fieldAction/, "farming wired");
-  assert.match(app, /act = huntAction\(act\) \|\| fieldAction\(act\) \|\| act/, "field action offered");
-  const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+  assert.match(app, /act = huntAction\(\) \|\| fieldAction\(act\) \|\| act/, "field action offered");
+  const html = require("./page-source.js").html;
   assert.match(html, /farming\.js/, "farming script loaded");
   assert.match(html, /Hacke wählen/, "help explains the hoe via Q");
 });

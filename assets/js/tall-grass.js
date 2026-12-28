@@ -6,18 +6,22 @@
  * are drawn by GroundCover.Grass.
  *
  * A tool cuts with cut(x, z, radius, now) and gets the square metres back.
- * TallGrass.TOOLS lists the tools that can do it; a new blade only needs a
- * line there.
+ * Which tools can do it, and how wide, say their ability CutsGrass (tool.js).
  */
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var CELL = 4, EDGE = 0.4;
 
   class TallGrass {
     /** field(x, z): how much tall grass belongs there, 0..1. */
-    constructor(field) { this.field = field; this.reset(); }
+    constructor(field) {
+      /** @type {any[]} */ this.cuts;
+      /** @type {Map<any, any>} */ this.grid;
+      this.field = field; this.reset();
+    }
     reset() { this.cuts = []; this.grid = new Map(); }
     static key(x, z) { return Math.floor(x / CELL) + "," + Math.floor(z / CELL); }
     add(cut) {
@@ -38,10 +42,17 @@
       }
       return Math.max(0, age / TallGrass.REGROW_HOURS);
     }
-    /** How much the grass at a spot holds back whoever walks there, 0..1. */
+    /** One grass, one height in metres: the field says how high it
+        stands there (0..1.3 m), grown says how far it is back after
+        cutting. Drawing and walking both read this height. */
+    heightAt(x, z, now) {
+      return Math.max(0, this.field(x, z)) * 1.3 * this.grown(x, z, now);
+    }
+    /** How much the grass holds back whoever walks there, 0..1: nothing
+        below chest height (0.8 m), full at 1.2 m. */
     resistance(x, z, now) {
-      var amount = this.field(x, z);
-      return amount > 0 ? Math.min(1, amount / 0.7) * this.grown(x, z, now) : 0;
+      var height = this.heightAt(x, z, now);
+      return Math.max(0, Math.min(1, (height - 0.8) / 0.4));
     }
     /** Walking speed left at a resistance. */
     static pace(resistance) { return 1 - 0.5 * resistance; }
@@ -83,13 +94,6 @@
   TallGrass.REGROW_HOURS = 96;
   /** Cuts that are remembered; the oldest go first. */
   TallGrass.MOST = 1500;
-  /** Tools that cut grass: radius of one stroke in metres and the strength it takes. */
-  TallGrass.TOOLS = {
-    knife: { radius: 0.8, stamina: 2 },
-    sickle: { radius: 1.7, stamina: 1 },
-    machete: { radius: 1.4, stamina: 1.5 },
-    scythe: { radius: 1.9, stamina: 1.5 }
-  };
 
   InselAdventure.TallGrass = TallGrass;
   if (typeof module !== "undefined" && module.exports) module.exports = { TallGrass: TallGrass };

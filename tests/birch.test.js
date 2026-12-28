@@ -29,19 +29,18 @@ test("birches grow in moist groves near fresh water, not on dry or high ground",
   assert.equal(labelFor(birch, false, "sapling"), "Junge Birke");
   assert.equal(labelFor(birch, false, "ancient"), "Uralte Birke");
   // Both rendering paths draw the white birch trunk.
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /birchTrunk/);
-  assert.match(app, /push\(birch \? "birchTrunk"/);
+  assert.match(app, /trunkPart = birch \? "birchTrunk"/);
   assert.match(app, /addInstance\(birch \? "birchTrunk"/);
   assert.match(read("assets/js/nature-models.js"), /birchBarkTextures/);
 });
 
-test("the knife is a craftable tool on belt key 5 with a held model", () => {
+test("the knife is a craftable tool on belt key 5", () => {
   assert.deepEqual(Catalogs.tools.knife.cost, { wood: 1, stone: 1 });
   assert.equal(Catalogs.toolOrder.indexOf("knife"), 4);
-  assert.match(read("assets/js/player-model.js"), /type === "knife"/);
   assert.match(read("assets/js/player-animation.js"), /cut:/);
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /Birkenrinde schneiden/);
   assert.match(app, /Digit\[1-9\]/); // knife is key 5, saw key 6
 });
@@ -152,22 +151,21 @@ test("new items live in inventory, cabinet and old-save migration", () => {
   assert.equal(fresh.tools.knife, true); // test starting kit
   assert.equal(fresh.inv.birchBark, 5);
   // Save/load wiring for bark state, knife and item queue jobs.
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /bark: Object\.keys\(barkCuts\)/);
   assert.match(app, /d\.bark/);
-  assert.match(app, /knife: !!S\.tools\.knife/);
   assert.match(app, /entry\[0\] === "item"/);
 });
 
 test("birches have limbs and foliage of their own, on standing and on lying trees", () => {
-  const app = read("assets/js/game-app.js"), nature = read("assets/js/nature-models.js");
+  const app = require("./app-source.js").appSource, nature = read("assets/js/nature-models.js");
   for (const part of ["birchTrunk", "birchBranch", "canopyBirch"]) {
     assert.match(app, new RegExp("\\n    " + part + ":\\{ geo"), part + " is drawn");
     assert.match(app, new RegExp("part === \"" + part + "\""), part + " survives felling");
     assert.match(app.match(/var FADE_PARTS = .*/)[0], new RegExp(part + ": 1"));
     assert.match(app.match(/var partLists = .*/)[0], new RegExp(part + ": \\[\\]"));
   }
-  assert.match(nature, /birchCrownGeometry/);
+  assert.match(nature, /shape\("birch-crown"\)/);
   for (const birch of LEAFY.filter((f) => f.id === "birch")) {
     assert.ok(birch.squash > 1.2 && birch.sides.length >= 4, "tall and loose");
     for (const at of birch.sides) assert.ok(at.baseFrac < 0.85 && at.dy < 0.02, "limbs start along the trunk");

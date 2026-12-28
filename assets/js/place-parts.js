@@ -8,6 +8,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MeshTools = InselAdventure.MeshTools, MathUtils = InselAdventure.MathUtils, clamp01 = MathUtils.clamp01, mix = MathUtils.lerp, smooth = MathUtils.smooth;
   var Models = InselAdventure.NatureModels, tools = Models.textureTools, Wreck = InselAdventure.WreckModel;
@@ -50,13 +51,16 @@
       line([[0.44, 0.56], [0.56, 0.54]], 0.04, 60);
     }
   }
+  function photos() { return InselAdventure.PhotoScans && InselAdventure.PhotoScans.surfaces; }
   function heightTextures(THREE, canvas, wear) {
-    var w = canvas.width, h = canvas.height, src = canvas.getContext("2d").getImageData(0, 0, w, h).data;
+    var rock = photos() && photos().pixels.rock[0], rockSize = rock && Math.sqrt(rock.length / 4);
+    var w = canvas.width, h = canvas.height, src = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d")).getImageData(0, 0, w, h).data;
     var color = new Uint8Array(w * h * 4), bump = new Uint8Array(w * h * 4);
     for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
       /* Canvas rows run down, texture rows run up. */
       var i = (y * w + x) * 4, s = ((h - 1 - y) * w + x) * 4, u = x / w, v = y / h;
       var rough = tools.tileFbm(u, v, 12, 12, 4, 611), worn = smooth(0.52, 0.72, tools.tileFbm(u, v, 3, 3, 3, 621)) * wear;
+      if (rock) rough = clamp01(0.5 + (rock[(Math.floor(v * 2 % 1 * rockSize) * rockSize + Math.floor(u * 2 % 1 * rockSize)) * 4 + 3] / 255 - 0.5) * 1.6);
       var level = mix(src[s] / 255, 0.62, worn) * 0.8 + rough * 0.2, green = smooth(0.50, 0.70, tools.tileFbm(u, v, 4, 5, 4, 631)) * 0.55;
       var tone = 0.34 + level * 0.62;
       color[i] = 255 * clamp01(tone * mix(0.80, 0.42, green)); color[i + 1] = 255 * clamp01(tone * mix(0.76, 0.50, green)); color[i + 2] = 255 * clamp01(tone * mix(0.66, 0.28, green));
@@ -67,7 +71,7 @@
   function carvedMaterial(THREE) {
     var n = 512, canvas = document.createElement("canvas"), r = tools.randomSource(4711);
     canvas.width = canvas.height = n;
-    var g = canvas.getContext("2d");
+    var g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
     g.fillStyle = "rgb(120,120,120)"; g.fillRect(0, 0, n, n);
     for (var i = 0; i < 16; i++) drawGlyph(g, (i % 4) * n / 4, Math.floor(i / 4) * n / 4, n / 4, r);
     var t = heightTextures(THREE, canvas, 0.7);
@@ -78,7 +82,7 @@
   function thatchMaterial(THREE) {
     var w = 512, h = 256, canvas = document.createElement("canvas"), r = tools.randomSource(815);
     canvas.width = w; canvas.height = h;
-    var g = canvas.getContext("2d");
+    var g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
     g.lineCap = "round";
     for (var i = 0; i < 2600; i++) {
       var x = r() * w, y = r() * h * 0.70 - 30, len = 60 + r() * 120, tone = 0.45 + r() * 0.55, grey = r();
@@ -88,9 +92,17 @@
         g.beginPath(); g.moveTo(x + o, y); g.quadraticCurveTo(x + o + (r() - 0.5) * 8, y + len * 0.5, x + o + (r() - 0.5) * 18, Math.min(h - 2, y + len)); g.stroke();
       });
     }
+    if (photos()) {
+      /* The scan fills the painted, frayed outline. */
+      var straw = document.createElement("canvas"), px = photos().pixels.thatch[0];
+      straw.width = straw.height = 512;
+      /** @type {CanvasRenderingContext2D} */ (straw.getContext("2d")).putImageData(new ImageData(new Uint8ClampedArray(px.buffer, px.byteOffset, px.length), 512, 512), 0, 0);
+      g.globalCompositeOperation = "source-atop"; g.globalAlpha = 0.86;
+      g.drawImage(straw, 0, 0, w, h);
+    }
     var map = new THREE.CanvasTexture(canvas);
-    map.colorSpace = THREE.SRGBColorSpace; map.wrapS = THREE.RepeatWrapping; map.anisotropy = 4;
-    return new THREE.MeshLambertMaterial({ map: map, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true });
+    map.colorSpace = THREE.SRGBColorSpace; map.wrapS = THREE.RepeatWrapping; map.anisotropy = 8;
+    return new THREE.MeshLambertMaterial({ map: map, alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, vertexColors: true });
   }
 
   /* ---------- Kit ---------- */
@@ -118,6 +130,7 @@
   function Kit(THREE, mats, seed) {
     this.THREE = THREE; this.mats = mats; this.r = tools.randomSource(seed);
     this.builders = {}; this.stoneParts = {}; this.leaves = [];
+    this.stone = null;   // material of blocks that name none
   }
   /** Builder for plain pieces of a material (wood, iron, clay, gold, ...). */
   Kit.prototype.of = function (name) {
@@ -132,7 +145,7 @@
    */
   Kit.prototype.block = function (cx, cy, cz, hx, hy, hz, rot, bevel, o) {
     o = o || {};
-    var r = this.r, out = this.part(o.mat || "stone"), c = Math.cos(rot || 0), s = Math.sin(rot || 0), wild = o.wild || 0;
+    var r = this.r, out = this.part(o.mat || this.stone || "stone"), c = Math.cos(rot || 0), s = Math.sin(rot || 0), wild = o.wild || 0;
     var b = Math.min(bevel == null ? 0.05 : bevel, hx * 0.45, hy * 0.45, hz * 0.45), tone = (o.tone || 1) * (0.84 + r() * 0.30), warm = (r() - 0.5) * 0.08;
     var rx = (o.tiltX || 0) + (r() - 0.5) * wild * 0.4, rz = (o.tiltZ || 0) + (r() - 0.5) * wild * 0.4;
     var crx = Math.cos(rx), srx = Math.sin(rx), crz = Math.cos(rz), srz = Math.sin(rz);
@@ -173,147 +186,76 @@
     });
     for (k = 0; k < 8; k++) face([P(k, 0), P(k, 1), P(k, 2)], 0.94);
   };
+  /**
+   * A stone from a file at that place, in a tint of its own like those of block().
+   * @param {any} shape @param {any} matrix not mirrored @param {string} mat @param {number} tone
+   */
+  Kit.prototype.stoneOf = function (shape, matrix, mat, tone) {
+    var THREE = this.THREE, out = /** @type {any} */ (this.part(mat)), first = out.pos.length / 3, own = shape.attributes, v = new THREE.Vector3(), turn = new THREE.Matrix3().getNormalMatrix(matrix), i;
+    var warm = (this.r() - 0.5) * 0.08;
+    /* How light each colour is: warm stones have more red, cool ones more blue. */
+    var light = tone * (0.84 + this.r() * 0.30), red = light * (1 + warm), blue = light * (1 - warm);
+    for (i = 0; i < own.position.count; i++) {
+      v.fromBufferAttribute(own.position, i).applyMatrix4(matrix);
+      out.pos.push(v.x, v.y, v.z);
+      v.fromBufferAttribute(own.normal, i).applyMatrix3(turn).normalize();
+      out.nor.push(v.x, v.y, v.z);
+      out.uv.push(own.uv.getX(i), own.uv.getY(i));
+      out.col.push(own.color.getX(i) * red, own.color.getY(i) * light, own.color.getZ(i) * blue);
+    }
+    for (i = 0; i < shape.index.count; i++) out.idx.push(first + shape.index.getX(i));
+  };
   /** Panel with reliefs: center of the face, width, height, facing direction. */
   Kit.prototype.relief = function (x, y, z, w, h, rot, cells) {
     var c = Math.cos(rot), s = Math.sin(rot), u = Math.floor(this.r() * 4) / 4, v = Math.floor(this.r() * 4) / 4, n = cells / 4;
     function at(a, b) { return [x + a * c, y + b, z - a * s]; }
     this.of("carved").quad([at(-w / 2, -h / 2), at(w / 2, -h / 2), at(w / 2, h / 2), at(-w / 2, h / 2)],
-      [[u, v], [u + n, v], [u + n, v + n * h / w], [u, v + n * h / w]], [1.22, 1.13, 0.92]);
+      [[u, v], [u + n, v], [u + n, v + n * h / w], [u, v + n * h / w]], this.stone === "basalt" ? [0.60, 0.50, 0.41] : this.stone === "mossy" ? [0.92, 0.89, 0.74] : [1.22, 1.13, 0.92]);
   };
-  /** Turned vessel: profile [[radius, height], ...]; broken cuts it off. */
-  Kit.prototype.pot = function (x, y, z, scale, tint, o) {
-    o = o || {};
-    var b = this.of(o.mat || "clay"), r = this.r, n = 16, tilt = o.tilt || 0, turn = o.turn != null ? o.turn : r() * 6.28, THREE = this.THREE;
-    var profile = o.profile || [[0.02, 0], [0.17, 0.01], [0.27, 0.12], [0.31, 0.27], [0.27, 0.42], [0.15, 0.54], [0.14, 0.60], [0.19, 0.66], [0.17, 0.655], [0.12, 0.60]];
-    b.matrix.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, turn, 0, "YXZ")), new THREE.Vector3(scale, scale, scale));
-    var ring = [], v = new THREE.Vector3();
-    for (var i = 0; i < profile.length; i++) {
-      var before = profile[Math.max(0, i - 1)], after = profile[Math.min(profile.length - 1, i + 1)], out = after[1] - before[1], up = before[0] - after[0], l = Math.hypot(out, up) || 1;
-      ring.push([out / l, up / l]);
-    }
-    function corner(i, a, t) {
-      var c = Math.cos(a), s = Math.sin(a), p = profile[i];
-      v.set(c * p[0], p[1], s * p[0]).applyMatrix4(b.matrix); b.pos.push(v.x, v.y, v.z);
-      v.set(c * ring[i][0], ring[i][1], s * ring[i][0]).transformDirection(b.matrix); b.nor.push(v.x, v.y, v.z);
-      b.uv.push(0, 0); b.col.push(t[0], t[1], t[2]);
-    }
-    for (i = 0; i + 1 < profile.length; i++) {
-      var band = o.bands !== false && (i === 3 || i === 5), t = band ? [tint[0] * 0.45, tint[1] * 0.38, tint[2] * 0.36] : tint;
-      for (var k = 0; k < n; k++) {
-        if (o.broken && i >= 3 && Math.sin(k * 0.8 + turn) + i * 0.25 > 1.0) continue;
-        var a0 = k / n * 6.2832, a1 = (k + 1) / n * 6.2832;
-        corner(i, a1, t); corner(i, a0, t); corner(i + 1, a0, t); corner(i, a1, t); corner(i + 1, a0, t); corner(i + 1, a1, t);
-      }
-    }
-    b.matrix.identity();
-  };
-  Kit.prototype.crate = function (x, y, z, size, rot, open) {
-    var b = this.of("wood"), r = this.r, h = size / 2, THREE = this.THREE, i;
-    b.matrix.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rot, 0)), new THREE.Vector3(1, 1, 1));
-    for (var side = 0; side < 4; side++) {
-      var ca = Math.cos(side * 1.5708), sa = Math.sin(side * 1.5708);
-      for (i = 0; i < 4; i++) {
-        var py = (i + 0.5) * size / 4, t = 0.62 + r() * 0.25;
-        if (open && side === 1 && i === 3) continue;
-        b.beam([ca * h - sa * -h, py, sa * h + ca * -h], [ca * h - sa * h, py, sa * h + ca * h], 0.03, size / 4 - 0.015, [t, t * 0.86, t * 0.7]);
-      }
-      b.beam([ca * h * 1.02 - sa * h, 0, sa * h * 1.02 + ca * h], [ca * h * 1.02 - sa * h, size, sa * h * 1.02 + ca * h], 0.07, 0.07, [0.6, 0.52, 0.42]);
-    }
-    for (i = 0; !open && i < 4; i++) b.beam([-h, size, (i - 1.5) * size / 4], [h, size, (i - 1.5) * size / 4], size / 4 - 0.015, 0.03, [0.72, 0.62, 0.5]);
-    b.matrix.identity();
-  };
-  Kit.prototype.barrel = function (x, y, z, tilt, rot, broken) {
-    var THREE = this.THREE, m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, rot, 0, "YXZ")), new THREE.Vector3(1, 1, 1));
-    Wreck.buildBarrel(this.of("wood"), this.of("iron"), m, broken);
-    this.of("wood").matrix.identity(); this.of("iron").matrix.identity();
-  };
-  /** Fire ring with ashes and charred wood. */
-  Kit.prototype.hearth = function (x, y, z, radius) {
-    var r = this.r, i, a;
-    for (i = 0; i < 9; i++) {
-      a = i / 9 * 6.283;
-      this.block(x + Math.cos(a) * radius, y + 0.06, z + Math.sin(a) * radius, 0.13 + r() * 0.05, 0.10, 0.10, a, 0.05, { mat: "rock", wild: 0.5, tone: 0.55 });
-    }
-    this.block(x, y + 0.01, z, radius * 0.8, 0.03, radius * 0.8, 0.4, 0.02, { mat: "rock", tone: 0.18 });
-    for (i = 0; i < 4; i++) { a = r() * 6.3; this.of("wood").beam([x - Math.cos(a) * 0.3, y + 0.07, z - Math.sin(a) * 0.3], [x + Math.cos(a) * 0.3, y + 0.11, z + Math.sin(a) * 0.3], 0.07, 0.07, [0.10, 0.09, 0.08], 0.1); }
-  };
-  Kit.prototype.skull = function (x, y, z, rot, s) {
-    var b = this.of("clay"), bone = [0.62, 0.55, 0.42], THREE = this.THREE, g = new THREE.SphereGeometry(1, 12, 9), p = g.attributes.position, idx = g.index.array, c = Math.cos(rot), q = Math.sin(rot);
-    function at(i) {
-      var X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), f = 1;
-      /* Narrow jaw, deep eyes. */
-      if (Y < -0.1 && Z > 0) { X *= 0.72; }
-      if (Z > 0.45 && Math.abs(Math.abs(X) - 0.36) < 0.2 && Math.abs(Y + 0.02) < 0.25) f = 0.72;
-      if (Y < -0.5) Y = -0.5 - (Y + 0.5) * -0.55;
-      X *= 0.72 * f; Y *= 0.86 * f; Z *= f;
-      return { p: [x + (X * c + Z * q) * s, y + (Y + 0.72) * s, z + (-X * q + Z * c) * s], d: f < 1 ? 0.12 : 1 };
-    }
-    for (var i = 0; i < idx.length; i += 3) {
-      var a = at(idx[i]), d = at(idx[i + 1]), e = at(idx[i + 2]), k = Math.min(a.d, d.d, e.d);
-      b.quad([a.p, d.p, e.p, e.p], [[0, 0], [0, 0], [0, 0], [0, 0]], [bone[0] * k, bone[1] * k, bone[2] * k]);
-    }
-  };
-  Kit.prototype.bone = function (from, to, width) {
-    this.of("clay").pole([from, [mix(from[0], to[0], 0.12), mix(from[1], to[1], 0.12), mix(from[2], to[2], 0.12)], [mix(from[0], to[0], 0.88), mix(from[1], to[1], 0.88), mix(from[2], to[2], 0.88)], to],
-      [width * 1.7, width, width, width * 1.6], 6, [0.62, 0.55, 0.42]);
-  };
-  /** Dripstone: a lumpy cone from its foot to the tip (down with height < 0). */
-  Kit.prototype.dripstone = function (x, y, z, radius, height) {
-    var out = this.part("rock"), n = 9, m = 7, at = out.pos.length / 3, r = this.r, s = r() * 9;
-    for (var i = 0; i <= m; i++) for (var k = 0; k <= n; k++) {
-      var f = i / m, a = k / n * 6.2832, w = radius * (Math.pow(1 - f, 0.75) * (1 + 0.18 * Math.sin(f * 21 + s)) + 0.04) * (1 + 0.14 * Math.sin(a * 3 + s + f * 4));
-      out.pos.push(x + Math.cos(a) * w, y + f * height, z + Math.sin(a) * w);
-      out.nor.push(Math.cos(a) * 0.95, 0.3 * Math.sign(height), Math.sin(a) * 0.95);
-      out.uv.push(0, 0); out.col.push(1.25 - f * 0.1, 1.15, 0.95);
-      if (i < m && k < n) {
-        var o = at + i * (n + 1) + k, q = o + n + 1;
-        if (height > 0) out.idx.push(o, q, o + 1, o + 1, q, q + 1); else out.idx.push(o, o + 1, q, o + 1, q + 1, q);
-      }
-    }
-  };
-  /** Quartz crystals or glowing fungi. */
-  Kit.prototype.crystal = function (x, y, z, size, mat, tint) {
-    var b = this.of(mat), r = this.r;
-    for (var i = 0; i < 5; i++) {
-      var a = r() * 6.28, lean = 0.15 + r() * 0.55, h = size * (0.5 + r() * 0.7), w = size * (0.09 + r() * 0.07), dx = Math.cos(a) * lean, dz = Math.sin(a) * lean;
-      b.pole([[x, y - 0.1, z], [x + dx * h * 0.8, y + h * 0.8, z + dz * h * 0.8], [x + dx * h, y + h, z + dz * h]], [w, w, 0.004], 6, tint);
-    }
-  };
-  /** Leafy growth: position, size. Drawn as instances of the shared shrub. */
   Kit.prototype.shrub = function (x, y, z, s, tint) { this.leaves.push([x, y, z, s, tint || 0xc2e2a4]); };
   /** Vine hanging down a wall: start point, length, wall direction. */
-  Kit.prototype.vine = function (x, y, z, length, rot) {
-    var r = this.r, pts = [], n = Math.max(3, Math.round(length / 0.35)), nx = Math.sin(rot), nz = Math.cos(rot), side = 0;
-    for (var i = 0; i <= n; i++) {
-      side += (r() - 0.5) * 0.12;
-      var off = 0.05 + 0.03 * Math.sin(i);
-      pts.push([x + nx * off + nz * side, y - i / n * length, z + nz * off - nx * side]);
-      if (i && r() < 0.8) {
-        var p = pts[i], w = 0.09 + r() * 0.10, a = (r() - 0.5) * 1.2, u = [Math.cos(a) * nz * w, Math.sin(a) * w, -Math.cos(a) * nx * w], t = 0.6 + r() * 0.5;
-        this.of("clay").quad([p, [p[0] + u[0] + nx * 0.04, p[1] + u[1] - w * 0.5, p[2] + u[2] + nz * 0.04], [p[0] + u[0] * 1.7, p[1] + u[1] * 1.6 - w, p[2] + u[2] * 1.7], [p[0] + u[0] * 0.6 + nx * 0.03, p[1] + u[1] - w * 1.3, p[2] + u[2] * 0.6 + nz * 0.03]],
-          [[0, 0], [0, 0], [0, 0], [0, 0]], [0.10 * t, 0.19 * t, 0.05 * t]);
-      }
+  function bushes(THREE, geometry, material, list) {
+    var all = new THREE.InstancedMesh(geometry, material, list.length), c = new THREE.Color();
+    list.forEach(function (b, i) { all.setMatrixAt(i, b.matrix); all.setColorAt(i, c.set(b.tint)); });
+    all.castShadow = all.receiveShadow = true;
+    return all;
+  }
+  /**
+   * Soften the hewn facets, as on the crags and boulders: average the face normals
+   * that share a corner and blend most of the way there, so light rolls over a block
+   * edge instead of stopping hard. The blocks keep their shape and their collision boxes.
+   * @param {any} THREE @param {number[]} pos @param {number[]} nor
+   */
+  function softenFacets(THREE, pos, nor) {
+    var SOFT = 0.7, /** @type {Map<string, any>} */ sums = new Map();
+    var at = new THREE.Vector3(), one = new THREE.Vector3(), i = 0;
+    /** All normals at the corner of number i, summed up. */
+    function sum() {
+      var key = at.fromArray(pos, i).multiplyScalar(1000).round().toArray().join(","), all = sums.get(key);
+      if (!all) sums.set(key, all = new THREE.Vector3());
+      return all;
     }
-    this.of("clay").pole(pts, 0.013, 4, [0.13, 0.12, 0.06]);
-  };
+    for (i = 0; i < pos.length; i += 3) sum().add(one.fromArray(nor, i));
+    sums.forEach(function (all) { all.normalize(); });
+    for (i = 0; i < pos.length; i += 3) one.fromArray(nor, i).lerp(sum(), SOFT).normalize().toArray(nor, i);
+  }
   Kit.prototype.finish = function (group, shrubGeometry) {
     var THREE = this.THREE, mats = this.mats, self = this;
     Object.keys(this.builders).forEach(function (name) { if (self.builders[name].pos.length) group.add(self.builders[name].mesh(mats[name])); });
     Object.keys(this.stoneParts).forEach(function (name) {
-      var part = self.stoneParts[name], g = MeshTools.bufferGeometry(THREE, { position: part.pos, normal: part.nor, color: part.col, uv: part.uv }, part.idx);
+      var part = self.stoneParts[name];
+      softenFacets(THREE, part.pos, part.nor);
+      var g = MeshTools.bufferGeometry(THREE, { position: part.pos, normal: part.nor, color: part.col, uv: part.uv }, part.idx);
       var mesh = new THREE.Mesh(g, mats[name]);
       mesh.castShadow = mesh.receiveShadow = true;
       group.add(mesh);
     });
     if (this.leaves.length && shrubGeometry) {
-      var bushes = new THREE.InstancedMesh(shrubGeometry, mats.leaf, this.leaves.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
-      this.leaves.forEach(function (l, i) {
+      var m = new THREE.Matrix4(), q = new THREE.Quaternion();
+      group.add(bushes(THREE, shrubGeometry, mats.leaf, this.leaves.map(function (l) {
         q.setFromEuler(new THREE.Euler(self.r() * 0.4, self.r() * 6.28, self.r() * 0.4));
-        m.compose(new THREE.Vector3(l[0], l[1], l[2]), q, new THREE.Vector3(l[3], l[3] * (0.6 + self.r() * 0.4), l[3]));
-        bushes.setMatrixAt(i, m); bushes.setColorAt(i, c.set(l[4]));
-      });
-      bushes.castShadow = bushes.receiveShadow = true;
-      group.add(bushes);
+        return { matrix: m.compose(new THREE.Vector3(l[0], l[1], l[2]), q, new THREE.Vector3(l[3], l[3] * (0.6 + self.r() * 0.4), l[3])).clone(), tint: l[4] };
+      })));
     }
     this.builders = {}; this.stoneParts = {}; this.leaves = [];
     return group;
@@ -322,7 +264,8 @@
   /* ---------- Caves ---------- */
   /** Rock of a cave as a mesh in the cave's local frame, with daylight. */
   function caveGeometry(THREE, field, cell) {
-    var b = field.bounds, m = MeshTools.polygonise(function (x, y, z) { return field.solidLocal(x, y, z); }, [b.x0, b.y0, b.z0, b.x1, b.y1, b.z1], cell);
+    /* Whole cells of extra depth: the floor dug out for water and lava must not be cut off. */
+    var b = field.bounds, m = MeshTools.polygonise(function (x, y, z) { return field.solidLocal(x, y, z); }, [b.x0, b.y0 - cell * 5, b.z0, b.x1, b.y1, b.z1], cell);
     var count = m.pos.length / 3, skin = new Uint8Array(count), day = new Float32Array(count), col = new Float32Array(count * 3), i;
     for (i = 0; i < count; i++) {
       var x = m.pos[i * 3], y = m.pos[i * 3 + 1], z = m.pos[i * 3 + 2];
@@ -379,7 +322,7 @@
   /** Rock paintings: "voyage", "hands", "mountain" or "hunt". */
   function paintingMaterial(THREE, kind) {
     var w = 512, h = 256, canvas = document.createElement("canvas"), g, r = tools.randomSource(kind.length * 77 + kind.charCodeAt(0));
-    canvas.width = w; canvas.height = h; g = canvas.getContext("2d");
+    canvas.width = w; canvas.height = h; g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
     var red = "rgba(122,42,20,", black = "rgba(28,20,16,", ochre = "rgba(176,104,30,";
     function stroke(color, width, points) {
       /* Dabbed on with a finger: many soft dots along the line. */
@@ -449,6 +392,6 @@
   }
 
   InselAdventure.PlaceParts = {
-    Kit: Kit, materials: materials, caveGeometry: caveGeometry, daylit: daylit, decal: decal, paintingMaterial: paintingMaterial
+    Kit: Kit, bushes: bushes, materials: materials, caveGeometry: caveGeometry, daylit: daylit, decal: decal, paintingMaterial: paintingMaterial
   };
 })(typeof window !== "undefined" ? window : globalThis);

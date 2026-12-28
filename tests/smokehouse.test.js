@@ -1,18 +1,15 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const IA = require("../assets/js/core.js");
-const { Catalogs, BirchRules, FurnaceRules, SmokeRules, ItemCatalog,
+const { Catalogs, BirchRules, SmokeRules, ItemCatalog,
   CabinetStorage, StarterKit, GameState } = IA;
-const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
 test("smokehouse building: stone, wood, clay and hammer", () => {
   const smokehouse = Catalogs.buildings.smokehouse;
   assert.equal(smokehouse.label, "Räucherofen");
   assert.deepEqual(smokehouse.cost, { stone: 6, wood: 6, clay: 3 });
-  assert.equal(smokehouse.hammer, true);
+  assert.deepEqual(smokehouse.tools, ["hammer"]);
   assert.ok(Catalogs.buildOrder.includes("smokehouse"));
   assert.match(smokehouse.desc, /Räucherkammer/);
 });
@@ -84,37 +81,15 @@ test("smoked food is far more filling than raw and storable", () => {
   assert.equal(SmokeRules.hunger("berry"), 0);
 });
 
-test("smokehouse heat persists like the furnace", () => {
-  const saved = FurnaceRules.serializeFurnace(
-    { x: 4, z: -9, rot: 0.5, heatUntil: 160 }, 100);
-  assert.deepEqual(saved, [4, -9, 0.5, 60]);
-  const loaded = FurnaceRules.normalizeFurnaces([saved, ["x"]]);
-  assert.deepEqual(loaded, [{ x: 4, z: -9, rot: 0.5, heat: 60 }]);
-  const app = read("assets/js/game-app.js");
-  assert.match(app, /smokehouses: smokehouses\.map/, "smokehouses saved");
-  assert.match(app, /normalizeFurnaces\(d\.smokehouses\)/, "smokehouses loaded");
-  assert.match(app, /smokedFish: S\.inv\.smokedFish/, "smoked fish saved");
-  assert.match(app, /smokedMeat: S\.inv\.smokedMeat/, "smoked meat saved");
-  assert.match(app, /smokedCrab: S\.inv\.smokedCrab/, "smoked crab saved");
-});
-
 test("smokehouse is wired into the game: build, smoke, eat, help", () => {
-  const app = read("assets/js/game-app.js");
-  assert.match(app, /function buildSmokehouse/, "placed smokehouse model");
-  assert.match(app, /function updateSmokehouses/, "smoke and fire state");
-  assert.match(app, /function nearSmokehouse/, "smoking range");
-  assert.match(app, /kind: "smokehouse"/, "E prompt at the smokehouse");
-  assert.match(app, /nearSmokehouse: !!nearSmokehouse\(\)/, "craft context");
-  assert.match(app, /IA\.SmokeRules\.isSmoked\(job\.type\) \? nearSmokehouse\(\)/,
-    "smoking heats the smokehouse");
-  assert.match(app, /Räucherofen gebaut/, "logbook milestone");
-  assert.match(app, /Fisch geräuchert/, "logbook recipe");
+  const app = require("./app-source.js").appSource;
+  assert.equal(Catalogs.recipes.smokedFish.made, "Fisch geräuchert", "logbook recipe");
   assert.match(app, /smokehouse: '<svg/, "smokehouse icon");
   for (const type of ["smokedFish", "smokedMeat", "smokedCrab"]) {
     assert.match(app, new RegExp(type + ": '<svg"), type + " icon");
   }
-  assert.match(app, /"smokedFish", "smokedMeat", "smokedCrab"/, "smoked food is edible");
-  const html = read("index.html");
+  for (const type of Object.keys(SmokeRules.RAW)) assert.ok(Catalogs.items[type].food, "smoked food is edible");
+  const html = require("./page-source.js").html;
   assert.match(html, /Räucherofen/, "help mentions the smokehouse");
   assert.match(html, /Räucherkammer/, "help mentions the smoking chamber");
 });

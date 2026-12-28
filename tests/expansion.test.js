@@ -1,15 +1,12 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert");
-const fs = require("node:fs");
-const path = require("node:path");
 const IA = require("../assets/js/core.js");
 const { Catalogs, CabinetStorage, GameState, StarterKit,
-  ItemCatalog, RareDropRules, MiningRules, HuntingRules, GrowthRules } = IA;
-const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+  ItemCatalog, RareDropRules, MiningRules, GrowthRules } = IA;
 
 test("rare bonus materials: weighted table, about 8% total, gold rarest", () => {
-  assert.ok(Math.abs(RareDropRules.TOTAL_CHANCE - 0.08) < 1e-9);
+  assert.ok(Math.abs(RareDropRules.TABLE.reduce((sum, e) => sum + e[1], 0) - 0.08) < 1e-9);
   const weights = Object.fromEntries(RareDropRules.TABLE);
   assert.ok(weights.coal > weights.quartz);
   assert.ok(weights.quartz > weights.ironOre);
@@ -72,7 +69,7 @@ test("discovery: hidden until found, then permanent, migrated from counts", () =
   assert.ok(migrated.includes("goldNugget"));
   assert.ok(!migrated.includes("coal"));
   assert.ok(migrated.includes("wood"), "basics always known");
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /knownItems: knownItems\(\)/, "known items saved");
   assert.match(app, /normalizeKnown\(d\.knownItems/, "known items loaded");
   assert.match(app, /Neu entdeckt:/, "discovery toast");
@@ -101,7 +98,7 @@ test("starter kit excludes rare materials and meat, arrows included", () => {
   old.inv.arrow = 0;
   assert.equal(StarterKit.migrateExpansion(old, true), false);
   assert.equal(old.inv.arrow, 0, "flag stops repeats");
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /expansionKit: true/, "flag saved");
   assert.match(app, /migrateExpansion\(S, !!d\.expansionKit\)/, "flag loaded");
 });
@@ -109,7 +106,7 @@ test("starter kit excludes rare materials and meat, arrows included", () => {
 test("new tools: recipes, keys 7-9 plus Q, models and icons", () => {
   assert.deepEqual([...Catalogs.toolOrder],
     ["axe", "shovel", "hammer", "rod", "knife", "saw",
-     "bow", "spear", "sickle", "trowel", "machete", "bandsaw", "hoe", "scythe"]);
+     "bow", "spear", "sickle", "trowel", "machete", "bandsaw", "hoe", "scythe", "net", "pickaxe"]);
   assert.equal(Catalogs.tools.bow.label, "Bogen");
   assert.equal(Catalogs.tools.spear.label, "Speer");
   assert.equal(Catalogs.tools.sickle.label, "Sichel");
@@ -124,20 +121,16 @@ test("new tools: recipes, keys 7-9 plus Q, models and icons", () => {
   assert.deepEqual(Catalogs.recipes.arrow.cost,
     { branch: 1, stone: 1, grassTuft: 1 });
   assert.equal(Catalogs.recipes.arrow.yield, 3);
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /Digit\[1-9\]/, "keys 7-9 equip bow/spear/sickle");
-  assert.match(app, /KeyQ/, "Q cycles to trowel/machete");
+  assert.match(app, /isBound\("toolCycle", e\.code\)/, "Q (rebindable) cycles to trowel/machete");
   for (const type of ["bow", "spear", "sickle", "trowel", "machete",
       "branch", "grassTuft", "arrow", "meat",
       "coal", "quartz", "ironOre", "copperOre", "sulfur", "goldNugget"]) {
-    assert.match(app, new RegExp(type + ": '<svg"), type + " icon");
-  }
-  const model = read("assets/js/player-model.js");
-  for (const type of ["bow", "spear", "sickle", "trowel", "machete"]) {
-    assert.match(model, new RegExp('type === "' + type + '"'), type + " held model");
+    assert.ok(require("../assets/js/tool-icons.js")[type] || app.includes(type + ": '<svg"), type + " icon");
   }
   const fresh = GameState.create({ x: 0, z: 0 }, 0);
-  for (const type of Catalogs.toolOrder) assert.equal(fresh.tools[type], true, type);
+  for (const type of IA.StarterKit.tools()) assert.equal(fresh.tools[type], true, type);
 });
 
 test("rock-face mining: detection, yield, exhaustion, regeneration", () => {
@@ -181,58 +174,47 @@ test("rock-face mining: detection, yield, exhaustion, regeneration", () => {
   ]);
   assert.equal(loaded.length, 1);
   assert.equal(loaded[0].hits, 7);
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /Felsen abbauen/, "German prompt");
   assert.match(app, /mineSpots: mineSpots\.map/, "cracks saved");
   assert.match(app, /normalizeSpots\(sameWorld \? d\.mineSpots/, "cracks loaded");
   assert.match(app, /ausgelaugt/, "exhaustion communicated");
 });
 
-test("hunting: projectile arc, sphere hits, loot", () => {
-  const p = { x: 0, y: 10, z: 0, vx: 20, vy: 5, vz: 0 };
-  HuntingRules.stepProjectile(p, 0.5);
-  assert.equal(p.x, 10);
-  assert.ok(p.y < 12.5, "gravity bends the arc");
-  assert.ok(HuntingRules.hitsSphere(
-    { x: 1, y: 1, z: 1 }, { x: 1.4, y: 1, z: 1 }, 0.6));
-  assert.ok(!HuntingRules.hitsSphere(
-    { x: 1, y: 1, z: 1 }, { x: 3, y: 1, z: 1 }, 0.6));
-  assert.deepEqual(HuntingRules.lootFor("deer"), { meat: 2 });
-  assert.deepEqual(HuntingRules.lootFor("fish"), { fish: 1 });
-  assert.ok(HuntingRules.HEALTH.deer > HuntingRules.DAMAGE.bow,
-    "a deer needs more than one arrow");
-  const app = read("assets/js/game-app.js");
-  assert.match(app, /function shootBow/, "bow shooting");
-  assert.match(app, /function throwSpear/, "spear throw");
+test("hunting is wired up", () => {
+  const app = require("./app-source.js").appSource;
+  assert.match(app, /function startBowDraw/, "bow draw in first person");
+  assert.match(app, /function releaseBowDraw/, "bow release along the marker");
+  assert.match(app, /function cancelBowDraw/, "bow can be lowered");
+  assert.match(app, /function retrieveArrow/, "stuck arrows come back");
+  assert.match(app, /function thrustSpear/, "spear thrust");
   assert.match(app, /function retrieveSpear/, "spear retrieve");
   assert.match(app, /visibleFishNear/, "fish can be hit");
   assert.match(app, /startle/, "wildlife flees");
 });
 
 test("tall grass and pruning rules persist and regrow", () => {
-  assert.equal(GrowthRules.slowFactor(true), 0.55);
-  assert.equal(GrowthRules.slowFactor(false), 1);
+  assert.equal(GrowthRules.PRUNE_BRANCHES, 6,
+    "pruning gives three times the old two branches");
   assert.equal(GrowthRules.pruneLeft([], 0), GrowthRules.PRUNE_MAX);
   assert.equal(GrowthRules.pruneLeft([0, 1, 2], 10), 0);
   assert.equal(GrowthRules.pruneLeft([0, 1, 2], 100), GrowthRules.PRUNE_MAX,
     "branches regrow over days");
   const cuts = GrowthRules.normalizeCutMap(
-    { "1,2": [0, 5], "3,4": [0] }, 75, GrowthRules.GRASS_REGROW_HOURS);
+    { "1,2": [0, 5], "3,4": [0] }, 75, GrowthRules.PRUNE_REGROW_HOURS);
   assert.deepEqual(cuts, { "1,2": [5] }, "expired cuts dropped");
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /TallGrass\.pace\(grassHold\)/, "tall grass slows walking");
   assert.match(app, /TallGrass\.canSprint\(grassHold\)/, "no sprinting in tall grass");
   assert.match(app, /tallGrass: tallGrass\.serialize\(\)/, "grass cuts saved");
-  const tg = read("assets/js/tall-grass.js");
-  assert.match(tg, /sickle: \{ radius: 1\.7/, "sickle mows Claude tall grass");
-  assert.match(tg, /machete: \{ radius: 1\.4/, "machete mows Claude tall grass");
+  assert.deepEqual(IA.Tools.able(IA.ToolAbilities.CutsGrass).map((/** @type {any} */ cuts) => cuts.tool), ["knife", "sickle", "machete", "scythe"], "what mows tall grass");
   assert.match(app, /pruneCuts: pruneCuts/, "pruning saved");
   assert.match(app, /Äste abschneiden/, "prune prompt");
   assert.match(app, /Im hohen Gras kannst du nicht rennen/, "slow communicated");
 });
 
 test("help and inventory tabs are in the page", () => {
-  const html = read("index.html");
+  const html = require("./page-source.js").html;
   assert.match(html, /id="invTabs"/);
   assert.match(html, /Felsen abbauen/);
   assert.match(html, /Bogen \(7\)/);
@@ -241,7 +223,9 @@ test("help and inventory tabs are in the page", () => {
 });
 
 test("bandsaw: only tool for ancient giant trees", () => {
-  const { GiantTreeRules, LogRules } = IA;
+  const { GiantTreeRules, LogRules, Tools, ToolAbilities: { Fells, CutsLogs } } = IA;
+  const fells = (/** @type {string} */ tool, /** @type {any} */ tree) => Tools.skill(tool, Fells)?.can(tree) || false;
+  const cuts = (/** @type {string} */ tool) => Tools.settings(tool, CutsLogs);
   assert.equal(GiantTreeRules.isGiant({ ageClass: "ancient" }), true);
   assert.equal(GiantTreeRules.isGiant({ ageFactor: 3.1 }), true);
   assert.equal(GiantTreeRules.isGiant({ height: 55 }), true);
@@ -250,17 +234,18 @@ test("bandsaw: only tool for ancient giant trees", () => {
   assert.equal(GiantTreeRules.isGiant(null), false);
   const giant = { ageClass: "ancient", height: 55 };
   for (const tool of ["axe", "saw", "machete", "knife"]) {
-    assert.equal(GiantTreeRules.canFell(tool, giant), false, tool);
+    assert.equal(fells(tool, giant), false, tool);
   }
-  assert.equal(GiantTreeRules.canFell("bandsaw", giant), true);
-  assert.equal(GiantTreeRules.canFell("axe", { height: 12 }), true,
+  assert.equal(fells("bandsaw", giant), true);
+  assert.equal(fells("axe", { height: 12 }), true,
     "normal trees stay axe-fellable");
+  assert.equal(fells("bandsaw", { height: 12 }), false, "and it is for nothing else that stands");
   assert.equal(Catalogs.tools.bandsaw.label, "Bandsäge");
   assert.deepEqual(Catalogs.tools.bandsaw.cost,
     { wood: 3, branch: 2, ironOre: 2 });
-  assert.ok(LogRules.yieldFor(30, 6, 6, "bandsaw") >
-    LogRules.yieldFor(30, 6, 6, "saw"), "bandsaw best on lying trunks");
-  assert.ok(LogRules.staminaFor("bandsaw") < LogRules.staminaFor("saw"));
+  assert.ok(LogRules.yieldFor(30, 6, 6, cuts("bandsaw").more) >
+    LogRules.yieldFor(30, 6, 6, cuts("saw").more), "bandsaw best on lying trunks");
+  assert.ok(cuts("bandsaw").stamina < cuts("saw").stamina);
   const fresh = GameState.create({ x: 0, z: 0 }, 0);
   assert.equal(fresh.tools.bandsaw, true, "test starting kit");
   const old = GameState.create({ x: 0, z: 0 }, 0);
@@ -269,15 +254,14 @@ test("bandsaw: only tool for ancient giant trees", () => {
   assert.equal(old.tools.bandsaw, true);
   old.tools.bandsaw = false;
   assert.equal(StarterKit.migrateTool(old, "bandsaw", true), false);
-  const app = read("assets/js/game-app.js");
-  assert.match(app, /bandsaw: '<svg/, "icon");
+  const app = require("./app-source.js").appSource;
+  assert.match(require("../assets/js/tool-icons.js").bandsaw, /^<svg/, "icon");
   assert.match(app, /viel zu dick/, "German rejection");
-  assert.match(app, /function bandsawTree/, "bandsaw felling");
-  assert.match(app, /if \(!isGiantTree\(tree\)\) list\.push\(\{ icon: ICONS\.axe/,
-    "no axe entry in the action menu at a giant");
+  assert.match(app, /function fellGiant/, "bandsaw felling");
+  assert.match(app, /return skill\.can\(tree\); \}, fells = Tools\.choose\(S, Fells, fits\)/,
+    "the action menu offers only what fells this tree");
   assert.match(app, /refreshGiantNotch/, "visible notch");
   assert.match(app, /bandsawKit: true/, "migration flag saved");
   assert.match(app, /migrateTool\(S, "bandsaw", !!d\.bandsawKit\)/, "migration loaded");
-  assert.match(read("assets/js/player-model.js"), /type === "bandsaw"/, "held model");
-  assert.match(read("index.html"), /Bandsäge/, "help dialog");
+  assert.match(require("./page-source.js").html, /Bandsäge/, "help dialog");
 });

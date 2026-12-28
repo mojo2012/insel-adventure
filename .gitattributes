@@ -1,0 +1,6 @@
+# Two builds at once must not conflict: a merge keeps both lines and the game
+# shows the higher one until the next commit rewrites the file.
+assets/js/build-info.js merge=union
+# New entries at the top of the list: a merge keeps those of both sides.
+assets/js/data/news.js merge=union
+.githooks/* text eol=lf

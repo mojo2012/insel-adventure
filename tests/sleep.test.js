@@ -1,10 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const { GameState, TimeSystem, SleepRules } = require("../assets/js/core.js");
-const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+const { GameState, TimeSystem, SleepRules, SurvivalSystem } = require("../assets/js/core.js");
 const state = (values) =>
   Object.assign(GameState.create({ x: 0, z: 0 }, 0), values);
 const plan = (day, hour, id) => SleepRules.plan(state({ day, hour }), id);
@@ -54,8 +51,8 @@ test("a daytime nap advances time and vitals together", () => {
   const result = SleepRules.apply(s, SleepRules.plan(s, "hours3"), "bed", {});
   assert.deepEqual([s.day, s.hour], [3, 13]);
   assert.equal(result.hours, 3);
-  assert.ok(s.hunger < 80 && s.hunger > 70);
-  assert.ok(s.thirst < 80 && s.thirst > 70);
+  assert.ok(s.hunger < 80 && s.hunger > 75);
+  assert.ok(s.thirst < 80 && s.thirst > 75);
   assert.ok(s.stamina > 20 && s.stamina <= 100);
   assert.ok(s.health > 50 && s.health < 60, "bounded recovery, no full heal");
 });
@@ -68,8 +65,8 @@ test("night sleep in a bed still recovers like before", () => {
   assert.deepEqual([s.day, s.hour, s.wasNight], [3, 7, false]);
   assert.equal(s.stamina, 100);
   assert.ok(s.health > 72 && s.health < 80);
-  assert.ok(s.hunger > 74 && s.hunger < 80);
-  assert.ok(s.thirst > 74 && s.thirst < 80);
+  assert.ok(s.hunger > 84 && s.hunger < 90);
+  assert.ok(s.thirst > 84 && s.thirst < 90);
 });
 
 test("sleeping hungry, thirsty or cold neither kills nor heals by magic", () => {
@@ -105,9 +102,50 @@ test("seasons run fifteen days each and wrap after winter", () => {
   assert.equal(TimeSystem.seasonForDay(0), "Frühling");
 });
 
+test("warm nights of late spring, summer and early autumn never chill", () => {
+  // Evenings: spring days 11-15, all summer, autumn days 1-5 are warm.
+  for (const day of [11, 13, 15, 16, 23, 30, 31, 33, 35, 71, 76, 90, 95]) {
+    assert.equal(TimeSystem.warmNight(day), true, "warm evening of day " + day);
+    assert.equal(TimeSystem.coldNight({ day, hour: 22 }), false, "day " + day + " 22:00");
+    // After midnight the night still belongs to that evening.
+    assert.equal(TimeSystem.coldNight({ day: day + 1, hour: 3 }), false, "night after day " + day);
+  }
+  // Early spring, late autumn and winter nights stay cold.
+  for (const day of [1, 5, 10, 36, 40, 45, 46, 53, 60]) {
+    assert.equal(TimeSystem.warmNight(day), false, "cold evening of day " + day);
+    assert.equal(TimeSystem.coldNight({ day, hour: 22 }), true, "day " + day + " 22:00");
+    assert.equal(TimeSystem.coldNight({ day: day + 1, hour: 3 }), true, "night after day " + day);
+  }
+  // Daytime is never a cold night.
+  assert.equal(TimeSystem.coldNight({ day: 50, hour: 12 }), false);
+
+  // Standing outside all night: no cold, no health lost, in summer.
+  const summer = state({ day: 20, hour: 23, health: 80, hunger: 90, thirst: 90, stamina: 50 });
+  SurvivalSystem.tick(summer, 60, {});
+  assert.equal(summer.cold, false);
+  assert.ok(summer.health >= 80, "no cold damage on a summer night: " + summer.health);
+  // The same in winter still hurts without fire or roof.
+  const winter = state({ day: 50, hour: 23, health: 80, hunger: 90, thirst: 90, stamina: 50 });
+  SurvivalSystem.tick(winter, 60, {});
+  assert.equal(winter.cold, true);
+  assert.ok(winter.health < 80, "winter night still chills: " + winter.health);
+
+  // Sleeping outside through a warm night recovers like by a fire.
+  const outside = state({ day: 20, hour: 22, health: 50, hunger: 90, thirst: 90, stamina: 20 });
+  const byFire = state({ day: 20, hour: 22, health: 50, hunger: 90, thirst: 90, stamina: 20 });
+  const result = SleepRules.apply(outside, SleepRules.plan(outside, "morning"), "mat", {});
+  SleepRules.apply(byFire, SleepRules.plan(byFire, "morning"), "mat", { nearFire: true });
+  assert.equal(result.coldHours, 0);
+  assert.equal(outside.health, byFire.health);
+  // And a winter night outside still counts as cold hours.
+  const coldSleep = state({ day: 50, hour: 22, health: 50, hunger: 90, thirst: 90, stamina: 20 });
+  const coldResult = SleepRules.apply(coldSleep, SleepRules.plan(coldSleep, "morning"), "mat", {});
+  assert.ok(coldResult.coldHours > 8);
+});
+
 test("dialog, world advance and season HUD are wired in the game", () => {
-  const app = read("assets/js/game-app.js");
-  const html = read("index.html");
+  const app = require("./app-source.js").appSource;
+  const html = require("./page-source.js").html;
   assert.match(app, /Wie lange möchtest du schlafen\?/);
   assert.match(app, /Aufwachen: Tag /);
   assert.match(app, /Schlafdauer /);
@@ -116,7 +154,6 @@ test("dialog, world advance and season HUD are wired in the game", () => {
   assert.doesNotMatch(app, /schlafen geht erst in der Nacht/);
   // The world keeps living: regrowth, seeps, weather, timers, autosave.
   assert.match(app, /function advanceWorldForSleep\(plan\)/);
-  assert.match(app, /pitWaterAmount\(hole\)/);
   assert.match(app, /updatePlanted\(\);\s+regrowCheck\(\);\s+regrowNodes\(seconds\)/);
   assert.match(app, /seaLife\.setNowHours\(absHours\(\)\)/);
   assert.match(app, /forage\.setNowHours\(absHours\(\)\)/);

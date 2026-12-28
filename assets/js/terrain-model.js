@@ -15,11 +15,19 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
   var MathUtils = InselAdventure.MathUtils;
   var clamp = MathUtils.clamp;
   var lerp = MathUtils.lerp;
   var smooth = MathUtils.smooth;
+
+  if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.world)) require("./data/world.js");
+  if (typeof require === "function" && !InselAdventure.GameData.planting) require("./data/planting.js");
+  /* The plan of the island. Coordinates and radii are multiplied by config.scale,
+     heights by config.heightScale and the relief multipliers. */
+  var WORLD = InselAdventure.GameData.world;
 
   /* Rivers and trails find their nearest segments through grids of this cell. */
   var GRID_CELL = 180;
@@ -63,17 +71,8 @@
     }
   }
 
-  /**
-   * Outline of the island: [degrees, radius factor], degrees counted from
-   * east over south. A long body from the volcano peninsula in the north-east
-   * to the river lands in the south-west, cut by deep bays.
-   */
-  var OUTLINE = [
-    [-172, 0.80], [-158, 0.93], [-146, 1.02], [-131, 0.99], [-117, 0.93], [-106, 0.84],
-    [-95, 0.86], [-85, 0.98], [-75, 0.93], [-62, 0.95], [-51, 1.17], [-41, 1.36], [-32, 1.30], [-21, 1.02],
-    [-11, 0.83], [3, 0.80], [16, 0.90], [26, 0.86], [36, 0.66], [47, 0.61], [57, 0.74], [66, 0.92],
-    [74, 0.93], [90, 0.80], [104, 0.88], [115, 1.00], [126, 1.15], [136, 1.22], [144, 1.36], [152, 1.26], [162, 0.93], [175, 0.77]
-  ].map(function (p) { return [p[0] / 180 * Math.PI, p[1]]; });
+  /** Outline of the island: [radians, radius factor]. */
+  var OUTLINE = WORLD.outline.map(function (p) { return [p[0] / 180 * Math.PI, p[1]]; });
 
   /** Radius factor of the outline in a direction (smooth, periodic). */
   function outlineAt(theta) {
@@ -102,79 +101,6 @@
     return [x * f, z * f];
   }
 
-  // Authored at normal island scale. Coordinates and radii are multiplied by
-  // config.scale; heights by config.heightScale and the relief multipliers.
-  var AUTHORED_PEAKS = [
-    { x: -260, z: -520, h: 118, s: 232 }, { x: 250, z: -1080, h: 40, s: 230 },
-    { x: 1020, z: 160, h: 62, s: 235 }, { x: -1080, z: 280, h: 54, s: 260 },
-    { x: 330, z: -1280, h: 56, s: 220 }, { x: 560, z: 1010, h: 34, s: 225 },
-    { x: -740, z: 880, h: 32, s: 230 }, { x: -1250, z: -760, h: 46, s: 240 },
-    { x: -820, z: -760, h: 70, s: 245 }, { x: 300, z: -760, h: 54, s: 230 },
-    { x: -80, z: -1420, h: 42, s: 245 }, { x: 1180, z: 520, h: 48, s: 235 },
-    { x: -420, z: 1080, h: 36, s: 260 }, { x: 980, z: 880, h: 38, s: 250 },
-    { x: 1420, z: -120, h: 36, s: 235 }, { x: -1420, z: 120, h: 44, s: 245 },
-    { x: -1320, z: -980, h: 46, s: 250 }
-  ];
-  var AUTHORED_LAKES = [
-    { x: -540, z: -60, r: 275, floor: 8.5, level: 12.3 },
-    { x: 820, z: 560, r: 190, floor: 17.5, level: 20.6 }
-  ];
-  var AUTHORED_VOLCANO = { x: 780, z: -1060, r: 560, h: 150, crater: 108 };
-  var AUTHORED_RIDGES = [
-    { x1: -1320, z1: -980, x2: -820, z2: -760, h: 24, w: 300 },
-    { x1: -820, z1: -760, x2: -260, z2: -520, h: 41, w: 320 },
-    { x1: -260, z1: -520, x2: 300, z2: -760, h: 33, w: 300 },
-    { x1: 300, z1: -760, x2: 430, z2: -900, h: 25, w: 270 },
-    { x1: -760, z1: -1330, x2: -80, z2: -1420, h: 21, w: 300 },
-    { x1: -1320, z1: -420, x2: -1080, z2: 280, h: 29, w: 300 },
-    { x1: 880, z1: -260, x2: 1080, z2: 60, h: 26, w: 270 },
-    { x1: 1080, z1: 60, x2: 1180, z2: 520, h: 22, w: 280 },
-    { x1: -980, z1: 760, x2: -420, z2: 1080, h: 21, w: 340 },
-    { x1: 420, z1: 1120, x2: 980, z2: 880, h: 21, w: 340 },
-    { x1: 1240, z1: -620, x2: 1420, z2: -120, h: 20, w: 270 },
-    { x1: -1420, z1: 120, x2: -1240, z2: 620, h: 18, w: 300 }
-  ];
-  var AUTHORED_PLATEAUS = [
-    { x: -60, z: 330, r: 430, h: 50 },
-    { x: 1320, z: 1080, r: 350, h: 40 },
-    { x: -1080, z: -1180, r: 330, h: 54 }
-  ];
-  // River points are [x, z, bedHeight] and only stake out the valley a
-  // river follows: RiverSystem bends the sampled course into meanders
-  // (see buildPath), so no authored straight line survives into the
-  // world. `meander` is the bend amplitude in metres at normal scale
-  // before the gradient confinement is applied - lowland rivers swing
-  // wide, mountain streams stay in their gorge. `width` scales the
-  // channel at the mouth; tributaries (`joins`) end on the main river
-  // they feed, a little above its bed, and stay narrower. Fords are
-  // deliberately shallow and wide so cliff gorges remain crossable at
-  // known places; the meander envelope dips to zero at fords and at
-  // tributary joins, so bridges and trails keep meeting the water.
-  var AUTHORED_RIVERS = [
-    { name: "Bergfluss", valley: 64, meander: 58, width: 0.85, pts: [[-110, -390, 94], [-260, -330, 80], [-360, -270, 56], [-410, -225, 32], [-448, -188, 10.8]], fords: [[-360, -270]] },
-    { name: "Vulkanfluss", valley: 72, meander: 38, width: 1, pts: [[1040, -880, 72], [1150, -830, 40], [1240, -790, 15], [1380, -705, 3.5], [1560, -610, 1.8], [1760, -480, 0.4], [1990, -355, -2]], fords: [[1560, -610]] },
-    { name: "Südfluss", valley: 78, meander: 55, width: 1, pts: [[170, 520, 34], [240, 700, 15], [300, 860, 12], [430, 1220, 6], [495, 1450, 0.9], [520, 1560, 0.5], [580, 1900, -1.2]], fords: [[365, 1040]] },
-    { name: "Westfluss", valley: 68, meander: 43, width: 1, pts: [[-1060, 90, 52], [-1180, 180, 44], [-1220, 400, 30], [-1240, 620, 16], [-1310, 800, 4.5], [-1380, 980, 3], [-1480, 1330, -0.8], [-1530, 1500, -2]], fords: [[-1240, 620]] },
-    { name: "Nordfluss", valley: 62, meander: 53, width: 0.9, pts: [[-400, -1160, 26], [-510, -1440, 20], [-555, -1700, 6], [-580, -1950, -0.5], [-590, -2090, -2.5]], fords: [[-555, -1700]] },
-    { name: "Seeabfluss", valley: 74, meander: 35, width: 1, pts: [[-700, 120, 10.6], [-820, 430, 8.8], [-900, 800, 6.2], [-850, 1180, 3.4], [-700, 1560, 0.6], [-560, 1920, -0.8], [-545, 2070, -2.5]], fords: [[-850, 1180], [-700, 1560]] },
-    { name: "Ostbach", valley: 52, meander: 42, width: 0.7, pts: [[1060, 290, 76], [985, 440, 52], [960, 470, 32], [925, 515, 19.5]], fords: [] },
-    { name: "Trockenschlucht", valley: 88, meander: 66, width: 0.9, dry: true, pts: [[870, 870, 44], [1040, 1010, 25], [1330, 1240, 14], [1410, 1320, 5]], fords: [[1040, 1010]] },
-    /* Tributaries: narrower side streams that join a main river. */
-    { name: "Südostbach", valley: 46, meander: 32, width: 0.62, joins: "Südfluss", pts: [[610, 700, 24], [500, 800, 18], [300, 860, 12.5]], fords: [[330, 852]] },
-    { name: "Westbach", valley: 46, meander: 36, width: 0.62, joins: "Westfluss", pts: [[-1010, 290, 34], [-1140, 465, 24], [-1240, 620, 16.5]], fords: [] },
-    { name: "Plateauabfluss", valley: 48, meander: 38, width: 0.65, joins: "Seeabfluss", pts: [[-260, 760, 24], [-540, 920, 15], [-850, 1180, 3.9]], fords: [] },
-    { name: "Vulkanbach", valley: 44, meander: 44, width: 0.6, joins: "Vulkanfluss", pts: [[1300, -260, 34], [1400, -430, 20], [1560, -610, 2.3]], fords: [] }
-  ];
-  // Low-density trail corridors keep key routes readable through the much
-  // denser forest without turning them into roads.
-  var AUTHORED_TRAILS = [
-    [[0, 1880], [-30, 1450], [-80, 1050], [-160, 650], [-300, 260], [-258, 90]],
-    [[0, 1880], [180, 1500], [330, 1180], [365, 1040], [300, 760], [170, 520]],
-    [[-258, 90], [-238, -60], [-190, -190], [-100, -290], [-40, -390], [-90, -480], [-180, -520], [-250, -515]],
-    [[365, 1040], [600, 970], [770, 1030], [1200, 870], [1250, 760]],
-    [[-850, 1180], [-780, 760], [-690, 360], [-630, 235]]
-  ];
-
   /**
    * Smoothed river paths plus a spatial grid. info() returns a reusable
    * result object for performance; callers must consume it before the next
@@ -188,15 +114,15 @@
       this.segments = [];
       this.grid = {};
       this.result = { dist: 1e9, bed: 0, valley: 60, prog: 0, ford: 0, dry: false, width: 1, grad: 0, river: null };
-      this.rivers = AUTHORED_RIVERS.map(function (authored) {
+      this.rivers = WORLD.rivers.map((authored) => {
         return this.scaleRiver(authored);
-      }, this);
+      });
       /* A tributary mouth is an anchor on its main river, like a ford:
          the main river's meanders dip to zero there so the join stays
          a join instead of the main channel wandering away from it. */
-      this.rivers.forEach(function (river) {
+      this.rivers.forEach((river) => {
         if (!river.joins) return;
-        var main = null;
+        var /** @type {any} */ main = null;
         this.rivers.forEach(function (other) {
           if (other.name === river.joins) main = other;
         });
@@ -210,7 +136,7 @@
           });
           if (atFord) river.fords.push([mouth[0], mouth[1]]);
         }
-      }, this);
+      });
       this.rivers.forEach(this.buildPath, this);
     }
 
@@ -233,9 +159,9 @@
         width: authored.width || 1,
         meander: authored.meander || 40,
         valley: Math.max(38, authored.valley * scale),
-        pts: authored.pts.map(function (p) {
+        pts: authored.pts.map((p) => {
           return place(p).concat(this.scaleBedHeight(p[2]));
-        }, this),
+        }),
         fords: fords,
         /* Points the meander envelope must pass through: fords first,
            tributary mouths are added by the constructor. */
@@ -317,7 +243,7 @@
       var mouthTaper = Math.min(170 * Math.pow(scale, 0.7), total * 0.22);
       var anchorWidth = 88 * Math.pow(scale, 0.7);
       /* Gradient confinement, smoothed so the envelope has no kinks. */
-      var confine = raw.map(function (p, idx) {
+      var confine = raw.map(function (_p, idx) {
         var lo = idx, hi = idx;
         while (lo > 0 && arc[idx] - arc[lo] < 45) lo--;
         while (hi < raw.length - 1 && arc[hi] - arc[idx] < 45) hi++;
@@ -326,7 +252,7 @@
         return clamp(1.12 - grad * 4.2, 0.42, 1.12);
       });
       for (var pass = 0; pass < 2; pass++) {
-        confine = confine.map(function (v, idx) {
+        confine = confine.map(function (_v, idx) {
           var sum = 0, count = 0;
           for (var o = -4; o <= 4; o++) {
             if (confine[idx + o] != null) { sum += confine[idx + o]; count++; }
@@ -435,12 +361,12 @@
     info(x, z) {
       var cell = this.grid[gridKey(x, z)];
       if (!cell) return null;
-      var best = null, bestT = 0, bestDistance2 = 1e18;
+      var best = null, bestT = 0, bestDistance2 = 1e18, length2 = 1;
       for (var i = 0; i < cell.length; i++) {
         var segment = this.segments[cell[i]];
         var abx = segment.b.x - segment.a.x;
         var abz = segment.b.z - segment.a.z;
-        var length2 = abx * abx + abz * abz || 1;
+        length2 = abx * abx + abz * abz || 1;
         var t = clamp(((x - segment.a.x) * abx + (z - segment.a.z) * abz) / length2, 0, 1);
         var dx = x - (segment.a.x + abx * t);
         var dz = z - (segment.a.z + abz * t);
@@ -461,6 +387,8 @@
       result.prog = lerp(best.a.prog, best.b.prog, bestT);
       result.dry = !!best.river.dry;
       result.width = best.river.width || 1;
+      /* length2 is that of the last segment looked at, not of the best one. The river beds are
+         built with it, so correcting it moves the ground under old saves. */
       result.grad = Math.abs(best.a.bed - best.b.bed) / Math.sqrt(length2);
       result.river = best.river;
       result.ford = 0;
@@ -483,13 +411,22 @@
   /** Complete island height/biome model for one GameConfig. */
   class TerrainModel {
     constructor(config) {
+      /** @type {Float32Array} */ this.coastTable;
+      /** @type {{ heights: Float32Array, n: number, step: number, half: number }} */ this.relief;
+      /** @type {Float32Array} */ this.heights;
+      /** @type {Record<string, any>} */ this.trailGrid;
+      /** @type {any[]} */ this.trailSegments;
+      /** @type {number} */ this.terrainStep;
       this.config = config;
       this.noise = new NoiseField();
+      /* What lies on top of it, once it is there (river-scenery.js). */
+      this.riverSurface = null;
+      this.trenches = null;
       var scale = config.scale;
       var heightScale = config.heightScale;
 
       function place(x, z) { return placeOnIsland(x, z, config); }
-      this.peaks = AUTHORED_PEAKS.map(function (p) {
+      this.peaks = WORLD.peaks.map(function (p) {
         var at = place(p.x, p.z);
         return {
           x: at[0], z: at[1],
@@ -497,7 +434,7 @@
           s: p.s * scale
         };
       });
-      this.lakes = AUTHORED_LAKES.map(function (lake) {
+      this.lakes = WORLD.lakes.map(function (lake) {
         var at = place(lake.x, lake.z);
         return {
           x: at[0], z: at[1], r: lake.r * scale,
@@ -505,15 +442,15 @@
           level: lake.level * heightScale
         };
       });
-      var cone = place(AUTHORED_VOLCANO.x, AUTHORED_VOLCANO.z);
+      var cone = place(WORLD.volcano.x, WORLD.volcano.z);
       this.volcano = {
         x: cone[0],
         z: cone[1],
-        r: AUTHORED_VOLCANO.r * scale,
-        h: AUTHORED_VOLCANO.h * heightScale * 1.38,
-        crater: AUTHORED_VOLCANO.crater * scale
+        r: WORLD.volcano.r * scale,
+        h: WORLD.volcano.h * heightScale * 1.38,
+        crater: WORLD.volcano.crater * scale
       };
-      this.ridges = AUTHORED_RIDGES.map(function (ridge) {
+      this.ridges = WORLD.ridges.map(function (ridge) {
         var from = place(ridge.x1, ridge.z1), to = place(ridge.x2, ridge.z2);
         return {
           x1: from[0], z1: from[1],
@@ -522,7 +459,7 @@
           w: ridge.w * scale
         };
       });
-      this.plateaus = AUTHORED_PLATEAUS.map(function (plateau) {
+      this.plateaus = WORLD.plateaus.map(function (plateau) {
         var at = place(plateau.x, plateau.z);
         return {
           x: at[0], z: at[1],
@@ -530,21 +467,20 @@
           h: plateau.h * heightScale * config.plateauHeightMultiplier
         };
       });
-      this.trails = AUTHORED_TRAILS.map(function (trail) {
+      this.trails = WORLD.trails.map(function (trail) {
         return trail.map(function (p) { return place(p[0], p[1]); });
       });
       this.riverSystem = new RiverSystem(config, this.lakes, this.trails);
       this.rivers = this.riverSystem.rivers;
       this.buildCoastline();
 
-      this.spawn = { x: 0, z: this.coastRadius(Math.PI / 2) - 58 * Math.max(0.75, scale) };
-      var light = Math.atan2(-1, 170 / 1900);
-      var lightRadius = this.coastRadius(light) - 42 * Math.max(0.75, scale);
-      this.lighthouse = { x: Math.cos(light) * lightRadius, z: Math.sin(light) * lightRadius };
-      var wreckAngle = -2.28;
+      var near = Math.max(0.75, scale), light = WORLD.lighthouse, wreck = WORLD.wreck;
+      this.spawn = { x: 0, z: this.coastRadius(WORLD.start.direction) - WORLD.start.inland * near };
+      var lightRadius = this.coastRadius(light.direction) - light.inland * near;
+      this.lighthouse = { x: Math.cos(light.direction) * lightRadius, z: Math.sin(light.direction) * lightRadius };
       this.northWestWreck = {
-        x: Math.cos(wreckAngle) * this.coastRadius(wreckAngle) * 0.982,
-        z: Math.sin(wreckAngle) * this.coastRadius(wreckAngle) * 0.982
+        x: Math.cos(wreck.direction) * this.coastRadius(wreck.direction) * wreck.share,
+        z: Math.sin(wreck.direction) * this.coastRadius(wreck.direction) * wreck.share
       };
       this.landmarks = this.buildLandmarks();
       this.buildRelief();
@@ -558,19 +494,12 @@
     place(x, z) { return placeOnIsland(x, z, this.config); }
 
     buildLandmarks() {
-      var scale = this.config.scale;
-      var circle = this.place(1080, -420), giant = this.place(-1180, -520), ruins = this.place(1250, 760);
-      function radius(value) { return Math.max(85, value * Math.sqrt(scale)); }
-      return [
-        { name: "der große See", x: this.lakes[0].x, z: this.lakes[0].z, r: radius(300), found: false },
-        { name: "der Berggipfel", x: this.peaks[0].x, z: this.peaks[0].z, r: radius(210), found: false },
-        { name: "der Steinkreis", x: circle[0], z: circle[1], r: radius(110), found: false },
-        { name: "der Leuchtturm an der Nordküste", x: this.lighthouse.x, z: this.lighthouse.z, r: radius(150), found: false },
-        { name: "der Riesenbaum", x: giant[0], z: giant[1], r: radius(130), found: false },
-        { name: "der Sonnentempel", x: ruins[0], z: ruins[1], r: radius(120), found: false },
-        { name: "das zweite Wrack im Nordwesten", x: this.northWestWreck.x, z: this.northWestWreck.z, r: radius(130), found: false },
-        { name: "der Vulkan mit Krater", x: this.volcano.x, z: this.volcano.z, r: radius(300), found: false }
-      ];
+      var self = this, wide = Math.sqrt(this.config.scale);
+      return WORLD.sights.map(function (sight) {
+        var at = sight.at ? self.place(sight.at[0], sight.at[1]) : null, of = sight.of && self[sight.of[0]];
+        if (of && sight.of.length > 1) of = of[sight.of[1]];
+        return { id: sight.id, name: phrase("sights.names." + sight.id), x: at ? at[0] : of.x, z: at ? at[1] : of.z, r: Math.max(85, sight.r * wide), found: false };
+      });
     }
 
     /**
@@ -580,11 +509,11 @@
      */
     buildCoastline() {
       var steps = 4096, noise = this.noise, table = new Float32Array(steps + 1);
-      var calm = [Math.PI / 2, -2.28, -2.80, 0.80, Math.atan2(-1, 170 / 1900)];
-      this.rivers.forEach(function (river) {
+      var calm = WORLD.calm.slice();
+      this.rivers.forEach((river) => {
         var mouth = river.pts[river.pts.length - 1];
         if (!river.dry && Math.hypot(mouth[0], mouth[1]) > 0.9 * this.config.coastRadius * outlineAt(Math.atan2(mouth[1], mouth[0]))) calm.push(Math.atan2(mouth[1], mouth[0]));
-      }, this);
+      });
       for (var i = 0; i <= steps; i++) {
         var theta = (i / steps) * 2 * Math.PI - Math.PI, c = Math.cos(theta), s = Math.sin(theta), free = 1;
         calm.forEach(function (angle) {
@@ -886,13 +815,13 @@
     /** Even ground for the stone circle, the giant tree and the ruins. */
     levelLandmarks() {
       this.sites = [];
-      this.sites = [2, 4, 5].map(function (index) {
-        var place = this.landmarks[index], sum = 0;
+      this.sites = this.landmarks.filter(function (_place, index) { return WORLD.sights[index].level; }).map((place) => {
+        var sum = 0;
         for (var i = 0; i < 12; i++) {
           sum += this.carvedHeightAt(place.x + Math.cos(i * 0.5236) * 14, place.z + Math.sin(i * 0.5236) * 14);
         }
         return { x: place.x, z: place.z, h: sum / 12 };
-      }, this);
+      });
     }
 
     /**
@@ -975,7 +904,7 @@
       this.trailSegments = [];
       this.trailGrid = {};
       var sampleStep = 20;
-      this.trails.forEach(function (trail) {
+      this.trails.forEach((trail) => {
         var points = [];
         for (var i = 0; i < trail.length - 1; i++) {
           var a = trail[i], b = trail[i + 1];
@@ -991,7 +920,7 @@
         // Smooth, then limit grade in both directions. Two passes keep the
         // profile close to the landscape while removing cliff steps.
         for (var pass = 0; pass < 2; pass++) {
-          var smoothed = points.map(function (point, index) {
+          var smoothed = points.map(function (_point, index) {
             var sum = 0, count = 0;
             for (var o = -2; o <= 2; o++) {
               var other = points[index + o];
@@ -1028,7 +957,7 @@
           var pad = 64;
           addToGrid(this.trailGrid, segmentIndex, segment.ax, segment.az, segment.bx, segment.bz, pad);
         }
-      }, this);
+      });
     }
 
     /** Nearest trail point: distance plus smoothed profile height. */
@@ -1125,10 +1054,58 @@
     }
 
     /**
+     * Along its last stretch a river lies little above the sea, and the coarse
+     * grid leaves holes in its banks through which the sea shows. This piles up
+     * an even bank on both sides, down to where the river meets the sea, and
+     * closes small holes below sea level that the sea does not reach. Like
+     * settleCliffFoot() only after planting; the river itself stays as it was.
+     * Returns the changed grid points.
+     */
+    mendRiverShores() {
+      var row = this.terrainSegments + 1, step = this.terrainStep, half = this.terrainSize / 2, h = this.heights, changed = new Set(), i;
+      function raise(i, to) { if (to > h[i] + 0.01) { h[i] = to; changed.add(i); } }
+      for (i = 0; i < h.length; i++) {
+        if (h[i] > 3.5 || h[i] < -12) continue;
+        var x = i % row * step - half, z = Math.floor(i / row) * step - half, river = this.riverInfo(x, z);
+        if (!river || river.dry || river.bed < -0.1 || river.bed > 2.2 || this.inLake(x, z, 20)) continue;
+        var bed = river.bed + river.ford * 0.5, out = river.dist - this.riverChannelHalfWidth(river), share = smooth(-0.1, 0.25, river.bed) * smooth(2.2, 1.5, river.bed);
+        if (out <= 0) continue;
+        /* A whole cell wide at the top, then a beach that runs out into the sea. */
+        var top = bed + 1.0 * smooth(step * 0.2, step * 1.1, out) * (1 - 0.8 * river.ford) - Math.max(0, out - step * 1.3) * 0.12 - Math.max(0, out - step * 2.6) * 0.35;
+        raise(i, lerp(h[i], top, share));
+      }
+      /* What the sea reaches from the edge of the map. */
+      var beside = [1, -1, row, -row, row - 1, 1 - row], sea = new Uint8Array(h.length), open = [0];
+      sea[0] = 1;
+      while (open.length) {
+        var at = open.pop();
+        beside.forEach(function (d) { var to = at + d; if (h[to] < 0 && !sea[to]) { sea[to] = 1; open.push(to); } });
+      }
+      for (i = 0; i < h.length; i++) {
+        if (h[i] >= 0 || sea[i]) continue;
+        var hole = [i];
+        sea[i] = 1;
+        for (var k = 0; k < hole.length; k++) beside.forEach(function (d) { var to = hole[k] + d; if (h[to] < 0 && !sea[to]) { sea[to] = 1; hole.push(to); } });
+        if (hole.length > 30) continue;
+        hole.forEach((at) => {
+          var near = this.riverInfo(at % row * step - half, Math.floor(at / row) * step - half);
+          raise(at, near && !near.dry && near.dist < this.riverChannelHalfWidth(near) ? 0.06 : 0.25);
+        });
+      }
+      return Array.from(changed);
+    }
+
+    /**
      * Height of the rendered terrain triangle at (x,z). This is the single
      * grounding query for gameplay and placement.
      */
     groundHeightAt(x, z) {
+      var height = this.naturalHeightAt(x, z), dug = this.trenches;
+      return dug && dug.open.size ? height - dug.depthAt(x, z) : height;
+    }
+
+    /** The ground as it was before anybody dug (trenches.js). */
+    naturalHeightAt(x, z) {
       var gx = (x + this.terrainSize / 2) / this.terrainStep;
       var gz = (z + this.terrainSize / 2) / this.terrainStep;
       var ix = clamp(Math.floor(gx), 0, this.terrainSegments - 1);
@@ -1177,6 +1154,13 @@
      * banks), not across the whole valley.
      */
     waterLevelAt(x, z) {
+      var level = this.naturalWaterAt(x, z), dug = this.trenches;
+      if (!dug || !dug.open.size) return level;
+      return Math.max(level, dug.levelAt(x, z) || 0);
+    }
+
+    /** The same without trenches: rivers and lakes only. */
+    naturalWaterAt(x, z) {
       var level = 0;
       for (var i = 0; i < this.lakes.length; i++) {
         var lake = this.lakes[i];
@@ -1228,54 +1212,56 @@
      * and landmarks are carved out.
      */
     forestMaskAt(x, z) {
-      var config = this.config;
+      var config = this.config, rule = InselAdventure.GameData.planting.forest, tall = config.heightScale;
+      /** 0 at the first end of a pair in the data, 1 at the second. */
+      function full(pair, value) { return smooth(pair[0], pair[1], value); }
       var h = this.groundHeightAt(x, z);
       var d = this.coastDistance(x, z);
-      if (h < 2.2 || h > 155 * config.heightScale || d > 0.992) return 0;
-      if (this.inLake(x, z, 18)) return 0;
+      if (h < rule.height[0] || h > rule.treeLine[0] * tall || d > rule.coast[0]) return 0;
+      if (this.inLake(x, z, rule.lake)) return 0;
 
       var moisture = this.moistureAt(x, z);
-      var mask = smooth(2.2, 5.5, h) *
-        (1 - smooth(112 * config.heightScale, 155 * config.heightScale, h));
-      var pineCountry = smooth(48 * config.heightScale, 82 * config.heightScale, h) +
-        (z < -650 * config.scale ? 0.35 : 0);
-      mask *= 0.22 + 0.78 * Math.max(
-        smooth(-0.68, 0.28, moisture), clamp(pineCountry, 0, 1));
-      mask *= 1 - smooth(0.62, 1.12, this.slopeAt(x, z));
-      mask *= 0.18 + 0.82 * smooth(0.992, 0.94, d);
+      var mask = full(rule.height, h) *
+        (1 - smooth(rule.treeLine[1] * tall, rule.treeLine[0] * tall, h));
+      var pineCountry = smooth(rule.pines[0] * tall, rule.pines[1] * tall, h) +
+        (z < -rule.north.beyond * config.scale ? rule.north.more : 0);
+      mask *= rule.dryFloor + (1 - rule.dryFloor) * Math.max(
+        full(rule.moist, moisture), clamp(pineCountry, 0, 1));
+      mask *= 1 - smooth(rule.slope[1], rule.slope[0], this.slopeAt(x, z));
+      mask *= rule.coastFloor + (1 - rule.coastFloor) * full(rule.coast, d);
       // The low beach band belongs to the palms: streamed broadleaf and
       // pine forest starts behind it instead of mixing into the palm
       // groves. Measured in metres from the shoreline so the band is
       // the same on every island size; high cliff coasts (h above the
       // fade) keep their forest right up to the edge.
       var shore = this.shoreDistance(x, z);
-      mask *= 1 - (1 - smooth(70, 102, shore)) *
-        (1 - smooth(8.5, 14, h)) * 0.97;
+      mask *= 1 - (1 - full(rule.beach.shore, shore)) *
+        (1 - full(rule.beach.height, h)) * rule.beach.share;
 
       var river = this.riverInfo(x, z);
-      if (river) mask *= smooth(15, 38, river.dist);
+      if (river) mask *= full(rule.river, river.dist);
       var volcanoDistance = Math.hypot(x - this.volcano.x, z - this.volcano.z);
-      mask *= smooth(this.volcano.r * 0.58, this.volcano.r * 1.02, volcanoDistance);
+      mask *= smooth(this.volcano.r * rule.volcano[0], this.volcano.r * rule.volcano[1], volcanoDistance);
       if (this.places && this.places.reserved(x, z, 3)) return 0;
-      mask *= smooth(72, 135, Math.hypot(x - this.spawn.x, z - this.spawn.z));
-      mask *= 0.08 + 0.92 * smooth(9, 30, this.trailDistanceAt(x, z));
+      mask *= full(rule.start, Math.hypot(x - this.spawn.x, z - this.spawn.z));
+      mask *= rule.trailFloor + (1 - rule.trailFloor) * full(rule.trail, this.trailDistanceAt(x, z));
 
       for (var i = 0; i < this.landmarks.length; i++) {
         var landmark = this.landmarks[i];
-        mask *= smooth(30, 72, Math.hypot(x - landmark.x, z - landmark.z));
+        mask *= full(rule.sights, Math.hypot(x - landmark.x, z - landmark.z));
       }
       for (var r = 0; r < this.rivers.length; r++) {
         var fords = this.rivers[r].fords || [];
         for (var f = 0; f < fords.length; f++) {
-          mask *= smooth(26, 58, Math.hypot(x - fords[f][0], z - fords[f][1]));
+          mask *= full(rule.fords, Math.hypot(x - fords[f][0], z - fords[f][1]));
         }
       }
 
       // Large clearing patches keep meadows and sight lines in the forest.
       var clearing = this.noise.value(
-        x / config.scale * 0.00105 + 61.0,
-        z / config.scale * 0.00105 + 17.0);
-      mask *= 0.10 + 0.90 * smooth(-0.78, -0.08, clearing);
+        x / config.scale * rule.clearing.scale + 61.0,
+        z / config.scale * rule.clearing.scale + 17.0);
+      mask *= rule.clearing.floor + (1 - rule.clearing.floor) * full(rule.clearing.patch, clearing);
       return clamp(mask, 0, 1);
     }
 

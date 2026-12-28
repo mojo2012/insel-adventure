@@ -12,6 +12,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var clamp = InselAdventure.MathUtils.clamp, mix = InselAdventure.MathUtils.lerp;
 
@@ -48,6 +49,8 @@
 
   class Course {
     constructor(river, world) {
+      /** @type {any[]} */ this.meshes;
+      /** @type {any[]} */ this.stones;
       this.list = river.stations;
       this.world = world;
       this.meshes = [];
@@ -108,7 +111,7 @@
 
     /* ---------- Mesh rows ---------- */
     open(station) {
-      this.mesh = { position: [], uv: [], aFlow: [], aSun: [], index: [], rows: 0, from: station };
+      this.mesh = { position: [], uv: [], aFlow: [], aSun: [], index: [], rows: 0, from: station, marks: [] };
       this.meshes.push(this.mesh);
     }
     vertex(x, y, z, u, tau, foam, fall, c, share, sun) {
@@ -156,7 +159,7 @@
       this.open(0);
       this.row(0, this.list[0].level, 0);
       for (var i = 1; i <= this.last; i++) {
-        if (this.list[i - 1].cliff) { i = this.cliff(i - 1, this.list[i - 1].cliff); continue; }
+        if (this.list[i - 1].cliff) { i = this.cliff(i - 1, this.list[i - 1].cliff); this.mesh.marks.push([i, this.mesh.index.length]); continue; }
         var d = this.drop(i);
         if (d >= LEDGE) {
           /* A long chute would be a flight of stairs: some of its steps are twice as long. */
@@ -170,6 +173,7 @@
           this.foam = Math.max(this.foam, clamp((d / STEP - 0.012) * 6, 0, 0.6), narrow < 5 ? 0.22 : 0);
         }
         this.row(i, this.list[i].level, 0);
+        this.mesh.marks.push([i, this.mesh.index.length]);   // so much of it lies above station i
         if (this.mesh.rows > CHUNK * 1.5 || i % CHUNK === 0) { this.open(i); this.row(i, this.list[i].level, 0); }
       }
       this.wetStones();
@@ -339,11 +343,11 @@
         /* Mostly near the shore, where the river leaves them. */
         this.stone(i, (side === "left" ? -1 : 1) * p[side].d * (0.35 + 0.6 * hash(p.z, 4)), size, p.level + 0.12 + 0.35 * hash(p.x, 5));
       }
-      this.stones.forEach(function (q) {
+      this.stones.forEach((q) => {
         var i = Math.round(q.s), p = this.list[i];
         if (i >= this.last || p.share < 1 || q.y + q.sy * 0.85 < p.level || p.level - this.world.ground(q.x, q.z) < 0.12 || Math.abs(this.drop(Math.min(this.last, i + 1))) > LEDGE) return;
         this.wake(q, p.level + 0.015, i);
-      }, this);
+      });
     }
     /** A patch of foam around a stone, drawn out downstream. */
     wake(q, y, i) {
@@ -369,7 +373,7 @@
    * sites [falls near each other], stones, sills [rock under a river] }.
    */
   function plan(rivers, world) {
-    var out = { meshes: [], sites: [], stones: [], sills: [] };
+    var out = { meshes: /** @type {any[]} */ ([]), sites: /** @type {any[]} */ ([]), stones: /** @type {any[]} */ ([]), sills: /** @type {any[]} */ ([]) };
     rivers.forEach(function (river) {
       if (river.stations.length < 3) return;
       var course = new Course(river, world), site = null;
@@ -520,13 +524,20 @@
 
   /**
    * options: { water (WaterMaterial.create), ground, quality(), reducedMotion,
-   * wind (uniform { value: Vector2 }), rockMaterial }. Returns { group, plan,
-   * update(seconds, camera, atmosphere) }.
+   * wind (uniform { value: Vector2 }), rockMaterial, stream: over dug ground,
+   * which only options.ground knows }. Returns { group, plan, reveal(station):
+   * draw it only so far, update(seconds, camera, atmosphere), dispose() }.
    */
   function create(THREE, planned, options) {
-    var group = new THREE.Group(), geometryOf = InselAdventure.MeshTools.bufferGeometry, light = options.water.river.uniforms;
+    var group = new THREE.Group(), geometryOf = InselAdventure.MeshTools.bufferGeometry, light = options.water.river.uniforms, reached = Infinity, own = [];
     planned.meshes.forEach(function (data) {
-      var mesh = new THREE.Mesh(geometryOf(THREE, { position: data.position, uv: data.uv, aFlow: data.aFlow, aSun: data.aSun }, data.index, { aFlow: 4, aSun: 2 }), options.water.river);
+      var values = { position: data.position, uv: data.uv, aFlow: data.aFlow, aSun: data.aSun }, sizes = { aFlow: 4, aSun: 2 };
+      if (options.stream) {
+        values.aDepth = []; sizes.aDepth = 1;
+        for (var i = 0; i < data.position.length; i += 3) values.aDepth.push(data.position[i + 1] - options.ground(data.position[i], data.position[i + 2]));
+      }
+      var mesh = new THREE.Mesh(geometryOf(THREE, values, data.index, sizes), options.stream ? options.water.stream : options.water.river);
+      own.push({ mesh: mesh, marks: data.marks });
       mesh.renderOrder = 3;
       group.add(mesh);
     });
@@ -561,7 +572,7 @@
       pixel.value = Math.tan(camera.fov * Math.PI / 360) / Math.max(1, screenHeight) * 0.9;
       sites.forEach(function (s) {
         var d = Math.hypot(at.x - s.site.x, at.y - s.site.y, at.z - s.site.z);
-        s.mesh.visible = d < s.far;
+        s.mesh.visible = d < s.far && s.site.from <= reached;
         if (!s.mesh.visible) return;
         var u = s.mesh.material.uniforms, lit = s.site.light;
         u.uTime.value = seconds * (options.reducedMotion ? 0.45 : 1);
@@ -569,7 +580,20 @@
         s.mesh.geometry.instanceCount = Math.ceil(Math.min(s.count, budget(s.site, level)) * (options.reducedMotion ? 0.5 : 1) * clamp(1.6 * (1 - d / s.far), 0, 1));
       });
     }
-    return { group: group, plan: planned, sites: sites, wind: options.wind.value, update: update };
+    function reveal(station) {
+      if (station === reached) return;
+      reached = station;
+      own.forEach(function (o) {
+        var count = 0;
+        o.marks.forEach(function (mark) { if (mark[0] <= station) count = mark[1]; });
+        o.mesh.geometry.setDrawRange(0, station === Infinity ? Infinity : count);
+      });
+    }
+    function dispose() {
+      group.children.forEach(function (mesh) { mesh.geometry.dispose(); });
+      sites.forEach(function (s) { s.mesh.material.dispose(); });
+    }
+    return { group: group, plan: planned, sites: sites, wind: options.wind.value, reveal: reveal, update: update, dispose: dispose };
   }
 
   /** A rough slab of rock from rim to rim, hollowed where the river runs. */

@@ -8,6 +8,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp;
 
@@ -63,7 +64,7 @@
           if (world.water(x, z) === null) continue;
           for (var k = -6; k <= 6; k++) {
             var ang = wanted + k * Math.PI / 24, dx = Math.sin(ang), dz = Math.cos(ang);
-            var a = LogBridge.bank(x, z, -dx, -dz, world), b = a && LogBridge.bank(x, z, dx, dz, world);
+            var /** @type {any} */ a = LogBridge.bank(x, z, -dx, -dz, world), b = a && LogBridge.bank(x, z, dx, dz, world);
             if (!b) continue;
             var cost = Math.hypot(b.x - a.x, b.z - a.z) + Math.hypot(ox, oz) * 0.35 + Math.abs(k) * 0.5 + Math.abs(b.y - a.y) * 3;
             if (!best || cost < best.cost) best = { cost: cost, a: a, b: b };
@@ -103,9 +104,10 @@
 
   /**
    * Round poles side by side on two beams, carried by posts in the river.
-   * bark and cut: materials for the skin and the sawn ends; ground(x, z).
+   * shapes: skin and ends of a log one metre high and thick (assets/models/parts);
+   * bark and cut: their materials; ground(x, z).
    */
-  function mesh(THREE, bridge, bark, cut, ground) {
+  function mesh(THREE, bridge, shapes, bark, cut, ground) {
     var random = InselAdventure.SeededRandom.source(Math.round(bridge.a.x * 31 + bridge.a.z)), logs = [], i, side;
     var acrossX = bridge.dz, acrossZ = -bridge.dx, L = bridge.length;
     function point(s, off, down) {
@@ -126,7 +128,7 @@
       }
     }
     for (i = 1; i < piers + 1; i++) log(point(i / (piers + 1) * L, -1.25, 0.60), point(i / (piers + 1) * L, 1.25, 0.60), 0.12, 0.68);
-    var timber = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.94, 1, 1, 9), [bark, cut, cut], logs.length);
+    var timber = new THREE.InstancedMesh(shapes.skin, bark, logs.length), ends = new THREE.InstancedMesh(shapes.ends, cut, logs.length);
     var up = new THREE.Vector3(0, 1, 0), along = new THREE.Vector3(), turn = new THREE.Quaternion(), roll = new THREE.Quaternion(), matrix = new THREE.Matrix4(), tint = new THREE.Color();
     logs.forEach(function (l, n) {
       along.subVectors(l.to, l.from);
@@ -135,9 +137,13 @@
       timber.setMatrixAt(n, matrix.compose(l.from.clone().add(l.to).multiplyScalar(0.5), turn, new THREE.Vector3(l.r, length, l.r)));
       timber.setColorAt(n, tint.setRGB(l.shade, l.shade * 0.94, l.shade * 0.86));
     });
-    timber.castShadow = timber.receiveShadow = true;
-    timber.computeBoundingSphere();
-    return timber;
+    ends.instanceMatrix = timber.instanceMatrix;
+    ends.instanceColor = timber.instanceColor;
+    return [timber, ends].reduce(function (group, part) {
+      part.castShadow = part.receiveShadow = true;
+      part.computeBoundingSphere();
+      return group.add(part);
+    }, new THREE.Group());
   }
 
   InselAdventure.LogBridge = LogBridge;

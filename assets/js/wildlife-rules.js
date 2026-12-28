@@ -9,38 +9,37 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
   var TAU = Math.PI * 2;
 
-  /* Speeds in m/s, distances in metres; herd: smallest and largest group. */
-  var LAND = {
-    deer: { walk: 1.1, run: 8.4, notice: 24, flee: 13, roam: 28, herd: [2, 5], turn: 2.6, radius: 0.45, slope: 0.75 },
-    boar: { walk: 0.9, run: 6.4, notice: 13, flee: 7, roam: 22, herd: [1, 4], turn: 2.4, radius: 0.45, slope: 0.7 },
-    monkey: { walk: 1.0, run: 5.0, notice: 11, flee: 5, roam: 14, herd: [3, 6], turn: 4.5, radius: 0.25, slope: 0.9 },
-    iguana: { walk: 0.35, run: 3.0, notice: 6, flee: 2.6, roam: 6, herd: [1, 3], turn: 3.5, radius: 0.25, slope: 0.9 }
-  };
-  var SEA = {
-    shark: { speed: 1.5, fast: 2.6, turn: 0.75, min: 3.2, far: 42, orbit: 9.5, keep: 4.5, level: 0.55, herd: [1, 3] },
-    manta: { speed: 1.2, fast: 2.0, turn: 0.5, min: 3.6, far: 45, orbit: 0, keep: 5, level: 0.35, herd: [1, 2] },
-    turtle: { speed: 0.6, fast: 1.3, turn: 0.9, min: 2.0, far: 25, orbit: 0, keep: 3, level: 0.45, herd: [1, 2] }
-  };
+  if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.animals)) require("./data/animals.js");
+  var ANIMALS = InselAdventure.GameData.animals, LAND = ANIMALS.land, SEA = ANIMALS.sea;
 
   function wrap(a) { return MathUtils.turn(0, a); }
 
   class LandAnimal {
     /** home: { x, z }; random returns 0..1. */
     constructor(kind, home, random) {
+      /** @type {number} */ this.heading;
+      /** @type {number} */ this.away;
+      /** @type {any} */ this.goal;
       var a = random() * TAU, d = random() * 5 + 0.8;
       this.kind = kind; this.rules = LAND[kind]; this.home = home; this.random = random;
       this.x = home.x + Math.cos(a) * d; this.z = home.z + Math.sin(a) * d;
       this.heading = random() * TAU; this.speed = 0;
       this.state = "graze"; this.timer = 2 + random() * 9; this.goal = null; this.stuck = 0;
+      /* Drinkers get thirsty now and then; each keeps its own place at the
+         bank so the herd stands side by side instead of in one spot. */
+      this.thirst = 18 + random() * 55;
+      var bank = random() * TAU;
+      this.drinkOffset = { x: Math.cos(bank) * (0.8 + random() * 2.2), z: Math.sin(bank) * (0.8 + random() * 2.2) };
     }
     /** Something frightened it; from: position of the danger. */
     startle(from) {
       if (this.state === "flee") return;
-      this.state = "flee"; this.timer = 2.6 + this.random() * 2.2; this.goal = null;
+      this.state = "flee"; this.timer = (this.rules.fleeTime || 2.6) + this.random() * 2.2; this.goal = null;
       this.away = Math.atan2(this.x - from.x, this.z - from.z) + (this.random() - 0.5) * 0.7;
     }
     /**
@@ -54,6 +53,16 @@
       loud *= p.noise == null ? 1 : p.noise;
       this.timer -= dt;
       if (d < r.flee * loud && this.state !== "flee") { this.startle(p); alarm = "alarm"; }
+      /* Thirsty and nobody near: off to the bank. home.drink is the place
+         at the water, face the way the muzzle points while drinking. */
+      if (r.drinks && this.home.drink && this.state !== "flee" && this.state !== "alert" &&
+          this.state !== "drink" && this.state !== "drinkWalk") {
+        this.thirst -= dt;
+        if (this.thirst <= 0 && d >= r.notice * loud) {
+          this.state = "drinkWalk"; this.timer = 90;
+          this.goal = { x: this.home.drink.x + this.drinkOffset.x, z: this.home.drink.z + this.drinkOffset.z, face: this.home.drink.face };
+        }
+      }
       if (this.state === "flee") {
         want = r.run; face = this.away;
         if (this.timer <= 0) {
@@ -67,6 +76,16 @@
         if (this.timer < 0) { want = r.walk; face += Math.PI + 0.6 * Math.sin(this.timer); }
       } else if (this.state === "alert") {
         if (this.timer <= 0) this.graze();
+      } else if (this.state === "drinkWalk") {
+        var bx = this.goal.x - this.x, bz = this.goal.z - this.z, bank = Math.hypot(bx, bz);
+        /* Trot when the river is far, walk the last stretch. */
+        want = bank > 17 && r.trot ? r.trot : r.walk; face = Math.atan2(bx, bz);
+        if (bank < 1.5) { this.state = "drink"; this.timer = 7 + this.random() * 7; }
+        else if (this.timer <= 0 || this.stuck > 50) { this.thirst = 25 + this.random() * 30; this.graze(); }
+      } else if (this.state === "drink") {
+        /* Head down at the water, facing it; then back to the grass. */
+        face = this.goal && this.goal.face != null ? this.goal.face : this.heading;
+        if (this.timer <= 0) { this.thirst = 75 + this.random() * 80; this.graze(); }
       } else if (this.state === "walk") {
         var gx = this.goal.x - this.x, gz = this.goal.z - this.z;
         want = r.walk; face = Math.atan2(gx, gz);
@@ -74,7 +93,7 @@
       } else if (this.timer <= 0) this.wander();
 
       var turn = wrap(face - this.heading), most = r.turn * (this.state === "flee" ? 2 : 1) * dt;
-      if (want > 0 || this.state === "alert" && Math.abs(turn) > 0.5) this.heading = wrap(this.heading + clamp(turn, -most, most));
+      if (want > 0 || (this.state === "alert" || this.state === "drink") && Math.abs(turn) > 0.08) this.heading = wrap(this.heading + clamp(turn, -most, most));
       this.speed += clamp(want * (Math.abs(turn) > 1.2 ? 0.35 : 1) - this.speed, -9 * dt, 7 * dt);
       if (this.speed > 0.01) {
         var nx = this.x + Math.sin(this.heading) * this.speed * dt, nz = this.z + Math.cos(this.heading) * this.speed * dt;
@@ -84,7 +103,8 @@
           this.stuck++;
           var side = (this.stuck % 2 ? 1 : -1) * (0.5 + this.stuck * 0.12);
           this.heading = wrap(this.heading + side); this.speed *= 0.6;
-          if (this.state === "flee") this.away = this.heading; else this.graze(0.5);
+          if (this.state === "flee") this.away = this.heading;
+          else if (this.state !== "drinkWalk") this.graze(0.5);
         }
       }
       return alarm;
@@ -143,17 +163,36 @@
     }
   }
 
+  function between(value, range) { return value > range[0] && value < range[1]; }
+  /** Which sea animal lives where it is so deep; roll 0..1. */
+  function seaInhabitant(depth, roll) {
+    var found = ANIMALS.inSea.kinds.find(function (k) { return roll < k.upTo && !(depth <= k.depth); });
+    return found ? found.kind : null;
+  }
   /** Which land animal lives at a spot; roll 0..1 decides among the suitable. */
   function inhabitant(spot, roll) {
-    if (spot.height < 1.2 || spot.slope > 0.5 || spot.water) return null;
-    var list = [];
-    if (spot.shore < 45 && spot.height < 9) list.push(["iguana", 0.30], ["monkey", 0.10]);
-    if (spot.height > 3 && spot.height < 75 && spot.forest > 0.3) list.push(["boar", 0.26], ["monkey", 0.20]);
-    if (spot.height > 4 && spot.height < 150 && spot.forest > 0.08) list.push(["deer", 0.38]);
-    for (var i = 0; i < list.length; i++) { if (roll < list[i][1]) return list[i][0]; roll -= list[i][1]; }
+    var place = ANIMALS.onLand;
+    if (spot.height < place.height || spot.slope > place.slope || spot.water) return null;
+    for (var i = 0; i < place.kinds.length; i++) {
+      var k = place.kinds[i];
+      if (!between(spot.height, k.height) || k.shore && spot.shore >= k.shore || k.forest && !(spot.forest > k.forest)) continue;
+      if (roll < k.chance) return k.kind;
+      roll -= k.chance;
+    }
     return null;
   }
 
-  InselAdventure.WildlifeRules = { LAND: LAND, SEA: SEA, LandAnimal: LandAnimal, SeaAnimal: SeaAnimal, inhabitant: inhabitant };
+  /**
+   * A meadow a horse herd calls home: open grass (little forest), gentle,
+   * away from the beach, and a river within walking distance for drinking.
+   * spot.river is the distance to the bank in metres, spot.moisture -1..1.
+   */
+  function horseMeadow(spot) {
+    var m = ANIMALS.horses.meadow;
+    return !spot.water && between(spot.height, m.height) && spot.slope < m.slope && spot.forest < m.forest && spot.shore > m.shore &&
+      spot.river != null && between(spot.river, m.river) && (spot.moisture == null || spot.moisture > m.moist);
+  }
+
+  InselAdventure.WildlifeRules = { LAND: LAND, SEA: SEA, LandAnimal: LandAnimal, SeaAnimal: SeaAnimal, inhabitant: inhabitant, seaInhabitant: seaInhabitant, horseMeadow: horseMeadow };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.WildlifeRules;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+})(typeof window !== "undefined" ? window : globalThis);

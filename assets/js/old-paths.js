@@ -12,6 +12,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
@@ -150,7 +151,7 @@
     for (i = 0; i + 1 < points.length; i++) {
       var dx = points[i + 1][0] - points[i][0], dz = points[i + 1][1] - points[i][1], l = Math.hypot(dx, dz);
       while (l > 0 && wanted <= at + l && wanted <= length) {
-        out.push({ x: points[i][0] + dx * (wanted - at) / l, z: points[i][1] + dz * (wanted - at) / l, s: wanted });
+        out.push({ x: points[i][0] + dx * (wanted - at) / l, z: points[i][1] + dz * (wanted - at) / l, s: wanted, tx: 0, tz: 0, top: 0 });
         wanted += step;
       }
       at += l;
@@ -183,7 +184,7 @@
       this.land = land;
       this.cells = {};
       this.beds = {};
-      this.paths = ways.map(function (way, n) { return this.lay(way, InselAdventure.SeededRandom.source(5309 + n * 131)); }, this)
+      this.paths = ways.map((way, n) => { return this.lay(way, InselAdventure.SeededRandom.source(5309 + n * 131)); })
         .filter(function (path) { return path.line.length > 1; });
     }
 
@@ -194,7 +195,7 @@
 
     lay(way, r) {
       var land = this.land, self = this, STEP = 0.2, line = smoothed(straightened(land, route(land, way.from, way.to)), STEP, way.length);
-      var path = { id: way.id, half: way.half, line: line, length: line.length ? line[line.length - 1].s : 0, stones: [], rows: [], shrubs: [] };
+      var path = { id: way.id, half: way.half, line: line, length: line.length ? line[line.length - 1].s : 0, stones: /** @type {any[]} */ ([]), rows: /** @type {any[]} */ ([]), shrubs: /** @type {any[]} */ ([]) };
       var s = 0, post = 6 + r() * 6;
       var loose = [];
       function add(p, side, along, stone) {
@@ -377,4 +378,4 @@
 
   InselAdventure.OldPaths = OldPaths;
   if (typeof module !== "undefined" && module.exports) module.exports = { OldPaths: OldPaths };
-})(typeof globalThis !== "undefined" ? globalThis : this);
+})(typeof window !== "undefined" ? window : globalThis);

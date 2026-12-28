@@ -62,7 +62,8 @@ test("sharks circle a swimmer but keep their distance, and avoid shallows", () =
 test("every kind finds a habitat and none lives in water or on cliffs", () => {
   const kinds = new Set();
   for (let i = 0; i < 100; i++) for (const spot of [{ height: 4, shore: 20, forest: 0.1, slope: 0.1 }, { height: 30, shore: 300, forest: 0.6, slope: 0.1 }]) kinds.add(inhabitant(spot, i / 100));
-  for (const kind of Object.keys(LAND)) assert.ok(kinds.has(kind), kind);
+  /* Horses have their own meadow habitat (horseMeadow), not inhabitant. */
+  for (const kind of Object.keys(LAND)) if (kind !== "horse") assert.ok(kinds.has(kind), kind);
   assert.equal(inhabitant({ height: 0.2, shore: 1, forest: 0, slope: 0 }, 0.1), null);
   assert.equal(inhabitant({ height: 30, shore: 300, forest: 0.6, slope: 0.9 }, 0.1), null);
 });

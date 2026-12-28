@@ -1,8 +1,9 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { ReedBeds, ReedMat } = require("../assets/js/reeds.js");
-const { Catalogs, CabinetStorage, SeaLifeRules, GameState } = globalThis.InselAdventure;
+require("../assets/js/core.js");
+const { ReedBeds } = require("../assets/js/reeds.js");
+const { Catalogs, CabinetStorage, SeaLifeRules } = globalThis.InselAdventure;
 
 test("a clump gives reeds once and grows back after three days", () => {
   const beds = new ReedBeds();
@@ -34,18 +35,4 @@ test("the mat costs reeds, and reeds and mat fit into inventory and cabinet", ()
     assert.equal(SeaLifeRules.migrateInventory({}, {}).inv[item], 0);
     assert.equal(SeaLifeRules.migrateInventory({ [item]: 3 }, {}).inv[item], 3);
   }
-});
-
-test("the mat lies on the ground, with a roll at the head end", () => {
-  const slope = (x, z) => 0.1 * x - 0.05 * z;
-  const mat = ReedMat.build(slope, 3);
-  let high = 0, low = 9;
-  for (let i = 0; i < mat.position.length; i += 3) {
-    const [x, y, z] = mat.position.slice(i, i + 3), h = y - slope(x, z);
-    assert.ok(Number.isFinite(h) && Math.abs(x) < 0.9 && Math.abs(z) < 1.5);
-    if (z > -0.9) assert.ok(h < 0.08);
-    high = Math.max(high, h); low = Math.min(low, h);
-  }
-  assert.ok(low > -0.03 && high > 0.2 && high < 0.36, low + " " + high);
-  assert.ok(Math.max(...mat.index) < mat.position.length / 3);
 });

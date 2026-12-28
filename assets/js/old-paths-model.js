@@ -8,24 +8,32 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var Kit = InselAdventure.PlaceParts.Kit;
   var PIECE = 40, ACROSS = [-1, -0.7, -0.35], GREENS = [0xd6ecba, 0xbfe0ae, 0xe8f4d2];
 
-  /* wild also tilts a block at random, so flags keep it small. */
+  /* What a kind of stone is of, and how light. */
   var LOOKS = {
-    flag: { mat: "stone", bevel: 0.035, wild: 0.03, tone: 0.92 }, step: { mat: "stone", bevel: 0.035, wild: 0.03, tone: 0.92 }, post: { mat: "stone", bevel: 0.06, wild: 0.08, tone: 0.92 },
-    kerb: { mat: "rock", bevel: 0.04, wild: 0.05, tone: 0.95 }, rubble: { mat: "rock", bevel: 0.035, wild: 0.5, tone: 0.95 }
+    flag: { mat: "stone", tone: 0.92 }, step: { mat: "stone", tone: 0.92 }, post: { mat: "stone", tone: 0.92 },
+    kerb: { mat: "rock", tone: 0.95 }, rubble: { mat: "rock", tone: 0.95 }
   };
 
   /**
-   * o: paths (OldPaths), materials (of PlaceParts), boxes (SolidBoxes),
+   * o: shapes (parts/path-stones: <kind>-<number>, stretched to the size of each stone), paths (OldPaths), materials (of PlaceParts), boxes (SolidBoxes),
    * soil (material of the terrain), skin(x, z) for its colour and cover as six
    * numbers, shrub (geometry), bareAbove (height), low.
    */
   function create(THREE, o) {
     var group = new THREE.Group(), pieces = [], far = o.low ? 110 : 240;
     group.name = "oldPaths";
+    /** @type {Record<string, any[]>} */
+    var shapes = {}, place = new THREE.Matrix4(), turn = new THREE.Euler(0, 0, 0, "YZX"), way = new THREE.Quaternion();
+    Object.keys(o.shapes).forEach(function (name) {
+      var shape = o.shapes[name], kind = name.split("-")[0] || name;
+      shape.computeBoundingBox();
+      (shapes[kind] = shapes[kind] || []).push({ shape: shape, half: shape.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(0.5) });
+    });
     o.paths.paths.forEach(function (path) {
       for (var i = 0; i * PIECE < path.length; i++) {
         var inside = function (e) { return Math.floor(e.s / PIECE) === i; }, middle = path.line[Math.min(path.line.length - 1, Math.round((i + 0.5) * PIECE / path.length * path.line.length))];
@@ -41,9 +49,11 @@
       root.position.set(piece.x, piece.y, piece.z);
       piece.stones.forEach(function (s) {
         var x = s.x - piece.x, y = s.y - piece.y, z = s.z - piece.z, look = LOOKS[s.kind];
-        kit.block(x, y, z, s.hx, s.hy, s.hz, s.rot, look.bevel, {
-          mat: look.mat, wild: look.wild, tone: look.tone - s.fallen * 0.12, tiltX: s.tiltX, tiltZ: s.tiltZ, skip: s.kind === "rubble" || s.kind === "post" ? "" : "2"
-        });
+        /* Every other one the other way round. */
+        var forms = shapes[s.kind] || [], form = forms[Math.floor(kit.r() * forms.length)], back = s.kind !== "post" && kit.r() < 0.5 ? -1 : 1;
+        way.setFromEuler(turn.set(s.tiltX, s.rot, s.tiltZ));
+        place.compose(new THREE.Vector3(x, y, z), way, new THREE.Vector3(s.hx / form.half.x * back, s.hy / form.half.y, s.hz / form.half.z * back));
+        kit.stoneOf(form.shape, place, look.mat, look.tone - s.fallen * 0.12);
         if (!s.carved) return;
         /* The sign looks at whoever comes from outside. */
         var sin = Math.sin(s.rot), cos = Math.cos(s.rot), off = s.hz + 0.015;
@@ -115,4 +125,4 @@
   }
 
   InselAdventure.OldPathsModel = { create: create };
-})(typeof globalThis !== "undefined" ? globalThis : this);
+})(typeof window !== "undefined" ? window : globalThis);

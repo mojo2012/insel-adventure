@@ -1,0 +1,52 @@
+name: checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node --test *.test.js
+        working-directory: tests
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npx --yes eslint@9.39.5 .
+  types:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npx --yes -p typescript@6.0.3 tsc -p .
+      - run: npx --yes -p typescript@6.0.3 tsc -p tests
+      - run: npx --yes -p typescript@6.0.3 node tools/types.js
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
+      # The runner brings its own Chrome.
+      - run: node tools/smoke.js
+        env: { SMOKE_CHANNEL: chrome }
+      - run: node tools/smoke-multiplayer.js
+        env: { SMOKE_CHANNEL: chrome }
+      - run: node tools/smoke-claude.js
+        env: { SMOKE_CHANNEL: chrome }

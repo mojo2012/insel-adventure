@@ -26,7 +26,9 @@ test("every find has a unique id, a text and a place on the island", () => {
   assert.equal(new Set(ids).size, ids.length);
   for (const relic of RelicLog.all()) {
     assert.ok(places.includes(relic.place), relic.id + " lies at " + relic.place);
-    assert.ok(relic.title && (relic.loot || relic.text) && (relic.at || relic.ship), relic.id);
+    assert.ok(relic.title && (relic.loot || relic.text), relic.id);
+    /* The others are in the scene files, see scenes.test.js. */
+    if (/^relic/.test(relic.place)) assert.ok(relic.at, relic.id);
   }
 });
 

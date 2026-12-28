@@ -103,7 +103,7 @@ test("river beds only fall downstream and tributaries join their river", () => {
     if (!river.joins) return;
     const main = terrain.rivers.find((r) => r.name === river.joins);
     const mouth = river.path[river.path.length - 1];
-    let nearest = null, best = 1e18;
+    let /** @type {any} */ nearest = null, best = 1e18;
     main.path.forEach((p) => {
       const d = Math.hypot(p.x - mouth.x, p.z - mouth.z);
       if (d < best) { best = d; nearest = p; }
@@ -223,4 +223,24 @@ test("no single point of a river bed is left far below its surroundings", () => 
   const touched = new Set(changed);
   before.forEach((h, i) => { if (touched.has(i)) assert.ok(model.heights[i] > h + 5); else assert.equal(model.heights[i], h); });
   assert.equal(model.fillRiverPits().length, 0);
+});
+
+test("no sea shows through the banks of a river, on an island of any size", () => {
+  for (const size of ["small", "normal", "large"]) {
+    const land = new TerrainModel(new GameConfig(size)), row = land.terrainSegments + 1, step = land.terrainStep, half = land.terrainSize / 2;
+    land.fillRiverPits();
+    const before = Float32Array.from(land.heights), changed = new Set(land.mendRiverShores()), h = land.heights;
+    assert.ok(changed.size > 50 && changed.size < 3000, size + ": " + changed.size);
+    for (let i = 0; i < h.length; i++) {
+      if (!changed.has(i)) { assert.equal(h[i], before[i]); continue; }
+      assert.ok(h[i] > before[i] && h[i] < 4, "only raised, and never high");
+    }
+    for (let i = row; i < h.length - row; i++) {
+      if (h[i] >= 0) continue;
+      const x = i % row * step - half, z = Math.floor(i / row) * step - half, river = land.riverInfo(x, z);
+      if (!river || river.dry || river.bed < 0.3 || river.bed > 1.5 || land.inLake(x, z, 20)) continue;
+      const out = river.dist - land.riverChannelHalfWidth(river);
+      assert.ok(out < 0 || out > step * 1.5, `${size}: hole ${h[i].toFixed(1)} beside the river at ${x | 0},${z | 0}`);
+    }
+  }
 });

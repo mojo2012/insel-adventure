@@ -5,6 +5,8 @@ const {
   Catalogs, CabinetStorage, GameState, Inventory, SeaLifeRules
 } = require("../assets/js/core.js");
 
+require("../assets/js/data/animals.js");
+
 test("fishing chance is never zero and rises with visible fish", () => {
   const empty = SeaLifeRules.fishingChance(0);
   assert.ok(empty >= 0.10 && empty <= 0.15, "small base chance, got " + empty);
@@ -31,16 +33,17 @@ test("diving finds are likely with a visible find, rare without", () => {
 });
 
 test("sea life is life-size and smaller than a coconut", () => {
-  const sizes = SeaLifeRules.SIZES;
+  const { animals, finds } = globalThis.InselAdventure.GameData, coconut = 0.26;
+  const sizes = { fish: animals.fish.size, crab: animals.crabs.size, ...finds.shore.size };
   assert.deepEqual([...sizes.fish], [0.12, 0.30]);
   assert.deepEqual([...sizes.crab], [0.08, 0.16]);
   assert.deepEqual([...sizes.starfish], [0.08, 0.15]);
   assert.deepEqual([...sizes.shell], [0.03, 0.09]);
   for (const type of ["crab", "starfish", "shell"]) {
-    assert.ok(sizes[type][1] < sizes.coconut[0],
+    assert.ok(sizes[type][1] < coconut,
       type + " stays clearly smaller than a coconut gatherable");
   }
-  assert.ok(sizes.fish[0] < sizes.coconut[0]);
+  assert.ok(sizes.fish[0] < coconut);
 });
 
 test("the fishing rod is a craftable tool on the belt (key 4)", () => {
@@ -106,7 +109,7 @@ test("new game state starts with the test kit sea inventory and full breath", ()
 test("fish are only drawn in real water and schools turn off the bank", () => {
   const fs = require("node:fs");
   const sea = fs.readFileSync(__dirname + "/../assets/js/sea-life.js", "utf8");
-  const app = fs.readFileSync(__dirname + "/../assets/js/game-app.js", "utf8");
+  const app = require("./app-source.js").appSource;
   /* Per-fish validity: hidden over dry bank, never clamped into air. */
   assert.match(sea, /var wet = depth >= 0\.34;/);
   assert.match(sea, /hidden = t < fish\.hiddenUntil \|\| !wet/);

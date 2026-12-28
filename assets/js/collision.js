@@ -12,6 +12,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
 
@@ -45,7 +46,9 @@
     }
     /**
      * Collider flags: soft (bush), core (solid share of a soft radius),
-     * built (building, dropped on restart), fallen (lying tree or stump).
+     * built (building, dropped on restart), fallen (lying tree or stump),
+     * sunk (metres its upper side came down with the ground),
+     * floor (furniture: only in the way of feet on this height).
      */
     addShape(collider) {
       this.colliders.push(collider);
@@ -101,6 +104,7 @@
       var depth = 0, soft = null;
       for (var pass = 0; pass < 2; pass++) {
         this.near(x, z, function (c) {
+          if (c.floor != null && y != null && Math.abs(y - c.floor) > 1.5) return;
           var p = CollisionGrid.axisPoint(c, x, z);
           var dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
           var min = c.r + radius;
@@ -125,7 +129,7 @@
     /** Upper side of a shape at the point nearest to x, z. */
     static topAt(c, x, z) {
       var p = CollisionGrid.axisPoint(c, x, z), dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), k = d > c.r ? c.r / d : 1;
-      return c.top(p.x + dx * k, p.z + dz * k);
+      return c.top(p.x + dx * k, p.z + dz * k) - (c.sunk || 0);
     }
     /** Highest upper side that feet at height y stand on or step onto, or null. */
     floorAt(x, z, y) {

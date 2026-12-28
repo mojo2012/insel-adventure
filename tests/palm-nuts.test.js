@@ -1,10 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const PalmNuts = require("../assets/js/palm-nuts.js");
-const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
 test("a palm gives its ripe nuts one by one and they grow back", () => {
   const nuts = new PalmNuts();
@@ -33,14 +30,14 @@ test("picked nuts survive saving, broken entries do not", () => {
 });
 
 test("E harvests on a palm; descending is a separate deliberate control", () => {
-  const app = read("assets/js/game-app.js");
-  const html = read("index.html");
+  const app = require("./app-source.js").appSource;
+  const html = require("./page-source.js").html;
   // The palm branch comes before the generic tree slide in interact().
   const palmBranch = app.indexOf('climb.tree.type === "palm") harvestPalmNuts()');
   const slideToggle = app.indexOf("climb.slide = !climb.slide");
   assert.ok(palmBranch > 0 && slideToggle > palmBranch);
   // Harvest animation, inventory gain, crown depletion and persistence.
-  assert.match(app, /climb\.pick = \{ t: 0, done: false \}/);
+  assert.match(app, /climb\.pick = \{ t: 0, done: false, kind: "palm", dur: 0\.9 \}/);
   assert.match(app, /pickNut\(c\.tree\)/);
   assert.match(app, /showNuts\(palm\);\s+gainItem\("coconut"/);
   assert.match(app, /palmNuts: palmNuts\.serialize\(\)/);

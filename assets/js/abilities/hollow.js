@@ -1,0 +1,183 @@
+/**
+ * Insel Adventure - abilities of their own file: a hollow dug into the ground, and the ground
+ * water that gathers in it. They hold depth and water; how it looks is made by the game
+ * (pits.hollow and pits.pool in pit-work.js). Numbers of digging are in data/digging.js.
+ *
+ * Neither knows the other: the water asks with "measure" how deep it lies and listens to
+ * "deepened" and "filled"; the hollow listens to "planted". "later" tells that time has passed.
+ */
+(function (global) {
+  "use strict";
+
+  /** @type {GameParts} */
+  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  if (typeof require === "function" && !InselAdventure.Abilities) require("../abilities.js");
+  var Ability = InselAdventure.Ability, f = InselAdventure.fields;
+
+  /**
+   * Dug with the shovel, in stages. It is open, covered with earth once something is planted, or
+   * filled in again: then only a brown patch of loose earth is left, for good, until one digs there.
+   */
+  class Hollow extends Ability {
+    static fields = {
+      reach: f.metres(0.5, 10),   // to open its menu
+      /* So far other things stay away from the open or planted hollow, besides their own size. */
+      building: f.metres(0, 10), base: f.metres(0, 10),
+      grass: f.metres(0, 5),      // no grass around it, not even on the patch
+      deepest: f.whole(1, 9),     // stages
+      fill: f.group({ stamina: f.number(0, 50), perStage: f.number(0, 20) }),   // for filling in, and more per stage
+      rises: f.number(0.1, 5)     // seconds until a new one is open and its heap is there
+    };
+    static get fresh() { return {}; }
+    depth = 1;
+    /** Side the soil was thrown to, an angle. @type {number | null} */
+    side = null;
+    /** A patch of loose earth? */
+    filled = false;
+    /** Something is planted in it. */
+    covered = false;
+    /** Its model. @type {any} */
+    model = null;
+    /** 0 to 1 while a new one opens. @type {number | null} */
+    grown = null;
+    made = "";
+    get open() { return !this.filled && !this.covered; }
+    save() { return { depth: this.depth, side: this.side, filled: this.filled }; }
+    /** @param {any} saved */
+    load(saved) {
+      if (!saved || typeof saved !== "object") return;
+      if (Number.isFinite(saved.depth)) this.depth = Math.floor(Math.min(this.settings.deepest, Math.max(1, saved.depth)));
+      if (Number.isFinite(saved.side)) this.side = saved.side;
+      this.filled = saved.filled === true;
+    }
+    shaped() {
+      var self = this;
+      this.entity.on("planted", function () { self.covered = true; self.look(); });
+      this.entity.on("measure", function (/** @type {any} */ asked) { Object.assign(asked, { open: self.open, scale: self.game.pits.depthScale(self), salty: self.depth > 1 && self.game.pits.reachesSea(self) }); });
+    }
+    placed() { this.look(); }
+    removed() {
+      if (this.model) this.game.pits.dropModel(this.model);
+      this.model = null;
+      this.game.pits.forget(this.entity);
+    }
+    /** The new hollow opens and its heap rises while the shovel still moves. */
+    rise() { this.grown = 0; this.update(0); }
+    /** @param {number} dt */
+    update(dt) {
+      if (this.grown === null) return;
+      this.grown = Math.min(1, this.grown + dt / this.settings.rises);
+      if (this.model) this.model.scale.setScalar(this.size);
+      this.game.pits.updatePitCutouts(true);
+      if (this.grown >= 1) this.grown = null;
+    }
+    /** Share of its full size. */
+    get size() { return this.grown === null ? 1 : 0.35 + 0.65 * InselAdventure.MathUtils.smooth(0, 1, this.grown); }
+    /** How much lower one stands in it, or higher on its heap; dx, dz from its middle. @param {number} dx @param {number} dz */
+    heightAt(dx, dz) { return this.model && dx * dx + dz * dz < 6 ? this.model.userData.heightAt(dx, dz) : 0; }
+    deepen() {
+      this.depth = Math.min(this.settings.deepest, this.depth + 1);
+      this.look();
+      this.entity.emit("deepened");
+    }
+    fillIn() {
+      if (!this.open) return false;
+      this.filled = true;
+      this.look();
+      this.entity.emit("filled");
+      return true;
+    }
+    /** Can it be filled in? reason: "planted", "shovel" or "stamina" when not. @param {{ shovel: boolean, stamina: number }} who */
+    filling(who) {
+      var cost = this.settings.fill.stamina + this.settings.fill.perStage * this.depth;
+      var reason = !this.open ? "planted" : !who.shovel ? "shovel" : !(who.stamina >= cost) ? "stamina" : null;
+      return { enabled: !reason, reason: reason, stamina: cost };
+    }
+    /** Makes its model anew when it became something else. */
+    look() {
+      var now = (this.open ? "open" : this.filled ? "patch" : "covered") + this.depth, pits = this.game.pits;
+      if (now === this.made) return;
+      this.made = now;
+      if (this.model) { this.entity.group.remove(this.model); pits.dropModel(this.model); }
+      this.entity.group.add(this.model = pits.hollow(this));
+      pits.updatePitCutouts(true);
+    }
+    /** The patch of loose earth so near to a spot, or null. @param {any} world @param {number} x @param {number} z @param {number} radius */
+    static patchNear(world, x, z, radius) {
+      return world.with(Hollow).find(function (/** @type {any} */ e) { return e.get(Hollow).filled && Math.hypot(e.x - x, e.z - z) < radius; }) || null;
+    }
+  }
+
+  /** Ground water in a hollow: a few sips that slowly come back. Weaker than a well. */
+  class Seep extends InselAdventure.Abilities.WaterSource {
+    /** */
+    static fields = Object.assign({}, InselAdventure.Abilities.WaterSource.fields, {
+      holds: f.whole(1, 50),          // sips
+      sipHours: f.number(0.1, 100),   // until one has seeped in
+      first: f.number(0, 50)          // sips when water is struck
+    });
+    /** */
+    static texts = ["drunk", "nearlyEmpty"];
+    /** */
+    static get fresh() { return null; }
+    /** Sips at the hour `at`; null: no water. @type {number | null} */
+    water = null;
+    at = 0;
+    /** @type {any} */
+    pool = null;
+    made = "";
+    /** */
+    get endless() { return false; }
+    /** */
+    sips() {
+      if (this.water === null) return null;
+      var now = this.game.absHours();
+      if (this.at && now > this.at) this.water = Math.min(this.settings.holds, this.water + (now - this.at) / this.settings.sipHours);
+      this.at = now;
+      return this.water;
+    }
+    /** @param {number} sips */
+    take(sips) {
+      var there = this.sips();
+      if (there === null) return;
+      this.water = there - sips;
+      this.look(true);
+    }
+    /** Water is struck. */
+    strike() { this.water = this.settings.first; this.at = this.game.absHours(); this.look(true); }
+    save() { var there = this.sips(); return there === null ? null : [there, this.at]; }
+    /** @param {any} saved */
+    load(saved) {
+      if (!Array.isArray(saved) || !Number.isFinite(saved[0])) return;
+      this.water = Math.min(this.settings.holds, Math.max(0, saved[0]));
+      this.at = Number.isFinite(saved[1]) ? Math.max(0, saved[1]) : 0;
+    }
+    shaped() {
+      var self = this;
+      this.entity.on("later", function () { self.look(false); });
+      this.entity.on("deepened", function () { self.look(true); });
+      this.entity.on("filled", function () { self.water = null; self.at = 0; self.look(true); });
+      this.entity.on("planted", function () { self.look(false); });
+    }
+    placed() { this.look(true); }
+    removed() { this.clear(); }
+    clear() {
+      if (this.pool) { this.entity.group.remove(this.pool); this.pool.geometry.dispose(); this.pool.material.dispose(); }
+      this.pool = null;
+    }
+    /** Shows its water; at the level of the sea salt water stands at the bottom, which is not to be drunk. @param {boolean} anew also when it hardly changed */
+    look(anew) {
+      var asked = { open: true, scale: 1, salty: false }, there = this.sips();
+      this.entity.emit("measure", asked);
+      var level = !asked.open ? null : there !== null ? there / this.settings.holds : asked.salty ? 0.2 : null;
+      var now = level === null ? "" : (there !== null ? "fresh" : "salt") + Math.round(level * 6);
+      if (!anew && now === this.made) return;
+      this.made = now;
+      this.clear();
+      if (level !== null) this.entity.group.add(this.pool = this.game.pits.pool(level, asked.scale));
+    }
+  }
+
+  Object.assign(InselAdventure.Abilities, { Hollow: Hollow, Seep: Seep });
+  if (typeof module !== "undefined" && module.exports) module.exports = { Hollow: Hollow, Seep: Seep };
+})(typeof window !== "undefined" ? window : globalThis);

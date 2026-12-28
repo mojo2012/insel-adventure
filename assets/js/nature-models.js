@@ -11,6 +11,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var randomSource = InselAdventure.SeededRandom.source;
   var MeshTools = InselAdventure.MeshTools, MathUtils = InselAdventure.MathUtils, clamp01 = MathUtils.clamp01, mix = MathUtils.lerp, smooth = MathUtils.smooth;
@@ -81,62 +82,81 @@
    * 2 x 2 atlas: two leaf sprays, dense foliage for crown cores, and one
    * needle branch whose base lies at v = 0.
    */
-  function foliageAtlas(THREE) {
+  function foliageAtlas(THREE, stamps) {
     var cell = 512, cv = global.document.createElement("canvas");
     cv.width = cv.height = cell * 2;
-    var ctx = cv.getContext("2d", { willReadFrequently: true });
+    var ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d", { willReadFrequently: true }));
     var r = randomSource(41207);
     ctx.lineCap = "round";
     function leafAt(x, y, a, depth, size) {
-      drawLeaf(ctx, x, y, a, size * (0.8 + r() * 0.5), size * (0.26 + r() * 0.10),
-        78 + r() * 24, 34 + r() * 16, 20 + depth * 20 + r() * 8);
+      if (stamps) {
+        /* Photographed leaves are broader: fewer of them leave the same gaps. */
+        if (y < cell && r() < 0.40) return;
+        stamps.draw(ctx, "broad", Math.floor(r() * 4), x, y, a, size * (0.80 + r() * 0.40), 74 + r() * 20 + (1 - depth) * 8, 28 + r() * 16, 12 + depth * 20 + r() * 11);
+        return;
+      }
+      drawLeaf(ctx, x, y, a, size * (0.8 + r() * 0.45), size * (0.27 + r() * 0.09),
+        76 + r() * 24 + (1 - depth) * 10, 34 + r() * 16, 14 + depth * 22 + r() * 11);
     }
-    function spray(ox, oy) {
+    /**
+     * A bough that grows from the edge v = 0 and forks into leafy twigs. Its
+     * outline is ragged and open, so crowns end in leaves and not in discs.
+     */
+    function spray(ox, oy, turn) {
+      /* Lobed outline: 1 at the rim. */
+      function reach(x, y) {
+        var dx = (x - ox - cell * 0.5) / cell, dy = (y - oy - cell * 0.47) / cell, a = Math.atan2(dy, dx);
+        return Math.hypot(dx, dy) / (0.335 + 0.055 * Math.sin(a * 5 + turn) + 0.035 * Math.sin(a * 9 - turn * 2));
+      }
+      function twig(x, y, dir, len, depth, thick, forks) {
+        var steps = Math.max(4, Math.round(len / 19)), bend = (r() - 0.5) * 0.8, step = len / steps;
+        for (var s = 1; s <= steps; s++) {
+          var a = dir + bend * s / steps, nx = x + Math.cos(a) * step, ny = y + Math.sin(a) * step, f = s / steps;
+          if (ny > oy + cell * 0.3 && reach(nx, ny) > 1) return;
+          /* Nothing may reach the edge of the card: it would show as a straight line. */
+          if (stamps && Math.abs(nx - ox - cell * 0.5) > cell * 0.10 + (ny - oy) * 1.1) return;
+          if (depth < 0.9) {
+            ctx.strokeStyle = "hsl(40,26%," + (13 + depth * 8) + "%)";
+            ctx.lineWidth = thick * (1 - f * 0.75) + 0.8;
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke();
+          }
+          x = nx; y = ny;
+          var side = s % 2 ? 1 : -1;
+          if (forks && f > 0.08 && f < 0.94) twig(x, y, a + side * (0.6 + r() * 0.5), len * (0.60 - f * 0.32) * (0.8 + r() * 0.4), depth, thick * 0.5, 0);
+          else for (var k = -1; k <= 1; k += 2) if (r() > 0.18 + depth * 0.22) leafAt(x, y, a + k * (0.5 + r() * 0.8), depth, 38);
+        }
+        leafAt(x, y, dir + bend, depth, 42);
+      }
       ctx.save();
-      ctx.beginPath(); ctx.rect(ox + 6, oy + 6, cell - 12, cell - 12); ctx.clip();
+      ctx.beginPath(); ctx.rect(ox + 4, oy, cell - 8, cell - 4); ctx.clip();
       /* Three layers: dark leaves behind, sunlit ones in front. */
       for (var layer = 0; layer < 3; layer++) {
-        var twigs = 14 - layer * 2;
-        for (var t = 0; t < twigs; t++) {
-          var a = (t + r() * 0.8) / twigs * Math.PI * 2;
-          var len = cell * (0.40 - layer * 0.05) * (0.72 + r() * 0.28);
-          var bend = (r() - 0.5) * 0.9, x = ox + cell / 2, y = oy + cell / 2;
-          var steps = 11;
-          for (var s = 1; s <= steps; s++) {
-            var dir = a + bend * s / steps;
-            var nx = x + Math.cos(dir) * len / steps, ny = y + Math.sin(dir) * len / steps;
-            ctx.strokeStyle = "hsl(34,24%," + (16 + layer * 6) + "%)";
-            ctx.lineWidth = 4.5 * (1 - s / steps) + 1;
-            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke();
-            x = nx; y = ny;
-            for (var side = -1; side <= 1; side += 2) {
-              leafAt(x, y, dir + side * (0.6 + r() * 0.6), layer / 2, 33);
-            }
-          }
-          leafAt(x, y, a + bend, layer / 2, 35);
+        for (var b = -1; b <= 1; b++) {
+          twig(ox + cell * 0.5, oy + 2, Math.PI / 2 - b * (0.52 + r() * 0.2) + (r() - 0.5) * 0.25,
+            cell * (b ? 0.70 : 0.84) * (0.94 + r() * 0.12), layer / 2, 6, 1);
         }
       }
       ctx.restore();
     }
-    spray(0, 0);
-    spray(cell, 0);
+    spray(0, 0, 0.7);
+    spray(cell, 0, 3.1);
     /* Dense foliage, dark, for the inside of crowns. */
     ctx.save();
     ctx.beginPath(); ctx.rect(0, cell, cell, cell); ctx.clip();
     ctx.fillStyle = "hsl(96,34%,11%)"; ctx.fillRect(0, cell, cell, cell);
     for (var i = 0; i < 1500; i++) leafAt(r() * cell, cell + r() * cell, r() * 6.283, i / 1500 * 0.75, 40);
     ctx.restore();
-    /* Needle branch: side twigs with needles on both sides. */
+    /* Needle branch: flat side twigs with gaps between them, fresh pale tips. */
     function needles(x0, y0, x1, y1, len, light) {
       var dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
-      ctx.strokeStyle = "hsl(28,26%,20%)"; ctx.lineWidth = 3;
+      ctx.strokeStyle = "hsl(28,28%,18%)"; ctx.lineWidth = 3.4;
       ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-      for (var d = 0; d < l; d += 2.6) {
+      for (var d = 0; d < l; d += 2.3) {
         for (var side = -1; side <= 1; side += 2) {
-          var na = a + side * (0.55 + r() * 0.5), nl = len * (0.7 + r() * 0.5) * (1 - 0.45 * d / l);
-          var sx = x0 + dx * d / l, sy = y0 + dy * d / l;
-          ctx.strokeStyle = "hsl(" + (98 + r() * 34) + "," + (24 + r() * 14) + "%," + (light + r() * 13) + "%)";
-          ctx.lineWidth = 2.3;
+          var f = d / l, na = a + side * (0.62 + r() * 0.35) * (1 - f * 0.5), nl = len * (0.75 + r() * 0.4) * (1 - 0.35 * f);
+          var sx = x0 + dx * f, sy = y0 + dy * f, tip = smooth(0.70, 1, f);
+          ctx.strokeStyle = "hsl(" + (118 + r() * 26 - tip * 30) + "," + (24 + r() * 14 + tip * 8) + "%," + (light + r() * 12 + tip * 9) + "%)";
+          ctx.lineWidth = 2.5;
           ctx.beginPath(); ctx.moveTo(sx, sy);
           ctx.lineTo(sx + Math.cos(na) * nl, sy + Math.sin(na) * nl); ctx.stroke();
         }
@@ -145,17 +165,32 @@
     ctx.save();
     ctx.beginPath(); ctx.rect(cell + 6, cell, cell - 12, cell - 8); ctx.clip();
     var cx = cell * 1.5, top = cell + 2;
-    for (var pass = 0; pass < 2; pass++) {
-      for (var k = 0; k < 15; k++) {
-        var f = (k + 0.5 + r() * 0.4) / 15, by = top + f * (cell - 60);
+    if (stamps) {
+      /* Photographed twigs, the shaded ones behind. */
+      for (var deep = 0; deep < 3; deep++) {
+        for (var n = 0; n < 9; n++) {
+          var nf = (n + 0.2 + deep * 0.3) / 9.4, ny = top + nf * (cell - 120);
+          var nl = cell * 0.56 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.22 + nf * 0.72)), 0.7) * (0.85 + r() * 0.3);
+          for (var ns = -1; ns <= 1; ns += 2) {
+            stamps.draw(ctx, "fir", Math.floor(r() * 4), cx, ny, Math.PI / 2 - ns * (0.95 - nf * 0.35 + (r() - 0.5) * 0.3), nl, 96 + r() * 20, 24 + r() * 10, 13 + deep * 7 + r() * 5);
+          }
+        }
+      }
+      for (n = 0; n < 4; n++) stamps.draw(ctx, "fir", n, cx, top + n * cell * 0.21, Math.PI / 2 + (r() - 0.5) * 0.2, cell * 0.36, 92, 30, 30);
+    } else for (var pass = 0; pass < 2; pass++) {
+      var pairs = 11 - pass;
+      for (var k = 0; k < pairs; k++) {
+        var f = (k + 0.3 + pass * 0.4 + r() * 0.25) / pairs, by = top + f * (cell - 90);
         /* Longest twigs in the first half, pointed tip. */
-        var tl = cell * 0.42 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.22 + f * 0.75)), 0.8) * (0.8 + r() * 0.25);
+        var tl = cell * 0.47 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.20 + f * 0.76)), 0.75) * (0.72 + r() * 0.34);
         for (var sd = -1; sd <= 1; sd += 2) {
-          needles(cx, by, cx + sd * tl * 0.88, by + tl * (0.42 + r() * 0.2), 30, 14 + pass * 9);
+          var ex = cx + sd * tl * 0.86, ey = by + tl * (0.46 + r() * 0.24);
+          needles(cx, by, ex, ey, 21, 13 + pass * 9);
+          if (tl > 110) needles(mix(cx, ex, 0.45), mix(by, ey, 0.45), mix(cx, ex, 0.62) + sd * 8, mix(by, ey, 0.45) + tl * 0.36, 17, 15 + pass * 9);
         }
       }
     }
-    needles(cx, top, cx, top + cell - 40, 34, 24);
+    if (!stamps) needles(cx, top, cx, top + cell - 34, 24, 22);
     ctx.restore();
     var data = new Uint8Array(ctx.getImageData(0, 0, cell * 2, cell * 2).data.buffer);
     fillTransparent(data);
@@ -182,20 +217,22 @@
     }
     return { map: dataTexture(THREE, color, w, h, true), bump: dataTexture(THREE, bump, w, h, false) };
   }
-  /** Bark with deep vertical furrows; height in the second texture. */
-  function barkTextures(THREE) {
-    var out = paintSurface(THREE, 256, 512, function (u, v, texel) {
-      var warp = tileFbm(u, v, 3, 4, 3, 11) * 0.16;
-      /* Long plates: ridged noise stretched along the trunk. */
-      var a = Math.abs(tileFbm(u + warp, v, 9, 3, 3, 23) * 2 - 1);
-      var b = Math.abs(tileFbm(u + warp, v + warp, 14, 9, 2, 37) * 2 - 1);
-      var fine = tileFbm(u, v, 32, 24, 3, 51);
-      var height = clamp01(smooth(0.02, 0.32, a) * 0.62 + smooth(0, 0.3, b) * 0.22 + fine * 0.22);
-      var moss = smooth(0.56, 0.74, tileFbm(u, v, 4, 3, 4, 71)) * 0.45;
-      var tone = 0.52 + height * 0.50 + (fine - 0.5) * 0.20;
-      texel[0] = mix(0.66, 0.52, moss) * tone;
-      texel[1] = mix(0.70, 0.66, moss) * tone;
-      texel[2] = mix(0.74, 0.44, moss) * tone;
+  /** Bark: raised plates parted by deep furrows that split and join again. */
+  function barkTextures(THREE, scans) {
+    var out = scans ? { map: dataTexture(THREE, scans.bark, scans.size, scans.size, true), bump: dataTexture(THREE, scans.barkHeight, scans.size, scans.size, false) } : paintSurface(THREE, 256, 512, function (u, v, texel) {
+      var warp = (tileFbm(u, v, 4, 5, 3, 11) - 0.5) * 0.15;
+      /* Long furrows and, across them, the short breaks between two plates. */
+      var a = Math.abs(tileFbm(u + warp, v, 8, 2, 3, 23) * 2 - 1);
+      var b = Math.abs(tileFbm(u + warp * 0.6, v + warp * 0.5, 13, 8, 2, 37) * 2 - 1);
+      var fine = tileFbm(u + warp * 0.3, v, 48, 20, 2, 51), grain = tileFbm(u, v, 80, 100, 1, 57);
+      var furrow = smooth(-0.04, 0.42, a), plate = smooth(-0.05, 0.34, b);
+      var height = clamp01(furrow * (0.42 + plate * 0.36) + (fine - 0.5) * 0.34 + (grain - 0.5) * 0.10 + 0.12);
+      /* Weathered silver on the ridges, warm brown in the furrows. */
+      var ridge = smooth(0.55, 0.95, height), tone = 0.36 + 0.46 * smooth(0.05, 0.85, height) + (grain - 0.5) * 0.10;
+      var stain = tileFbm(u, v, 3, 3, 3, 71) - 0.5;
+      texel[0] = tone * mix(0.72, 0.82, ridge) * (1 + stain * 0.20);
+      texel[1] = tone * mix(0.68, 0.84, ridge);
+      texel[2] = tone * mix(0.63, 0.86, ridge) * (1 - stain * 0.16);
       texel[3] = height;
     });
     out.map.repeat.set(2, 3);
@@ -266,14 +303,15 @@
    * middle of the upper edge and droop, with small leaves. The first is sparse, the
    * second denser, for the inside of the crown.
    */
-  function birchAtlas(THREE) {
+  function birchAtlas(THREE, stamps) {
     var w = 512, h = 768, cv = global.document.createElement("canvas");
     cv.width = w * 2; cv.height = h;
-    var ctx = cv.getContext("2d", { willReadFrequently: true }), r = randomSource(52011);
+    var ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d", { willReadFrequently: true })), r = randomSource(52011);
     ctx.lineCap = "round";
     /** A pointed rhombus, broadest near the stalk. */
     function leaf(x, y, a, size, depth) {
       var hue = 82 + r() * 18, light = 19 + depth * 16 + r() * 8;
+      if (stamps) { stamps.draw(ctx, "birch", Math.floor(r() * 3), x, y, a, size * 1.2, hue - 8, 30 + r() * 12, light); return; }
       ctx.save(); ctx.translate(x, y); ctx.rotate(a);
       for (var side = -1; side <= 1; side += 2) {
         ctx.fillStyle = "hsl(" + hue + "," + (32 + r() * 14) + "%," + (light + side * 2.5) + "%)";
@@ -305,6 +343,46 @@
         for (var k = 0; k < cell[1]; k++) {
           var f = (k + 0.2 + r() * 0.6) / cell[1] * 2 - 1;
           twig(cell[0], cell[0] + w / 2, 10 + r() * 60, f * 1.25, h * (0.62 + r() * 0.35), layer / 2, 33);
+        }
+      }
+    });
+    var data = new Uint8Array(ctx.getImageData(0, 0, w * 2, h).data.buffer);
+    fillTransparent(data);
+    return dataTexture(THREE, data, w * 2, h, true);
+  }
+
+  /**
+   * Willow foliage, two cells side by side: long yellow twigs that hang
+   * straight down, with narrow leaves. The second cell is denser.
+   */
+  function willowAtlas(THREE, stamps) {
+    var w = 512, h = 768, cv = global.document.createElement("canvas");
+    cv.width = w * 2; cv.height = h;
+    var ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d", { willReadFrequently: true })), r = randomSource(61507);
+    ctx.lineCap = "round";
+    function strand(x, length, depth) {
+      var phase = r() * 6.28, sway = 3 + r() * 7, hue = 68 + r() * 16, y = 0, px = x, step = 11;
+      for (; y < length; y += step) {
+        var f = y / length, nx = x + Math.sin(phase + y * 0.012) * sway;
+        ctx.strokeStyle = "hsl(52,38%," + (18 + depth * 14) + "%)"; ctx.lineWidth = 4.2 - f * 2.2;
+        ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(nx, y + step); ctx.stroke();
+        px = nx;
+        for (var q = -1; q <= 1; q += 2) {
+          if (r() < 0.16) continue;
+          var a = Math.PI / 2 - q * (0.28 + r() * 0.50), len = (34 + r() * 16) * (1 - f * 0.35);
+          if (stamps) { stamps.draw(ctx, "willow", Math.floor(r() * 2), nx, y, a, len * 1.35, hue + r() * 10, 30 + r() * 12, 18 + depth * 15 + r() * 9); continue; }
+          ctx.save(); ctx.translate(nx, y); ctx.rotate(a);
+          ctx.fillStyle = "hsl(" + (hue + r() * 10) + "," + (36 + r() * 14) + "%," + (19 + depth * 15 + r() * 9) + "%)";
+          ctx.beginPath(); ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(len * 0.4, -5.5, len, 0); ctx.quadraticCurveTo(len * 0.4, 5.5, 0, 0);
+          ctx.fill(); ctx.restore();
+        }
+      }
+    }
+    [[0, 4], [w, 6]].forEach(function (cell) {
+      for (var layer = 0; layer < 3; layer++) {
+        for (var k = 0; k < cell[1]; k++) {
+          strand(cell[0] + 42 + (k + 0.15 + r() * 0.7) / cell[1] * (w - 84), (h - 50) * (0.62 + r() * 0.38), layer / 2);
         }
       }
     });
@@ -525,222 +603,47 @@
     return g;
   };
 
-  /** Crown darkness by depth inside the crown and by height. */
-  function crownShade(p) {
-    var depth = Math.hypot(p[0], p[1] / 0.86, p[2]);
-    return mix(0.40, 1.0, smooth(0.45, 1.0, depth)) * mix(0.62, 1.05, smooth(-0.8, 0.6, p[1]));
-  }
-  /**
-   * Leafy crown: leaf sprays on an uneven ball around a dark core. Normals
-   * point away from the crown centre, so many flat cards shade as one mass.
-   */
-  function crownGeometry(THREE, cards, cardSize, coreDetail, seed) {
-    var b = new Builder(), r = randomSource(seed), twigs = [];
-    var core = new THREE.IcosahedronGeometry(1, coreDetail), cp = core.attributes.position, i;
-    function radiusAt(x, y, z) {
-      return 1 + 0.16 * Math.sin(x * 3.1 + 1.7) * Math.sin(z * 3.7 - 0.6) + 0.09 * Math.sin(y * 5.3 + x * 2.9 + 0.4);
-    }
-    for (i = 0; i < cp.count; i++) {
-      var n = [cp.getX(i), cp.getY(i), cp.getZ(i)], k = 0.60 * radiusAt(n[0], n[1], n[2]);
-      var cuv = core.attributes.uv;
-      var cu = 0.02 + 0.46 * (Math.abs(cuv.getX(i) * 2 % 1)), cv = 0.52 + 0.46 * clamp01(cuv.getY(i));
-      b.idx.push(b.vertex([n[0] * k, n[1] * k * 0.86, n[2] * k], n, cu, cv, 0.42 + 0.22 * n[1]));
-    }
-    for (i = 0; i < cards; i++) {
-      /* Even spread over the ball with a little jitter. */
-      var y = 1 - (i + 0.5) / cards * 2, ring = Math.sqrt(1 - y * y), a = i * 2.39996 + (r() - 0.5) * 0.5;
-      var dir = new THREE.Vector3(Math.cos(a) * ring, y, Math.sin(a) * ring);
-      var rad = radiusAt(dir.x, dir.y, dir.z) * (1.04 - cardSize * 0.30 - r() * 0.30);
-      var face = dir.clone().add(new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(1.5)).normalize();
-      var side = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).cross(face).normalize();
-      var up = new THREE.Vector3().crossVectors(face, side);
-      var half = cardSize * (0.8 + r() * 0.4) / 2, u0 = r() < 0.5 ? 0 : 0.5, ids = [];
-      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (c) {
-        var p = dir.clone().multiplyScalar(rad).addScaledVector(side, c[0] * half).addScaledVector(up, c[1] * half);
-        var at = [p.x, p.y * 0.86, p.z];
-        ids.push(b.vertex(at, [p.x, p.y + 0.25, p.z], u0 + (c[0] + 1) / 4, (c[1] + 1) / 4, crownShade(at)));
-      });
-      b.quad(ids[0], ids[1], ids[2], ids[3]);
-      /* Along the outer end of the spray's middle twig, where fruit can hang. */
-      var outward = up.dot(dir) < 0 ? -half : half;
-      [0.1, 0.3, 0.5].forEach(function (k) {
-        var p = dir.clone().multiplyScalar(rad).addScaledVector(up, k * outward);
-        twigs.push([p.x, p.y * 0.86, p.z]);
-      });
-    }
-    var geometry = b.build(THREE);
-    geometry.userData.twigs = twigs;
-    return geometry;
-  }
-  /**
-   * Birch crown: light curtains of hanging twigs around a loose inside, no
-   * solid core, so that sky and limbs show through. Rounded above, uneven below.
-   */
-  function birchCrownGeometry(THREE, cards, width, length, seed) {
-    var b = new Builder(), r = randomSource(seed);
-    for (var i = 0; i < cards; i++) {
-      var inner = i % 4 === 3, y = 1 - (i + 0.5) / cards * 1.85, ring = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996 + (r() - 0.5) * 0.6;
-      var out = (inner ? 0.40 : 0.72) * (0.88 + r() * 0.24), cx = Math.cos(a) * ring * out, cz = Math.sin(a) * ring * out;
-      /* Hangs from its upper edge; the higher up, the more it leans outward. */
-      var len = length * (0.75 + r() * 0.5), half = width * (0.8 + r() * 0.4) / 2, top = Math.min(y * 0.9 + len * 0.40, 1.0 - 0.4 * ring * ring);
-      var turn = a + Math.PI / 2 + (r() - 0.5) * 1.9, sx = Math.cos(turn), sz = Math.sin(turn);
-      var lean = 0.30 + 0.45 * Math.max(0, y) + (r() - 0.5) * 0.3, u0 = inner ? 0.5 : 0, rows = [];
-      for (var k = 0; k <= 2; k++) {
-        var f = k / 2, push = lean * len * (1 - (1 - f) * (1 - f)), x = cx + Math.cos(a) * push, z = cz + Math.sin(a) * push, py = top - len * f * (1 - 0.12 * f);
-        rows.push([-1, 1].map(function (q) {
-          var p = [x + sx * half * q, py, z + sz * half * q], deep = Math.hypot(p[0], p[1], p[2]);
-          var shade = mix(0.62, 1.06, smooth(0.35, 0.95, deep)) * mix(0.74, 1.05, smooth(-0.9, 0.5, p[1]));
-          return b.vertex(p, [p[0], p[1] * 0.7 + 0.45, p[2]], u0 + (q + 1) / 4, 0.995 * f + 0.002, shade);
-        }));
-        if (k) b.quad(rows[k - 1][0], rows[k - 1][1], rows[k][1], rows[k][0]);
-      }
-    }
-    return b.build(THREE);
-  }
-  /** Pine: needle branches winding up the trunk, each folded like a roof. */
-  /**
-   * Bush: upright leaf sprays in uneven lobes, flat below, so it reads as a
-   * plant growing from the ground and not as a ball.
-   */
-  function shrubGeometry(THREE, cards, seed) {
-    var b = new Builder(), r = randomSource(seed), lobes = [], i;
-    for (i = 0; i < 5; i++) {
-      var la = i * 1.257 + r() * 0.8, lr = i ? 0.42 + r() * 0.2 : 0;
-      lobes.push([Math.cos(la) * lr, i ? -0.18 + r() * 0.35 : 0.22, Math.sin(la) * lr, i ? 0.44 + r() * 0.16 : 0.62]);
-    }
-    for (i = 0; i < cards; i++) {
-      var lobe = lobes[i % lobes.length], a = i * 2.39996 + r() * 0.8, y = 1 - r() * 1.55, ring = Math.sqrt(Math.max(0, 1 - y * y));
-      var dir = new THREE.Vector3(Math.cos(a) * ring, y, Math.sin(a) * ring), rad = lobe[3] * (0.62 + r() * 0.38);
-      var at = new THREE.Vector3(lobe[0], lobe[1], lobe[2]).addScaledVector(dir, rad);
-      if (at.y < -0.55) at.y = -0.55;
-      var up = dir.clone().multiplyScalar(0.7).add(new THREE.Vector3((r() - 0.5) * 0.7, 0.9, (r() - 0.5) * 0.7)).normalize();
-      var side = new THREE.Vector3(r() - 0.5, (r() - 0.5) * 0.3, r() - 0.5).cross(up).normalize();
-      var half = 0.23 + r() * 0.13, u0 = r() < 0.5 ? 0 : 0.5, ids = [];
-      var shade = mix(0.42, 1.08, smooth(-0.55, 0.75, at.y)) * mix(0.6, 1, smooth(0.25, 0.9, at.length()));
-      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (c) {
-        var p = at.clone().addScaledVector(side, c[0] * half).addScaledVector(up, c[1] * half);
-        ids.push(b.vertex([p.x, p.y, p.z], [p.x, p.y + 0.45, p.z], u0 + (c[0] + 1) / 4, (c[1] + 1) / 4, shade));
-      });
-      b.quad(ids[0], ids[1], ids[2], ids[3]);
-    }
-    return b.build(THREE);
-  }
-  function pineGeometry(THREE, branches, seed, widen) {
-    var b = new Builder(), r = randomSource(seed);
-    /* Heights are stretched about threefold in the world: keep drops small. */
-    for (var s = 0; s < 6; s++) {
-      /* Plain dark core (one texel) so the sky does not shine through. */
-      var a0 = s / 6 * Math.PI * 2, a1 = (s + 1) / 6 * Math.PI * 2;
-      var i0 = b.vertex([Math.cos(a0) * 0.22, 0.08, Math.sin(a0) * 0.22], [Math.cos(a0), 0.2, Math.sin(a0)], 0.25, 0.75, 0.16);
-      var i1 = b.vertex([Math.cos(a1) * 0.22, 0.08, Math.sin(a1) * 0.22], [Math.cos(a1), 0.2, Math.sin(a1)], 0.25, 0.75, 0.16);
-      var i2 = b.vertex([0, 0.95, 0], [Math.cos(a0), 0.6, Math.sin(a0)], 0.25, 0.75, 0.22);
-      b.idx.push(i0, i2, i1);
-    }
-    for (var n = 0; n < branches; n++) {
-      var f = n / (branches - 1), y = 0.07 + f * 0.90 + (r() - 0.5) * 0.03;
-      var l = (Math.pow(1 - f, 0.8) * 0.92 + 0.10) * (0.72 + r() * 0.34);
-      var a = n * 2.39996 + (r() - 0.5) * 0.7, cos = Math.cos(a), sin = Math.sin(a), hw = (l * 0.38 + 0.05) * (widen || 1);
-      /* Low branches hang, the top ones reach upward. */
-      var drop = 0.02 + 0.10 * l + r() * 0.03 - f * 0.10, roll = (r() - 0.5) * 0.05 * l, rows = [];
-      for (var e = 0; e < 2; e++) {
-        for (var q = -1; q <= 1; q++) {
-          var dist = e * l, py = y - e * drop - Math.abs(q) * 0.055 * l + q * roll;
-          var shade = mix(0.45, 1.12, e) * mix(0.80, 1.08, f);
-          rows.push(b.vertex([cos * dist - sin * q * hw, py, sin * dist + cos * q * hw],
-            [cos * (0.6 + e * 0.4) - sin * q * 0.7, 0.55, sin * (0.6 + e * 0.4) + cos * q * 0.7],
-            0.75 + q * 0.245, 0.5 + e * 0.495, shade));
-        }
-      }
-      b.quad(rows[0], rows[1], rows[4], rows[3]);
-      b.quad(rows[1], rows[2], rows[5], rows[4]);
-    }
-    return b.build(THREE);
-  }
   /* ---------- Palms ---------- */
-  /**
-   * Palm frond: base at the origin, grows toward +Y, unit length, and arches
-   * toward +Z. The game scales x by 0.46 of the length, so x is given wider.
-   * flat: stretched out for its photograph.
-   */
+  /* How a frond arches toward +Z, for the card that stands for it far away. */
   var FROND_BEND = 1.35;
-  function frondCurve(v, flat) {
-    var bend = flat ? 0.001 : FROND_BEND, a = v * bend;
-    return { y: Math.sin(a) / bend, z: (1 - Math.cos(a)) / bend, cos: Math.cos(a), sin: Math.sin(a) };
+  function frondCurve(v) {
+    var a = v * FROND_BEND;
+    return { y: Math.sin(a) / FROND_BEND, z: (1 - Math.cos(a)) / FROND_BEND, cos: Math.cos(a), sin: Math.sin(a) };
   }
-  function frondGeometry(THREE, pairs, flat) {
-    var b = new Builder(), r = randomSource(611), i, side;
-    /* p: across, along the stalk, above it. */
-    function at(c, p) { return [p[0] / 0.46, c.y + p[1] * c.cos + p[2] * c.sin, c.z + p[1] * c.sin - p[2] * c.cos]; }
-    function up(c, tilt) { return [tilt, c.sin, -c.cos]; }
-    var last = null;
-    for (i = 0; i <= 6; i++) {
-      var c = frondCurve(i / 6, flat), w = mix(0.0085, 0.0015, Math.pow(i / 6, 0.7)), tone = [0.50 - i * 0.02, 0.52, 0.22];
-      var row = [b.vertex(at(c, [-w, 0, 0]), up(c, -0.8), 0.5, 0, tone), b.vertex(at(c, [0, 0, w]), up(c, 0), 0.5, 0, tone), b.vertex(at(c, [w, 0, 0]), up(c, 0.8), 0.5, 0, tone)];
-      if (last) { b.quad(last[0], last[1], row[1], row[0]); b.quad(last[1], last[2], row[2], row[1]); }
-      last = row;
+  /**
+   * A frond stretched out flat for its photograph: every leaflet keeps its place along
+   * the rib. drop: how far the leaflets hang below the rib at their ends, on average.
+   */
+  function unrolled(geometry) {
+    var flat = geometry.clone(), p = flat.attributes.position, wide = 0, hang = 0, ends = 0, i;
+    for (i = 0; i < p.count; i++) wide = Math.max(wide, Math.abs(p.getX(i)));
+    for (i = 0; i < p.count; i++) {
+      var y = p.getY(i) * FROND_BEND, z = 1 - p.getZ(i) * FROND_BEND, out = (Math.hypot(y, z) - 1) / FROND_BEND;
+      if (Math.abs(p.getX(i)) > wide * 0.5) { hang += out; ends++; }
+      p.setXYZ(i, p.getX(i), Math.atan2(y, z) / FROND_BEND, out);
     }
-    for (i = 0; i < pairs; i++) {
-      for (side = -1; side <= 1; side += 2) {
-        var v = 0.13 + 0.86 * (i + 0.25 + side * 0.12 + (r() - 0.5) * 0.3) / pairs, k = frondCurve(v, flat);
-        /* Longest leaflets in the lower half, swept forward toward the tip. */
-        var len = 0.225 * Math.pow(Math.sin(Math.PI * clamp01(0.20 + v * 0.74)), 0.7) * (0.88 + r() * 0.24);
-        var sweep = mix(0.35, 1.15, v) + (r() - 0.5) * 0.12, out = Math.cos(sweep) * side, on = Math.sin(sweep);
-        var fold = flat ? 0 : 0.34, hang = flat ? 0 : 0.22 + r() * 0.30, wide = 0.0122 * (0.8 + r() * 0.4), hue = r();
-        var mid = [out * len * 0.5, on * len * 0.5, len * fold * 0.5], tip = [out * len * (flat ? 1 : 0.92), on * len, len * (fold - hang) * 0.9];
-        var low = [0.20 + hue * 0.06, 0.31 + hue * 0.05, 0.10], high = [0.31 + hue * 0.14, 0.44 + hue * 0.09, 0.16];
-        var n = up(k, side * 0.45), sx = -on * side * wide, sy = Math.abs(out) * wide;
-        var p0 = b.vertex(at(k, [-sx * 0.5, -sy * 0.5, 0]), n, 0.02, 0, low), p1 = b.vertex(at(k, [sx * 0.5, sy * 0.5, 0]), n, 0.98, 0, low);
-        var m0 = b.vertex(at(k, [mid[0] - sx, mid[1] - sy, mid[2]]), n, 0.02, 0.5, high), m1 = b.vertex(at(k, [mid[0] + sx, mid[1] + sy, mid[2]]), n, 0.98, 0.5, high);
-        var t = b.vertex(at(k, tip), n, 0.5, 1, high);
-        b.quad(p0, p1, m1, m0);
-        b.idx.push(m0, m1, t);
-      }
-    }
-    return b.build(THREE);
+    return { geometry: flat, wide: wide * 1.03, drop: ends ? hang / ends : 0 };
   }
   /** The same frond as a folded card that carries its photograph. */
-  function frondCard(THREE, along) {
+  function frondCard(THREE, along, spread) {
     var b = new Builder(), last = null;
     for (var i = 0; i <= along; i++) {
       var c = frondCurve(i / along), row = [-1, 0, 1].map(function (q) {
-        var sag = 0.012 * Math.abs(q);
-        return b.vertex([q * 0.56, c.y - sag * c.sin, c.z + sag * c.cos], [q * 0.3, c.sin, -c.cos], 0.5 + q * 0.5, (i / along + 0.02) / 1.08, 1);
+        var out = spread.drop * Math.abs(q);
+        return b.vertex([q * spread.wide, c.y + out * c.sin, c.z - out * c.cos], [q * 0.3, c.sin, -c.cos], 0.5 + q * 0.5, (i / along + 0.02) / 1.08, 1);
       });
       if (last) { b.quad(last[0], last[1], row[1], row[0]); b.quad(last[1], last[2], row[2], row[1]); }
       last = row;
     }
     return b.build(THREE);
   }
-  /** Heart of the crown: sheaths of the fronds around a fibrous bud. */
-  function palmHeartGeometry(THREE) {
-    var b = new Builder(), r = randomSource(613), i, k;
-    for (i = 0; i < 13; i++) {
-      var a = i * 2.39996, f = i / 12, c = Math.cos(a), s = Math.sin(a), low = -0.75 + f * 0.7, out = mix(1.75, 0.55, f), top = low + mix(0.55, 1.35, f);
-      var brown = [0.36 + r() * 0.1, 0.25, 0.13], green = [0.40, 0.47, 0.17], rows = [];
-      [[0.72, low, 0.62, brown], [1.05, mix(low, top, 0.35), 0.42, brown.map(function (v, j) { return mix(v, green[j], f); })], [out + 0.35, top, 0.13, green]].forEach(function (q) {
-        rows.push([-1, 0, 1].map(function (e) {
-          return b.vertex([c * q[0] - s * e * q[2], q[1] - Math.abs(e) * 0.10, s * q[0] + c * e * q[2]], [c - s * e * 0.7, 0.35, s + c * e * 0.7], 0.5, 0.5, q[3].map(function (v) { return v * (e ? 0.72 : 1.05); }));
-        }));
-      });
-      for (k = 0; k < 2; k++) { b.quad(rows[k][0], rows[k + 1][0], rows[k + 1][1], rows[k][1]); b.quad(rows[k][1], rows[k + 1][1], rows[k + 1][2], rows[k][2]); }
-    }
-    return b.build(THREE);
-  }
-  /** Coconut in its husk: egg-shaped with three blunt edges, 26 cm long. */
-  function coconutGeometry(THREE) {
-    var g = new THREE.SphereGeometry(0.115, 9, 7), p = g.attributes.position, col = [];
-    for (var i = 0; i < p.count; i++) {
-      var x = p.getX(i), y = p.getY(i) / 0.115, z = p.getZ(i), a = Math.atan2(z, x), k = (1 + 0.075 * Math.cos(a * 3)) * (1 - 0.10 * y);
-      p.setXYZ(i, x * k, y * 0.14, z * k);
-      var fibre = 0.80 + 0.22 * Math.sin(a * 11 + y * 2) * Math.sin(a * 7), cap = smooth(0.80, 0.96, y);
-      col.push(mix(fibre, 0.42, cap), mix(fibre, 0.36, cap), mix(fibre, 0.30, cap));
-    }
-    g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-    g.computeVertexNormals();
-    return g;
-  }
   /** Palm bark: grey-brown with uneven leaf scars and fine fibres. */
-  function palmBarkTextures(THREE) {
+  function palmBarkTextures(THREE, scans) {
+    if (scans) {
+      var photo = scans.surfaces.get(THREE, "palm");
+      photo.map.repeat.set(1, 6); photo.bump.repeat.set(1, 6);
+      return photo;
+    }
     var rings = 11;
     var out = paintSurface(THREE, 256, 512, function (u, v, texel) {
       var wave = (tileFbm(u, v, 4, 5, 3, 901) - 0.5) * 0.9 + Math.sin(u * 6.28318 + 1) * 0.12;
@@ -755,13 +658,28 @@
     out.map.repeat.set(1, 5); out.bump.repeat.set(1, 5);
     return out;
   }
+  /** Scaly bark of spruces and pines; without scans the common one. */
+  function pineBarkTextures(THREE, scans, bark) {
+    if (!scans) return bark;
+    var photo = scans.surfaces.get(THREE, "pineBark");
+    photo.map.repeat.set(1, 3); photo.bump.repeat.set(1, 3);
+    return photo;
+  }
   /** One leaflet: pale midrib, darker blade, dry tip. */
-  function leafletTexture(THREE) {
-    var w = 16, h = 64, data = new Uint8Array(w * h * 4);
+  function leafletTexture(THREE, stamps) {
+    var w = 16, h = 64, px = null, data = new Uint8Array(w * h * 4);
+    if (stamps) {
+      /* The veins of a broad blade of grass, stretched over the whole leaflet. */
+      var canvas = global.document.createElement("canvas"), g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
+      w = canvas.width = 32; h = canvas.height = 256; data = new Uint8Array(w * h * 4);
+      g.fillStyle = "rgb(153,153,153)"; g.fillRect(0, 0, w, h);
+      g.save(); g.scale(1, -1); g.drawImage(stamps.sheet, 774, 780, 26, 236, 0, -h, w, h); g.restore();
+      px = g.getImageData(0, 0, w, h).data;
+    }
     for (var y = 0; y < h; y++) {
       for (var x = 0; x < w; x++) {
         var i = (y * w + x) * 4, u = Math.abs((x + 0.5) / w * 2 - 1), v = y / h, rib = smooth(0.22, 0.0, u), dry = smooth(0.86, 1, v);
-        var tone = 0.72 + 0.10 * hash(x, 1, 5) + rib * 0.22 - u * 0.08;
+        var tone = 0.72 + (px ? (px[i + 1] / 153 - 1) * 1.1 : 0.10 * hash(x, 1, 5)) + rib * 0.22 - u * 0.08;
         data[i] = 255 * clamp01(mix(tone * 0.80, 0.80, dry * 0.6)); data[i + 1] = 255 * clamp01(mix(tone * 0.86, 0.62, dry * 0.6));
         data[i + 2] = 255 * clamp01(mix(tone * 0.62, 0.36, dry * 0.6)); data[i + 3] = 255;
       }
@@ -771,98 +689,37 @@
     return t;
   }
 
-  /** Upright crossed planes (plus one flat plane for crowns). */
-  function standInGeometry(THREE, minY, maxY, flat) {
-    var b = new Builder(), mid = (minY + maxY) / 2;
-    for (var i = 0; i < 3; i++) {
-      var a = i / 3 * Math.PI, c = Math.cos(a), s = Math.sin(a), ids = [];
-      [[-1, 0], [1, 0], [1, 1], [-1, 1]].forEach(function (k) {
-        var y = mix(minY, maxY, k[1]), p = [c * k[0] * 1.12, y, s * k[0] * 1.12];
-        ids.push(b.vertex(p, [p[0], flat ? y - mid + 0.35 : 0.75, p[2]], (k[0] + 1) / 2, k[1], 1));
-      });
-      b.quad(ids[0], ids[1], ids[2], ids[3]);
-    }
-    if (flat) {
-      var f = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(function (k) {
-        return b.vertex([k[0], 0.12, k[1]], [k[0] * 0.4, 1, k[1] * 0.4], (k[0] + 1) / 2, (k[1] + 1) / 2, 1);
-      });
-      b.quad(f[0], f[1], f[2], f[3]);
-    }
-    return b.build(THREE);
-  }
-  /** Photograph a crown from the side: the picture for its stand-in. */
-  function bakeStandIn(THREE, renderer, geometry, map, minY, maxY, pixels) {
-    var size = pixels || 256, target = new THREE.WebGLRenderTarget(size, size, { samples: 4 });
-    var scene = new THREE.Scene();
+  /** Photographs a shape: the picture for its stand-in. sit(material) returns { scene, camera }, views: pictures beside each other. */
+  function bakeStandIn(THREE, renderer, sit, map, size, views) {
+    var wide = size * (views || 1), target = new THREE.WebGLRenderTarget(wide, size, { samples: 4 });
+    var scene = new THREE.Scene(), gpu = renderer.isWebGPURenderer;
     var material = new THREE.ShaderMaterial({
       side: THREE.DoubleSide, vertexColors: true, uniforms: { tMap: { value: map } },
       vertexShader: "varying vec2 vUv; varying vec3 vCol; void main() { vUv = uv; vCol = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
       fragmentShader: "uniform sampler2D tMap; varying vec2 vUv; varying vec3 vCol; void main() {" +
         "vec4 c = texture2D(tMap, vUv); if (c.a < 0.4) discard; gl_FragColor = vec4(pow(c.rgb * vCol, vec3(1.0 / 2.2)), 1.0); }"
     });
-    scene.add(new THREE.Mesh(geometry, material));
-    var camera = new THREE.OrthographicCamera(-1.12, 1.12, maxY, minY, 0.1, 10);
-    camera.position.set(0, 0, 5);
+    var set = sit(material), camera = set.camera;
+    scene.add(set.scene);
     var clear = renderer.getClearColor(new THREE.Color()).clone(), alpha = renderer.getClearAlpha();
     renderer.setClearColor(0x000000, 0);
     renderer.setRenderTarget(target);
     renderer.clear();
     renderer.render(scene, camera);
-    var data = new Uint8Array(size * size * 4);
-    renderer.readRenderTargetPixels(target, 0, 0, size, size, data);
+    var data = new Uint8Array(wide * size * 4);
+    /* WebGPU hands the pixels over a moment later, top row first. */
+    if (gpu) renderer.readRenderTargetPixelsAsync(target, 0, 0, wide, size).then(function (rows) {
+      for (var y = 0; y < size; y++) data.set(rows.subarray(y * wide * 4, (y + 1) * wide * 4), (size - 1 - y) * wide * 4);
+      fillTransparent(data);
+      t.needsUpdate = true;
+      target.dispose(); material.dispose();
+    }); else renderer.readRenderTargetPixels(target, 0, 0, wide, size, data);
     renderer.setRenderTarget(null);
     renderer.setClearColor(clear, alpha);
-    target.dispose(); material.dispose();
-    fillTransparent(data);
-    var t = dataTexture(THREE, data, size, size, true);
+    if (!gpu) { target.dispose(); material.dispose(); fillTransparent(data); }
+    var t = dataTexture(THREE, data, wide, size, true);
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
     return t;
-  }
-
-  /** Smooth only across shallow angles, so broken edges stay crisp. */
-  function creaseNormals(THREE, g, limit) {
-    var p = g.attributes.position, i, k, faces = [], at = {}, va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
-    function key(j) { return Math.round(p.getX(j) * 1e3) + "," + Math.round(p.getY(j) * 1e3) + "," + Math.round(p.getZ(j) * 1e3); }
-    for (i = 0; i < p.count; i += 3) {
-      va.fromBufferAttribute(p, i); vb.fromBufferAttribute(p, i + 1); vc.fromBufferAttribute(p, i + 2);
-      var n = vb.sub(va).cross(vc.sub(va)).clone();
-      faces.push({ n: n, u: n.clone().normalize() });
-      for (k = 0; k < 3; k++) (at[key(i + k)] = at[key(i + k)] || []).push(i / 3);
-    }
-    var nor = new Float32Array(p.count * 3);
-    for (i = 0; i < p.count; i++) {
-      var own = faces[Math.floor(i / 3)], total = new THREE.Vector3();
-      at[key(i)].forEach(function (f) { if (faces[f].u.dot(own.u) > limit) total.add(faces[f].n); });
-      total.normalize().toArray(nor, i * 3);
-    }
-    g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
-  }
-
-  /**
-   * Rock: a ball cut by random planes, roughened, with hard edges where the
-   * cuts meet. The same seed gives the same rock at every detail level.
-   */
-  function rockGeometry(THREE, detail, seed, meanRadius, flatten) {
-    var r = randomSource(seed), cuts = [], i, k;
-    for (i = 0; i < 15; i++) {
-      var y = r() * 2 - 1, a = r() * 6.283, ring = Math.sqrt(1 - y * y);
-      cuts.push([Math.cos(a) * ring, y, Math.sin(a) * ring, 0.58 + r() * 0.30]);
-    }
-    var g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, sum = 0;
-    for (i = 0; i < p.count; i++) {
-      var x = p.getX(i), yy = p.getY(i), z = p.getZ(i), dx = x, dy = yy, dz = z;
-      for (k = 0; k < cuts.length; k++) {
-        var c = cuts[k], over = x * c[0] + yy * c[1] + z * c[2] - c[3];
-        if (over > 0) { x -= c[0] * over * 0.94; yy -= c[1] * over * 0.94; z -= c[2] * over * 0.94; }
-      }
-      var bump = 1 + 0.035 * Math.sin(dx * 7.1 + dy * 4.3 + seed) + 0.03 * Math.sin(dz * 9.7 - dy * 8.9 + seed * 2);
-      p.setXYZ(i, x * bump, yy * bump * flatten, z * bump);
-      sum += Math.hypot(x, yy, z);
-    }
-    g.scale(meanRadius * p.count / sum, meanRadius * p.count / sum, meanRadius * p.count / sum);
-    creaseNormals(THREE, g, 0.80);
-    g.deleteAttribute("uv");
-    return g;
   }
 
   /* ---------- Shader patches (chained onto a material) ---------- */
@@ -881,21 +738,63 @@
    * around the trunk, so there is no seam. around/up: repeats per metre of an
    * instance's scale; the texture's own repeat is left out.
    */
+  /** Bark of living trees is far greyer than its tint, which tells the kinds apart. */
+  function weathered(material) {
+    return patch(material, "weathered", function (shader) {
+      shader.fragmentShader = shader.fragmentShader.replace("#include <color_fragment>",
+        "#include <color_fragment>\ndiffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.30, 0.55, 0.15))) * vec3(1.08, 1.0, 0.90), diffuseColor.rgb, 0.42);");
+    });
+  }
+  /**
+   * Birch bark from close by: the peeling rings of a scanned palm trunk give
+   * the painted white bark its grain and the black scars their ragged edges.
+   */
+  function peeling(THREE, material, scans) {
+    if (!scans) return material;
+    var photo = scans.surfaces.get(THREE, "palm");
+    return patch(material, "peeling", function (shader) {
+      shader.uniforms.uPeel = { value: photo.map };
+      shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vPeel;")
+        .replace("#include <uv_vertex>", ["#include <uv_vertex>", "#ifdef USE_INSTANCING",
+          "vPeel = uv * vec2(max(1.0, floor(length(instanceMatrix[0].xyz) * 0.9 + 0.5)), length(instanceMatrix[1].xyz) * 0.62);",
+          "#else", "vPeel = uv * vec2(2.0, 8.0);", "#endif"].join("\n"));
+      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uPeel;\nvarying vec2 vPeel;")
+        .replace("#include <map_fragment>", ["#include <map_fragment>", "{",
+          "  float grain = texture2D(uPeel, vPeel).g / " + photo.mean[1].toFixed(4) + " - 1.0, light = dot(diffuseColor.rgb, vec3(0.30, 0.55, 0.15));",
+          "  float low = 1.0 - smoothstep(0.58, 0.72, vMapUv.y);   // the thin top is tan, not black and white",
+          "  float white = mix(1.0, smoothstep(0.15, 0.27, light + grain * 0.13), low);",
+          "  vec3 pale = diffuseColor.rgb / max(light, 0.04) * mix(light, max(light, 0.55), low);",
+          "  diffuseColor.rgb = mix(vec3(0.050, 0.044, 0.038) * (1.0 + 2.2 * grain), pale * (1.0 + 0.62 * grain), white);",
+          "}"].join("\n"));
+    });
+  }
   function barkScale(material, around, up) {
     return patch(material, "bark-scale-" + around + "-" + up, function (shader) {
       function scaled(name) {
         return name + " = vec2(uv.x * max(1.0, floor(length(instanceMatrix[0].xyz) * " + around.toFixed(2) + " + 0.5)), uv.y * max(1.0, length(instanceMatrix[1].xyz) * " + up.toFixed(2) + "));";
       }
       shader.vertexShader = shader.vertexShader.replace("#include <uv_vertex>", ["#include <uv_vertex>", "#ifdef USE_INSTANCING",
-        scaled("vMapUv"), "#ifdef USE_BUMPMAP", scaled("vBumpMapUv"), "#endif", "#endif"].join("\n"));
+        scaled("vMapUv"), "#ifdef USE_BUMPMAP", scaled("vBumpMapUv"), "#endif",
+        "{ vec3 axis = instanceMatrix[1].xyz; float high = length(axis);",
+        "  vMoss = vec4(normalize(mat3(instanceMatrix) * normal), axis.y / high > 0.93 ? position.y * high : 40.0); }",
+        "#else", "vMoss = vec4(0.0, 1.0, 0.0, -1.0);", "#endif"].join("\n")).replace("#include <common>", "#include <common>\nvarying vec4 vMoss;");
+      /* Damp foot of a standing trunk, moss on its shady side and on roots. */
+      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vMoss;")
+        .replace("#include <color_fragment>", ["#include <color_fragment>", "/* Three.js defines USE_INSTANCING for the vertex shader only. */", "if (vMoss.w > -0.5) {",
+          "  float high = max(vMoss.w, 0.0), shady = dot(normalize(vMoss.xyz), vec3(-0.35, 0.55, -0.80));",
+          "  float rough = dot(diffuseColor.rgb, vec3(0.9));",
+          "  float moss = smoothstep(0.25, 1.05, shady + 0.7 * exp(-high * 1.3) - high * 0.12 + (rough - 0.30) * 1.6);",
+          "  diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(0.0, 1.1, high));",
+          "  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.19, 0.035) * (0.35 + rough * 2.4), moss * 0.7);",
+          "}"].join("\n"));
     });
   }
   /**
    * Leaves: both card sides share the crown normal, sun shines through, and
    * leaves keep their coverage in small mipmaps instead of thinning out.
    */
-  function foliage(material, faceUp) {
-    return patch(material, "foliage" + (faceUp ? "-up" : ""), function (shader) {
+  function foliage(material, faceUp, sprays) {
+    return patch(material, "foliage" + (faceUp ? "-up" : "") + (sprays ? "-" + sprays : ""), function (shader) {
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <map_fragment>", [
           "#include <map_fragment>",
@@ -903,6 +802,9 @@
           "  vec2 texels = vMapUv * vec2(textureSize(map, 0));",
           "  float level = 0.5 * log2(max(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels))));",
           "  diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + max(level, 0.0) * 0.28));",
+          /* A spray seen edge-on is a line, not leaves: let it go. */
+          sprays ? "  vec3 flat_ = cross(dFdx(vViewPosition), dFdy(vViewPosition));\n" +
+            "  " + (sprays === "sprays" ? "if (vMapUv.y < 0.5) " : "") + "diffuseColor.a *= smoothstep(" + (sprays === "planes" ? "0.36, 0.62" : "0.10, 0.34") + ", abs(dot(normalize(flat_), normalize(vViewPosition))));" : "",
           "}"].join("\n"))
         .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n" + (faceUp
           ? "normal = dot(normal, viewMatrix[1].xyz) < 0.0 ? -normal : normal;"
@@ -925,6 +827,7 @@
     "uniform float uRockMossScale;",
     "uniform float uRockLichenScale;",
     "uniform float uRockWorldSize;",
+    "uniform float uRockDetail;",
     "varying vec3 vRockPos;",
     "/* flat: a hash of it must not change from pixel to pixel. */ flat varying vec3 vRockOrigin;",
     "varying vec3 vRockNormal;",
@@ -936,18 +839,24 @@
     "}",
     "vec3 rockWeights(vec3 n) {",
     "  vec3 w = pow(abs(n), vec3(5.0));",
-    "  return w / max(w.x + w.y + w.z, 0.0001);",
+    "  /* A direction that hardly shows counts for nothing, so it need not be read. */",
+    "  w = max(w / max(w.x + w.y + w.z, 0.0001) - 0.04, 0.0);",
+    "  return w / (w.x + w.y + w.z);",
     "}",
     "/* Triplanar sampling in world space: no UV stretching or seams on the",
     "   sculpted rocks, and cliff faces use exactly the same surface. */",
     "vec4 rockTriplanar(sampler2D tex, vec3 p, vec3 w) {",
-    "  return texture2D(tex, p.zy) * w.x + texture2D(tex, p.xz) * w.y +",
-    "    texture2D(tex, p.xy) * w.z;",
+    "  vec4 sum = vec4(0.0);",
+    "  if (w.x > 0.0) sum += texture2D(tex, p.zy) * w.x;",
+    "  if (w.y > 0.0) sum += texture2D(tex, p.xz) * w.y;",
+    "  if (w.z > 0.0) sum += texture2D(tex, p.xy) * w.z;",
+    "  return sum;",
     "}",
     "vec4 rockMaskSample(vec3 p, vec3 w, out vec3 relief) {",
-    "  vec4 x = texture2D(uRockMask, p.zy);",
-    "  vec4 y = texture2D(uRockMask, p.xz);",
-    "  vec4 z = texture2D(uRockMask, p.xy);",
+    "  vec4 x = vec4(0.5), y = vec4(0.5), z = vec4(0.5);",
+    "  if (w.x > 0.0) x = texture2D(uRockMask, p.zy);",
+    "  if (w.y > 0.0) y = texture2D(uRockMask, p.xz);",
+    "  if (w.z > 0.0) z = texture2D(uRockMask, p.xy);",
     "  vec2 sx = (x.ba - 0.5) * 2.0;",
     "  vec2 sy = (y.ba - 0.5) * 2.0;",
     "  vec2 sz = (z.ba - 0.5) * 2.0;",
@@ -966,6 +875,10 @@
    * lets forest and gorge rocks grow moss while exposed coastal and high
    * rocks stay mostly bare with a little lichen.
    */
+  /* Worn edges on rock (a setting, to compare): one switch for every
+     rock material, so crags, boulders and cliffs change together. */
+  var rockDetail = { value: 1 };
+  function setRockDetail(strength) { rockDetail.value = strength === false ? 0 : strength === true || strength == null ? 1 : strength; }
   function rock(material, textures, amount, mossTop, options) {
     /* Cast from the lit side: shadows start right at the foot of a stone, and
        walls the sun only grazes are not hatched by their own shadow. */
@@ -979,7 +892,7 @@
       (textures && textures.worldSize) || 1;
     var detail = options.detail == null ?
       (textures && textures.detail != null ? textures.detail : 2) : options.detail;
-    var key = "rock-v3-" + amount + "-d" + detail + (environment ? "-env" : "");
+    var key = "rock-v6-" + amount + "-d" + detail + (environment ? "-env" : "");
     return patch(material, key, function (shader) {
       shader.uniforms.uRockSurface = { value: surface };
       shader.uniforms.uRockMask = { value: mask };
@@ -993,6 +906,7 @@
         value: options.lichenScale == null ? 1 : options.lichenScale
       };
       shader.uniforms.uRockWorldSize = { value: worldSize };
+      shader.uniforms.uRockDetail = rockDetail;
 
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", [
@@ -1028,7 +942,16 @@
         "    vec4 rockMacroMask = rockFineMask;",
         "    vec3 rockMacroRelief = vec3(0.0);"].join("\n");
       var microGlsl = detail >= 2 ?
-        "    vec4 rockMicroSurface = rockTriplanar(uRockSurface, (vRockPos + rockOffset * 2.13) / 0.78 + 0.41, rockW);" :
+        [ "    /* The finest grain is even grey once a pixel covers much of a tile. */",
+          "    vec4 rockMicroSurface = vec4(0.5);",
+          "    float rockMicroPixel = max(length(dFdx(vRockPos)), length(dFdy(vRockPos))) / 0.78;",
+          "    float rockMicroNear = 1.0 - smoothstep(0.25, 0.45, rockMicroPixel);",
+          "    if (rockMicroNear > 0.0) {",
+          "      vec3 q = (vRockPos + rockOffset * 2.13) / 0.78 + 0.41;",
+          "      float lod = log2(max(rockMicroPixel * float(textureSize(uRockSurface, 0).x) * 0.7, 1.0));",
+          "      rockMicroSurface = mix(rockMicroSurface, textureLod(uRockSurface, q.zy, lod) * rockW.x +",
+          "        textureLod(uRockSurface, q.xz, lod) * rockW.y + textureLod(uRockSurface, q.xy, lod) * rockW.z, rockMicroNear);",
+          "    }"].join("\n") :
         "    vec4 rockMicroSurface = vec4(0.5, 0.5, 0.5, rockFineSurface.a);";
 
       /* Capture the base colour before any ground-surface patch runs, then
@@ -1036,21 +959,27 @@
          the meadow/gravel tint instead of being multiplied by it. */
       var groundHeightGlsl = shader.fragmentShader.indexOf("gSurfaceHeight") >= 0 ?
         "  gSurfaceHeight *= 1.0 - bare;" : "";
-      var rockMain = [
-          "float rockRoughness = 0.96;",
-          "float rockBare = 0.0;",
-          "vec3 rockReliefWorld = vec3(0.0);",
+      /* How bare the rock is comes first: where it covers the ground completely,
+         the ground need not be worked out (GROUND_SHOWN in ground-cover.js). */
+      var rockFirst = [
+          "vec3 rockBaseDiffuse = diffuseColor.rgb;",
           "vec3 rockWorldNormal = normalize(vRockNormal);",
+          "float rockLum = dot(rockBaseDiffuse, vec3(0.2126, 0.7152, 0.0722)), rockBare;",
           "{",
           "  vec3 worldN = rockWorldNormal;",
-          "  float bare = clamp(" + amount + ", 0.0, 1.0);",
-          "  float baseLum = dot(rockBaseDiffuse, vec3(0.2126, 0.7152, 0.0722));",
+          "  rockBare = clamp(" + amount + ", 0.0, 1.0);",
           "  float baseSat = max(rockBaseDiffuse.r, max(rockBaseDiffuse.g, rockBaseDiffuse.b)) -",
           "    min(rockBaseDiffuse.r, min(rockBaseDiffuse.g, rockBaseDiffuse.b));",
           "  /* Snowy cliff tops keep their snow instead of turning into rock. */",
-          "  float snow = smoothstep(0.55, 0.78, baseLum) * (1.0 - smoothstep(0.07, 0.20, baseSat));",
-          "  bare *= 1.0 - snow * 0.94;",
-          "  rockBare = bare;",
+          "  float snow = smoothstep(0.55, 0.78, rockLum) * (1.0 - smoothstep(0.07, 0.20, baseSat));",
+          "  rockBare *= 1.0 - snow * 0.94;",
+          "}"].join("\n");
+      var rockMain = [
+          "float rockRoughness = 0.96;",
+          "vec3 rockReliefWorld = vec3(0.0);",
+          "{",
+          "  vec3 worldN = rockWorldNormal;",
+          "  float bare = rockBare;",
           groundHeightGlsl,
           "  if (bare > 0.01) {",
           "    /* A stable seed per stone (its world origin) shifts the texture",
@@ -1064,12 +993,12 @@
           "    vec3 rockW = rockWeights(worldN);",
           "    /* Walls and slopes are many tiles wide: bent coordinates and,",
           "       further off, the broad pattern hide the repetition. */",
-          "    vec3 rockBend = (1.0 - uRockObject) * (0.9 * sin(vRockPos.yzx * 0.31 + vRockPos.zxy * 0.17) +",
-          "      0.5 * sin(vRockPos.zxy * 0.83 + vRockPos.yzx * 0.29 + 2.0));",
+          "    vec3 rockBend = (1.0 - uRockObject) * (0.9 * sin(vRockPos.yzx * 0.17 + vRockPos.zxy * 0.09) +",
+          "      0.22 * sin(vRockPos.zxy * 0.61 + vRockPos.yzx * 0.29 + 2.0));",
           "    vec3 rockFinePos = (vRockPos + rockBend + rockOffset) / 2.75;",
-          "    float rockFar = (1.0 - uRockObject) * smoothstep(0.012, 0.055, max(length(dFdx(vRockPos)), length(dFdy(vRockPos))) / 2.75);",
+          "    float rockFar = smoothstep(0.012, 0.055, max(length(dFdx(vRockPos)), length(dFdy(vRockPos))) / 2.75);",
           "    float rockMacroTile = mix(15.0, clamp(vRockScale * 4.6, 1.7, 15.0), uRockObject);",
-          "    vec3 rockMacroPos = (vRockPos.yzx + rockBend.zxy * 2.6 + rockOffset.zxy * 1.37) / rockMacroTile + 0.173;",
+          "    vec3 rockMacroPos = (vRockPos.yzx + rockBend.zxy * 1.6 + rockOffset.zxy * 1.37) / rockMacroTile + 0.173;",
           "    vec4 rockFineSurface = rockTriplanar(uRockSurface, rockFinePos, rockW);",
           "    vec3 rockFineRelief;",
           "    vec4 rockFineMask = rockMaskSample(rockFinePos, rockW, rockFineRelief);",
@@ -1096,7 +1025,21 @@
           "    rockSeedTint = mix(rockSeedTint, vec3(0.93, 0.99, 0.91), smoothstep(0.72, 0.95, seedC) * 0.25);",
           "    rockSeedTint = mix(vec3(1.0), rockSeedTint, uRockObject);",
           "    vec3 rockAlbedo = rockBaseDiffuse * rockMineral * 1.08;",
-          "    rockAlbedo *= mix(vec3(1.0), rockMacroMineral, 0.20);",
+          "    /* On mountains the broad pattern takes over where the fine one blurs. */",
+          "    float rockBroad = rockFar * (1.0 - uRockObject);",
+          "    rockAlbedo *= mix(vec3(1.0), rockMacroMineral, 0.20 + 0.50 * rockBroad);",
+          "    rockAlbedo *= 1.0 - rockBroad * 0.45 * smoothstep(0.50, 0.18, rockMacroSurface.a);",
+          "    /* Gullies and ribs down whole mountain sides. */",
+          "    vec3 rockGullyRelief = vec3(0.0);",
+          detail >= 1 ? [
+            "    if (rockBroad > 0.02) {",
+            "      vec3 q = (vRockPos + rockBend * 4.0) * vec3(1.0, 0.42, 1.0) / 74.0 + 0.31;",
+            "      vec4 gully = rockTriplanar(uRockSurface, q, rockW);",
+            "      rockMaskSample(q, rockW, rockGullyRelief);",
+            "      rockGullyRelief *= rockBroad;",
+            "      rockAlbedo *= mix(vec3(1.0), gully.rgb * 2.0, 0.55 * rockBroad);",
+            "      rockAlbedo *= 1.0 - rockBroad * 0.50 * smoothstep(0.52, 0.22, gully.a);",
+            "    }"].join("\n") : "",
           "    rockAlbedo *= rockSeedTint;",
           "    rockAlbedo *= mix(vec3(1.0), rockMicroSurface.rgb * 2.0, 0.15 * rockDetailFade);",
           "",
@@ -1106,8 +1049,9 @@
           "      seedA * 1.6 * uRockObject + sin(vRockPos.x * 0.018 + vRockPos.z * 0.013) * 0.65;",
           "    float rockStrata = 0.5 + 0.5 * sin(rockStrataPhase * 3.14159);",
           "    float rockStrataBand = smoothstep(0.16, 0.84, rockStrata);",
-          "    /* Layers thinner than a pixel would shimmer on far mountains. */",
-          "    float rockStrataNear = 1.0 - smoothstep(0.12, 0.45, fwidth(vRockPos.y) * 0.40);",
+          "    /* Layers thinner than a pixel would shimmer on far mountains; on gentle",
+          "       slopes they would look like ripples in sand. */",
+          "    float rockStrataNear = (1.0 - smoothstep(0.12, 0.45, fwidth(vRockPos.y) * 0.40)) * max(uRockObject, smoothstep(0.62, 0.40, worldN.y));",
           "    rockStrataBand = mix(0.5, rockStrataBand, rockStrataNear);",
           "    float rockStrataLine = rockStrataNear * smoothstep(0.055, 0.0, abs(fract(rockStrataPhase + 0.5) - 0.5));",
           "    rockAlbedo *= 0.96 + rockStrataBand * 0.07;",
@@ -1118,6 +1062,12 @@
           "    rockAlbedo *= 1.0 - rockCavity * 0.13 - rockCrack * 0.20;",
           "    rockAlbedo *= 1.0 + rockExposed * 0.10;",
           "    rockAlbedo = mix(rockAlbedo, rockAlbedo * vec3(1.20, 1.16, 1.08) + vec3(0.016, 0.014, 0.010), rockChip * 0.52);",
+          "    /* Worn edges: where a face turns away from flat (the bevel of a",
+          "       block, a chipped corner) the stone is paler and rounder in the",
+          "       light, so straight cut lines read as weathered rock. */",
+          "    float rockEdge = uRockDetail * smoothstep(0.55, 0.92, 1.0 - abs(worldN.y)) *",
+          "      (0.35 + 0.65 * max(rockChip, rockExposed));",
+          "    rockAlbedo = mix(rockAlbedo, rockAlbedo * vec3(1.28, 1.22, 1.12) + vec3(0.020, 0.018, 0.013), rockEdge * 0.55);",
           "    float rockBase = uRockObject * smoothstep(0.28, -0.85,",
           "      (vRockPos.y - vRockOrigin.y) / max(vRockScale, 0.001));",
           "    float rockLowGround = 1.0 - smoothstep(0.4, 4.6, vRockPos.y);",
@@ -1133,7 +1083,7 @@
           "    float rockShadeSide = 0.5 - 0.5 * worldN.z;",
           "    float rockAltitude = smoothstep(0.7, 3.2, vRockPos.y) *",
           "      (1.0 - smoothstep(uMossTop * 0.68, uMossTop, vRockPos.y));",
-          "    float rockBasalt = 1.0 - smoothstep(0.022, 0.082, baseLum);",
+          "    float rockBasalt = 1.0 - smoothstep(0.022, 0.082, rockLum);",
           "    float rockEnvSuit = clamp(0.22 + rockEnv.r * 0.46 + rockEnv.g * 0.42 +",
           "      rockEnv.b * 0.58 - rockEnv.a * 0.54, 0.0, 1.25);",
           "    float rockOrientation = clamp(0.34 + rockUp * 0.48 + rockShadeSide * 0.22 +",
@@ -1146,6 +1096,9 @@
           "    float rockMoss = smoothstep(rockMossThreshold, rockMossThreshold + 0.17,",
           "      rockMossPotential + (rockFineSurface.a - 0.5) * 0.09);",
           "    rockMoss = clamp(rockMoss * bare, 0.0, 0.92);",
+          "    /* Moss holds first on the upper edges, breaking the straight line. */",
+          "    rockMoss = clamp(rockMoss + uRockDetail * smoothstep(0.15, 0.65, worldN.y) *",
+          "      smoothstep(0.95, 0.55, worldN.y) * rockSuitability * 0.35, 0.0, 0.92);",
           "    vec3 rockMossColor = mix(vec3(0.018, 0.052, 0.012), vec3(0.052, 0.112, 0.026), rockFineMask.r);",
           "    rockMossColor = mix(rockMossColor, vec3(0.105, 0.155, 0.040),",
           "      smoothstep(0.60, 0.90, rockFineSurface.a) * 0.32);",
@@ -1178,16 +1131,16 @@
           "",
           "    /* Relief normal from the height slope; moss softens it, distance",
           "       fades it so far cliffs do not shimmer. */",
-          "    rockReliefWorld = (rockFineRelief * 0.42 + rockMacroRelief * 0.07) *",
-          "      (0.34 + 0.66 * rockDetailFade) * bare * (1.0 - rockMoss * 0.55);",
+          "    rockReliefWorld = (rockFineRelief * mix(0.42, 0.72, uRockDetail) + rockMacroRelief * (0.07 + 0.55 * rockBroad)) *",
+          "      (0.34 + 0.66 * max(rockDetailFade, rockBroad * 0.6)) * bare * (1.0 - rockMoss * 0.55) + rockGullyRelief * 0.60 * bare;",
           "  }",
           "}"].join("\n");
       var hasRoughness = shader.fragmentShader.indexOf("#include <roughnessmap_fragment>") >= 0;
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", "#include <common>\n" +
-          (environment ? "uniform sampler2D uRockEnvironment;\n" : "") + ROCK_GLSL)
+          (environment ? "uniform sampler2D uRockEnvironment;\n" : "") + "#define GROUND_SHOWN (rockBare < 0.99)\n" + ROCK_GLSL)
         .replace("#include <color_fragment>",
-          "#include <color_fragment>\nvec3 rockBaseDiffuse = diffuseColor.rgb;" +
+          "#include <color_fragment>\n" + rockFirst +
           (hasRoughness ? "" : "\n" + rockMain))
         .replace("#include <roughnessmap_fragment>", rockMain +
           "\n#include <roughnessmap_fragment>\n" +
@@ -1218,60 +1171,137 @@
     } catch (e) { /* Keep the conservative default. */ }
     var anisotropy = Math.min(maxAnisotropy,
       quality === "low" ? 4 : quality === "medium" ? 8 : 16);
-    var atlas = foliageAtlas(THREE), birchLeaves = birchAtlas(THREE), bark = barkTextures(THREE);
-    var rockTex = rockTextures(THREE, quality === "low" ? 256 : 512, anisotropy);
+    var stamps = options.scans && options.scans.leaves;
+    var atlas = foliageAtlas(THREE, stamps), birchLeaves = birchAtlas(THREE, stamps), willowLeaves = willowAtlas(THREE, stamps), bark = barkTextures(THREE, options.scans);
+    var scans = options.scans, rockTex = scans ? {
+      surface: dataTexture(THREE, scans.rock, scans.size, scans.size, false, anisotropy),
+      mask: dataTexture(THREE, scans.rockMask, scans.size, scans.size, false, anisotropy)
+    } : rockTextures(THREE, quality === "low" ? 256 : 512, anisotropy);
     rockTex.environment = options.rockEnvironment || null;
     rockTex.worldSize = options.rockWorldSize || 1;
     rockTex.detail = detail;
+    /* Shapes come from files (assets/models/nature), but for the cards of far away. */
+    function shape(name) {
+      var geometry = options.models.shape("nature/" + name), twigs = geometry.userData.twigs;
+      /* Ends of the boughs, fruit hangs there: three numbers each. */
+      if (twigs) geometry.userData.twigs = twigs.map(function (_v, i) { return i % 3 ? null : twigs.slice(i, i + 3); }).filter(Boolean);
+      return geometry;
+    }
+    function stone(/** @type {string} */ name, /** @type {boolean} */ far) {
+      var whole = shape(name), geometry = (far ? InselAdventure.FarShapes.of(THREE, whole) : whole).toNonIndexed();
+      geometry.deleteAttribute("uv"); geometry.deleteAttribute("color");
+      /* Round the silhouette: split every triangle in sixteen and push the
+         new corners in and out by a smooth noise of their place, so the
+         outline against the sky is a weathered curve instead of straight
+         cuts. Corners that share a place move together, so no cracks.
+         The collider is a plain circle either way. */
+      if (!far) {
+        var src = geometry.attributes.position, out = [];
+        function corner(i) { return [src.getX(i), src.getY(i), src.getZ(i)]; }
+        function mid(a, b) { return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]; }
+        function pushed(v) {
+          var n = Math.sin(v[0] * 5.1 + v[1] * 3.7) * 0.5 +
+            Math.sin(v[1] * 6.3 + v[2] * 4.9) * 0.3 +
+            Math.sin(v[2] * 7.7 + v[0] * 5.9) * 0.2;
+          var d = Math.hypot(v[0], v[1], v[2]) || 1, s = 1 + n * 0.055;
+          return [v[0] * s, v[1] * s, v[2] * s];
+        }
+        function split(a, b, c, depth) {
+          if (!depth) {
+            [a, b, c].forEach(function (v) {
+              var q = pushed(v); out.push(q[0], q[1], q[2]);
+            });
+            return;
+          }
+          var ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);
+          split(a, ab, ca, depth - 1); split(ab, b, bc, depth - 1);
+          split(ca, bc, c, depth - 1); split(ab, bc, ca, depth - 1);
+        }
+        for (var f = 0; f + 2 < src.count; f += 3)
+          split(corner(f), corner(f + 1), corner(f + 2), 2);
+        geometry = new THREE.BufferGeometry();
+        geometry.setAttribute("position",
+          new THREE.Float32BufferAttribute(out, 3));
+        geometry.computeVertexNormals();
+      }
+      /* Soften the cut facets: average the face normals that share a
+         corner and blend most of the way there, so light rolls over an
+         edge instead of stopping at a hard straight line. The shape
+         itself does not move, so collision is untouched. */
+      var pos = geometry.attributes.position, nor = geometry.attributes.normal;
+      if (pos && nor) {
+        var sums = {}, i, key;
+        for (i = 0; i < pos.count; i++) {
+          key = pos.getX(i).toFixed(4) + "," + pos.getY(i).toFixed(4) + "," + pos.getZ(i).toFixed(4);
+          var s = sums[key] || (sums[key] = [0, 0, 0]);
+          s[0] += nor.getX(i); s[1] += nor.getY(i); s[2] += nor.getZ(i);
+        }
+        for (i = 0; i < pos.count; i++) {
+          key = pos.getX(i).toFixed(4) + "," + pos.getY(i).toFixed(4) + "," + pos.getZ(i).toFixed(4);
+          var a = sums[key], len = Math.hypot(a[0], a[1], a[2]) || 1;
+          var x = nor.getX(i) * 0.25 + a[0] / len * 0.75;
+          var y = nor.getY(i) * 0.25 + a[1] / len * 0.75;
+          var z = nor.getZ(i) * 0.25 + a[2] / len * 0.75;
+          var l = Math.hypot(x, y, z) || 1;
+          nor.setXYZ(i, x / l, y / l, z / l);
+        }
+        nor.needsUpdate = true;
+      }
+      return geometry;
+    }
+    var Levels = InselAdventure.CrownLevels;
     var geo = {
-      canopy: crownGeometry(THREE, 60, 0.74, 0, 501),
-      canopyBirch: birchCrownGeometry(THREE, 72, 0.74, 0.70, 505),
-      canopyBirchMid: birchCrownGeometry(THREE, 26, 1.08, 0.95, 505),
-      canopyBirchFar: standInGeometry(THREE, -1.2, 1.02, true),
-      canopyBig: crownGeometry(THREE, 420, 0.30, 2, 502),
-      canopyMid: crownGeometry(THREE, 13, 1.34, 0, 501),
-      canopyFar: standInGeometry(THREE, -1.02, 1.02, true),
-      pine: pineGeometry(THREE, 84, 503),
-      pineMid: pineGeometry(THREE, 30, 503, 1.6),
-      shrub: shrubGeometry(THREE, 58, 504),
-      pineFar: standInGeometry(THREE, -0.08, 1.12, false),
-      rock: rockGeometry(THREE, 2, 21, 0.95, 0.9),
-      rockFar: rockGeometry(THREE, 0, 21, 0.95, 0.9),
-      boulders: [31, 32, 33, 34].map(function (seed) { return rockGeometry(THREE, 5, seed, 1, 0.88); })
+      canopy: shape("tree-crown"),
+      canopyBig: shape("tree-crown-big"),
+      canopyBirch: shape("birch-crown"),
+      canopyWillow: shape("willow-crown"),
+      pine: shape("pine-crown"),
+      shrub: shape("shrub"),
+      frond: shape("palm-frond"),
+      palmHeart: shape("palm-heart"),
+      rock: stone("rock", false),
+      rockFar: stone("rock", true),
+      boulders: [1, 2, 3, 4].map(function (n) { return stone("boulder-" + n, false); })
     };
-    var maps = {
-      foliage: atlas,
-      canopyFar: bakeStandIn(THREE, renderer, geo.canopy, atlas, -1.02, 1.02),
-      canopyBirchFar: bakeStandIn(THREE, renderer, geo.canopyBirch, birchLeaves, -1.2, 1.02),
-      pineFar: bakeStandIn(THREE, renderer, geo.pine, atlas, -0.08, 1.12),
-      leaflet: leafletTexture(THREE)
-    };
-    geo.frond = frondGeometry(THREE, 23);
-    geo.frondFar = frondCard(THREE, 5);
-    geo.palmHeart = palmHeartGeometry(THREE);
-    geo.coconut = coconutGeometry(THREE);
-    var spread = frondGeometry(THREE, 23, true);
-    spread.scale(2, 1, 1);
-    maps.frond = bakeStandIn(THREE, renderer, spread, maps.leaflet, -0.02, 1.06, 512);
-    spread.dispose();
-    function leaves(map, leafOptions, Kind) {
+    var maps = { foliage: atlas, leaflet: leafletTexture(THREE, stamps) };
+    /* Further away: the crown when its shape key is reached, and photographs of that. Of each: height
+       of the plane that lies (0-1), and brightness of the photographs, measured against the crown. */
+    [["canopy", 0.57, 0.88, atlas], ["canopyBig", 0, 0, atlas], ["canopyBirch", 0.57, 1.07, birchLeaves], ["canopyWillow", 0.57, 1.09, willowLeaves],
+      ["pine", 0.32, 0.80, atlas], ["shrub", 0.57, 1.08, atlas], ["frond", 0, 0, atlas]].forEach(function (level) {
+      var name = level[0], mid = geo[name + "Mid"] = Levels.reached(THREE, Levels.takeKey(THREE, geo[name]));
+      if (!level[2]) return;
+      geo[name + "Far"] = Levels.standIn(THREE, mid, level[1], name !== "pine");
+      geo[name + "Far"].attributes.color.array.fill(level[2]);
+      maps[name + "Far"] = bakeStandIn(THREE, renderer, function (material) { return Levels.sitting(THREE, mid, material); }, level[3], 256, 4);
+    });
+    /* A frond stretched out for its photograph. */
+    var spread = unrolled(geo.frondMid);
+    geo.frondFar = frondCard(THREE, 5, spread);
+    maps.frond = bakeStandIn(THREE, renderer, function (material) {
+      var camera = new THREE.OrthographicCamera(-spread.wide, spread.wide, 1.06, -0.02, 0.1, 10);
+      camera.position.set(0, 0, 5);
+      return { scene: new THREE.Mesh(spread.geometry, material), camera: camera };
+    }, maps.leaflet, 512);
+    function leaves(map, leafOptions, Kind, flat) {
       return foliage(new (Kind || THREE.MeshLambertMaterial)(Object.assign({
         map: map, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true
-      }, leafOptions)));
+      }, leafOptions)), false, map === atlas ? "sprays" : flat ? "planes" : "");
     }
     return {
       frondMaterial: function (far) {
         return foliage(new THREE.MeshLambertMaterial(far
-          ? { map: maps.frond, alphaTest: 0.5, side: THREE.DoubleSide }
+          ? { map: maps.frond, color: new THREE.Color(0.86, 0.86, 0.86), alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide }   // the card catches more light than its leaflets
           : { map: maps.leaflet, vertexColors: true, side: THREE.DoubleSide }), true);
       },
-      geo: geo, maps: maps, bark: bark, birchBark: birchBarkTextures(THREE), birchLimb: birchLimbTexture(THREE), palmBark: palmBarkTextures(THREE),
+      geo: geo, maps: maps, bark: bark, birchBark: birchBarkTextures(THREE), birchLimb: birchLimbTexture(THREE), palmBark: palmBarkTextures(THREE, options.scans),
+      pineBark: pineBarkTextures(THREE, options.scans, bark),
       rockTexture: rockTex.surface,
       rockMaskTexture: rockTex.mask,
       rockTextures: rockTex,
       leafMaterial: function (color) { return leaves(atlas, { color: color == null ? 0xffffff : color }); },
       birchLeafMaterial: function () { return leaves(birchLeaves); },
-      farMaterial: function (kind) { return leaves(maps[kind]); },
+      willowLeafMaterial: function () { return leaves(willowLeaves); },
+      farMaterial: function (kind) { return leaves(maps[kind], null, null, true); },
       rockMaterial: function (color, mossTop, rockOptions) {
         var material = new THREE.MeshStandardMaterial({
           color: color == null ? 0xffffff : color,
@@ -1284,7 +1314,7 @@
   }
 
   InselAdventure.NatureModels = {
-    create: create, foliage: foliage, barkScale: barkScale, rock: rock, creaseNormals: creaseNormals,
+    create: create, setRockDetail: setRockDetail, foliage: foliage, barkScale: barkScale, weathered: weathered, peeling: peeling, rock: rock,
     textureTools: { randomSource: randomSource, tileFbm: tileFbm, dataTexture: dataTexture, paintSurface: paintSurface, drawLeaf: drawLeaf }
   };
 })(typeof window !== "undefined" ? window : globalThis);

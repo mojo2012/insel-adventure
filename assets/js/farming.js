@@ -5,10 +5,11 @@
  * where wild grain was cut. Times are absolute game hours. It is pure and runs
  * without Three.js. create() draws the furrows and stalks around the player.
  *
- * Farm.TOOLS lists the tools that harvest; a new blade only needs a line there.
+ * Which tools harvest, and how wide, say their ability Reaps (tool.js).
  */
 (function (global) {
   "use strict";
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
@@ -21,7 +22,11 @@
   class Farm {
     /** wild: [{ x, z }] clumps of wild grain; their order must not change.
         version counts every change, changes only those of the tilled ground. */
-    constructor(wild) { this.wild = wild || []; this.reset(); }
+    constructor(wild) {
+      /** @type {Map<any, any>} */ this.cells;
+      /** @type {Map<any, any>} */ this.wildCut;
+      this.wild = wild || []; this.reset();
+    }
     reset() { this.cells = new Map(); this.wildCut = new Map(); this.version = (this.version || 0) + 1; this.changes = (this.changes || 0) + 1; }
     /** Middle of the cell a point lies in, with the cell itself if tilled. */
     spotAt(x, z) {
@@ -47,7 +52,7 @@
     wildStands(index, now) { return !this.wildCut.has(index) || now - this.wildCut.get(index) >= Farm.WILD_HOURS; }
     /** What is ripe within the radius: { cells, wild (indices), x, z of the nearest } or null. */
     ripeNear(x, z, radius, now) {
-      var self = this, best = 1e9, out = { cells: [], wild: [], x: x, z: z }, reach = Math.ceil(radius / Farm.CELL);
+      var self = this, best = 1e9, out = { cells: /** @type {any[]} */ ([]), wild: /** @type {any[]} */ ([]), x: x, z: z }, reach = Math.ceil(radius / Farm.CELL);
       function near(o) {
         var d = Math.hypot(o.x - x, o.z - z);
         if (d > radius) return false;
@@ -67,22 +72,31 @@
     /** Cuts what ripeNear() found; returns the grain it gives. */
     harvest(found, now) {
       found.cells.forEach(function (cell) { cell.sown = null; cell.tilled = now; });
-      found.wild.forEach(function (index) { this.wildCut.set(index, now); }, this);
+      found.wild.forEach((index) => { this.wildCut.set(index, now); });
       this.version++;
       return found.cells.length * Farm.YIELD + found.wild.length * Farm.WILD_YIELD;
     }
+    /** Crops where wet(x, z) are hours further than time alone would have them. */
+    water(hours, now, wet) {
+      var changed = false;
+      this.cells.forEach(function (cell) {
+        if (cell.sown === null || Farm.growth(cell, now) >= 1 || !wet(cell.x, cell.z)) return;
+        cell.sown -= hours; changed = true;
+      });
+      if (changed) this.version++;
+    }
     /** Makes room, for example for a building. */
     clear(x, z, radius) {
-      this.cells.forEach(function (cell, key) {
+      this.cells.forEach((cell, key) => {
         if (Math.hypot(cell.x - x, cell.z - z) < radius + Farm.CELL * 0.5) { this.cells.delete(key); this.version++; this.changes++; }
-      }, this);
+      });
     }
     /** Fallow cells turn into meadow again. */
     prune(now) {
-      this.cells.forEach(function (cell, key) {
+      this.cells.forEach((cell, key) => {
         if (cell.sown == null && now - cell.tilled > Farm.FALLOW_HOURS) { this.cells.delete(key); this.version++; this.changes++; }
-      }, this);
-      this.wildCut.forEach(function (at, index) { if (now - at >= Farm.WILD_HOURS) this.wildCut.delete(index); }, this);
+      });
+      this.wildCut.forEach((at, index) => { if (now - at >= Farm.WILD_HOURS) this.wildCut.delete(index); });
     }
     serialize() {
       function r(v) { return v == null ? null : Math.round(v * 10) / 10; }
@@ -94,14 +108,14 @@
     restore(data, now) {
       this.reset();
       function time(v) { return Number.isFinite(v) && v <= now + 1; }
-      (data && Array.isArray(data.cells) ? data.cells : []).slice(0, Farm.MOST).forEach(function (e) {
+      (data && Array.isArray(data.cells) ? data.cells : []).slice(0, Farm.MOST).forEach((e) => {
         if (!Array.isArray(e) || !Number.isInteger(e[0]) || !Number.isInteger(e[1]) || !time(e[2]) || e[3] != null && !time(e[3])) return;
         this.till((e[0] + 0.5) * Farm.CELL, (e[1] + 0.5) * Farm.CELL, e[2]);
         if (e[3] != null) this.sow(this.cells.get(e[0] + "," + e[1]), e[3]);
-      }, this);
-      (data && Array.isArray(data.wild) ? data.wild : []).forEach(function (e) {
+      });
+      (data && Array.isArray(data.wild) ? data.wild : []).forEach((e) => {
         if (Array.isArray(e) && this.wild[e[0]] && time(e[1])) this.wildCut.set(e[0], e[1]);
-      }, this);
+      });
       this.prune(now);
     }
   }
@@ -112,56 +126,24 @@
   Farm.FALLOW_HOURS = 240;
   Farm.YIELD = 3;             // grains from a cell sown with one
   Farm.WILD_YIELD = 1;
-  /** Tools that harvest: reach of one stroke in metres and the strength it takes. */
-  Farm.TOOLS = {
-    scythe: { radius: 1.7, stamina: 2 },
-    sickle: { radius: 0.9, stamina: 1.5 }
-  };
 
   /* ---------- Presentation ---------- */
 
   var REACH = 90, STEP = 18;   // metres drawn, metres walked before it is redone
 
-  /** A clump of stalks one metre high, thin blades with bearded ears. */
-  function clumpGeometry(THREE) {
-    var pos = [], col = [], idx = [], normal = [];
-    function strip(points, color) {
-      points.forEach(function (p, i) {
-        var n = pos.length / 3, w = p[3], a = p[4];
-        pos.push(p[0] - Math.cos(a) * w, p[1], p[2] - Math.sin(a) * w, p[0] + Math.cos(a) * w, p[1], p[2] + Math.sin(a) * w);
-        for (var s = 0; s < 2; s++) { normal.push(0, 1, 0); col.push(color[0], color[1], color[2]); }
-        if (i) idx.push(n - 2, n - 1, n, n, n - 1, n + 1);
-      });
-    }
-    for (var k = 0; k < 11; k++) {
-      var a = hash(k, 1, 3) * 6.283, r = 0.05 + 0.21 * Math.sqrt(hash(k, 2, 3)), x = Math.cos(a) * r, z = Math.sin(a) * r;
-      var tall = 0.80 + 0.22 * hash(k, 3, 3), lean = 0.10 * tall, dx = Math.cos(a) * lean, dz = Math.sin(a) * lean, turn = hash(k, 4, 3) * 3.14;
-      strip([[x, 0, z, 0.007, turn], [x + dx * 0.4, tall * 0.55, z + dz * 0.4, 0.006, turn], [x + dx, tall * 0.88, z + dz, 0.004, turn]], [0.78, 0.80, 0.55]);
-      /* Ear: two crossed diamonds, nodding outwards. */
-      for (var c = 0; c < 2; c++) {
-        var t = turn + c * 1.571;
-        strip([[x + dx, tall * 0.87, z + dz, 0.004, t], [x + dx * 1.15, tall * 0.91, z + dz * 1.15, 0.012, t],
-          [x + dx * 1.45, tall * 0.98, z + dz * 1.45, 0.010, t], [x + dx * 1.8, tall * 1.07, z + dz * 1.8, 0.001, t]], [1.10, 0.98, 0.72]);
-      }
-      if (k % 2) strip([[x, tall * 0.25, z, 0.004, turn], [x + dx * 1.6, tall * 0.52, z + dz * 1.6, 0.010, turn], [x + dx * 3, tall * 0.44, z + dz * 3, 0.001, turn]], [0.70, 0.84, 0.48]);
-    }
-    var geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
-    geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-    geo.setIndex(idx);
-    return geo;
-  }
-
   /**
-   * options: farm, heightAt(x, z), map (soil texture), wind(material).
+   * options: farm, models, heightAt(x, z), map (soil texture), soil (scan of soil, optional), wind(material).
    * Returns { group, update(x, z, now) }.
    */
   function create(THREE, options) {
     var farm = options.farm, group = new THREE.Group(), CELL = Farm.CELL;
     var soil = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: options.map, vertexColors: true }));
+    if (options.soil) {
+      soil.material.map = options.soil.map; soil.material.bumpMap = options.soil.bump; soil.material.bumpScale = 3;
+      soil.material.color.setScalar(0.51 / options.soil.mean[1]);   // as light as the sand before
+    }
     soil.receiveShadow = true; soil.frustumCulled = true; soil.visible = false;
-    var stalkGeo = clumpGeometry(THREE);
+    var stalkGeo = options.models.shape("plants/wheat");
     var stalkMat = options.wind(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     var crops = null, seen = "", dummy = new THREE.Object3D(), tint = new THREE.Color();
     var young = new THREE.Color(0x6f9c34), ripe = new THREE.Color(0xb8a268);

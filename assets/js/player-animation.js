@@ -14,6 +14,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
@@ -38,6 +39,7 @@
     trowel: { duration: 1.45, impact: 0.90, free: 1.15 },
     bandsaw: { duration: 2.60, impact: 1.90, free: 2.25 },
     hoe:    { duration: 1.60, impact: 0.86, free: 1.15 },
+    net:    { duration: 1.30, impact: 0.50, free: 0.95 },
     mow:    { duration: 1.70, impact: 0.86, free: 1.20 },
     /* Upper body only, possible while walking. */
     drink:  { duration: 1.90, impact: 0.70, free: 0, upper: true },
@@ -47,6 +49,7 @@
   /**
    * Where to stand for a movement: distance from the middle of the target
    * and how far the figure turns to the right of it (radians). r: radius.
+   * slack: how far off it may stand without stepping (default 0.10 m).
    */
   function reachFor(type, r) {
     if (type === "chop") {
@@ -59,8 +62,11 @@
     if (type === "thrust") return { distance: r + 1.15, turn: 0 };
     if (type === "shoot" || type === "throw") return { distance: r + 0.4, turn: 0 };
     if (type === "trowel") return { distance: 0.8, turn: 0 };
-    if (type === "dig") return { distance: 0.95, turn: 0 };
+    /* At the edge of the pit; the blade goes in on the near side. */
+    if (type === "dig") return { distance: 1.45, turn: 0, slack: 0.5 };
     if (type === "hoe") return { distance: 1.10, turn: 0 };
+    /* Long handle: it reaches from the bank into the water. */
+    if (type === "net") return { distance: 1.5, turn: 0, slack: 0.7 };
     if (type === "mow") return { distance: 1.20, turn: 0 };
     return { distance: r + 0.52, turn: 0 };
   }
@@ -112,6 +118,57 @@
     return { z: v[0] - lead * lead * q * up * g.stride * 0.3, y: Math.max(0, v[1]), pitch: v[2], contact: false };
   }
 
+  /* ---------- Turning on the spot ---------- */
+  /**
+   * Feet of somebody who turns without walking: each foot stays where it is on
+   * the ground until the body has turned away from it, then steps after it,
+   * one at a time. update() returns for both feet how far they are turned
+   * against the body (radians), how high they are lifted (0..1) and how far
+   * the current step has got.
+   */
+  function footwork() {
+    var yaw = null, stepping = null, last = "", quiet = 0;
+    var out = { l: 0, r: 0, liftL: 0, liftR: 0, step: 0 };
+    function reset(face) { yaw = { l: face, r: face }; stepping = null; last = ""; }
+    return {
+      reset: reset,
+      update: function (dt, face, rate) {
+        if (!yaw) reset(face);
+        var fast = Math.abs(rate);
+        if (!stepping) {
+          var dl = MathUtils.turn(face, yaw.l), dr = MathUtils.turn(face, yaw.r), turning = fast > 0.2;
+          /* While the body turns only the foot left behind counts; at rest both draw level. */
+          var needL = turning ? -dl * Math.sign(rate) : Math.abs(dl), needR = turning ? -dr * Math.sign(rate) : Math.abs(dr);
+          var enough = turning ? mix(0.22, 0.12, smooth(2, 4, fast)) : 0.07;
+          if (Math.max(needL, needR) > enough) {
+            /* The foot on the side of the turn opens, then they take turns. */
+            var foot = last ? (last === "l" ? "r" : "l") : Math.abs(needL - needR) < 0.04 ? (dl < 0 ? "l" : "r") : needL > needR ? "l" : "r";
+            if ((foot === "l" ? needL : needR) < 0.07) foot = foot === "l" ? "r" : "l";
+            last = foot;
+            stepping = { foot: foot, from: yaw[foot], t: 0, time: mix(0.34, 0.165, smooth(0.4, 3, fast)) };
+          }
+          /* After standing a while either foot may begin. */
+          quiet = stepping ? 0 : quiet + dt;
+          if (quiet > 0.5) last = "";
+        }
+        out.liftL = out.liftR = out.step = 0;
+        if (stepping) {
+          stepping.t = Math.min(1, stepping.t + dt / stepping.time);
+          /* Set down a little ahead of the turn, where the body will be. */
+          var goal = face + clamp(rate * stepping.time * 0.9, -0.5, 0.5);
+          yaw[stepping.foot] = stepping.from + MathUtils.turn(stepping.from, goal) * smooth(0, 1, stepping.t);
+          out[stepping.foot === "l" ? "liftL" : "liftR"] = Math.sin(Math.PI * stepping.t);
+          out.step = stepping.t;
+          if (stepping.t >= 1) stepping = null;
+        }
+        /* No hip turns further than this; then the foot is dragged along. */
+        out.l = clamp(MathUtils.turn(face, yaw.l), -0.95, 0.95); yaw.l = face + out.l;
+        out.r = clamp(MathUtils.turn(face, yaw.r), -0.95, 0.95); yaw.r = face + out.r;
+        return out;
+      }
+    };
+  }
+
   /* ---------- Poses ----------
      A pose is a flat object of numbers so that poses can be mixed. */
   var REST = {
@@ -125,7 +182,8 @@
     wl: 0, wr: 0,                                             // wrists
     ihl: 0, hlx: 0.2, hly: 1, hlz: 0.3,                       // hand targets and their weight
     ihr: 0, hrx_: -0.2, hry_: 1, hrz_: 0.3,
-    breath: 0, lay: 0, stick: 1                                       // stick: feet follow the ground
+    breath: 0, lay: 0, stick: 1,                                      // lay: whole body on the slope, stick: feet follow the ground
+    tilt: 0                                                           // like lay, for somebody on the backside
   };
   var KEYS = Object.keys(REST);
   function pose(values) {
@@ -236,6 +294,14 @@
       [1.10, [-0.12, 0.80, 0.34], [0.03, -0.70, 0.71], [0, -0.71, -0.70], 0],
       [1.60, [-0.20, 0.98, 0.34], [0.05, 0.50, 0.86], [0, -0.86, 0.50], 0]
     ],
+    /* Net: raised over the head and clapped down, the hoop flat on the frog. */
+    net: [
+      [0.00, [-0.20, 1.04, 0.32], [0.05, 0.62, 0.78], [0, -0.78, 0.62], 0],
+      [0.26, [-0.26, 1.46, 0.14], [0.03, 0.92, -0.38], [0, 0.38, 0.92], 0],
+      [0.50, [-0.12, 0.80, 0.58], [0.02, -0.64, 0.77], [0, -0.77, -0.64], 2],
+      [0.85, [-0.12, 0.79, 0.56], [0.02, -0.65, 0.76], [0, -0.76, -0.65], 0],
+      [1.30, [-0.20, 1.04, 0.32], [0.05, 0.62, 0.78], [0, -0.78, 0.62], 0]
+    ],
     /* Scythe: the blade sweeps from the right to the left just above the ground. */
     mow: [
       [0.00, [-0.20, 0.96, 0.32], [0.10, -0.62, 0.78], [0.95, 0, -0.12], 0],
@@ -289,6 +355,13 @@
       [1.45, stance({ srx: 0.30, sry: 0.08, nrx: 0.06, hy: 0.885, alx: -0.55, alz: 0.26, el: -0.55 })],
       [2.20, stance({ srx: 0.10, nrx: -0.02, alx: -0.25, el: -0.55 })]
     ],
+    net: [
+      [0.00, stance({ srx: 0.10, nrx: 0.06 })],
+      [0.26, stance({ srx: -0.06, sry: -0.16, hz: -0.04, nrx: 0.20 })],
+      [0.50, stance({ srx: 0.46, sry: 0.10, hz: 0.05, hy: 0.84, nrx: 0.06, rp: 0.20 })],
+      [0.85, stance({ srx: 0.46, hz: 0.03, hy: 0.84, nrx: 0.12 })],
+      [1.30, stance({ srx: 0.10, nrx: 0.06 })]
+    ],
     hoe: [
       [0.00, stance({ srx: 0.14, nrx: 0.04 })],
       [0.48, stance({ hry: -0.18, sry: -0.28, srx: -0.10, hz: -0.05, nry: 0.32, nrx: 0.14 })],
@@ -329,6 +402,32 @@
     kl: 0.05, kr: 0.05, ihl: 1, hlx: 0.15, hly: 0.06, hlz: 0.52, ihr: 1, hrx_: -0.15, hry_: 0.06, hrz_: 0.52, wl: 0, wr: 0, lay: 1, stick: 0
   };
 
+  /* Sliding down on the backside: leaning back, legs ahead, hands behind on the ground. */
+  var SLIDE = {
+    hy: 0.150, hz: -0.22, hrx: -0.42, srx: -0.10, nrx: 0.42, lx: 0.17, lz: 0.56, ly: 0.06, lp: -0.45, rx: -0.15, rz: 0.38, ry: 0.05, rp: -0.25, lt: 0.25, rt: 0.25,
+    kl: 0.22, kr: 0.26, ihl: 1, hlx: 0.44, hly: 0.14, hlz: -0.50, ihr: 1, hrx_: -0.42, hry_: 0.16, hrz_: -0.46, wl: 0.9, wr: 0.9, tilt: 1, stick: 0
+  };
+  /* Rolled up, rolling head over heels; the limbs fly about on top of it. */
+  var TUMBLE = {
+    hy: 0.50, hz: -0.10, hrx: 0.45, srx: 0.72, nrx: 0.45, lx: 0.16, ly: 0.12, lz: 0.22, lp: 0.6, rx: -0.15, ry: 0.02, rz: 0.10, rp: 0.7, kl: 0.30, kr: 0.34,
+    alx: -1.3, alz: 0.45, el: -1.2, arx: -1.1, arz: -0.5, er: -1.3, stick: 0
+  };
+  /* Getting back on the feet after a tumble, after a slide. */
+  var RISE = {
+    tumble: [
+      [0.00, PRONE], [0.45, PRONE],
+      [0.95, FOURS],
+      [1.30, { hy: 0.55, hz: -0.08, srx: 0.55, lx: 0.15, lz: 0.28, rx: -0.13, rz: -0.32, rp: 0.9, ry: 0.05, alx: -0.5, el: -0.6, arx: -0.2, er: -0.5 }],
+      [1.65, {}]
+    ],
+    slide: [
+      [0.00, SLIDE],
+      [0.35, { hy: 0.42, hz: -0.16, hrx: 0.10, srx: 0.62, lx: 0.15, lz: 0.20, rx: -0.14, rz: 0.04, kl: 0.2, kr: 0.2, alx: -0.4, alz: 0.5, el: -0.4, arx: 0.4, arz: -0.4, er: -0.4 }],
+      [0.80, {}]
+    ]
+  };
+  ["tumble", "slide"].forEach(function (kind) { RISE[kind].forEach(function (key) { key[1] = pose(key[1]); }); });
+
   /* Sitting on the ground, knees up, forearms on the knees. */
   var SIT = {
     hy: 0.150, hz: -0.24, hrx: -0.18, srx: 0.46, nrx: -0.10,
@@ -347,11 +446,47 @@
     [1.40, sit({ hy: 0.165, hrx: -0.24, srx: 0.30, ihl: 0.9, hlx: 0.15, hly: 0.50, hlz: 0.24, hrx_: -0.32, hry_: 0.09, hrz_: -0.46, wr: 0.9, sry: -0.16 })],
     [2.00, sit()]
   ];
-  var SIT_TIME = 2.0, STAND_TIME = 1.5;
+  var SIT_TIME = 2.0, STAND_TIME = 1.5, LIE_TIME = 2.4;
+  /* Upper side of what one sits or lies on, above the feet. */
+  var MAT_TOP = 0.05, BED_TOP = 0.88;
+  /** A pose lifted by h, feet and hands included. */
+  function lifted(p, h) {
+    ["hy", "ly", "ry", "hly", "hry_"].forEach(function (key) { p[key] += h; });
+    return p;
+  }
+  /* On the edge of a bed, the feet dangling, hands beside the hips. */
+  var EDGE = {
+    hy: BED_TOP + 0.13, hz: -0.32, hrx: -0.10, srx: 0.20, nrx: 0.08, lx: 0.13, ly: 0.42, lz: 0.16, lp: 0.25, rx: -0.13, ry: 0.40, rz: 0.13, rp: 0.25, kl: 0.12, kr: 0.12,
+    ihl: 1, hlx: 0.36, hly: BED_TOP + 0.09, hlz: -0.24, ihr: 1, hrx_: -0.36, hry_: BED_TOP + 0.09, hrz_: -0.24, wl: -0.9, wr: -0.9, stick: 0
+  };
+  var SIT_ON_BED = [
+    [0.00, pose()],
+    [0.60, pose({ hy: 0.86, hz: -0.14, hrx: 0.10, srx: 0.42, nrx: 0.05, lz: 0.10, rz: 0.04, ihl: 0.9, hlx: 0.36, hly: BED_TOP + 0.10, hlz: -0.26, ihr: 0.9, hrx_: -0.36, hry_: BED_TOP + 0.10, hrz_: -0.26, wl: -0.8, wr: -0.8 })],
+    [1.20, pose(Object.assign({}, EDGE, { hy: BED_TOP + 0.15, hz: -0.24, srx: 0.34, ly: 0.20, lz: 0.10, ry: 0.16, rz: 0.06 }))],
+    [2.00, pose(EDGE)]
+  ];
+  /** Lying down on something of height h, from sitting: keys over 0..1. */
+  function lieDown(h, start) {
+    return [[0.00, start]].concat([
+      /* Leaning back onto the hands, the legs come up. */
+      [0.32, { hy: 0.14, hz: -0.26, hrx: -0.50, srx: 0.22, nrx: 0.18, lx: 0.13, ly: 0.10, lz: 0.34, lp: -0.10, rx: -0.13, ry: 0.06, rz: 0.30, rp: -0.10, kl: 0.15, kr: 0.15,
+        ihl: 1, hlx: 0.36, hly: 0.09, hlz: -0.62, ihr: 1, hrx_: -0.36, hry_: 0.09, hrz_: -0.62, wl: 0.6, wr: 0.6, stick: 0 }],
+      /* Down onto the elbows, the legs stretch. */
+      [0.64, { hy: 0.13, hz: -0.30, hrx: -1.02, srx: 0.20, nrx: 0.34, lx: 0.12, ly: 0.00, lz: 0.48, lp: -0.80, rx: -0.12, ry: 0.02, rz: 0.36, rp: -0.60, kl: 0.10, kr: 0.12,
+        ihl: 1, hlx: 0.36, hly: 0.08, hlz: -0.52, ihr: 1, hrx_: -0.36, hry_: 0.08, hrz_: -0.52, wl: 0, wr: 0, stick: 0 }],
+      [1.00, { hy: 0.13, hz: -0.32, hrx: -1.50, srx: 0.02, nrx: 0.20, lx: 0.12, ly: -0.03, lz: 0.50, lp: -1.20, lt: 0.35, rx: -0.12, ry: -0.03, rz: 0.48, rp: -1.20, rt: 0.35, kl: 0.10, kr: 0.12,
+        ihl: 1, hlx: 0.08, hly: 0.27, hlz: -0.46, ihr: 1, hrx_: -0.34, hry_: 0.08, hrz_: -0.18, wl: 0, wr: 0, stick: 0 }]
+    ].map(function (key) { return [key[0], lifted(pose(key[1]), h)]; }));
+  }
+  var RESTS = {
+    ground: { sit: SIT_DOWN, lie: lieDown(0, sit()), top: 0 },
+    flat: { sit: SIT_DOWN, lie: lieDown(MAT_TOP, sit()), top: MAT_TOP },
+    edge: { sit: SIT_ON_BED, lie: lieDown(BED_TOP, pose(EDGE)), top: BED_TOP }
+  };
 
   var timing = {
-    ACTIONS: ACTIONS, SIT_TIME: SIT_TIME, STAND_TIME: STAND_TIME,
-    reachFor: reachFor, gait: gait, footPath: footPath
+    ACTIONS: ACTIONS, SIT_TIME: SIT_TIME, STAND_TIME: STAND_TIME, LIE_TIME: LIE_TIME, RESTS: RESTS,
+    reachFor: reachFor, gait: gait, footPath: footPath, footwork: footwork
   };
 
   /* ---------- Figure ---------- */
@@ -408,6 +543,45 @@
     }
 
     function moving(input, g) {
+      var b = input.brake || 0;
+      /* Braking downhill: short steps, the feet longer on the ground. */
+      if (b > 0) { var share = 1 - 0.38 * b, duty = mix(g.duty, 0.52, b); g = { stride: g.stride * share, duty: duty, contact: g.stride * share * duty, run: g.run * (1 - 0.65 * b) }; }
+      var p = striding(input, g);
+      if (b > 0) leanBack(p, b);
+      if (input.wobble > 0.15) flail(p, smooth(0.15, 1, input.wobble));
+      return p;
+    }
+    /** Weight behind the feet, deep in the knees, heels first, arms out for balance. */
+    function leanBack(p, b) {
+      p.srx -= 0.20 * b; p.hrx -= 0.10 * b; p.nrx += 0.16 * b;
+      p.hy -= 0.115 * b; p.hz -= 0.13 * b;
+      p.lz += 0.07 * b; p.rz += 0.07 * b; p.lp = mix(p.lp, p.lp * 0.5 - 0.26, b); p.rp = mix(p.rp, p.rp * 0.5 - 0.26, b);
+      p.lx += 0.035 * b; p.rx -= 0.035 * b; p.lt += 0.16 * b; p.rt += 0.16 * b; p.kl += 0.12 * b; p.kr += 0.12 * b;
+      p.alz = mix(p.alz, 0.80, b * 0.85); p.arz = mix(p.arz, -0.80, b * 0.85);
+      p.alx = mix(p.alx, p.alx * 0.45 - 0.12, b); p.arx = mix(p.arx, p.arx * 0.45 - 0.12, b);
+      p.el = mix(p.el, -0.55, b * 0.8); p.er = mix(p.er, -0.55, b * 0.8);
+    }
+    /** Arms circling on the way to losing balance. */
+    function flail(p, w) {
+      var c = clock * 11;
+      p.alx += Math.sin(c) * 0.75 * w; p.alz += (0.45 + Math.cos(c) * 0.35) * w; p.arx += Math.sin(c + 2.2) * 0.75 * w; p.arz -= (0.45 + Math.cos(c + 2.2) * 0.35) * w;
+      p.srz += Math.sin(clock * 6.5) * 0.14 * w; p.srx += Math.sin(clock * 5.1) * 0.10 * w;
+    }
+    function sliding(t) {
+      var p = pose(SLIDE), a = Math.sin(t * 17), b = Math.sin(t * 11 + 1);
+      p.hy += Math.abs(a) * 0.012; p.srx += b * 0.05; p.srz = Math.sin(t * 4.3) * 0.12; p.hrz = -p.srz * 0.4;
+      p.ly += Math.max(0, a) * 0.05; p.ry += Math.max(0, -a) * 0.05; p.lz += b * 0.04; p.rz -= b * 0.05;
+      /* One arm keeps up in the air now and then. */
+      p.ihl = 1 - smooth(0.2, 0.7, Math.sin(t * 2.7)); p.alx = -0.6 + b * 0.4; p.alz = 1.25; p.el = -0.5;
+      return p;
+    }
+    function tumbling(t) {
+      var p = pose(TUMBLE), a = Math.sin(t * 7.3), b = Math.sin(t * 9.1 + 1.3), c = Math.sin(t * 5.7 + 2);
+      p.lz += a * 0.20; p.ly += b * 0.10; p.rz -= b * 0.22; p.ry += a * 0.10; p.srz = c * 0.22; p.sry = a * 0.25; p.hry = -a * 0.12;
+      p.alx += b * 0.9; p.alz += Math.max(0, c) * 0.9; p.arx += c * 0.9; p.arz -= Math.max(0, a) * 0.9; p.el += c * 0.6; p.er += a * 0.6;
+      return p;
+    }
+    function striding(input, g) {
       var l = footPath(g, phase), r = footPath(g, phase + 0.5), c = 2 * Math.PI * phase, run = g.run;
       var fast = smooth(6.5, 9.2, speed), wade = input.wading ? 1 : 0;
       /* The left leg is in front at phase 0. */
@@ -430,6 +604,25 @@
       });
     }
 
+    var feet = footwork();
+    /** Turning on the spot: the head leads, the feet step after the body. */
+    function steppingAround(p, dt, face, w) {
+      var f = feet.update(dt, face, turn), middle = (f.l + f.r) / 2, lead = clamp(turn * 0.11, -0.5, 0.5) * w;
+      function around(name, angle) {
+        var c = Math.cos(angle * w), s = Math.sin(angle * w), x = p[name + "x"], z = p[name + "z"];
+        p[name + "x"] = x * c + z * s; p[name + "z"] = z * c - x * s;
+      }
+      around("l", f.l); around("r", f.r);
+      p.lt += f.l * w; p.rt -= f.r * w; p.kl += f.l * 0.6 * w; p.kr -= f.r * 0.6 * w;
+      p.ly += f.liftL * 0.075 * w; p.ry += f.liftR * 0.075 * w;
+      /* The heel comes off first, the sole is set down flat. */
+      p.lp += f.liftL * (1 - f.step) * 0.75 * w; p.rp += f.liftR * (1 - f.step) * 0.75 * w;
+      /* The weight goes over the standing leg; the pelvis stays with the feet. */
+      p.hx += (f.liftR - f.liftL) * 0.028 * w; p.hrz += (f.liftR - f.liftL) * 0.035 * w; p.hy -= (f.liftL + f.liftR) * 0.012 * w;
+      p.hry += middle * 0.45 * w; p.sry += lead * 0.35 - middle * 0.45 * w; p.nry += lead * 0.65;
+      p.alx += (f.liftR - f.liftL) * 0.10 * w; p.arx += (f.liftL - f.liftR) * 0.10 * w;
+    }
+
     /** Steps of somebody sneaking or crawling. */
     function lowGait(low) {
       return low > 1.5 ? { stride: 0.95, duty: 0.6, contact: 0.57, run: 0 } : { stride: 1.45, duty: 0.60, contact: 0.87, run: 0 };
@@ -449,7 +642,7 @@
       q.alx = -0.62 + swing * 0.24; q.arx = p.arx - swing * (input.carrying ? 0.08 : 0.24); q.er = p.er;
       return blend({}, p, q, walking);
     }
-    function lying(t, input, walking) {
+    function lying(t, _input, walking) {
       var b = Math.sin(t * 1.4), look = Math.sin(t * 0.37) + 0.6 * Math.sin(t * 0.83 + 2), p = pose(PRONE);
       p.srx += b * 0.010; p.nry = look * 0.26; p.breath = b;
       if (walking <= 0) return p;
@@ -469,8 +662,8 @@
       return blend({}, p, q, walking);
     }
     /** From upright (0) over crouched (1) and hands and knees to lying (2). */
-    function lowered(p, low, t, input) {
-      var walking = smooth(0.05, 0.6, speed);
+    function lowered(p, low, t, input, pace) {
+      var walking = smooth(0.05, 0.6, pace);
       if (low <= 1) return blend({}, p, crouched(t, input, walking), smooth(0, 1, low));
       if (low < 1.5) return blend({}, crouched(t, input, walking), pose(FOURS), smooth(1, 1.5, low));
       return blend({}, pose(FOURS), lying(t, input, walking), smooth(1.5, 2, low));
@@ -562,10 +755,39 @@
       });
     }
 
+    /**
+     * Over a ledge: hanging by the hands, then propped on them, then a foot
+     * is on top. h: height of the edge above the feet, d: distance to it.
+     */
+    function pullingUp(pull) {
+      var h = pull.h, d = pull.d, propped = smooth(1.25, 0.90, h), step = smooth(0.96, 0.66, h), follow = smooth(0.40, 0.04, h);
+      var bent = propped * smooth(-0.05, 0.40, h), kick = Math.sin(h * 9) * (1 - step), hands = smooth(0.22, 0.60, h);
+      return pose({
+        hy: 0.93 - bent * 0.10, hz: -0.06 - bent * 0.10, hrx: bent * 0.35, hrz: step * (1 - follow) * -0.08, srx: 0.04 + bent * 0.62, sry: (step - follow) * 0.12,
+        nrx: mix(-0.55, -0.42, propped) * smooth(0, 0.5, h),
+        /* The left foot climbs the rock and is set onto the edge, the right one is drawn after it. */
+        lx: 0.13, ly: mix(0.22 + kick * 0.14, Math.max(h, 0), step) + Math.sin(Math.PI * step) * 0.10, lz: mix(d - 0.17, d + 0.28, step), lp: mix(0.35, 0, step), lt: 0.2, kl: 0.45,
+        rx: -0.13, ry: mix(0.12 - kick * 0.12, Math.max(h, 0), follow) + Math.sin(Math.PI * follow) * 0.20, rz: mix(Math.max(d - 0.18, -0.35), d + 0.44, smooth(0.35, 1, follow)),
+        rp: 0.45 + step * 0.5 - follow * 0.95, rt: 0.2, kr: 0.35, stick: 0,
+        ihl: hands, hlx: 0.23, hly: h + mix(-0.05, 0.08, propped), hlz: d + mix(-0.03, 0.08, propped), wl: mix(-0.3, -1.1, propped) * hands,
+        ihr: hands, hrx_: -0.23, hry_: h + mix(-0.05, 0.08, propped), hrz_: d + mix(-0.03, 0.08, propped), wr: mix(-0.3, -1.1, propped) * hands,
+        breath: 0.6
+      });
+    }
+
     function sitting(rest, t) {
       var b = Math.sin(t * 1.3), p, look = Math.sin(t * 0.19) + 0.6 * Math.sin(t * 0.47 + 2);
-      if (rest.leaving) p = along(SIT_DOWN, SIT_TIME * (1 - smooth(0, 1, rest.t / STAND_TIME)));
-      else p = along(SIT_DOWN, Math.min(rest.t, SIT_TIME));
+      var way = RESTS[rest.on] || RESTS.ground;
+      if (rest.lay > 0) {
+        /* Lying: the chest rises and falls, the head sinks to one side in sleep. */
+        p = along(way.lie, rest.lay);
+        var still = smooth(0.8, 1, rest.lay);
+        p.hly += b * 0.008 * still; p.nry += rest.asleep * 0.38 * still;
+        p.breath = b * (1 + still);
+        return p;
+      }
+      if (rest.leaving) p = along(way.sit, SIT_TIME * (1 - smooth(0, 1, rest.t / STAND_TIME)));
+      else p = along(way.sit, Math.min(rest.t, SIT_TIME));
       var calm = rest.leaving ? 0 : smooth(SIT_TIME - 0.5, SIT_TIME + 1, rest.t);
       p.srx += b * 0.014 * calm; p.hly += b * 0.006 * calm; p.hry_ += b * 0.006 * calm;
       p.nry += look * 0.26 * calm * (1 - rest.asleep); p.nrx += calm * (Math.sin(t * 0.37) * 0.05 + rest.asleep * 0.55);
@@ -632,12 +854,30 @@
       out.setFromRotationMatrix(m1.makeBasis(axisX, axisY, axisZ));
     }
 
+    var roll = 0, skidding = null, skidTime = 0, ROLL_CENTRE = 0.52;
+    /** Keeps track of sliding, tumbling and getting up; the roll ends upright. */
+    function followSkid(dt, input) {
+      var skid = input.skid || null;
+      if (skid !== skidding) {
+        if (skid === "up") { risen = skidding === "tumble" ? "tumble" : "slide"; roll = MathUtils.turn(0, roll); }
+        skidding = skid; skidTime = 0;
+      }
+      skidTime += dt;
+      if (skid === "tumble") roll += dt * clamp(speed / 0.62, 3, 11);
+      else if (roll) { roll = MathUtils.turn(0, roll); roll -= clamp(roll, -dt * 9, dt * 9); }
+    }
+    var risen = "slide";
     var hipsQ = new Q(), spineQ = new Q(), ground = [0, 0];
     /** Writes a pose to the joints. */
     function apply(p, input, dt) {
       /* Whoever lies rests on the slope with the whole body. */
-      parts.body.rotation.set(-Math.atan(slope) * p.lay, 0, Math.atan(across) * p.lay);
+      parts.body.rotation.set(-Math.atan(slope) * Math.max(p.lay, p.tilt), 0, Math.atan(across) * p.lay);
       parts.body.position.set(0, 0, 0);
+      if (roll) {
+        /* Head over heels around the middle of the rolled-up body. */
+        parts.body.rotation.x += roll; parts.body.rotation.z += Math.sin(roll * 0.5) * 0.45;
+        parts.body.position.set(0, ROLL_CENTRE, 0).sub(v1.set(0, ROLL_CENTRE, 0).applyEuler(parts.body.rotation));
+      }
       var gl = p.stick * clamp(input.ground(p.lx, p.lz), -0.45, 0.45), gr = p.stick * clamp(input.ground(p.rx, p.rz), -0.45, 0.45);
       var follow = 1 - Math.exp(-dt * 18);
       ground[0] += (gl - ground[0]) * follow; ground[1] += (gr - ground[1]) * follow;
@@ -675,18 +915,13 @@
         .applyQuaternion(q3.copy(parts.spine.quaternion).invert());
       limb(upper, lower, UPPER_ARM, FOREARM, end, pole.set(side * 0.55, -0.8, -0.35), -1, weight);
     }
-    /* How far a tool may lie turned in the fist (radians around the grip). */
-    var FIST = { axe: [0.75, 2.45], hammer: [0.75, 2.2], rod: [0.8, 2.4], knife: [0.7, 2.3],
-      shovel: [-2.6, -0.35], saw: [0.7, 2.3], bow: [-0.6, 1.2], spear: [0.8, 2.4],
-      sickle: [0.7, 2.3], trowel: [-2.4, -0.3], machete: [0.7, 2.3], bandsaw: [0.7, 2.3],
-      hoe: [0.6, 2.9], scythe: [1.0, 2.9] };
     /**
      * Both arms from the place of the tool; weight fades it in and out. both:
      * place of the left hand on the tool. The handle turns in the fist as far
      * as it can so that the wrist stays straight; slide moves the fist along it.
      */
     function holdTool(type, weight, both, slide) {
-      var held = parts.handTools[type], range = FIST[type], middle = (range[0] + range[1]) / 2, theta = toolRest[type];
+      var held = parts.handTools[type], range = InselAdventure.Tools.get(type).grip, middle = (range[0] + range[1]) / 2, theta = toolRest[type];
       if (!held) return;
       for (var round = 0; round < 3; round++) {
         q2.copy(tool.q).multiply(q3.setFromAxisAngle(v3.set(1, 0, 0), -theta));
@@ -730,8 +965,9 @@
     /**
      * input: time, speed, face, grounded, vy, wading, swimming, diving,
      * carrying (tool type or null), ground(x, z) height below a point of the
-     * body frame, rest {t, leaving, asleep} or null, action {type, t, height,
-     * distance, left} or null, low (0 upright, 1 crouched, 2 lying), fishing (rod in use), landed (fall speed).
+     * body frame, rest {t, leaving, asleep, lay (0 sitting, 1 lying), on ("edge", "flat": pose of a SleepingPlace)} or null, action {type, t, height,
+     * distance, left} or null, low (0 upright, 1 crouched, 2 lying),
+     * brake and wobble (0..1, going down steep ground), skid (null, "slide", "tumble", "up"), fishing (rod in use), landed (fall speed).
      */
     function update(dt, input) {
       var t = input.time * (reduced ? 0.6 : 1), action = input.action, spec = action && ACTIONS[action.type];
@@ -743,7 +979,8 @@
       turn += (clamp(df / Math.max(dt, 0.001), -5, 5) - turn) * (1 - Math.exp(-dt * 7));
       lean = clamp(turn * speed * 0.006, -0.22, 0.22);
       var rise = (input.ground(0, 0.55) - input.ground(0, -0.55)) / 1.1;
-      slope += (clamp(rise, -0.75, 0.75) - slope) * (1 - Math.exp(-dt * 10));
+      var most = input.skid ? 1.4 : 0.75;
+      slope += (clamp(rise, -most, most) - slope) * (1 - Math.exp(-dt * 10));
       var low = input.low || 0;
       if (low > 1) across += (clamp((input.ground(0.4, 0) - input.ground(-0.4, 0)) / 0.8, -0.75, 0.75) - across) * (1 - Math.exp(-dt * 10));
 
@@ -752,16 +989,21 @@
       dipSpeed += (-dip * 130 - dipSpeed * 17) * dt;
       dip = clamp(dip + dipSpeed * dt, -0.04, 0.34);
 
+      followSkid(dt, input);
+
       var full = spec && !spec.upper;
-      var next = input.swimming ? "swim" : input.climb ? "climb" : input.rest ? "rest" : full ? "act:" + action.type : !input.grounded ? "air" : "walk";
+      if (state !== "walk") feet.reset(input.face);
+      var next = input.swimming ? "swim" : input.climb ? (input.climb.ledge ? "pull" : "climb") : skidding ? "skid:" + skidding : input.rest ? "rest" : full ? "act:" + action.type : !input.grounded ? "air" : "walk";
       if (next !== state) {
         for (var i = 0; i < KEYS.length; i++) from[KEYS[i]] = current[KEYS[i]];
-        fadeTime = !state ? 0 : next === "air" ? 0.12 : state === "air" ? 0.16 : next === "swim" || state === "swim" ? 0.45 : 0.28;
+        fadeTime = !state ? 0 : next === "air" ? 0.12 : state === "air" ? (next === "climb" || next === "pull" ? 0.12 : 0.16) : next === "swim" || state === "swim" ? 0.45 : next === "skid:tumble" ? 0.18 : 0.28;
         fade = 0; state = next;
       }
       var p;
       if (state === "swim") p = swimming(t, input);
       else if (state === "climb") p = climbing(input.climb, t);
+      else if (state === "pull") p = pullingUp(input.climb.ledge);
+      else if (skidding) p = skidding === "slide" ? sliding(t) : skidding === "tumble" ? tumbling(t) : along(RISE[risen], skidTime);
       else if (state === "rest") p = sitting(input.rest, t);
       else if (state === "air") p = airborne(input.vy);
       else if (full) p = BODY[action.type] ? along(BODY[action.type], action.t) : action.type === "build" ? building(action) : handWork(action, action.t);
@@ -769,17 +1011,22 @@
         p = idle(t, input);
         if (speed > 0.12) {
           var g = low > 0.5 ? lowGait(low) : gait(Math.max(speed, 0.8));
-          phase = (phase + dt * speed / g.stride) % 1;
+          phase = (phase + dt * speed / (g.stride * (1 - 0.38 * (input.brake || 0)))) % 1;
           p = blend({}, p, moving(input, g), smooth(0.12, 1.1, speed));
         }
-        if (low > 0) p = lowered(p, low, t, input);
+        /* Whoever lies turns by crawling around. */
+        var pivot = low > 1.3 ? Math.abs(turn) * 0.35 : 0;
+        if (pivot > speed) phase = (phase + dt * pivot / lowGait(low).stride) % 1;
+        if (low > 0) p = lowered(p, low, t, input, Math.max(speed, pivot));
+        var still = (1 - smooth(0.12, 1.1, speed)) * (1 - smooth(1, 1.3, low));
+        if (still > 0) steppingAround(p, dt, input.face, still); else feet.reset(input.face);
         if (input.fishing && !input.reeling) { p.srx += 0.03; p.nry *= 0.3; p.nrx = 0.05; }
       }
       if (input.torch && !full && (state === "walk" || state === "air")) {
         /* The torch is held up beside the head and swings little. */
         p.alx = p.alx * 0.12 - 1.02; p.alz = 0.30; p.el = -1.05 + p.el * 0.08;
       }
-      if (spec && spec.upper && state !== "swim" && state !== "climb") handToMouth(p, action, action.t);
+      if (spec && spec.upper && !skidding && state !== "swim" && state !== "climb" && state !== "pull") handToMouth(p, action, action.t);
       fade = fadeTime ? Math.min(1, fade + dt / fadeTime) : 1;
       blend(current, from, p, smooth(0, 1, fade));
       apply(current, input, dt);
@@ -794,7 +1041,7 @@
       } else if (full && action.type === "build" && type) {
         toolAt(BUILD_TOOL, (action.t % 0.6), tool.p, tool.q);
         want = 1;
-      } else if (input.fishing && type === "rod" && state === "walk") {
+      } else if (input.fishing && InselAdventure.Tools.skill(type, InselAdventure.ToolAbilities.Fishes) && state === "walk") {
         tool.p.set(-0.12, 1.02 + Math.sin(t * 1.3) * 0.006, 0.34);
         var lift = input.reeling ? 0.95 + Math.sin(t * 5) * 0.10 : input.bite ? 0.70 + Math.sin(t * 21) * 0.03 : 0.52;
         frame([0, 0, [0.04, Math.sin(lift), Math.cos(lift)], [0, -Math.cos(lift), Math.sin(lift)]], tool.q);
@@ -802,7 +1049,7 @@
         both = input.reeling ? [0.06, -0.13 + Math.sin(t * 14) * 0.035, -0.075 + Math.cos(t * 14) * 0.035] : [0.03, -0.27, 0];
       }
       tool.w += clamp(want - tool.w, -dt / 0.22, dt / 0.16);
-      if (tool.w > 0 && type) holdTool(type, smooth(0, 1, tool.w), want ? both : null, type === "shovel" ? 0.15 : 0);
+      if (tool.w > 0 && type) holdTool(type, smooth(0, 1, tool.w), want ? both : null, InselAdventure.Tools.get(type).slide);
       else if (type) { parts.handTools[type].rotation.x = toolRest[type]; parts.handTools[type].position.set(0.022, -HAND, 0); }
     }
 
@@ -822,6 +1069,8 @@
 
     return {
       update: update,
+      /** Where in the stride it is (0: the left heel comes down), and whether the legs walk at all. */
+      get phase() { return phase; }, get walking() { return state === "walk"; },
       /** For checks: the pose last shown. */
       get pose() { return current; }
     };
@@ -830,4 +1079,4 @@
   timing.create = create;
   InselAdventure.PlayerAnimation = timing;
   if (typeof module !== "undefined" && module.exports) module.exports = timing;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+})(typeof window !== "undefined" ? window : globalThis);

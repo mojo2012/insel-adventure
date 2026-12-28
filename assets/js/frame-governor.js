@@ -12,16 +12,26 @@
  */
 (function (global) {
   "use strict";
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var SCALES = [1, 0.9, 0.8, 0.72, 0.64];
   var WINDOW = 1.0;        // seconds that make one measurement
   var SLOW = 1 / 54;       // slower than this on average: too slow
   var SMOOTH = 1 / 57.5;   // faster than this: a step up may be tried
+  var LOW_PIXELS = 1.2e6;  // drawn on the simplest level
+  var FEW_PIXELS = 0.9e6;  // small screens are drawn in full
+  var UPSCALE = 0.77;      // 60 % of the pixels
+  var LEAST = 0.5;
   var PIXELS = 3e6;        // more are not drawn, however fine the screen is
 
   class FrameGovernor {
     constructor() {
+      /** @type {number} */ this.mean;
+      /** @type {number} */ this.before;
+      /** @type {number} */ this.frames;
+      /** @type {number} */ this.time;
+      /** @type {number} */ this.slow;
       this.step = 0;
       this.patience = 12;    // smooth seconds before a step up; doubles when it was too early
       this.reset();
@@ -33,6 +43,15 @@
     /** Pixels drawn per CSS pixel on a screen of this density. */
     static pixelRatio(density, width, height) {
       return Math.min(density || 1, 1.6, Math.max(1, Math.sqrt(PIXELS / Math.max(1, width * height))));
+    }
+    /**
+     * Width of the drawn picture as a share of the screen's, enlarged by
+     * upscale.js. pixels: of the screen, scale: what the machine manages.
+     */
+    static share(level, pixels, scale) {
+      if (pixels < FEW_PIXELS) return 1;   // nothing to spare
+      var most = level === "high" ? 1 : level === "medium" ? UPSCALE : Math.min(UPSCALE, Math.max(0.6, Math.sqrt(LOW_PIXELS / pixels)));
+      return Math.max(LEAST, most * scale);
     }
     get scale() { return SCALES[this.step]; }
     /** There is no simpler level left: be content with how it runs now. */

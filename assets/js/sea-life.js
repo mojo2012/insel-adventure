@@ -2,7 +2,7 @@
  * Insel Adventure - sea life presentation.
  *
  * Small fish schools, sideways-walking crabs, starfish and shells at
- * real-world size (see SeaLifeRules.SIZES in core.js: all clearly
+ * real-world size (see data/animals.js and finds.js: all clearly
  * smaller than a coconut gatherable). Fish and the static beach /
  * seabed finds are instanced; crabs are a small pooled set with
  * animated legs near the player. Animals live in habitats sampled
@@ -13,247 +13,10 @@
  */
 (function (global) {
   "use strict";
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-  var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, MeshTools = InselAdventure.MeshTools;
+  var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
 
-  /* ---------- small geometry helpers (vertex-coloured merges) ---------- */
-  function colorize(THREE, geo, fn) {
-    var p = geo.attributes.position, col = new Float32Array(p.count * 3);
-    for (var i = 0; i < p.count; i++) {
-      var c = fn(p.getX(i), p.getY(i), p.getZ(i), i);
-      col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2];
-    }
-    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    return geo;
-  }
-  function solid(THREE, geo, hex) {
-    var c = new THREE.Color(hex);
-    return colorize(THREE, geo, function () { return [c.r, c.g, c.b]; });
-  }
-  function mat4(THREE, x, y, z, rx, ry, rz, sx, sy, sz) {
-    return new THREE.Matrix4().compose(
-      new THREE.Vector3(x || 0, y || 0, z || 0),
-      new THREE.Quaternion().setFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0)),
-      new THREE.Vector3(sx == null ? 1 : sx, sy == null ? 1 : sy, sz == null ? 1 : sz));
-  }
-  function finGeo(THREE, points, hex) {
-    var pos = [], nor = [], idx = [];
-    points.forEach(function (pt) { pos.push(0, pt[1], pt[0]); nor.push(1, 0, 0); });
-    for (var i = 1; i < points.length - 1; i++) idx.push(0, i, i + 1);
-    var g = MeshTools.bufferGeometry(THREE, { position: pos, normal: nor }, idx);
-    return solid(THREE, g, hex);
-  }
-
-  /* ---------- animal / find models, unit sized, scaled per instance ---------- */
-
-  /* Fish, length 1 along +Z (head at +0.5). Scaled to 0.12-0.30 m. */
-  function fishGeometry(THREE) {
-    var body = new THREE.SphereGeometry(0.5, 14, 10);
-    var p = body.attributes.position;
-    for (var i = 0; i < p.count; i++) {
-      var x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-      var t = z + 0.5;                       // 0 tail .. 1 head
-      var profile = Math.sin(Math.PI * clamp(0.12 + t * 0.82, 0, 1));
-      var width = 0.30 * (0.35 + 0.65 * profile) * (t > 0.86 ? 1 - (t - 0.86) * 2.2 : 1);
-      var height = 0.52 * (0.30 + 0.70 * profile);
-      p.setXYZ(i, x * width * 2, y * height * 2, z);
-    }
-    body.computeVertexNormals();
-    var back = new THREE.Color(0x2e6f7e), belly = new THREE.Color(0xd9e4dd);
-    var stripe = new THREE.Color(0xe8b34b), c = new THREE.Color();
-    colorize(THREE, body, function (x, y, z) {
-      var f = clamp((y + 0.16) / 0.34, 0, 1);
-      c.copy(belly).lerp(back, f);
-      if (Math.abs(y - 0.01) < 0.035 && z > -0.42 && z < 0.34) c.lerp(stripe, 0.75);
-      /* Scale speckle: overlapping arcs along the flank. */
-      var sc = 0.90 + 0.14 * Math.sin(z * 46 + Math.abs(y) * 30) *
-        Math.sin(Math.atan2(y, x + 0.0001) * 7 + z * 20);
-      return [c.r * sc, c.g * sc, c.b * sc];
-    });
-    var parts = [{ geo: body }];
-    /* Forked tail fin. */
-    parts.push({ geo: finGeo(THREE,
-      [[-0.46, 0], [-0.74, 0.24], [-0.66, 0.03], [-0.66, -0.03], [-0.74, -0.24]], 0x7fb3ad) });
-    /* Dorsal and anal fins. */
-    parts.push({ geo: finGeo(THREE, [[0.16, 0.20], [-0.05, 0.34], [-0.30, 0.13]], 0x4d8b96) });
-    parts.push({ geo: finGeo(THREE, [[-0.08, -0.20], [-0.30, -0.30], [-0.38, -0.10]], 0x9fc4bd) });
-    /* Pectoral fins, angled out from behind the gills. */
-    [-1, 1].forEach(function (side) {
-      var fin = finGeo(THREE, [[0, 0], [-0.20, -0.05], [-0.24, -0.16]], 0xa8cbc2);
-      parts.push({ geo: fin, matrix: mat4(THREE, side * 0.10, -0.06, 0.24, 0, side * 0.85, side * 0.35) });
-      /* Eye with a pale glint. */
-      var eye = solid(THREE, new THREE.SphereGeometry(0.042, 8, 6), 0x10181c);
-      parts.push({ geo: eye, matrix: mat4(THREE, side * 0.105, 0.07, 0.36) });
-      var glint = solid(THREE, new THREE.SphereGeometry(0.014, 6, 5), 0xf4fbff);
-      parts.push({ geo: glint, matrix: mat4(THREE, side * 0.135, 0.095, 0.385) });
-    });
-    return MeshTools.mergeParts(THREE, parts);
-  }
-
-  /* Crab body, shell width 1 along X, facing +Z. Claws and legs are
-     separate pivoted meshes so they can move. */
-  function crabBodyGeometry(THREE) {
-    var shell = new THREE.SphereGeometry(0.5, 16, 10);
-    var p = shell.attributes.position;
-    for (var i = 0; i < p.count; i++) {
-      var x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-      var flat = y < 0 ? y * 0.35 : y * 0.62;
-      /* Slightly heart-shaped carapace, wider at the front. */
-      var widen = 1 + 0.10 * clamp(z * 2, -1, 1);
-      p.setXYZ(i, x * widen, flat + 0.10, z * 0.74);
-    }
-    shell.computeVertexNormals();
-    var dark = new THREE.Color(0x6e3b26), sand = new THREE.Color(0xb98a5a);
-    var rust = new THREE.Color(0xa3542f), c = new THREE.Color();
-    colorize(THREE, shell, function (x, y, z) {
-      var mottle = 0.5 + 0.5 * Math.sin(x * 26 + z * 18) * Math.sin(z * 34 - x * 12);
-      c.copy(dark).lerp(sand, mottle * 0.55);
-      if (y > 0.20) c.lerp(rust, 0.45);
-      /* Carapace grooves. */
-      var groove = Math.abs(Math.sin(z * 16 + Math.abs(x) * 6));
-      var f = 0.86 + 0.14 * groove;
-      return [c.r * f, c.g * f, c.b * f];
-    });
-    var parts = [{ geo: shell }];
-    /* Front teeth along the carapace rim. */
-    for (var t = -3; t <= 3; t++) {
-      var tooth = solid(THREE, new THREE.ConeGeometry(0.028, 0.09, 5), 0x8a5a38);
-      parts.push({ geo: tooth, matrix: mat4(THREE, t * 0.11, 0.10, 0.38 - Math.abs(t) * 0.018, Math.PI / 2.3, 0, 0) });
-    }
-    /* Eye stalks with dark eyes. */
-    [-1, 1].forEach(function (side) {
-      var stalk = solid(THREE, new THREE.CylinderGeometry(0.016, 0.022, 0.16, 6), 0x7a4a2e);
-      parts.push({ geo: stalk, matrix: mat4(THREE, side * 0.10, 0.24, 0.34, -0.5, 0, side * -0.25) });
-      var eye = solid(THREE, new THREE.SphereGeometry(0.038, 8, 6), 0x14100c);
-      parts.push({ geo: eye, matrix: mat4(THREE, side * 0.13, 0.32, 0.40) });
-      /* Mouthparts. */
-      var mouth = solid(THREE, new THREE.ConeGeometry(0.05, 0.14, 6), 0x9a6a42);
-      parts.push({ geo: mouth, matrix: mat4(THREE, side * 0.07, 0.02, 0.38, Math.PI / 1.8, 0, side * 0.3) });
-    });
-    return MeshTools.mergeParts(THREE, parts);
-  }
-  /* One claw, pivot at the shoulder, reaching forward (+Z) and out. */
-  function crabClawGeometry(THREE, side) {
-    var arm = solid(THREE, new THREE.CylinderGeometry(0.055, 0.075, 0.34, 7), 0x8a4f30);
-    var palm = new THREE.SphereGeometry(0.13, 10, 8);
-    var pp = palm.attributes.position;
-    for (var i = 0; i < pp.count; i++) {
-      pp.setXYZ(i, pp.getX(i) * 0.72, pp.getY(i) * 0.62, pp.getZ(i) * 1.25);
-    }
-    palm.computeVertexNormals();
-    solid(THREE, palm, 0xb05c33);
-    var fixed = solid(THREE, new THREE.ConeGeometry(0.055, 0.30, 7), 0xc47a45);
-    var movable = solid(THREE, new THREE.ConeGeometry(0.045, 0.26, 7), 0xd08a50);
-    return MeshTools.mergeParts(THREE, [
-      { geo: arm, matrix: mat4(THREE, side * 0.10, 0.02, 0.14, Math.PI / 2.4, 0, side * -0.5) },
-      { geo: palm, matrix: mat4(THREE, side * 0.22, 0.06, 0.34, 0, side * -0.25, 0) },
-      { geo: fixed, matrix: mat4(THREE, side * 0.20, 0.03, 0.58, Math.PI / 2, 0, 0, 1, 1, 0.55) },
-      { geo: movable, matrix: mat4(THREE, side * 0.27, 0.10, 0.56, Math.PI / 2.15, side * -0.30, 0, 1, 1, 0.55) }
-    ]);
-  }
-  /* One walking leg, pivot at the hip, reaching out along +X (mirrored
-     by negative scale for the left side). Two segments and a point. */
-  function crabLegGeometry(THREE) {
-    var upper = solid(THREE, new THREE.CylinderGeometry(0.026, 0.036, 0.42, 6), 0x7a452a);
-    var lower = solid(THREE, new THREE.CylinderGeometry(0.014, 0.026, 0.44, 6), 0x96603a);
-    var tip = solid(THREE, new THREE.ConeGeometry(0.016, 0.14, 5), 0x5f3820);
-    return MeshTools.mergeParts(THREE, [
-      { geo: upper, matrix: mat4(THREE, 0.19, 0.10, 0, 0, 0, -1.05) },
-      { geo: lower, matrix: mat4(THREE, 0.47, -0.02, 0, 0, 0, 0.55) },
-      { geo: tip, matrix: mat4(THREE, 0.60, -0.20, 0, 0, 0, 2.75) }
-    ]);
-  }
-
-  /* Starfish, diameter 1, lying in the XZ plane. Pale vertex colours;
-     the instance tint gives orange / red / purple variants. */
-  function starfishGeometry(THREE) {
-    var shape = new THREE.Shape();
-    var steps = 100;
-    for (var i = 0; i <= steps; i++) {
-      var a = i / steps * Math.PI * 2;
-      var arm = Math.pow(Math.abs(Math.cos(a * 2.5)), 0.62);
-      var r = 0.16 + 0.34 * arm;
-      var x = Math.cos(a) * r, y = Math.sin(a) * r;
-      if (i === 0) shape.moveTo(x, y); else shape.lineTo(x, y);
-    }
-    var geo = new THREE.ExtrudeGeometry(shape,
-      { depth: 0.07, bevelEnabled: true, bevelThickness: 0.055, bevelSize: 0.045, bevelSegments: 2, steps: 1 });
-    geo.rotateX(-Math.PI / 2);
-    var p = geo.attributes.position;
-    for (var j = 0; j < p.count; j++) {
-      var px = p.getX(j), pz = p.getZ(j);
-      var d = Math.hypot(px, pz);
-      /* Arms taper and droop slightly at the tips. */
-      p.setY(j, p.getY(j) * (1 - clamp(d * 1.1, 0, 0.55)) + 0.02);
-    }
-    geo.computeVertexNormals();
-    colorize(THREE, geo, function (x, y, z) {
-      var speckle = 0.82 + 0.18 * Math.sin(x * 60) * Math.sin(z * 54);
-      var centre = clamp(1 - Math.hypot(x, z) * 1.6, 0, 1);
-      var f = speckle * (0.88 + centre * 0.20);
-      return [f, f * 0.94, f * 0.86];
-    });
-    var parts = [{ geo: geo }];
-    /* Tubercles along each arm and the central disc. */
-    for (var armI = 0; armI < 5; armI++) {
-      var ang = armI / 5 * Math.PI * 2;
-      for (var k = 1; k <= 4; k++) {
-        var rr = 0.10 + k * 0.085;
-        var bump = solid(THREE, new THREE.SphereGeometry(0.030 - k * 0.004, 7, 5), 0xf6ead8);
-        parts.push({ geo: bump, matrix: mat4(THREE,
-          Math.cos(ang) * rr, 0.085 - k * 0.012, Math.sin(ang) * rr, 0, 0, 0, 1, 0.62, 1) });
-      }
-    }
-    var centreBump = solid(THREE, new THREE.SphereGeometry(0.045, 8, 6), 0xf6ead8);
-    parts.push({ geo: centreBump, matrix: mat4(THREE, 0, 0.10, 0, 0, 0, 0, 1, 0.6, 1) });
-    return MeshTools.mergeParts(THREE, parts);
-  }
-
-  /* Spiral shell (conch-like), length 1 along Z. */
-  function spiralShellGeometry(THREE) {
-    var parts = [];
-    var turns = 16;
-    for (var i = 0; i < turns; i++) {
-      var t = i / (turns - 1);
-      var a = t * Math.PI * 4.6;
-      var rad = 0.30 * (1 - t * 0.82);
-      var ball = new THREE.SphereGeometry(0.30 * (1 - t * 0.72) + 0.03, 9, 7);
-      var band = 0.78 + 0.22 * Math.sin(t * 34);
-      colorize(THREE, ball, function () { return [band, band * 0.92, band * 0.82]; });
-      parts.push({ geo: ball, matrix: mat4(THREE,
-        Math.cos(a) * rad * 0.55, 0.16 + Math.sin(a) * rad * 0.30,
-        -0.42 + t * 0.78, 0, 0, 0, 1, 0.88, 1.18) });
-    }
-    /* Aperture: dark opening at the wide end. */
-    var mouth = solid(THREE, new THREE.CircleGeometry(0.20, 12), 0x4a3226);
-    parts.push({ geo: mouth, matrix: mat4(THREE, 0.02, 0.15, -0.60, 0.25, Math.PI, 0, 0.78, 1.15, 1) });
-    var lip = solid(THREE, new THREE.TorusGeometry(0.20, 0.035, 7, 14), 0xf2e2cc);
-    parts.push({ geo: lip, matrix: mat4(THREE, 0.02, 0.15, -0.59, 0.25, 0, 0, 0.78, 1.15, 1) });
-    return MeshTools.mergeParts(THREE, parts);
-  }
-  /* Bivalve shell, width 1, ridged fan lying in the XZ plane. */
-  function bivalveShellGeometry(THREE) {
-    var geo = new THREE.SphereGeometry(0.5, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.52);
-    var p = geo.attributes.position;
-    for (var i = 0; i < p.count; i++) {
-      var x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-      var ang = Math.atan2(z, x);
-      var ridge = 1 + 0.055 * Math.sin(ang * 22);
-      p.setXYZ(i, x * ridge, y * 0.42, z * 0.86 * ridge);
-    }
-    geo.computeVertexNormals();
-    colorize(THREE, geo, function (x, y, z) {
-      var ring = 0.80 + 0.20 * Math.sin(Math.hypot(x, z) * 42);
-      return [ring, ring * 0.93, ring * 0.85];
-    });
-    var hinge = solid(THREE, new THREE.BoxGeometry(0.20, 0.07, 0.10), 0xcbb59a);
-    return MeshTools.mergeParts(THREE, [
-      { geo: geo },
-      { geo: hinge, matrix: mat4(THREE, 0, 0.03, -0.40) }
-    ]);
-  }
-
-  /* ---------- the living system ---------- */
   function create(THREE, opts) {
     var scene = opts.scene;
     var groundH = opts.groundH, waterLevelAt = opts.waterLevelAt;
@@ -264,6 +27,9 @@
     var rnd = InselAdventure.SeededRandom.source(987654321);
     function range(a, b) { return a + rnd() * (b - a); }
 
+    var ANIMALS = InselAdventure.GameData.animals, FISH = ANIMALS.fish, CRABS = ANIMALS.crabs, SHORE = InselAdventure.GameData.finds.shore;
+    /** A random number out of [from, to] of the data. */
+    function within(pair) { return range(pair[0], pair[1]); }
     var root = new THREE.Group();
     scene.add(root);
     var nowHours = 0;
@@ -272,7 +38,7 @@
     /* ----- fish: one InstancedMesh, tail bend in the vertex shader ----- */
     var MAX_FISH = 110;
     var fishUniforms = { uTime: { value: 0 } };
-    var fishGeo = fishGeometry(THREE);
+    var fishGeo = opts.models.shape("animals/fish");
     var fishPhase = new THREE.InstancedBufferAttribute(new Float32Array(MAX_FISH), 1);
     fishGeo.setAttribute("aPhase", fishPhase);
     var fishMat = new THREE.MeshStandardMaterial({
@@ -294,9 +60,7 @@
     var fishTints = [0xffffff, 0xbfe3e0, 0xf2d8a0, 0xa9c8e8, 0xf0b8a0, 0xcfe8b8];
     var schools = [];
     function schoolCounts() {
-      return quality === "low" ? { schools: 6, singles: 4, crabs: 7 }
-        : quality === "high" ? { schools: 12, singles: 8, crabs: 13 }
-        : { schools: 9, singles: 6, crabs: 10 };
+      return ANIMALS.aroundPlayer[quality] || ANIMALS.aroundPlayer.medium;
     }
     /** Random point in a ring, evenly spread; test(x, z) returns the result or nothing. */
     function pointNear(cx, cz, minR, maxR, tries, test) {
@@ -317,9 +81,9 @@
       /* Schools need water under the whole orbit, not just the centre:
          a centre in a lake with dry bank inside the orbit radius put
          fish over the shore. */
-      var spot = pointNear(cx, cz, 6, 78, 42, function (x, z) {
+      var spot = pointNear(cx, cz, FISH.away[0], FISH.away[1], 42, function (x, z) {
         var depth = waterDepthAt(x, z);
-        if (depth < (single ? 0.45 : 0.65) || depth > 11) return null;
+        if (depth < (single ? FISH.single : FISH.depth[0]) || depth > FISH.depth[1]) return null;
         if (!single) {
           for (var k = 0; k < 4; k++) {
             var a = k * Math.PI / 2;
@@ -329,14 +93,14 @@
         return { x: x, z: z, depth: depth };
       });
       if (!spot) return null;
-      var n = single ? 1 : 5 + Math.floor(rnd() * 5);
+      var n = single ? 1 : FISH.count[0] + Math.floor(rnd() * (FISH.count[1] - FISH.count[0] + 1));
       var fish = [];
       for (var i = 0; i < n; i++) {
         fish.push({
           angle: rnd() * Math.PI * 2,
           radius: single ? 0 : range(0.5, 2.6),
           yOff: range(-0.5, 0.25),
-          length: range(0.12, 0.30),
+          length: within(FISH.size),
           phase: rnd() * Math.PI * 2,
           tint: fishTints[Math.floor(rnd() * fishTints.length)],
           hiddenUntil: 0, x: spot.x, y: -1, z: spot.z, heading: 0
@@ -344,7 +108,7 @@
       }
       return {
         x: spot.x, z: spot.z, heading: rnd() * Math.PI * 2,
-        speed: range(0.32, 0.55), turnSeed: rnd() * 100,
+        speed: within(FISH.speed), turnSeed: rnd() * 100,
         fleeX: 0, fleeZ: 0, fleeUntil: 0, fish: fish, single: !!single
       };
     }
@@ -362,42 +126,27 @@
     rebuildSchools(spawn.x, spawn.z);
 
     /* ----- crabs: pooled groups with animated legs and claws ----- */
-    var crabMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.05 });
-    var crabBodyGeo = crabBodyGeometry(THREE);
-    var crabClawGeoL = crabClawGeometry(THREE, -1);
-    var crabClawGeoR = crabClawGeometry(THREE, 1);
-    var crabLegGeo = crabLegGeometry(THREE);
+    var crabModel = opts.models.file("animals/crab");
     var crabs = [];
     function shorePointNear(cx, cz, minR, maxR) {
       return pointNear(cx, cz, minR, maxR, 46, function (x, z) {
         var h = groundH(x, z), coast = coastDist(x, z);
-        if (!(coast > 0.90 && coast < 1.05) && !inLake(x, z, 26)) return null;
-        return h > -1.6 && h < 1.9 && waterDepthAt(x, z) < 2.6 && slopeAt(x, z) < 0.75 ? { x: x, z: z } : null;
+        if (!(coast > CRABS.coast[0] && coast < CRABS.coast[1]) && !inLake(x, z, CRABS.lake)) return null;
+        return h > CRABS.height[0] && h < CRABS.height[1] && waterDepthAt(x, z) < CRABS.depth && slopeAt(x, z) < CRABS.slope ? { x: x, z: z } : null;
       });
     }
     function makeCrab(cx, cz) {
-      var spot = shorePointNear(cx, cz, 4, 66);
-      var group = new THREE.Group();
-      var body = new THREE.Mesh(crabBodyGeo, crabMat);
-      body.castShadow = true;
-      group.add(body);
-      var clawL = new THREE.Mesh(crabClawGeoL, crabMat);
-      var clawR = new THREE.Mesh(crabClawGeoR, crabMat);
-      clawL.position.set(-0.34, 0.06, 0.26);
-      clawR.position.set(0.34, 0.06, 0.26);
-      group.add(clawL); group.add(clawR);
+      var spot = shorePointNear(cx, cz, CRABS.away[0], CRABS.away[1]);
+      var group = crabModel.clone(true), clawL = group.getObjectByName("claw-left"), clawR = group.getObjectByName("claw-right");
+      group.getObjectByName("body").castShadow = true;
       var legs = [];
       [-1, 1].forEach(function (side) {
         for (var i = 0; i < 4; i++) {
-          var leg = new THREE.Mesh(crabLegGeo, crabMat);
-          leg.position.set(side * 0.42, 0.10, 0.24 - i * 0.17);
-          leg.scale.x = side;
-          leg.rotation.y = side * (0.55 - i * 0.36);
-          group.add(leg);
+          var leg = group.getObjectByName("leg-" + (side < 0 ? "left-" : "right-") + (i + 1));
           legs.push({ mesh: leg, side: side, index: i, baseYaw: leg.rotation.y });
         }
       });
-      var width = range(0.08, 0.16);
+      var width = within(CRABS.size);
       group.scale.setScalar(width);
       root.add(group);
       return {
@@ -419,19 +168,17 @@
     /* ----- static finds: starfish and shells, instanced ----- */
     var findMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.08 });
     var shellMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.12 });
-    var starMesh = new THREE.InstancedMesh(starfishGeometry(THREE), findMat, 110);
-    var spiralMesh = new THREE.InstancedMesh(spiralShellGeometry(THREE), shellMat, 80);
-    var bivalveMesh = new THREE.InstancedMesh(bivalveShellGeometry(THREE), shellMat, 80);
+    var starMesh = new THREE.InstancedMesh(opts.models.shape("animals/starfish"), findMat, 110);
+    var spiralMesh = new THREE.InstancedMesh(opts.models.shape("animals/shell-spiral"), shellMat, 80);
+    var bivalveMesh = new THREE.InstancedMesh(opts.models.shape("animals/shell-bivalve"), shellMat, 80);
     [starMesh, spiralMesh, bivalveMesh].forEach(function (m) {
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      m.frustumCulled = false;
-      m.castShadow = false;
       m.count = 0;
       root.add(m);
     });
     var starTints = [0xe8762c, 0xd94f30, 0x9a5aa8, 0xe8a13a, 0xc24a6a];
     var shellTints = [0xf2e2cc, 0xe8c8b0, 0xd9a88a, 0xf0d8d8, 0xc8b8e0, 0xe8dcc0];
-    var CELL = 26;
+    var CELL = SHORE.square;
     var cellCache = {};
     var activeFinds = [];
     var findsDirty = true;
@@ -460,34 +207,31 @@
       var items = [];
       var centreX = (cx + 0.5) * CELL, centreZ = (cz + 0.5) * CELL;
       var cd = coastDist(centreX, centreZ);
-      var nearWater = (cd > 0.86 && cd < 1.10) || inLake(centreX, centreZ, 70);
+      var nearWater = (cd > SHORE.coast[0] && cd < SHORE.coast[1]) || inLake(centreX, centreZ, SHORE.lake);
       if (!nearWater) {
         var ri = riverInfo(centreX, centreZ);
-        nearWater = !!(ri && !ri.dry && ri.dist < 70);
+        nearWater = !!(ri && !ri.dry && ri.dist < SHORE.river);
       }
       if (nearWater) {
         var seed = (cx * 73856093) ^ (cz * 19349663) ^ 0x51ab;
         var lrnd = InselAdventure.SeededRandom.source(seed);
-        for (var i = 0; i < 16 && items.length < 6; i++) {
+        for (var i = 0; i < 16 && items.length < SHORE.most; i++) {
           var x = cx * CELL + lrnd() * CELL;
           var z = cz * CELL + lrnd() * CELL;
           var habitat = classifyFind(x, z);
           if (!habitat) continue;
-          var accept = habitat === "beach" ? 0.62 : habitat === "shallow" ? 0.5 : 0.42;
-          if (lrnd() > accept) continue;
-          var roll = lrnd();
-          var type = habitat === "beach"
-            ? (roll < 0.62 ? "shell" : "starfish")
-            : habitat === "rocky"
-              ? (roll < 0.55 ? "starfish" : "shell")
-              : (roll < 0.48 ? "starfish" : "shell");
+          var place = SHORE.places[habitat];
+          if (lrnd() > place.chance) continue;
+          /* On the beach the low numbers are the shells. */
+          var roll = lrnd(), type = (habitat === "beach" ? roll >= 1 - place.starfish : roll < place.starfish) ? "starfish" : "shell";
+          var size = SHORE.size[type];
           items.push({
             id: "c" + cx + "," + cz + "," + i,
             type: type,
             variant: lrnd() < 0.5 ? "spiral" : "bivalve",
             x: x, z: z, y: groundH(x, z),
             rot: lrnd() * Math.PI * 2,
-            size: type === "starfish" ? 0.08 + lrnd() * 0.07 : 0.03 + lrnd() * 0.06,
+            size: size[0] + lrnd() * (size[1] - size[0]),
             tint: type === "starfish"
               ? starTints[Math.floor(lrnd() * starTints.length)]
               : shellTints[Math.floor(lrnd() * shellTints.length)],
@@ -502,12 +246,7 @@
        already shows shells, a starfish and shallow-water life. */
     var spawnFinds = [];
     (function seedSpawnFinds() {
-      var wanted = [
-        { type: "shell", habitat: "beach" }, { type: "shell", habitat: "beach" },
-        { type: "starfish", habitat: "beach" }, { type: "shell", habitat: "beach" },
-        { type: "starfish", habitat: "shallow" }, { type: "shell", habitat: "shallow" },
-        { type: "starfish", habitat: "shallow" }
-      ];
+      var wanted = SHORE.start.map(function (o) { return { type: o[0], habitat: o[1] }; });
       var placed = [];
       wanted.forEach(function (want, idx) {
         for (var i = 0; i < 260; i++) {
@@ -580,6 +319,7 @@
       [starMesh, spiralMesh, bivalveMesh].forEach(function (m) {
         m.instanceMatrix.needsUpdate = true;
         if (m.instanceColor) m.instanceColor.needsUpdate = true;
+        m.computeBoundingSphere();
       });
     }
 
@@ -925,10 +665,8 @@
     }
     function collect(pickup, absHours, t) {
       if (!pickup) return null;
-      var respawn = (InselAdventure.SeaLifeRules &&
-        InselAdventure.SeaLifeRules.RESPAWN_HOURS[pickup.type]) || 3;
       if (pickup.item) {
-        collected[pickup.item.id] = absHours + respawn;
+        collected[pickup.item.id] = absHours + SHORE.backHours[pickup.type];
         pickup.item.available = false;
         findsDirty = true;
         refreshFinds(lastPlayer.x, lastPlayer.z);
@@ -948,8 +686,7 @@
     /** Hidden seabed find type for a successful blind search. */
     function hiddenFindType(x, z) {
       var habitat = classifyFind(x, z);
-      if (habitat === "rocky") return rnd() < 0.55 ? "starfish" : "shell";
-      return rnd() < 0.62 ? "shell" : "starfish";
+      return rnd() < (habitat === "rocky" ? SHORE.hidden.rocky : SHORE.hidden.elsewhere) ? "starfish" : "shell";
     }
     function serializeCollected() {
       return Object.keys(collected)

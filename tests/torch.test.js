@@ -1,11 +1,8 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const IA = require("../assets/js/core.js");
 const { BirchRules, Catalogs, CabinetStorage, ToolBelt } = IA;
-const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
 test("torches are crafted from birch glue and wood, two at a time", () => {
   assert.deepEqual(Catalogs.recipes.torch.cost, { birchGlue: 1, wood: 1 });
@@ -36,15 +33,14 @@ test("torches live in inventory, cabinet, save and old-save migration", () => {
   assert.equal(IA.SeaLifeRules.migrateInventory({ torch: 5 }, {}).inv.torch, 5);
   const fresh = IA.GameState.create({ x: 0, z: 0 }, 0);
   assert.equal(fresh.inv.torch, 5);
-  const app = read("assets/js/game-app.js");
-  assert.match(app, /torch: S\.inv\.torch \|\| 0/, "saved");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /ItemCatalog\.visible/, "inventory grid shows known items");
-  assert.match(app, /torch: '<svg/, "icon");
+  assert.match(require("../assets/js/tool-icons.js").torch, /^<svg/, "icon");
   assert.match(app, /Mache Fackeln aus Birkenkleber und Holz/, "plan objective");
 });
 
 test("lighting consumes a crafted torch, never a piece of wood", () => {
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   const toggle = app.match(/function toggleTorch\(\) \{[\s\S]*?\n\}/)[0];
   assert.match(toggle, /S\.inv\.torch -= 1/);
   assert.doesNotMatch(toggle, /S\.inv\.wood/);
@@ -54,7 +50,7 @@ test("lighting consumes a crafted torch, never a piece of wood", () => {
   assert.match(app, /var TORCH_SECONDS = 300/);
   assert.match(app, /Deine Fackel ist im Wasser erloschen/);
   assert.doesNotMatch(app, /1 Holz\)|Mit 1 Holz|brauchst du 1 Holz\."\)/);
-  assert.match(read("index.html"), /hergestellte Fackel anzünden/);
+  assert.match(require("./page-source.js").html, /hergestellte Fackel anzünden/);
 });
 
 test("swimming stows the tool and land re-equips it", () => {
@@ -101,7 +97,7 @@ test("a deliberate selection in the water wins on land", () => {
 });
 
 test("swim stow is wired into swim state, respawn, load and fishing", () => {
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /if \(S\.swimming !== wasSwimming\) syncSwimTool\(\)/);
   assert.match(app, /stowed: S\.tools\.stowed \|\| null/, "stowed tool saved");
   assert.match(app, /S\.tools\.stowed = TOOLS\[d\.tools\.stowed\]/, "stowed tool loaded");
@@ -110,5 +106,5 @@ test("swim stow is wired into swim state, respawn, load and fishing", () => {
   // Respawn puts the player on land and restores the tool.
   const lose = app.match(/function loseGame\(reason\) \{[\s\S]*?\n\}/)[0];
   assert.match(lose, /syncSwimTool\(\)/);
-  assert.match(read("index.html"), /beim Schwimmen und Tauchen wird das Werkzeug automatisch weggesteckt/);
+  assert.match(require("./page-source.js").html, /beim Schwimmen und Tauchen wird das Werkzeug automatisch weggesteckt/);
 });

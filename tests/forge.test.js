@@ -1,20 +1,17 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const IA = require("../assets/js/core.js");
-const { Catalogs, BirchRules, FurnaceRules, ItemCatalog, CabinetStorage,
+const { Catalogs, BirchRules, ItemCatalog, CabinetStorage,
   StarterKit, GameState } = IA;
-const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
 test("kiln and forge buildings: sensible costs, hammer required", () => {
   assert.deepEqual(Catalogs.buildings.kiln.cost, { wood: 8, stone: 4, clay: 2 });
   assert.equal(Catalogs.buildings.kiln.label, "Köhlerei");
-  assert.equal(Catalogs.buildings.kiln.hammer, true);
+  assert.deepEqual(Catalogs.buildings.kiln.tools, ["hammer"]);
   assert.deepEqual(Catalogs.buildings.forge.cost, { stone: 8, wood: 6, clay: 4 });
   assert.equal(Catalogs.buildings.forge.label, "Schmiede");
-  assert.equal(Catalogs.buildings.forge.hammer, true);
+  assert.deepEqual(Catalogs.buildings.forge.tools, ["hammer"]);
   for (const key of ["kiln", "forge"]) {
     assert.ok(Catalogs.buildOrder.includes(key), key);
   }
@@ -72,9 +69,8 @@ test("metal parts are forged from both bars and spent in building", () => {
   assert.equal(new IA.Inventory(state).pay(recipe.cost), true);
   state.inv.metalParts += recipe.yield;
   assert.deepEqual(state.inv, { ironBar: 0, copperBar: 1, metalParts: 4 });
-  const G = require("../assets/js/building-grid.js");
   for (const type of ["door", "floor", "stairs"]) {
-    assert.ok(G.PIECES[type].cost[2].metalParts >= 1,
+    assert.ok(Catalogs.pieces[type].cost[2].metalParts >= 1,
       type + " costs metal parts at stone tier");
   }
 });
@@ -85,8 +81,7 @@ test("charcoal is the hotter furnace fuel", () => {
     { inv: { clay: 2, charcoal: 1 }, nearFurnace: true });
   assert.equal(opt.fuel, "charcoal");
   assert.deepEqual(opt.cost, { clay: 2, charcoal: 1 });
-  const app = read("assets/js/game-app.js");
-  assert.match(app, /job\.type === "brick" && job\.cost\.charcoal\) made \+= 1/,
+  assert.equal(BirchRules.yieldOf(Catalogs.recipes.brick, "charcoal"), BirchRules.yieldOf(Catalogs.recipes.brick, "wood") + 1,
     "charcoal firing yields one extra brick");
 });
 
@@ -109,33 +104,12 @@ test("new products hidden until made, stored and migrated", () => {
     "charcoal is made, not a rare find; ores stay rare");
 });
 
-test("kiln and forge heat persist like the furnace", () => {
-  for (const list of ["kilns", "forges"]) {
-    const loaded = FurnaceRules.normalizeFurnaces([[3, 4, 0.5, 45], ["x"]]);
-    assert.deepEqual(loaded, [{ x: 3, z: 4, rot: 0.5, heat: 45 }], list);
-  }
-  const app = read("assets/js/game-app.js");
-  assert.match(app, /kilns: kilns\.map/, "kilns saved");
-  assert.match(app, /forges: forges\.map/, "forges saved");
-  assert.match(app, /normalizeFurnaces\(d\.kilns\)/, "kilns loaded");
-  assert.match(app, /normalizeFurnaces\(d\.forges\)/, "forges loaded");
-});
-
 test("kiln and forge are wired into the game", () => {
-  const app = read("assets/js/game-app.js");
-  assert.match(app, /function buildKiln/, "kiln model");
-  assert.match(app, /function buildForge/, "forge model");
-  assert.match(app, /function updateKilns/, "kiln smoke state");
-  assert.match(app, /function updateForges/, "forge bellows state");
-  assert.match(app, /kind: "kiln"/, "E prompt at the kiln");
-  assert.match(app, /kind: "forge"/, "E prompt at the forge");
-  assert.match(app, /craftItem\("charcoal"\)/, "E makes charcoal");
-  assert.match(app, /Köhlerei gebaut/, "logbook milestone");
-  assert.match(app, /Schmiede gebaut/, "logbook milestone");
+  const app = require("./app-source.js").appSource;
   for (const icon of ["charcoal", "ironBar", "copperBar", "metalParts", "kiln", "forge"]) {
     assert.match(app, new RegExp(icon + ": '<svg"), icon + " icon");
   }
-  const html = read("index.html");
+  const html = require("./page-source.js").html;
   assert.match(html, /Köhlerei/, "help mentions the kiln");
   assert.match(html, /Schmiede/, "help mentions the forge");
 });

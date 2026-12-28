@@ -13,42 +13,16 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.caves)) require("./data/caves.js");
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp;
 
-  /* Nodes: [z, x, floor, half width, height]. Every list is one passage. */
-  var FUNNEL = [9, 0, 0, 3.4, 4.6];
-  var PLANS = {
-    small: { paths: [[FUNNEL, [1, 0, 0, 1.6, 2.7], [-3.5, 0, 0, 1.3, 2.4], [-7.5, 0.6, 0.05, 3.2, 3.1]]] },
-    store: { paths: [[FUNNEL, [1, 0, 0, 1.7, 2.6], [-3.5, 0, 0, 1.3, 2.3], [-7, -0.6, 0, 2.7, 2.8], [-11, -3.4, 0.2, 2.1, 2.5]]] },
-    home: {
-      paths: [[FUNNEL, [1, 0, 0, 1.7, 2.8], [-3.5, 0, 0, 1.35, 2.4], [-8, 0, 0.05, 3.7, 3.2]],
-        [[-8, 0, 0.05, 1.4, 2.4], [-11, -4, 0.35, 1.25, 2.2], [-13, -7, 0.4, 2.7, 2.7]]],
-      windows: [[[-7.5, 2.4, 1.0, 0.95, 1.5], [6, 4.6, 0.85, 1.4, 1.9]]]
-    },
-    hall: {
-      paths: [[FUNNEL, [1, 0, 0, 2.5, 3.8], [-4, 0, 0, 2.1, 3.3], [-12, 0, 0, 5.6, 5.2]],
-        [[-12, 0, 0, 2, 2.6], [-18, 2, 0.8, 1.5, 2.5], [-22, 3, 1.1, 3.0, 3.1]]],
-      windows: [[[-11, 4.2, 1.0, 1.1, 1.7], [6, 6.6, 0.85, 1.6, 2.2]], [[-11, -4.2, 1.0, 1.1, 1.7], [6, -6.6, 0.85, 1.6, 2.2]]]
-    },
-    crack: { /* A narrow way down to a dome. */
-      paths: [[FUNNEL, [0, 0, 0, 1.35, 2.4], [-6, -1, -0.6, 1.4, 2.5], [-12, 3, -1.8, 1.6, 2.8], [-19, 1, -3.0, 1.4, 2.5], [-27, -3, -3.6, 6.2, 6.4]],
-        [[-27, -3, -3.6, 1.8, 2.6], [-34, -8, -3.2, 2.7, 3.0]]]
-    },
-    tomb: {
-      paths: [[FUNNEL, [0, 0, 0, 1.3, 2.5], [-7, 1, -0.3, 1.4, 2.5], [-14, -1, -1.0, 3.6, 3.6], [-20, -1, -1.0, 1.3, 2.4], [-27, 0, -1.2, 4.6, 4.4]]]
-    },
-    pool: {
-      paths: [[FUNNEL, [0, 0, 0, 2.0, 3.0], [-8, 2, -0.8, 1.7, 2.8], [-16, 4, -2.2, 2.4, 3.4], [-26, 0, -3.0, 7.0, 7.0]]],
-      pool: [-28, 0, -3.35, 4.6]
-    },
-    mine: {
-      paths: [[FUNNEL, [0, 0, 0, 1.75, 2.9], [-14, 0, -0.4, 1.7, 2.8], [-26, 1, -1.0, 1.7, 2.8], [-35, 1, -1.4, 3.8, 3.8]],
-        [[-14, 0, -0.4, 1.4, 2.5], [-20, -7, -0.8, 1.45, 2.5], [-24, -12, -1.0, 2.9, 3.0]],
-        [[-26, 1, -1.0, 1.4, 2.5], [-30, 7, -1.2, 1.4, 2.4], [-32, 11, -1.3, 1.5, 2.3]]],
-      square: true
-    }
-  };
+  /* The shapes are data/caves.js. */
+  var PLANS = InselAdventure.GameData.caves;
+
+  /* Rock around a window: metres beside it, and metres before the hill. */
+  var FRAME = 2.8, AHEAD = 2.6;
 
   class CaveField {
     /** groundAt(x, z) is the terrain height; noise a NoiseField. */
@@ -74,7 +48,11 @@
       this.door = { r: door[3], h: door[4] };
       box.x0 = Math.min(box.x0, -door[3] - 4.4); box.x1 = Math.max(box.x1, door[3] + 4.4);
       box.y1 = Math.max(box.y1, door[4] + 4.4);
+      (this.plan.windows || []).forEach(function (w) {
+        box.x0 = Math.min(box.x0, w[1][1] - w[1][3] - FRAME - 1.2); box.x1 = Math.max(box.x1, w[1][1] + w[1][3] + FRAME + 1.2);
+      });
       this.reach = Math.max(-box.z0, box.x1, -box.x0) + 10;
+      this.lowest = box.y0 + 1.2;
       this.at = { floor: 0, wall: 0, size: 1 };
     }
     toLocal(x, z) {
@@ -87,32 +65,50 @@
     }
     near(x, z, margin) { return Math.hypot(x - this.place.x, z - this.place.z) < this.reach + (margin || 0); }
 
+    /** Is a point much too far from a passage for it to matter? */
+    apart(segment, x, z) {
+      var a = segment[0], b = segment[1], far = Math.max(a[3], b[3]) * 1.6 + 4;
+      return z < Math.min(a[0], b[0]) - far || z > Math.max(a[0], b[0]) + far || x < Math.min(a[1], b[1]) - far || x > Math.max(a[1], b[1]) + far;
+    }
     /** Distance to the walls (negative in the open) and the floor below. */
     probe(x, y, z) {
+      var dug = this.plan.pool || this.plan.lava ? this.dugAt(x, z) : 0;
       var wall = 1e9, size = 1, floorSum = 0, weight = 0, square = this.plan.square ? 5 : 2.6;
       for (var i = 0; i < this.segments.length; i++) {
+        /* A large mine has many galleries, and most of them are far away. */
+        if (this.plan.large && this.apart(this.segments[i], x, z)) continue;
         var a = this.segments[i][0], b = this.segments[i][1], dz = b[0] - a[0], dx = b[1] - a[1];
         var t = clamp(((z - a[0]) * dz + (x - a[1]) * dx) / (dz * dz + dx * dx), 0, 1), e = t * t * (3 - 2 * t);
         var d = Math.hypot(z - a[0] - dz * t, x - a[1] - dx * t), r = mix(a[3], b[3], e), h = mix(a[4], b[4], e), f = mix(a[2], b[2], t);
         var up = Math.max(0, y - f), q = Math.pow(Math.pow(d / r, square) + Math.pow(up / h, square), 1 / square);
         var dist = (q - 1) * Math.min(r, h);
         /* A window sill is above the floor of the room. */
-        if (y < f) dist = Math.max(dist, f - y);
+        if (y < f - dug) dist = Math.max(dist, f - dug - y);
         if (dist < wall) size = r;
         var k = Math.exp(-5 * Math.max(0, d / r - 0.6)) + 1e-9;
         if (i < this.segments.length - (this.plan.windows || []).length) { floorSum += f * k; weight += k; }
         var s = clamp(0.5 + (wall - dist) / 1.0, 0, 1);
         wall = wall > 1e8 ? dist : mix(wall, dist, s) - 0.25 * s * (1 - s);
       }
+      if (!weight) { floorSum = this.lowest; weight = 1; wall = 5; }
       this.at.floor = floorSum / weight;
       this.at.wall = wall;
       this.at.size = size;
       return this.at;
     }
+    /** How deep the floor is dug out for water or lava. */
+    dugAt(x, z) {
+      var plan = this.plan, deep = 0;
+      if (plan.pool) deep += 1.0 * clamp(1.15 - Math.hypot(z - plan.pool[0], x - plan.pool[1]) / plan.pool[3], 0, 0.7);
+      (plan.lava || []).forEach(function (l) { deep += 2.2 * clamp(1.15 - Math.hypot(z - l[0], x - l[1]) / l[3], 0, 0.75); });
+      return deep;
+    }
     floorLocal(x, z) {
-      var plan = this.plan, y = this.probe(x, 1, z).floor;
-      if (plan.pool) y -= 1.0 * clamp(1.15 - Math.hypot(z - plan.pool[0], x - plan.pool[1]) / plan.pool[3], 0, 0.7);
-      return y + 0.03 + 0.035 * this.noise.value(x * 0.9 + this.seed, z * 0.9);
+      return this.floorOf(this.probe(x, 1, z), x, z);
+    }
+    /** The rough floor from a probe at any height above x, z. */
+    floorOf(probe, x, z) {
+      return probe.floor - this.dugAt(x, z) + 0.03 + 0.035 * this.noise.value(x * 0.9 + this.seed, z * 0.9);
     }
     /** Distance to the rough rock wall, negative inside the cave. */
     wallLocal(x, y, z) {
@@ -124,7 +120,11 @@
       return wall + rough * (0.24 * n.value(x * 0.55 + y * 0.31 + s, z * 0.55 - y * 0.27) + 0.13 * n.value(x * 1.4 - y * 1.1, z * 1.4 + y * 0.9 + s) +
         0.10 * (step - 0.5) * (0.5 + n.value(s, layer - step)));
     }
-    caveLocal(x, y, z) { return Math.max(this.wallLocal(x, y, z), this.floorLocal(x, z) - y); }
+    caveLocal(x, y, z) {
+      /* wallLocal has just probed this spot. */
+      var wall = this.wallLocal(x, y, z);
+      return Math.max(wall, this.floorOf(this.at, x, z) - y);
+    }
 
     /** Rock around the mouth, rough and layered. */
     outcropLocal(x, y, z) {
@@ -133,13 +133,63 @@
       var layer = y * 0.9 + 0.7 * n.value(x * 0.3 + s, z * 0.3 + 5), step = layer - Math.floor(layer);
       return (q - 1) * 3.0 + 0.75 * n.value(x * 0.42 + s, y * 0.42 + z * 0.35) + 0.30 * n.value(x * 1.1 + z * 0.8, y * 1.1 + s) + 0.32 * (step - 0.5);
     }
+    /**
+     * Rock around the windows. The sheet of the cliff stands a little before
+     * the hill and leaves wide gaps for them; this closes the space between.
+     */
+    frameLocal(x, y, z) {
+      var windows = this.plan.windows, best = 9;
+      for (var i = 0; windows && i < windows.length; i++) {
+        var a = windows[i][0], b = windows[i][1], t = (z - a[0]) / (b[0] - a[0]);
+        if (t < 0.2 || t > 1) continue;
+        var r = mix(a[3], b[3], t), h = mix(a[4], b[4], t) / 2, dx = Math.abs(x - mix(a[1], b[1], t)) / (r + FRAME), dy = Math.abs(y - mix(a[2], b[2], t) - h) / (h + FRAME);
+        if (dx > 1.6 || dy > 1.6) continue;
+        var ring = (Math.pow(Math.pow(dx, 2.6) + Math.pow(dy, 2.6), 1 / 2.6) - 1) * (r + FRAME), n = this.noise, s = this.seed;
+        var layer = y * 0.9 + 0.7 * n.value(x * 0.3 + s, z * 0.3 + 5), step = layer - Math.floor(layer);
+        /* As the hill, only further out. */
+        var before = this.toWorld(x, z - AHEAD), front = (y + this.place.h - this.groundAt(before.x, before.z)) * 0.4;
+        best = Math.min(best, Math.max(ring, front) + 0.35 * n.value(x * 0.42 + s, y * 0.42 + z * 0.35) + 0.22 * n.value(x * 1.1 + z * 0.8, y * 1.1 + s) + 0.24 * (step - 0.5));
+      }
+      return best;
+    }
+    /** Rock that stands out of the hill. */
+    bulgeLocal(x, y, z) { return Math.min(z > -7 ? this.outcropLocal(x, y, z) : 9, this.frameLocal(x, y, z)); }
     /** Positive in the air, negative in rock; skin tells hidden soil surface. */
     solidLocal(x, y, z) {
-      var world = this.toWorld(x, z), soil = (y + this.place.h - this.groundAt(world.x, world.z) + 0.15) * 0.75;
-      return Math.max(Math.min(soil, z > -7 ? this.outcropLocal(x, y, z) : 9), -this.caveLocal(x, y, z));
+      var world = this.toWorld(x, z), above = y + this.place.h - this.groundAt(world.x, world.z);
+      /* Hidden a little below the soil, but right up to it around the gap in the ground, or one could look in under its edge. */
+      var soil = (above + (Math.abs(above) < 1 && this.cutAway(x, y - above, z, 0.8) ? 0.07 : 0.15)) * 0.75;
+      return Math.max(Math.min(soil, this.bulgeLocal(x, y, z)), -this.caveLocal(x, y, z));
     }
     isSkin(x, y, z) {
-      return this.caveLocal(x, y, z) > 0.55 && (z < -7 || this.outcropLocal(x, y, z) > 0.12);
+      return this.caveLocal(x, y, z) > 0.55 && this.bulgeLocal(x, y, z) > 0.12 && !this.cutAway(x, y + 0.15, z, 2.5);
+    }
+    /**
+     * Where the ground shader leaves the hill out: the way from inside to
+     * outside as [x, z], the sill, half the width at both ends and the share
+     * of the way after which it widens. See GroundCover.surface.
+     */
+    openings() {
+      if (!this.cuts) {
+        var r = this.door.r;
+        this.cuts = [{ from: [0, -6], to: [0, 5.4], sill: 0, r0: r, r1: r + (3.4 - r) * 0.55, flare: 0.62 }].concat((this.plan.windows || []).map(function (w) {
+          /* As far as the cut cliff reaches; the rest is open air. */
+          var a = w[0], b = w[1], t = (5.4 - a[0]) / (b[0] - a[0]);
+          return { from: [a[1], a[0]], to: [mix(a[1], b[1], t), 5.4], sill: a[2], r0: a[3], r1: mix(a[3], b[3], t), flare: 0 };
+        }));
+      }
+      return this.cuts;
+    }
+    /** Is ground at this point left out, or closer than a margin to such a gap? The rock has to close it there. */
+    cutAway(x, y, z, margin) {
+      return this.openings().some(function (o) {
+        var ax = o.to[0] - o.from[0], az = o.to[1] - o.from[1], dx = x - o.from[0], dz = z - o.from[1], long = ax * ax + az * az;
+        var s = (dx * ax + dz * az) / long, over = margin / Math.sqrt(long);
+        if (s <= -over || s >= 1 + over) return false;
+        var wide = mix(o.r0, o.r1, clamp((s - o.flare) / (1 - o.flare), 0, 1)) + 0.25, high = wide * 1.62;
+        if (y - o.sill <= 0.02 * high - margin) return false;
+        return Math.pow(Math.hypot(dx - ax * s, dz - az * s) / (wide + margin), 2.6) + Math.pow(Math.max(0, y - o.sill) / (high + margin), 2.6) < 1;
+      });
     }
 
     /** Share of daylight at a point: through the mouth and the windows. */
@@ -152,6 +202,37 @@
         light = Math.max(light, 0.9 / (1 + Math.pow(d / 11, 2.4)));
       });
       return Math.max(0.012, light);
+    }
+
+    /**
+     * The mouth and the windows that can be seen from a point, as spheres
+     * { x, y, z, r } in the world; null close to the mouth. Walls are taken
+     * thinner than they are, so that none is ever missing.
+     */
+    exitsFrom(x, y, z) {
+      var self = this, from = this.toLocal(x, z), up = y - this.place.h;
+      if (from.z > -5) return null;
+      if (!this.exits) {
+        this.exits = [[0.5, 0, 0, this.door.r, this.door.h]].concat((this.plan.windows || []).map(function (w) { return w[1]; }));
+      }
+      return this.exits.filter(function (e) {
+        for (var i = -2; i <= 2; i++) for (var j = 0; j <= 3; j++) {
+          if (self.clear(from.x, up, from.z, e[1] + e[3] * i / 2, e[2] + 0.1 + e[4] * j / 3, e[0])) return true;
+        }
+        return false;
+      }).map(function (e) {
+        var at = self.toWorld(e[1], e[0]);
+        return { x: at.x, y: self.place.h + e[2] + e[4] / 2, z: at.z, r: Math.hypot(e[3], e[4] / 2) + 1 };
+      });
+    }
+    /** Free way between two local points, walls half a metre thinner. */
+    clear(x, y, z, tx, ty, tz) {
+      var steps = Math.ceil(Math.hypot(tx - x, ty - y, tz - z) / 0.6);
+      for (var i = 1; i < steps; i++) {
+        var t = i / steps;
+        if (this.probe(mix(x, tx, t), mix(y, ty, t), mix(z, tz, t)).wall > 0.6) return false;
+      }
+      return true;
     }
 
     /** In the open space of the cave with the feet at height y? */
@@ -181,6 +262,42 @@
         l.x -= gx / g * d; l.z -= gz / g * d;
       }
       return this.toWorld(l.x, l.z);
+    }
+    /** Pushes a body of a radius and height, feet at y, out of the rock around the mouth and the windows. */
+    keepOut(x, z, y, radius, tall) {
+      if (!this.near(x, z) || Math.abs(y - this.place.h) > 12) return { x: x, z: z };
+      var self = this, l = this.toLocal(x, z), feet = y - this.place.h, e = 0.12, moved = false;
+      if (l.z < -7 || l.z > 8) return { x: x, z: z };
+      /* The way through the mouth has walls of its own, see resolve. */
+      var path = this.plan.paths[0], k = 0;
+      while (k < path.length - 2 && path[k + 1][0] > l.z) k++;
+      if (Math.abs(l.x - mix(path[k][1], path[k + 1][1], clamp((l.z - path[k][0]) / (path[k + 1][0] - path[k][0]), 0, 1))) < this.door.r * (l.z < 0.8 ? 1 : 0.8)) return { x: x, z: z };
+      function rock(px, h, pz) { return Math.max(self.bulgeLocal(px, h, pz), -self.caveLocal(px, h, pz)); }
+      for (var i = 0; i < 6; i++) {
+        var h = feet + mix(0.5, Math.max(0.6, (tall || 1.7) - 0.15), i % 3 / 2), d = rock(l.x, h, l.z);
+        if (d >= radius) continue;
+        var gx = rock(l.x + e, h, l.z) - rock(l.x - e, h, l.z), gz = rock(l.x, h, l.z + e) - rock(l.x, h, l.z - e), g = Math.hypot(gx, gz);
+        if (g < 0.02) continue;
+        d = Math.min(radius - d, 0.3);
+        l.x += gx / g * d; l.z += gz / g * d; moved = true;
+      }
+      return moved ? this.toWorld(l.x, l.z) : { x: x, z: z };
+    }
+    /** Moves a point with a height out of the rock until it has a margin; walls lean in overhead. */
+    keepOff(x, y, z, margin) {
+      var l = this.toLocal(x, z), h = y - this.place.h, e = 0.12;
+      if (l.z > 0.5) return { x: x, y: y, z: z };
+      for (var i = 0; i < 8; i++) {
+        h = Math.max(h, this.floorLocal(l.x, l.z) + margin);
+        var d = this.wallLocal(l.x, h, l.z) + margin;
+        if (d <= 0) break;
+        var gx = this.wallLocal(l.x + e, h, l.z) - this.wallLocal(l.x - e, h, l.z), gy = this.wallLocal(l.x, h + e, l.z) - this.wallLocal(l.x, h - e, l.z), gz = this.wallLocal(l.x, h, l.z + e) - this.wallLocal(l.x, h, l.z - e);
+        var g = Math.hypot(gx, gy, gz) || 1;
+        d = Math.min(d + 0.01, 0.3);
+        l.x -= gx / g * d; h -= gy / g * d; l.z -= gz / g * d;
+      }
+      var at = this.toWorld(l.x, l.z);
+      return { x: at.x, y: h + this.place.h, z: at.z };
     }
     /** Is a camera at this point free of rock? */
     open(x, y, z, margin) {
@@ -277,4 +394,4 @@
 
   InselAdventure.Interiors = { CaveField: CaveField, SolidBoxes: SolidBoxes, PLANS: PLANS };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.Interiors;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+})(typeof window !== "undefined" ? window : globalThis);

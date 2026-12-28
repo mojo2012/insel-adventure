@@ -9,19 +9,13 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-  var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
-  var noise = new InselAdventure.NoiseField(), TAU = Math.PI * 2;
+  var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp;
+  var TAU = Math.PI * 2;
 
-  /* length and radius: metres at scale 1; moss: share of the upper side that
-     is overgrown; share: how often a kind occurs in the forest. */
-  var KINDS = {
-    mossy: { length: 8.5, radius: 0.36, moss: 1.0, share: 0.38, fungi: 5, stubs: 2 },
-    rooted: { length: 10.5, radius: 0.33, moss: 0.62, share: 0.24, roots: true, stubs: 5 },
-    bare: { length: 9.0, radius: 0.25, moss: 0.12, share: 0.20, grey: 0.55, stubs: 9 },
-    fresh: { length: 10.0, radius: 0.27, moss: 0, share: 0.18, roots: true, stubs: 4, crown: true },
-    palm: { length: 8.5, radius: 0.17, moss: 0.08, share: 0, palm: true, crown: true }
-  };
+  if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.finds)) require("./data/finds.js");
+  var RULE = InselAdventure.GameData.finds.deadwood, KINDS = RULE.kinds;
 
   class DeadwoodRules {
     /** Kind of a trunk in the forest for a roll of 0..1. */
@@ -43,15 +37,15 @@
     static plan(square, site) {
       var random = InselAdventure.SeededRandom.source(
         Math.imul(Math.round(square.x) + 7919, 73856093) ^ Math.imul(Math.round(square.z) + 104729, 19349663));
-      var wanted = Math.floor(random() * 4.4), found = [];
+      var wanted = Math.floor(random() * RULE.most), found = [];
       for (var i = 0; i < DeadwoodRules.TRIES && found.length < wanted; i++) {
         var x = square.x + random() * square.size, z = square.z + random() * square.size;
-        var dir = random() * TAU, roll = random(), scale = 0.75 + random() * 0.55;
-        var kind = site.palms(x, z) ? "palm" : site.forest(x, z) > 0.3 ? DeadwoodRules.kindFor(roll) : null;
+        var dir = random() * TAU, roll = random(), scale = RULE.size[0] + random() * (RULE.size[1] - RULE.size[0]);
+        var kind = site.palms(x, z) ? "palm" : site.forest(x, z) > RULE.forest ? DeadwoodRules.kindFor(roll) : null;
         /* Palms fall more rarely than old forest trees. */
-        if (!kind || kind === "palm" && roll > 0.35) continue;
-        var log = DeadwoodRules.lay(kind, x, z, dir, scale, square, site);
-        if (log && found.every(function (other) { return Math.hypot(other.x - log.x, other.z - log.z) > 22; })) found.push(log);
+        if (!kind || kind === "palm" && roll > RULE.palms) continue;
+        var /** @type {any} */ log = DeadwoodRules.lay(kind, x, z, dir, scale, square, site);
+        if (log && found.every(function (other) { return Math.hypot(other.x - log.x, other.z - log.z) > RULE.apart; })) found.push(log);
       }
       return found;
     }
@@ -62,7 +56,7 @@
       function inside(a, from) { return a > from + 2 && a < from + square.size - 2; }
       if (!inside(ex, square.x) || !inside(ez, square.z) || !inside(x, square.x) || !inside(z, square.z)) return null;
       var y0 = site.height(x, z), y1 = site.height(ex, ez), steps = Math.ceil(length / 1.2);
-      if (Math.abs(y1 - y0) > length * 0.45) return null;
+      if (Math.abs(y1 - y0) > length * RULE.steep) return null;
       for (var i = 0; i <= steps; i++) {
         var f = i / steps, px = x + dx * length * f, pz = z + dz * length * f;
         /* Neither buried in a hump nor spanning a hollow. */
@@ -104,127 +98,18 @@
 
   /* ---------- Presentation ---------- */
 
-  /** Vertex collector with colours; every part adds its own rings. */
-  function Shape() { this.position = []; this.uv = []; this.color = []; this.index = []; }
-  Shape.prototype.point = function (p, u, v, c) {
-    this.position.push(p[0], p[1], p[2]); this.uv.push(u, v); this.color.push(c[0], c[1], c[2]);
-    return this.position.length / 3 - 1;
-  };
-  /** Tube through rings(i, a) -> { p, c }; closed around. */
-  Shape.prototype.tube = function (rings, sides, at, scaleV) {
-    var base = this.position.length / 3, i, k;
-    for (i = 0; i <= rings; i++) {
-      for (k = 0; k <= sides; k++) {
-        var s = at(i / rings, k % sides / sides * TAU);
-        this.point(s.p, k / sides, i / rings * scaleV, s.c);
-      }
-    }
-    for (i = 0; i < rings; i++) {
-      for (k = 0; k < sides; k++) {
-        var a = base + i * (sides + 1) + k, b = a + sides + 1;
-        this.index.push(a, a + 1, b, a + 1, b + 1, b);
-      }
-    }
-  };
-  /** Tapering stick from a to b. */
-  Shape.prototype.stick = function (a, b, r0, r1, c, sides) {
-    var d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(d[0], d[1], d[2]) || 1;
-    d = d.map(function (v) { return v / l; });
-    var u = Math.abs(d[1]) < 0.9 ? [d[2], 0, -d[0]] : [0, -d[2], d[1]], ul = Math.hypot(u[0], u[1], u[2]);
-    u = u.map(function (v) { return v / ul; });
-    var w = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
-    this.tube(3, sides || 5, function (t, ang) {
-      var r = mix(r0, r1, t), x = Math.cos(ang) * r, y = Math.sin(ang) * r;
-      return { p: [0, 1, 2].map(function (i) { return a[i] + d[i] * l * t + u[i] * x + w[i] * y; }), c: c };
-    }, l);
-  };
-
-  var WOOD = [0.62, 0.46, 0.30], SOIL = [0.62, 0.42, 0.26], MOSS = [0.40, 0.62, 0.17], FUNGUS = [1.25, 0.95, 0.58];
-
-  /** One lying trunk along +Z, root end at the origin, axis at y = 0. */
-  function trunkShape(kind, seed) {
-    var K = KINDS[kind], shape = new Shape(), random = InselAdventure.SeededRandom.source(seed);
-    var L = K.length, R = K.radius, bow = (random() - 0.5) * 0.5, grey = K.grey || 0;
-    var bark = K.palm ? [0.92, 0.86, 0.78] : [mix(0.80, 0.92, grey), mix(0.56, 0.76, grey), mix(0.36, 0.60, grey)];
-    function radiusAt(t) { return R * (K.palm ? mix(1.12, 0.78, t) : mix(1.08, 0.60, t)) * (1 + 0.35 * Math.exp(-t * 14)); }
-    function axisX(t) { return bow * Math.sin(t * Math.PI); }
-    function mossAt(t, ang) {
-      var up = Math.sin(ang), patch = noise.value(t * L * 0.9 + seed, Math.cos(ang) * 1.3 + 4.1);
-      return smooth(0.62 - K.moss * 0.75, 0.95 - K.moss * 0.6, up * 0.55 + 0.45 + patch * 0.35) * Math.min(1, K.moss * 1.5);
-    }
-    var sides = K.palm ? 12 : 16, rings = Math.round(L * (K.moss > 0.5 ? 4 : 2.5));
-    shape.tube(rings, sides, function (t, ang) {
-      var m = mossAt(t, ang), r = radiusAt(t);
-      r *= K.palm ? 1 + 0.035 * Math.sin(t * L * 26) : 1 + 0.06 * Math.sin(ang * 5 + t * 5) + 0.05 * noise.value(t * L * 1.4, ang * 1.2 + seed);
-      /* Moss is a cushion on the bark. */
-      r += m * (0.035 + 0.03 * noise.value(t * L * 5 + 9, ang * 4 + seed));
-      /* Splintered at the tip, and at the foot unless the roots came along. */
-      var ragged = Math.sin(ang * 3 + seed) * 0.5 + Math.sin(ang * 7 + seed * 2) * 0.5, z = t * L;
-      if (t === 1) z += ragged * 0.28; else if (t === 0 && !K.roots) z += ragged * 0.22;
-      var shade = 0.86 + 0.2 * noise.value(t * L * 2.2 + 31, ang * 2);
-      var tuft = 0.8 + 0.35 * noise.value(t * L * 6, ang * 5 + 17);
-      return { p: [axisX(t) + Math.cos(ang) * r, Math.sin(ang) * r, z],
-        c: [0, 1, 2].map(function (i) { return mix(bark[i] * shade, MOSS[i] * tuft, m); }) };
-    }, K.palm ? 1 : 1.4);
-    /* Rotten wood inside both ends. */
-    [0, 1].forEach(function (t) {
-      if (t === 0 && K.roots) return;
-      var flip = t ? 1 : -1, r = radiusAt(t) * 0.97;
-      shape.tube(2, sides, function (f, ang) {
-        var rr = r * (1 - f), a = flip * ang;
-        return { p: [axisX(t) + Math.cos(a) * rr, Math.sin(a) * rr, t * L - flip * (f * 0.16 + 0.02)],
-          c: WOOD.map(function (v) { return v * mix(1, 0.45, f); }) };
-      }, 0.2);
-    });
-    for (var i = 0; i < K.stubs; i++) {
-      var at = mix(0.35, 0.96, (i + random() * 0.8) / K.stubs), side = random() * Math.PI * 1.1 - 0.17, long = (grey ? 0.7 : 0.25) + random() * (grey ? 1.5 : 0.7);
-      var root = [axisX(at), 0, at * L], lean = 0.5 + random() * 0.5;
-      shape.stick(root, [root[0] + Math.cos(side) * long, Math.sin(side) * long, root[2] + long * lean], radiusAt(at) * 0.32, 0.02, bark.map(function (v) { return v * 0.9; }));
-    }
-    for (i = 0; i < (K.fungi || 0); i++) {
-      /* Bracket fungi: half discs on the flank. */
-      var z = (0.12 + 0.75 * (i + random() * 0.7) / K.fungi) * L, right = random() < 0.5 ? 1 : -1, size = 0.10 + random() * 0.10, y = 0.02 + random() * 0.12;
-      (function (z, right, size, y) {
-        var x = axisX(z / L) + right * radiusAt(z / L) * 0.9;
-        shape.tube(3, 10, function (f, ang) {
-          var w = f === 0 ? 0 : f < 0.5 ? 0.75 : f < 1 ? 1 : 0, up = f === 0 ? 0.035 : f < 0.5 ? 0.028 : f < 1 ? 0 : -0.02;
-          return { p: [x + right * Math.cos(ang) * size * w, y + up, z + Math.sin(ang) * right * size * w],
-            c: FUNGUS.map(function (v) { return v * (f < 0.5 ? 0.6 : 1); }) };
-        }, 0.1);
-      })(z, right, size, y);
-    }
-    if (K.roots) {
-      var plate = R * 3.4;
-      shape.tube(6, 18, function (f, ang) {
-        /* Earth between the roots, thick in the middle, crumbled at the rim. */
-        var rim = 0.78 + 0.22 * noise.value(Math.cos(ang) * 2 + seed, Math.sin(ang) * 2), around = Math.sin(f * Math.PI) * plate * rim;
-        return { p: [Math.cos(ang) * around, Math.sin(ang) * around, -0.42 * (1 - f) + 0.16 * f + 0.10 * noise.value(ang * 3, f * 6 + seed) * Math.sin(f * Math.PI)],
-          c: SOIL.map(function (v) { return v * (0.8 + 0.4 * noise.value(ang * 4, f * 7)); }) };
-      }, 1.2);
-      for (i = 0; i < 15; i++) {
-        var a = (i + random() * 0.7) / 15 * TAU, far = plate * (1.0 + random() * 0.5), mid = plate * 0.6, back = -0.2 - random() * 0.35;
-        var elbow = [Math.cos(a) * mid, Math.sin(a) * mid, back * 0.5], bent = a + (random() - 0.5) * 0.7;
-        shape.stick([0, 0, 0.1], elbow, R * 0.42, R * 0.2, bark, 6);
-        shape.stick(elbow, [Math.cos(bent) * far, Math.sin(bent) * far, back], R * 0.2, 0.012, bark.map(function (v) { return v * 0.85; }));
-      }
-    }
-    return shape;
-  }
-
   /**
-   * options: bark, palmBark (map, bump), leaf, frond ({ geometry, material }),
-   * chunks() -> { key: { cx, cz } } loaded squares, size of a square,
+   * options: models, bark, palmBark (map, bump), leaf, frond ({ geometry, material }),
+   * litter(log, kind or null): what a cut crown leaves on the ground, chunks() -> { key: { cx, cz } } loaded squares, size of a square,
    * site (see DeadwoodRules.plan), grid (collisions), distance.
    */
   function create(THREE, options) {
     var MOST = 48, group = new THREE.Group(), squares = {}, dirty = true, seen = { x: 1e9, z: 1e9 };
     var sets = {}, crowns = {}, up = new THREE.Euler(0, 0, 0, "YXZ");
     var matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), place = new THREE.Vector3(), size = new THREE.Vector3();
-    Object.keys(KINDS).forEach(function (kind, i) {
-      var shape = trunkShape(kind, 11 + i * 17), skin = KINDS[kind].palm ? options.palmBark : options.bark;
-      var geometry = InselAdventure.MeshTools.bufferGeometry(THREE, { position: shape.position, uv: shape.uv, color: shape.color }, shape.index);
-      geometry = options.smooth(geometry);
-      sets[kind] = instanced(geometry, new THREE.MeshLambertMaterial({ map: skin.map, bumpMap: skin.bump, bumpScale: 3, vertexColors: true }), MOST);
+    Object.keys(KINDS).forEach(function (kind) {
+      var skin = KINDS[kind].palm ? options.palmBark : options.bark;
+      sets[kind] = instanced(options.models.shape("nature/log-" + kind), new THREE.MeshLambertMaterial({ map: skin.map, bumpMap: skin.bump, bumpScale: 3, vertexColors: true }), MOST);
       if (!KINDS[kind].crown) return;
       var from = KINDS[kind].palm ? options.frond : options.leaf;
       crowns[kind] = { parts: crownParts(kind), mesh: null };
@@ -261,6 +146,7 @@
     }
     function drop(key) {
       squares[key].colliders.forEach(function (c) { options.grid.remove(c); });
+      squares[key].logs.forEach(function (log) { options.litter(log, null); });
       delete squares[key];
       dirty = true;
     }
@@ -270,11 +156,12 @@
         /* A trunk being cut up keeps only its remaining fraction:
            collider, crown and drawing all follow options.frac. */
         var frac = options.frac ? options.frac(log) : 1;
+        if (frac < 1 && KINDS[log.kind].crown) options.litter(log, KINDS[log.kind]);
         if (frac <= 0) return;
         colliders.push(options.grid.addCapsule(log.x, log.z,
           log.x + (log.ex - log.x) * frac, log.z + (log.ez - log.z) * frac,
           log.radius * 0.95, { fallen: true, top: topOf(log) }));
-        if (frac > 0.8 && KINDS[log.kind].crown && !KINDS[log.kind].palm) {
+        if (frac === 1 && KINDS[log.kind].crown && !KINDS[log.kind].palm) {
           colliders.push(options.grid.addShape({ x: log.ex, z: log.ez, r: 1.8 * log.scale, soft: true, fallen: true }));
         }
       });
@@ -296,7 +183,7 @@
           matrix.compose(place.set(log.x, log.y, log.z), turn.setFromEuler(up),
             size.set(log.scale, log.scale, log.scale * frac));
           sets[log.kind].setMatrixAt(n, matrix);
-          var crown = frac > 0.8 ? crowns[log.kind] : null;
+          var crown = frac === 1 ? crowns[log.kind] : null;
           if (crown) crown.parts.forEach(function (part, i) {
             var at = crownCount[log.kind] * crown.parts.length + i;
             crown.mesh.setMatrixAt(at, own.multiplyMatrices(matrix, part.matrix));

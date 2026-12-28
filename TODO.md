@@ -1,30 +1,386 @@
 # Insel Adventure TODO
 
-## Bugs
-
-- [x] Grass and flower cards were partly black: back faces were lit from
-      below.
-- [x] Butterflies had a wingspan of over one meter; now about 30 cm.
-
-- [x] The log bridges were scenery: one fell through, and two of them ended in
-      the water. They now lead from bank to bank and carry the player.
-- [x] Stumps of streamed forest trees were missing after loading a save; every
-      felled tree now comes back with stump and trunk.
-
 ## Code structure and tests
 
-- [ ] Extend the tests in `tests/` (run `node --test`) and move game rules
-      still in `game-app.js`, such as the win condition, into `core.js`.
-- [ ] Split `game-app.js` (about 10,200 lines, nearly all inside `boot()`) into
-      forest, buildings, player, HUD and input.
+What makes changes slow or risky today: the same thing is kept by hand in many places.
+In this order, because each step makes the next one easier.
 
-## Multilingual UI
+### First: small things
 
-- [ ] Make the UI multilingual (currently German only): move all player-facing
-      text from `index.html`, `core.js` and `game-app.js` into one string table
-      per language, starting with German and English.
-- [ ] Choose the language from the browser, with a manual setting that is
-      remembered. Keep saves independent of the language.
+- [x] Type check of the plain JavaScript (`tsconfig.json`, `types/globals.d.ts`), without
+      errors and part of the checks on every push.
+- [x] News in a file of their own (`assets/js/data/news.js`) that branches can add to
+      without a conflict.
+- [x] Split `game-app.js`: 11 parts of it stand on their own now, 1,650 instead of 2,350 lines.
+- [ ] What is left there: the wiring (over 200 names handed over by hand) and the order of
+      `update`. Goes with step 1: a part asks for another part, not for 60 single functions.
+- [ ] Describe the shared objects as types in `types/` (state of the player `S`, a tree, a
+      building, the save game) and use them in place of `any`, file by file.
+- [ ] Break up the longest functions left: `actionsHere` (action-menu.js, the G menu) and
+      `resetGame`; the reset belongs to the part that owns the things.
+
+### 1. One system for everything built and placed
+
+Before, every kind had a list of its own (`wells`, `cabinets`, ...), and saving, loading, starting
+over, collision, multiplayer and `world-edits.js` knew each of them. All furniture,
+buildings, workshops, the pieces of a base, ladder and rope and the tools are moved over (`entity.js`, `abilities.js`, `tool.js`, `entities/`, `pieces/`, `tools/`), the others follow one at a time.
+
+How it is built, agreed with the owner of the game:
+
+```js
+class Bed extends Entity {
+  static id = "bed";
+  static model = "bed";
+  static abilities = [
+    new BuildPlan({ page: "furniture", cost: { wood: 10 }, buildTime: 8, tools: ["hammer"] }),
+    new Solid({ shape: "capsule" }),
+    new SleepingPlace({ reach: 3.4, stamina: 15, health: 2.9, ... })
+  ];
+}
+```
+
+- `Entity` is the base of all things and holds only what every one has: name, model, place, turn.
+- `Ability` is the base of all a thing can do and does nothing by itself. Whether something can
+  be destroyed or holds items is no flag on the thing but an ability: `entity.has(Destructible)`.
+- Rule 1: abilities know each other as little as possible. They talk through **events** of their
+  thing: `Health` says "destroyed", and `Container` drops what is in it.
+- Rule 2: shallow families, two or three levels at most (`Entity` → `Sword` → `IronSword`). What
+  two things have in common becomes an ability, not another level.
+- Rule 3: kind and specimen are apart. Model, cost and reach are there once per kind, place and
+  state once per thing. The thousands of trees stay plain entries that refer to their class.
+- Texts stay in the language files, models and textures stay files; the class refers to them.
+
+Steps:
+
+- [x] `Entity`, `Ability`, one registry (`Entities`) and one list of all that stands (`EntityWorld`)
+- [x] Every ability says once which fields it has, of what type and in what range. Each thing is
+      checked when the game loads; the error names thing, field and value, also for typing errors.
+      A missing text is named, too
+- [x] Events (`on`, `emit`): `Opens` hears "opened" and "closed", `Container` answers "dismantling"
+- [x] Hooks of `Ability` for a state of its own: `save()`, `load()`, `merge()` (multiplayer), and
+      `update(dt)` for every picture
+- [ ] A fixed id for every single thing, not only for its kind (step 2)
+- [ ] Move the kinds over one at a time (list below), each with old saves and multiplayer still working.
+- [ ] Mods: a folder with classes, texts and models that registers more of them. Not before the
+      list is done; decide then what a mod may do.
+
+#### Everything that becomes a class
+
+Ticked means: the thing is one class, and no other file knows its name any more.
+
+Base:
+
+- [x] `Entity`, `Ability`, the registry of all things, the check of the fields, events
+- [x] Saving, loading, starting over, multiplayer and `world-edits.js` go through the registry for
+      every thing that is a class
+
+Abilities (each written once, used by many):
+
+- [x] `BuildPlan`: cost, time, tool, page of the building book
+- [x] `Placement`: room, ground, floor of a base, distance, preview
+- [x] `Solid`: what one bumps into: long round shapes like the bed, circles, boxes on the floor of a base
+- [x] `LiesFlat`: soft things that follow the ground
+- [x] `Portable`: roll it up, carry it as an item, lay it out again
+- [x] `MapSign`: its sign on the map
+- [ ] `Interaction`: what `E` does here, from how far, with which text (now `interaction-prompt.js`, about 55 kinds)
+- [x] `SleepingPlace`: bed and mat
+- [x] `House`: hut and old house: floor, walls, door, roof, sleeping inside. A file of its own in `abilities/`
+- [x] `Container`: chest, cabinet
+- [x] `Opens`: doors and lids that turn
+- [x] `SmallerIndoors`: lower under a ceiling
+- [x] `Dismantle`: taking furniture on a floor apart for half of its wood
+- [x] `Fire`: light, warmth, smoke, cooking
+- [x] `Heap`: leans with the slope, every one turned another way
+- [x] `Workshop`: what is made here, what else is offered, what the game says. From what and how long is in the recipes
+- [x] `Hearth`: hot while one works and a while after: glow, flames, smoke, light, warmth. Files of their own in `abilities/`
+- [x] `WaterSource`: well; `Seep`, one that runs dry and refills: pits with water. River and lake are ground, not things
+- [x] Pieces of a base (`piece.js`): `PartPlan`, where one belongs (`Founds`, `OnWalls`, `OnEdge`, `InFrame` and others),
+      `Bears`, `Deck`, `Blocks`, `Slopes`, `Swings` and others
+- [x] Ladder and rope (`tree-gear.js`): `Leans`, `Hangs`, both an `Aid` to climb by
+- [x] `CatchesFish`: lies in the water, fills by itself, wears out. A file of its own in `abilities/`
+- [x] `Hollow`: dug in stages, open, planted or filled in again. A file of its own in `abilities/`
+- [x] `Growth`: age, stages, harvest, coming back: planted fruit. Wild plants and crops follow with the plants
+- [x] Tools (`tool.js`): `Craft`, `Fells`, `CutsLogs`, `Breaks`, `Builds`, `Digs`, `Reaps`, `CutsGrass`, `CutsReed`, `Nets`,
+      `Fishes`, `Shoots`, `Throws` and others
+- [ ] `Health`: life, blows, what is left of it: trees, boulders, animals
+- [ ] `Destructible`: taking a building down and what one gets back. That blows or animals destroy
+      buildings would be new to the game; ask first
+- [ ] `Food`: hunger, thirst, raw or cooked
+
+Furniture and buildings (8):
+
+- [x] Mat
+- [x] Bed
+- [x] Chest
+- [x] Cabinet
+- [x] Well
+- [x] Campfire
+- [x] Fish trap
+- [x] Hut and house (only in old saves)
+
+Workshops (5):
+
+- [x] Furnace, kiln, forge, smokehouse, salt pan
+
+Pieces of a base (12, in branches, planks and stone):
+
+- [x] Foundation, floor, wall, half wall, window, doorway, door, stairs, steps, roof, roof corner, gable:
+      classes in `pieces/`, their abilities in `piece.js`. They stand in a base and are saved with it
+
+Put up elsewhere:
+
+- [x] Ladder and climbing rope: `Gear` in `tree-gear.js` with `Leans` and `Hangs`, saved by tree as before
+- [x] Pits: `entities/hole.js` with `Hollow`, `Seep` and `Growth`, saved as before
+- [x] Trenches and fields stay what they are: ground, kept as cells of a grid (`Trenches`, `Farm`) with their own
+      saving, reach and water. What grows on a field follows with the plants
+
+Tools (16):
+
+- [x] For wood and stone: axe, saw, bandsaw, hammer, pickaxe
+- [x] For the ground: shovel, trowel, hoe
+- [x] For plants: knife, sickle, scythe, machete
+- [x] For hunting and catching: bow, spear, rod, net. Classes in `tools/`; no other file asks for one by name
+      (`tests/tools.test.js` watches over it)
+
+Items (74) and recipes (30):
+
+- [ ] Materials: wood, stone, clay, ores, bars, coal, rope and others
+- [ ] Food, raw and cooked, with what eating it does
+- [ ] Carried things with a use: torch, clay pot, pan, arrows, sleeping mat, bait
+- [ ] Recipes
+
+Animals:
+
+- [ ] On land: deer, boar, monkey, iguana, horse
+- [ ] In the sea: shark, manta, turtle, fish, crabs
+- [ ] In the air and at ponds: macaw, songbirds, butterflies, frogs
+
+Plants and what one gathers. One class per kind; the thousands of trees and stalks stay plain
+entries that refer to it, or the game gets too slow:
+
+- [ ] Trees: leafy, conifers, palms and the 8 kinds of fruit trees
+- [ ] Reeds, tall grass, grain, bushes with berries
+- [ ] Flowers, mushrooms, shells and starfish
+- [ ] Boulders, rocks for the hammer, veins of ore, piles of wood and stone, old trunks
+
+Places and story:
+
+- [ ] Relics and what one reads (`relics.js`, titles and models still in the code)
+- [ ] Kinds of places: cave, mine, temple, village, ship and others (`places.js`, `terrain-places.js`)
+- [ ] What moves there: gates, doors, the mine cart, the balloon
+- [ ] Discoveries and the aim of the game (win condition)
+
+No classes of this kind, these are the engine: ground, water, weather, light, sky, sound, camera, moving and
+climbing, the player, menus, multiplayer connection.
+
+### 2. The world as a file, every thing with a fixed name
+
+- [ ] The island is planted by random numbers at every start although there is only one map, and
+      saves remember many things by their order. Write the planted world into a file once, with an
+      id for each thing; loading reads it. See also "World and objects as data".
+- [ ] Carry old saves over once, from the order to the ids.
+
+### 3. One place for ground and obstacles
+
+- [ ] Terrain, caves, crags, pits, huts, wrecks and stones are asked one by one
+      (`standingHeight`, `resolve`, `collide`...). Behind one interface, everything registers its
+      shape there. A physics engine then goes behind it instead of everywhere.
+
+### 4. A fixed step for the game logic
+
+- [ ] The logic runs with the picture and slows down below 20 pictures a second. Run it in fixed
+      steps and draw in between; tests can then play whole days without graphics.
+
+### 5. Every change of the world through one way
+
+- [ ] Felling, building, digging, storing as commands: single player applies them at once,
+      multiplayer sends them, saving and undo read them. See "Refactor prerequisites" of the
+      multiplayer plan.
+
+### So that others find their way
+
+- [ ] Types for every parameter and every look into a list, file by file, the small ones first:
+      `tools/types.js` counts what is left (12,500 places). Three.js itself is still `any`; with the
+      types of `@types/three` the check would see far more.
+- [ ] `RiverSystem.info` in `terrain-model.js` takes the length of the wrong stretch for the steepness of a
+      river. Correcting it moves the river beds, so it needs a way to carry over old saves.
+- [ ] Common names from game development where we have our own: entity, component, system, scene,
+      asset. Rename when a file is worked on anyway, not all at once.
+- [ ] Folders by subject once the above is there (`engine/`, `world/`, `entities/`, `ui/`) in place of
+      180 files side by side.
+- [ ] `docs/architecture.md`: one page with a drawing of the parts, how a picture comes about, and
+      "how to add a thing".
+
+### Speed
+
+- [ ] Measure WebGL against WebGPU on the real graphics card, then keep one as the main way.
+- [ ] Parts of trees that share a material in one draw call (about 170 calls, 11 to 17 materials).
+- [ ] Measure what growing forest chunks costs while walking; if it is much, do it in a worker.
+
+Not planned: rewriting in TypeScript, another engine, a framework.
+
+### Tests
+
+- [ ] Extend the tests in `tests/` (run `node --test`) and move game rules still in `game-app.js`,
+      such as the win condition, into `core.js`.
+
+## World and objects as data
+
+Goal: the engine reads files, the game is in the files. Objects as glTF, which
+Blender and others can edit; the hand-made part of the world as JSON; grass, forest,
+water and shaders stay rules, with their numbers as data.
+
+- [x] Items, tools, recipes, buildings (`assets/js/data/`) and texts (`assets/js/lang/`).
+- [x] The plan of the island and its places: `assets/js/data/world.js`.
+- [x] Models from `.glb` files (`assets/models/`, `model-store.js`): bed, chest,
+      cabinet, well and workshops. Flames, smoke and light sit on named points in the
+      file.
+- [x] Tools in the hand, fruit and finds as files (`assets/models/tools`, `food`, `finds`).
+- [x] Campfire, cooking gear, old hut and house, mat, fish trap and the pieces of a base as files.
+- [ ] Animals and the figure, with their skeleton, once somebody draws better ones.
+- [x] Caves, mines and the settlement of the miners as scene files (`assets/scenes/`, `place-scenes.js`): one
+      object each, properties for finds, obstacles, paintings,
+      solid boxes, signs, shrubs, veins of ore and what is only there until something has happened.
+- [x] Props (`assets/models/props`): barrel, crate, lorry, lantern, pickaxe and hull stand in one file, scenes refer
+      to them. The stranded boats and the lighthouse are files.
+- [x] The same for temples, village, ships, flotsam, balloon and the relics in the woods, gates and
+      moving parts included. Every place of the island is a file now.
+- [x] Trees and rocks: their basic shapes as files (`assets/models/nature`); bark, leaves and wind stay with the engine.
+- [x] Undergrowth, reeds, crops, mushrooms, deadwood, fish, crab, shells, frog, butterfly: files.
+- [x] Animals with bones and the figure (`assets/models/animals`, `figure`).
+- [x] Sea stacks, sea arch and stone circle (`nature/sea-*`, `stonecircle`).
+- [x] Songbirds, ladders, climbing ropes and the logs of the bridges (`animals/songbird`, `parts`).
+- [x] The shape for the distance is in the same file as the model (shape key `far`): places, ships, balloon,
+      animals, figure, rocks in the sea, crowns.
+- [x] Roofs, gables, ridges, posts, skirting and steps of a base (`building`), cut and repeated by the game.
+- [x] All models out of the code, see the list below.
+- [x] The shape of the caves (`data/caves.js`), the kinds of trees and what grows on the ground (`data/trees.js`, `data/meadow.js`) as data.
+- [x] How dense the woods, tall grass, reeds and stones are (`data/planting.js`).
+- [x] What can be gathered on land and fallen trees (`data/finds.js`).
+- [x] Finds at the sea (`data/finds.js`), the animals and where they live (`data/animals.js`).
+- [x] Hunting (`data/hunting.js`), fishing, worms and traps (`data/fishing.js`), the songbirds, where mushrooms and palms grow.
+- [x] Age, wood and bark of trees, planted fruit (`data/forestry.js`), pits, water, clay and mining (`data/digging.js`), the day, needs and sleep (`data/needs.js`).
+- [ ] The ground as a height map, see "The island as a file" below.
+
+### Everything drawn, and whether it is a file yet
+
+What must fit its place becomes pieces in files that the game puts together. Tick off what is
+done; whatever new is drawn begins as a file and belongs in the first list.
+
+In files:
+
+- [x] Tools, food, finds, cooking gear, props
+- [x] Furniture, workshops, old hut and house, campfire (logs and stones), fish trap
+- [x] Pieces of a base: floors, walls, doors, windows, stairs, roofs, gables, posts, skirting, steps
+- [x] Places: caves (furniture), mine, settlement, temples, village, ships, balloon, lighthouse, relics, stone circle
+- [x] Animals, the figure
+- [x] Flowers, mushrooms, ferns, reeds, crops, water plants
+- [x] Trees close by: trunks, limbs, crowns, roots, fronds, shrubs, old trunks and branches on the ground
+- [x] Loose rock: scree, rocks, boulders for the hammer and their rubble (`nature/rock`, `nature/boulder-*`)
+- [x] Rocks in and by the sea: stacks, arch, reefs, blocks on the beach (`nature/sea-*`)
+- [x] Rock arches in the mountains (`nature/arch-*`), what stops people is measured from the shape
+- [x] Tall rocks with vines (`nature/vine-rock-*`, vines from the pieces in `parts/ivy`), climbing is measured from the shape
+- [x] Crags on the mountain sides (`nature/crag-*`), one object for every block
+- [x] The great cliff at the sea with its shrubs (`scenes/cliff`)
+- [x] Distant islands with woods, stacks and foam (`horizon`)
+- [x] Coals and bed of embers in the campfire (`parts/embers`)
+- [x] Planted seedling (`plants/seedling`), clods and torn roots of a pit (`parts/soil`)
+- [x] Felled trees: cut faces, torn wood, the patch without bark, the notch (`parts/cuts`)
+- [x] Wood chips, leaves and twigs that lie about (`parts/litter`)
+- [x] Cracks of a boulder (`parts/cracks`)
+- [x] Stones of the old paths: flags, steps, kerbs, rubble, waymarks (`parts/path-stones`)
+- [x] Trunks, limbs and reeds further away, as the key `far` of their files
+- [x] Key `far` for the pieces of a base. Furniture and workshops have none: tried, it left
+      out only a fifth of their triangles, and few stand about
+
+Stays in the code, because it follows the ground, is dug while playing or is no object: terrain,
+rock of the caves, paths in the ground, pits and trenches, fields, sea, lakes, rivers, waterfalls, lava,
+foam, fire, smoke, flying chips and sparks, light, weather, sky, tracks, marks for aiming and building.
+
+### Textures as files
+
+Decided, not started. Goal: every picture somebody could paint is an image file in
+`assets/textures`, to be opened and replaced with any paint program. As with the models a
+packed file is made from them (commit hook), so that the game still runs from `file://`.
+
+- [ ] Photo textures first: they are finished pictures already, but sit as text in
+      `photo-textures.js`. One image for colour and one for height each: meadow, litter, sand,
+      gravel, rock, barks, wood, clay, thatch, soil, iron, cloth, mud, the sheet of leaves.
+      Nothing changes to the eye. `tools/bake-photo-textures.py` then writes the images.
+- [ ] Then the patterns painted by the code, one by one: reliefs and cave paintings, fur, birch
+      bark, distant islands and others. Save each once as an image and load it. Check
+      which are only a substitute for missing photos and can go.
+
+Stays in the code, because it follows the island or the game: foam and light on the water, the
+depth map of the sea, the light around the rocks, name signs of other players.
+
+### The island as a file
+
+Planned, not started; the largest piece, worth it once the land is to be shaped by hand. Goal: the
+ground is a height map (a grey picture, 705 x 705 points, one height each), not a
+Blender file: walking, digging and water need the even grid, and overhangs are models
+already (crags, cliff). Blender gets it through a tool. In this order:
+
+- [ ] Saves by position: felled trees and gathered things are saved by the order of
+      planting, so any change of the ground or the planting would take away the wrong ones.
+      Old saves have to be carried over. Useful by itself.
+- [ ] Save the ground as it is now as a height map and load it instead of calculating it (about
+      1.4 s). Nothing changes to the eye. Heights need 16 bit, 8 would make steps.
+- [ ] Rivers, lakes, coast, trails and the places of caves and sights as data that can be edited.
+      They are calculated together with the ground now and would no longer fit it.
+- [ ] A tool that turns the height map into a mesh for Blender and back.
+
+## Option: one flow model for water and lava
+
+Not decided. An idea for later, worth it if digging, damming and watering are to be
+an important part of the game; not worth it only to have less code.
+
+Goal: rivers, trenches and lava follow one calculation with real amounts. The ground is
+divided into small cells, each knows how much liquid stands on it, and it runs to the lower
+neighbour. Nothing comes from nowhere: forks, ponds, backwater and overflow follow by themselves.
+
+What is wrong today:
+
+- Rivers (`river-courses.js`): a new course is the lowest way, searched once, and its
+  share of the water is estimated. In a hollow without a way out it seeps away
+  instead of making a lake.
+- Trenches (`trenches.js`): every point fills up to a computed level from a spring that
+  never runs out. A trench takes nothing from the river unless it counts as a new course.
+- Lava (`volcano-lava.js`): the lake and both streams are fixed at the start. Trenches
+  and dams do not turn them, and in water they only steam.
+
+What the player would get:
+
+- Ponds and reservoirs that fill and spill over; water shared out by the width of a
+  trench; dams that flood the banks and send a wave when they break; puddles left behind.
+- Lava led around a house or forest, and new rock where it meets water.
+- Easier afterwards, each still work of its own: rain that swells streams and fills
+  pits, sluices and water wheels, eruptions with new streams, a current that carries driftwood.
+- No change for untouched rivers, the sea and waterfalls, and no gain in speed.
+
+Suggested order:
+
+- [ ] Prototype with water only: ponds, sharing out and dams. Measure the frame rate and see
+      whether it is fun before going on.
+- [ ] Compute only around trenches, dams and new courses, until the water is at rest.
+- [ ] Keep the queries (`waterLevelAt`, `waterDepthAt`; about 30 files use water queries)
+      as they are and change only what is behind them.
+- [ ] Draw open water surfaces: rivers are ribbons along a line today, and waterfalls
+      have to go on working.
+- [ ] Save the water levels, and let the host compute them in multiplayer. Today both follow
+      from the dug and heaped earth alone, so older saves need a way over.
+- [ ] Lava on the same model: thick, cooling, turning to rock, at once in water.
+
+Effect on the code: most of `river-courses.js`, the water part of `trenches.js` and the
+filling and way finding in `volcano-lava.js` could go. New are the model, choosing the
+active areas, drawing, saving and syncing, so there are fewer special rules but hardly fewer
+lines. Looks, waterfalls, heat, fire, steam and the washing out of beds keep their own code.
+
+Open question: if untouched rivers stay as they are, there are two systems with a seam
+between them, the likeliest place for bugs. Taking the natural rivers from the model too
+is cleaner, but costs more computing and they have to be tuned anew to look as good.
+
+A physics engine does not help here, it moves solid bodies.
 
 ## Gothic-style graphics pass
 
@@ -38,12 +394,14 @@ assets, materials, lighting, vegetation, and performance optimization.
 1. Done (`atmosphere.js`): light and atmosphere.
 2. Partly done (`nature-models.js`): procedural PBR-style rock/cliff surface
    with mineral albedo, height/slope relief, roughness variation, moss and
-   lichen. Forest floor, sand and bark PBR textures remain, e.g. from CC0 scans.
+   lichen. Photo scans (`photo-scans.js`) now give ground, rock, bark,
+   leaves, needles, ferns, flowers, reeds, palms and buildings their detail;
+   tools in the hand, fur and fruit are still painted.
 3. Done (`nature-models.js`): trees with leaf cards and flat distant crowns,
    rocks and cliffs.
 4. Done (`ground-cover.js`): ground textures with relief, grass blades and
    reeds. Flowers, ferns and
-   forest-floor plants (`undergrowth.js`) are real geometry too.
+   forest-floor plants (`assets/models/plants`) are real geometry too.
 
 ### Assets and materials
 
@@ -57,7 +415,7 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [x] Real grass blades that follow the ground color, bend in the wind and
       give way to the player (`ground-cover.js`).
 - [x] Flowers, ferns, bushes, seed grass, mushrooms and fallen twigs as real
-      geometry (`undergrowth.js`).
+      geometry (`assets/models/plants`).
 - [x] Sea life at life size (fish schools, crabs, starfish, shells),
       fishing rod with visible-fish bite chance, diving with breath and
       seabed search (`sea-life.js`).
@@ -72,6 +430,9 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [x] More tree variations (`tree-species.js`).
 - [x] Large boulders overgrown with vines that can be climbed safely
       (`vine-rocks.js`).
+- [x] Crags with cracks, ledges and overhangs on the mountain sides, dwarf pines
+      and fallen blocks (`crags.js`).
+- [ ] Measure the mountains with their crags on a real GPU.
 - [x] Climbing on bare rock faces, with a high risk of falling and losing
       health (`climbing.js`).
 - [x] Climbing trees with the empty hand, choice of actions with G,
@@ -104,7 +465,7 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [x] Sea and lake beds of their own, with eelgrass, kelp and pondweed.
 - [x] Stones, stumps and lying trunks can be jumped onto.
 - [x] Modular building: snapping pieces in three materials, storeys, stairs, doors.
-- [ ] After fainting, wake up in a modular house too, not only in a hut.
+- [x] After fainting, wake up in a modular house too, not only in a hut.
 - [ ] Rebuild only the changed part of a big base (about 30 ms per placed piece at
       144 pieces).
 - [x] Waterfalls of separate strands, drops and drifting mist, rapids as steps
@@ -113,7 +474,13 @@ assets, materials, lighting, vegetation, and performance optimization.
       and the straight edges of the sea foam on some beaches.
 - [ ] Measure the denser forest, the waterfalls and the underwater view on real GPUs.
 - [x] Reeds with leaves and cattails, in belts along the lakes and calm rivers.
+- [x] Trenches dug with the shovel fill with water from rivers and lakes (`trenches.js`).
+- [x] Let a river itself take a new course through a trench, and its old bed run dry
+      (`river-courses.js`).
 - [x] Fields of tall grass that can be mown and grow back.
+- [x] Gravel, mud, morass and bog with their own plants; the feet sink in
+      (`soft-ground.js`).
+- [ ] Animals keep out of the bog; measure the new ground on real GPUs.
 - [x] Sickle and machete for the tall grass (see `TallGrass.TOOLS`).
 - [x] Tall grass slows the player and forbids sprinting; mown paths are free.
 - [x] Furnace (Schmelzofen) firing bricks from clay with wood or coal;
@@ -166,58 +533,74 @@ assets, materials, lighting, vegetation, and performance optimization.
 
 #### Performance audit findings
 
-- [ ] Hide the outside world (forest, grass, undergrowth, sea, weather,
-      wildlife, distant islands) when deep inside a cave with no sight to the
-      mouth or windows (`places.js`, `atmosphere.js` `CAVE_GLSL`).
-- [x] Disable sun shadow casting (`sun.castShadow = this.sun.intensity > 0.02`)
-      at night and under thick storm clouds (`atmosphere.js`).
-- [ ] Shorten view distances / cull distant land geometry when underwater
-      (`atmosphere.dive.w > 0`) or in dense fog/rain (`weather.js`).
-- [ ] Remove unnecessary `frustumCulled = false` or split large meshes into
-      cullable sectors/quadrants: `forage.js` meshes, `sea-life.js`
-      (`fishMesh`, `starMesh`, `spiralMesh`, `bivalveMesh`), `animal-models.js`
-      skinned meshes, and `distant-islands.js` (merged into 2 meshes).
-      (`groundSets` was split into 4 cullable quarters in `6f53efb`, though
-      each quarter still allocates the full `cfg.count` capacity.)
-- [x] Disable `castShadow` on underwater finds (`starMesh`, `spiralMesh`,
-      `bivalveMesh` in `sea-life.js`) and tiny interior/cabinet details
-      (e.g. knobs, crates, jars in `game-app.js`).
-- [ ] Throttle or pause 3D rendering and background world ticks when obscured
-      by full overlays/dialogs (e.g. `restartOverlay`, expanded map) and trim
-      unneeded simulation in menu mode (`game-app.js` `frame()`/`update()`).
-- [ ] Reduce `discard` usage in `addTreeFade()` (`game-app.js`) so opaque trees
-      outside LOD blend bands keep early-Z / Hi-Z rejection (especially on
-      mobile TBDR GPUs).
-- [ ] Optimize post-processing in `atmosphere.js`: replace the 4x4 (16-tap)
-      full-res AO blur in the final pass with a separable half-res blur,
-      evaluate `samples: 4/2` MSAA on `HalfFloatType` (and `antialias: true` on
-      the default renderer), and reduce double 5-octave cloud noise evaluations
-      in the sky shader where possible. (The 28-tap sun-shaft pass is now
-      skipped when sun contribution is near zero or cloud cover is closed.)
-- [ ] Trim expensive triplanar rock shader sampling on distant cliffs/rocks
-      (currently up to 16 texture taps per pixel in `nature-models.js`).
-- [ ] Evaluate or reduce permanent `backdrop-filter: blur(...)` plates over
-      the live 3D canvas (`index.html`), especially for mobile and Safari.
-- [ ] Avoid full `geometry.clone()` per chunk/part/LOD in
-      `ensureFadeAttribute()` and `InstanceBatcher.addView` (`game-app.js`);
-      share base vertex/index buffers via `InstancedBufferGeometry` with a
-      per-mesh `aFade` attribute to cut VRAM and chunk-build cost.
-- [x] Gate `InstanceBatcher.flush()` and `pickView()` (`game-app.js`) on real
-      changes / movement thresholds instead of scanning and re-uploading every
-      frame / 0.45 s.
-- [ ] Time-slice `refreshLocalGround()` (`game-app.js`, like
-      `GroundCover.Grass.update`) to avoid frame hitches every 7 m walked, and
-      skip underwater sets when far from water.
-- [ ] Move `volcanoSmoke` / `volcanoEmbers` particle motion from CPU buffer
-      uploads (`animateWorld()` in `game-app.js`) into a vertex shader, and
-      skip updates when out of view or inside caves.
-- [x] Track active sets instead of scanning all `nodes` in `regrowNodes()` and
-      all `boulders` in `animateBuildings()` (`game-app.js`), reuse
-      `fadeKeys` `Set` in `updateTreeFading()`, and write
-      `compassStrip` / `updateWaypointHud()` DOM styles/text only when values
-      change.
-- [ ] Check whether occlusion culling behind hills, cliffs, or the volcano is
-      worth adding after the cheaper culling wins above are measured.
+Done and measured (draw calls and triangles of one frame, old -> new; the
+pictures stayed the same):
+
+- [x] Deep in a cave the outside world is not drawn unless the mouth or a
+      window is in the picture (`CaveField.exitsFrom`, `outsideUnseen()`):
+      pool cave 535 -> 36 calls, mine 561 -> 22.
+- [x] The shadow map is not redrawn at night, deep in caves, and only every
+      third frame under a closed cover (`Atmosphere.updateShadow`): night
+      612 -> 458 calls. `sun.castShadow` stays on, because switching it would
+      compile every material again at dusk.
+- [x] The far plane ends where water or haze has swallowed everything
+      (`Atmosphere.sightRange`): under water 731 -> 99 calls.
+- [x] Animals, forage and shells are culled, every distant island has a mesh of
+      its own; shells and the jars in cabinets cast no shadows.
+- [x] AO blur at half resolution in four taps, plus one tap in the final pass
+      (was 16 per pixel, same result); no sun shafts under a closed cover;
+      cheaper cloud shading; no multisampling of the canvas itself unless the
+      game starts with `?graphics=low`.
+- [x] No `backdrop-filter` on permanent HUD plates, only on open dialogs.
+- [x] Chunk geometries share their vertices (`sharedGeometry`), `pickView()`
+      uploads only changes, `refreshLocalGround()` is spread over frames.
+- [x] Volcano smoke and embers move in the vertex shader; active set for
+      boulders, `regrowNodes()` twice a second, HUD writes only on change.
+- [x] The picture rests behind the restart dialog.
+
+- [x] Standing things are drawn into the shadow map in four shares, one per
+      picture (`SunShadow`): 1.62-1.97 instead of 2.03-2.51 million triangles
+      in a whole picture at medium quality, same picture.
+
+Open:
+
+- [ ] Read the result of `?perf=1` (key P) on the slow Mac and work on the
+      dearest part next.
+- [ ] Reduce `discard` in `addTreeFade()` so opaque trees outside the blend
+      bands keep early-Z. Needs separate materials (more draw calls): measure
+      on a real phone GPU first.
+- [ ] Evaluate `samples: 4/2` MSAA on the `HalfFloatType` target on a real GPU.
+- [ ] Tighter leaf cards: even near to far, cut leaves are shaded about twice
+      per pixel in the forest at high quality.
+
+How often each pixel is shaded (three places, discarded leaf pixels not
+counted), before that: 1.3-2.1 times on low, 1.7-2.9 on high. The ground covers about half
+of the picture. So hidden surfaces are not the main cost outside the forest;
+the number of pixels and the work for each one are.
+
+Done or settled later:
+
+- [x] Upscaling (`upscale.js`): 60 % of the pixels on medium, 36-60 % on low
+      (large screens), then enlarged along the edges. Software renderer:
+      22-27 % less time on medium.
+- [x] Near before far (`draw-order.js`) and crags after the ground, which hides
+      most of them: pixels shaded 2.9 -> 1.9 times at the crags, 2.9 -> 2.6 in
+      the forest (high quality), same picture, 7-26 % less time. Sorting the
+      leaves within a crown gained only 1 % and is not used.
+- [x] Large map and end screens draw at most about 30 pictures a second. The
+      simulation is left alone (0.9 ms per frame on the start screen), and so is the start
+      screen, because there the frame governor finds the right quality.
+- [x] The finest rock grain is not sampled where a pixel covers much of a
+      tile: 2-5 % less time in the software renderer. Skipping weak triplanar
+      directions with `textureGrad` was slower there and is not used.
+- [x] Ground sets send only the used part of their buffers to the GPU. The
+      buffers stay as large as before: 3 to 4 MB
+      in total is not worth more code.
+- [x] A changed base reuses the vertex arrays of unchanged pieces: about
+      2.4 ms instead of 10 ms for 113 pieces.
+- [x] Occlusion culling behind hills: tried with a terrain skyline and dropped.
+      It saved 2-3 % of the draw calls and triangles on average over 16 places
+      (12 % at best) and cost about 0.45 ms per frame with a moving camera.
 
 ### Visual rules to preserve
 
@@ -231,9 +614,39 @@ assets, materials, lighting, vegetation, and performance optimization.
       larger.
 - [ ] Tree trunks, especially the base/root flare, stay about 20% slimmer
       than the earlier bulky version.
-- [ ] In-game UI is standard German until it becomes multilingual; code,
+- [ ] The in-game UI is German and English (`assets/js/lang/`); code,
       identifiers, URL parameters, comments, documentation, and commit
       messages are always English.
+
+### WebGPU
+
+In progress, chosen in the settings or with `?renderer=webgpu`; status and next steps are in
+`docs/webgpu.md`. WebGPU replaces WebGL as the way to
+the graphics card; the game itself stays JavaScript and Three.js
+(`WebGPURenderer`).
+
+Advantages:
+
+- The graphics card can decide itself what is visible (compute shaders and
+  indirect drawing): trees and rocks behind hills or other trees are left out
+  without asking the CPU. Hidden today, depending on the place: about a quarter
+  to half of the triangles.
+- Far less CPU work per draw call, so more separate objects are affordable.
+- Compute shaders for grass, rain, smoke, water and animals in large numbers.
+- Better building blocks for light and upscaling over several frames.
+
+Against it:
+
+- Our own shaders are GLSL patches of Three.js materials. They are translated
+  while the game starts, which takes time and has to keep up with Three.js.
+- The expected gain is small while pixels are the limit: a frame takes about
+  8 ms of CPU out of 40 ms on the slow Mac, and shading a pixel costs the same.
+- Older browsers and devices still need the WebGL fallback, so both have to be
+  tested.
+
+- [x] All of the game on WebGPU, trees left out by the graphics card.
+- [ ] Measure on the slow Mac: WebGL against WebGPU with the plate (Shift + P),
+      then decide whether it becomes the default.
 
 ### Gaussian splats
 
@@ -250,9 +663,13 @@ on mobile.
 
 ## Multiplayer co-op plan
 
-Documentation only for now: no prototype, no server code and no protocol code
-yet. This section records the agreed direction so the refactor work below can
-prepare for it without painting the game into a corner.
+A PeerJS peer-to-peer prototype is built (room code `INSEL-XXXX`, host
+authoritative in the browser, 2-4 players hard limit, name plates and
+random garment tints, 15 Hz state sync, save-derived world deltas,
+chat, reconnect retries; see README "Multiplayer (prototype)"). The
+plan below remains the direction for a durable server-backed version;
+prototype limits to close there: cabinet contents, crafting queues,
+animals, respawn timing, TURN relay for strict NAT, host migration.
 
 ### Goal
 
@@ -407,3 +824,83 @@ prepare for it without painting the game into a corner.
       Cloudflare Durable Objects vs. a small VPS) based on idle-room cost,
       storage pricing and operational effort before stage 1 starts. A
       2-4 player room should cost cents, not euros, per month.
+
+## Collision checks (audit 2026-12-27, for discussion)
+
+Crag side collision now asks the drawn stone (`CragField.resolve`), like floor, head
+and camera sight already did. The other checks were audited at the same time.
+Sound: rock arches and caves (signed distance field from the mesh, `mesh-solid.js`),
+vine rocks (radius by angle and height, the same function builds the mesh), circles
+and capsules for trees, stones and bushes (`collision.js`), and movement in 0.18 m
+steps so no thin wall is jumped over (`player-movement.js`).
+
+Open points, in this order:
+
+- [ ] Long capsules are lost by the grid: a capsule sits only in the cell of its
+      middle and `CollisionGrid.near` searches 3x3 cells of 40 m, so at the ends of
+      a felled giant (longer than about 80 m) its collider is never found and one
+      walks through the trunk. Register a capsule in every cell it crosses, or
+      split it.
+- [ ] Places are boxes: `boxOf` (`place-scenes.js`) makes an axis-aligned box of
+      every mesh of a ruin, temple or wreck, so irregular parts stop one where no
+      stone is, the same invisible wall the crags had. `SolidBoxes.resolve` also
+      pushes square at corners (radius as a square), in one pass over the list,
+      without a `from` or easing, so a push can land in the next box. Ask the drawn
+      shape instead, or at least round the corners and repeat until free.
+- [ ] The remaining crag questions still ask the old boxes: `covers`, `near` and
+      `column` in `crags.js` use `solids`, not the drawn stone. That is building
+      placement, animals, meadow and the rock-face logic; broken corners still
+      block there invisibly.
+- [ ] `pushOut` (`player-movement.js`) runs every system once, in a fixed order
+      (forest, hut, places, vine rocks, arches, crags, bridges). A later push can
+      put the body back into an earlier obstacle; at a narrow spot between rock
+      and wall that can stick or jitter. A second pass, or repeat until nothing
+      moves (bounded), would settle it.
+- [ ] Small things: `vineRocks.resolve` and `rockArches.resolve` only ever look at
+      the first rock or arch in reach, overlapping ones are ignored; a log bridge
+      blocks its whole deck rectangle, also where only posts stand, and its ends
+      have no radius along the bridge; `CollisionGrid.resolve` pushes due +x when
+      the body is exactly in a collider's middle.
+
+## Performance: dynamic resolution instead of DLSS/FSR/XeSS (noted 2026-12-27)
+
+DLSS and XeSS are vendor libraries with no browser access, WebGL or WebGPU;
+they cannot be used here. FSR is an open shader approach and could be rebuilt,
+but most of it already exists: upscaling on low/medium (like FSR 1), the
+temporal calming in the final pass (like FSR 2, without motion vectors), and
+the frame governor lowering resolution and quality when frames get slow.
+A real FSR-2-style pass would need motion vectors for everything that moves
+(player, animals, water, trees in wind) or it ghosts; that is a large change
+to the render pipeline for perhaps 20-40% on weak devices at ~70% render
+resolution.
+
+For later, the cheaper lever first:
+
+- [ ] Dynamic resolution: let the frame governor move the render scale
+      smoothly instead of in steps, so the frame rate holds without visible
+      jumps in sharpness.
+- [ ] Sharpening in the upscale/temporal pass, so a lower render resolution
+      stays crisp; measure where the frame time actually goes before and
+      after (draw calls, triangles, drawn size are in the performance
+      display, Shift+P).
+
+## Inverse kinematics for hands and feet (noted 2026-12-28)
+
+Big engines place every hand and foot on the wall itself: a ray from the
+limb finds the grip, then two-bone IK bends shoulder/elbow or hip/knee so
+the end point lands exactly there. Our figure follows its animation
+blindly, so hands end in stone or in air and the whole body has to be
+shifted until it roughly fits (climbing distance, 2026-12-28).
+
+Plan, without rebuilding everything:
+
+- Two-bone IK solver as its own module (pure math, tested): given root,
+  lengths and target, return the joint angles, with a pole direction so
+  elbows and knees bend the right way.
+- Grip search reuses what exists: crags.sight/headIn and the drawn
+  triangles for rock, terrain height for feet on slopes and steps.
+- Apply after the animation pose, blended by weight: feet on uneven
+  ground and steps first, then hands while climbing, then hands on
+  ledges and trunks.
+- Keep the analytic body collision (floor/ceiling span, front face) as
+  is; IK only places the limbs, it does not move the body.
