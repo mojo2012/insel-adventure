@@ -1271,6 +1271,11 @@ Three.js dependency and can be tested in Node.
 - `assets/js/capsule.js` — `Capsule`: the body of the player as an upright
   capsule against drawn triangles: where it touches, what it stands on, the
   ceiling above it and the nearest free place. Crags are solid through it
+- `assets/js/climb-holds.js` — `ClimbHolds`: where every hand and foot holds on
+  while climbing, found on the drawn stone with rays, kept while the body moves
+  past, and how close the hips and the chest keep to the rock. Only the look;
+  the figure bends arms and legs to it (inverse kinematics in
+  `player-animation.js`) (no DOM, no Three.js)
 - `assets/js/ledge-pull.js` — `LedgePull`: finds the edge of a ledge in front of
   somebody who jumps and moves the body over it, also for climbers who reach
   the edge of their wall (no DOM, no Three.js)

@@ -336,18 +336,19 @@ var player = playerModel.root;
 var pParts = playerModel.parts;
 scene.add(player);
 atmosphere.shadow.figure = player;
-/* Show hand/belt tools by ownership and selection. */
+/* Show hand/belt tools by ownership and selection. Climbing takes both hands. */
+var handsOnWall = false;
 function refreshToolVisibility() {
   if (typeof S === "undefined" || !S) return;
   TOOL_ORDER.forEach(function (type) {
     var owned = !!S.tools[type];
-    var equipped = owned && S.tools.equipped === type &&
-      !(type === "spear" && hunting && hunting.thrownSpear);
+    var equipped = owned && S.tools.equipped === type && !handsOnWall &&
+      !(hunting && hunting.thrownSpear && hunting.thrownSpear.kind === type);
     if (pParts.handTools[type]) pParts.handTools[type].visible = equipped;
     if (pParts.beltTools[type]) pParts.beltTools[type].visible = owned && !equipped;
   });
   /* A hand closes only around a tool or the torch. */
-  var holding = S.tools.equipped !== "hand" && !!S.tools[S.tools.equipped];
+  var holding = !handsOnWall && S.tools.equipped !== "hand" && !!S.tools[S.tools.equipped];
   pParts.rightFistMesh.visible = holding;
   pParts.rightOpenMesh.visible = !holding;
 }
@@ -712,7 +713,7 @@ function equipTool(type, announce) {
      only remembered and takes effect back on land (see ToolBelt). */
   if (!toolBelt.select(type, inDeepWater())) return false;
   IA.HoldAction.stop(work.holdState);   // switching tools ends a held repeat
-  if (type !== "hammer") building.stopPlacing();
+  if (!IA.Tools.skill(type, IA.ToolAbilities.Builds)) building.stopPlacing();
   if (work.playerAction && !work.MOVES[work.playerAction.type].upper && work.playerAction.type !== "build") work.playerAction = null;
   bag.refreshToolBelt();
   refreshToolVisibility();
@@ -1279,6 +1280,7 @@ var climbing = IA.PlayerClimbing.create(THREE, {
 /** Puts the figure where the player is; on a wall it leans with the rock. */
 function showPlayer() {
   var lean = 0;
+  if (handsOnWall !== !!climbing.climb) { handsOnWall = !!climbing.climb; refreshToolVisibility(); }
   if (climbing.climb) fields.footing.reset();
   player.position.set(S.px, S.py - fields.footing.sink, S.pz);
   if (climbing.climb && !climbing.climb.fall) {

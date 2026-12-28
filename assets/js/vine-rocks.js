@@ -117,6 +117,11 @@
       }
       return null;
     }
+    /** How deep a point of the world is in the rock, below 0 outside, about. @param {number} x @param {number} y @param {number} z */
+    depthAt(x, y, z) {
+      var dx = x - this.x, dz = z - this.z, d = Math.hypot(dx, dz), a = Math.atan2(dz, dx), wall = this.radiusAt(a, y - this.y) - d, top = this.topAt(a, d);
+      return top === null ? y > this.y + this.h ? Math.min(wall, this.y + this.h - y) : wall : Math.min(Math.max(wall, 0.01), top - y);
+    }
     /** Height of the top at a distance from the axis, null beside it. */
     topAt(a, d) {
       var rim = this.radiusAt(a, this.h);

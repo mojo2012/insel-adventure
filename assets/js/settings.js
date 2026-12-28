@@ -74,7 +74,7 @@
    * their action (or stay unbound when even that is taken), so the game
    * always starts with a usable, conflict-free layout.
    */
-  function strength(value) {
+  function strength(/** @type {any} */ value) {
     if (value === false) return 0;
     var n = typeof value === "number" && isFinite(value) ? value : 0.5;   // 50 % is the strength the effects were tuned at
     return Math.max(0, Math.min(1.5, n));

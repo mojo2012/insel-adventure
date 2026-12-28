@@ -183,7 +183,8 @@
     ihl: 0, hlx: 0.2, hly: 1, hlz: 0.3,                       // hand targets and their weight
     ihr: 0, hrx_: -0.2, hry_: 1, hrz_: 0.3,
     breath: 0, lay: 0, stick: 1,                                      // lay: whole body on the slope, stick: feet follow the ground
-    tilt: 0                                                           // like lay, for somebody on the backside
+    tilt: 0,                                                          // like lay, for somebody on the backside
+    frog: 0, pl: 0, pr: 0                                             // knees out to the sides; left, right hand lies on the stone (palms)
   };
   var KEYS = Object.keys(REST);
   function pose(values) {
@@ -726,9 +727,9 @@
     /**
      * On a wall: hands and feet hold while the body rises past them, then
      * reach for the next hold. way and side are the metres climbed so far,
-     * radius that of a trunk to hold around.
+     * radius that of a trunk to hold around. holds: where hands and feet are (climb-holds.js), if they are known.
      */
-    function climbing(climb, t) {
+    function climbing(/** @type {any} */ climb, /** @type {number} */ t, /** @type {any} */ holds, /** @type {boolean} */ torch) {
       function hold(k) {
         /* 0..1 down the hold (0.68 of the stride), then up again off the wall. */
         k -= Math.floor(k);
@@ -745,6 +746,7 @@
       }
       /* The right hand picks something above. */
       var pick = climb.pick ? Math.sin(Math.PI * clamp(climb.pick.t, 0, 1)) : 0;
+      if (holds) return holdingOn(climb, holds, breath, pick, torch);
       return pose({
         hx: -sway * 0.035, hy: 0.93, hz: -0.10, hrx: 0.10, hrz: sway * 0.09, srx: 0.06, srz: -sway * 0.07, nrx: -0.34, nry: sway * 0.12,
         lx: foot, ly: 0.04 + b.y * 0.50, lz: footZ - b.off * 0.10, lp: -0.10, lt: 0.35, kl: 0.75,
@@ -752,6 +754,27 @@
         ihl: 1, hlx: hand, hly: 1.34 + a.y * 0.50, hlz: handZ - a.off * 0.12, wl: -0.5,
         ihr: 1, hrx_: -hand - pick * 0.12, hry_: mix(1.34 + b.y * 0.50, 2.05, pick), hrz_: handZ - b.off * 0.12 - pick * 0.05, wr: -0.5,
         breath: breath
+      });
+    }
+
+    /**
+     * Every hand and foot on its own hold, the hips over the lower foot and close to the stone.
+     * @param {any} climb @param {any} holds @param {number} breath @param {number} pick @param {boolean} [torch] in the left hand
+     */
+    function holdingOn(climb, holds, breath, pick, torch) {
+      var a = holds.handL, b = holds.handR, l = holds.footL, r = holds.footR, sway = clamp(a.at.y - b.at.y, -0.5, 0.5), feet = clamp((l.at.y + r.at.y) / 2 - 0.42, -0.12, 0.12);
+      var turned = InselAdventure.HoldRays.pitch;
+      if (a.n) palms.L.copy(a.n);
+      if (b.n) palms.R.copy(b.n);
+      return pose({
+        hx: clamp((l.at.x + r.at.x) * 0.25, -0.06, 0.06) - sway * 0.035, hy: 0.93 + feet * 0.4, hz: holds.hips, hrx: 0.10, hrz: sway * 0.10, srx: holds.pitch - 0.10, srz: -sway * 0.09,
+        nrx: -0.30 - holds.pitch * 0.5, nry: sway * 0.16,
+        lx: l.at.x, ly: l.at.y - ANKLE, lz: l.at.z, lp: l.n ? turned(l.n) : -0.10, lt: 0.35, kl: 0.95,
+        rx: r.at.x, ry: r.at.y - ANKLE, rz: r.at.z, rp: r.n ? turned(r.n) : -0.10, rt: 0.35, kr: 0.95, stick: 0, frog: climb.surface && climb.surface.tree ? 0 : 1,
+        ihl: 1, hlx: a.at.x, hly: a.at.y, hlz: a.at.z, wl: -0.5,
+        /* The right hand picks something above. */
+        ihr: 1, hrx_: mix(b.at.x, b.at.x - 0.12, pick), hry_: mix(b.at.y, 2.05, pick), hrz_: b.at.z - pick * 0.05, wr: -0.5,
+        pl: a.n && !torch ? 1 : 0, pr: b.n ? 1 - pick : 0, breath: breath
       });
     }
 
@@ -890,8 +913,8 @@
       parts.torso.scale.set(1 + p.breath * 0.006, 1, 1 + p.breath * 0.018);
       hipsQ.copy(parts.hips.quaternion).invert();
       spineQ.copy(parts.hips.quaternion).multiply(parts.spine.quaternion);
-      leg(parts.legL, parts.kneeL, parts.footL, p.lx, p.ly + gl, p.lz, p.lp, p.lt, p.kl, p.lay, p.stick);
-      leg(parts.legR, parts.kneeR, parts.footR, p.rx, p.ry + gr, p.rz, p.rp, -p.rt, -p.kr, p.lay, p.stick);
+      leg(parts.legL, parts.kneeL, parts.footL, p.lx, p.ly + gl, p.lz, p.lp, p.lt, p.kl, p.lay, p.stick, p.frog);
+      leg(parts.legR, parts.kneeR, parts.footR, p.rx, p.ry + gr, p.rz, p.rp, -p.rt, -p.kr, p.lay, p.stick, p.frog);
       parts.armL.rotation.set(p.alx, p.aly, p.alz);
       parts.armR.rotation.set(p.arx, p.ary, p.arz);
       parts.elbowL.rotation.set(p.el, 0, 0);
@@ -900,11 +923,23 @@
       parts.handR.rotation.set(p.wr, 0, 0);
       if (p.ihl > 0.001) arm(parts.armL, parts.elbowL, v3b.set(p.hlx, p.hly - dip, p.hlz), 1, p.ihl);
       if (p.ihr > 0.001) arm(parts.armR, parts.elbowR, v3b.set(p.hrx_, p.hry_ - dip, p.hrz_), -1, p.ihr);
+      if (p.pl > 0.001) layHand(parts.armL, parts.elbowL, parts.handL, palms.L, 1, p.pl);
+      if (p.pr > 0.001) layHand(parts.armR, parts.elbowR, parts.handR, palms.R, -1, p.pr);
+    }
+    /** Which way the stone under the hands faces, in the space of the body. */
+    var palms = { L: new V(0, 0, -1), R: new V(0, 0, -1) }, PALM_TURN = 1.35;
+    /** Turns a hand so that its palm lies on the stone, as far as a wrist turns. */
+    function layHand(/** @type {any} */ upper, /** @type {any} */ lower, /** @type {any} */ hand, /** @type {any} */ n, /** @type {number} */ side, /** @type {number} */ weight) {
+      var f = InselAdventure.HoldRays.fingers(n);
+      axisY.set(-f.x, -f.y, -f.z); axisX.copy(n).multiplyScalar(side); axisZ.crossVectors(axisX, axisY);
+      q1.copy(spineQ).multiply(upper.quaternion).multiply(lower.quaternion).invert().multiply(q2.setFromRotationMatrix(m1.makeBasis(axisX, axisY, axisZ)));
+      var far = 2 * Math.acos(Math.min(1, Math.abs(q1.w)));
+      hand.quaternion.slerp(q1, weight * Math.min(1, PALM_TURN / Math.max(far, 1e-3)));
     }
     var v3b = new V(), pole = new V(), end = new V();
-    function leg(upper, lower, foot, x, y, z, pitch, out, apart, lay, stick) {
+    function leg(upper, lower, foot, x, y, z, pitch, out, apart, lay, stick, /** @type {number} */ frog) {
       end.set(x, y + ANKLE, z).sub(parts.hips.position).applyQuaternion(hipsQ);
-      limb(upper, lower, THIGH, SHIN, end, pole.set(Math.sin(apart), 0, 1 - lay * 1.15), 1, 1);
+      limb(upper, lower, THIGH, SHIN, end, pole.set(Math.sin(apart), 0, 1 - lay * 1.15 - frog * 0.65), 1, 1);
       /* Sole flat on the ground, whatever the leg does. */
       q1.copy(parts.hips.quaternion).multiply(upper.quaternion).multiply(lower.quaternion).invert();
       q2.setFromEuler(e1.set(pitch - Math.atan(slope) * stick * 0.9, out, 0, "YXZ"));
@@ -993,15 +1028,15 @@
 
       var full = spec && !spec.upper;
       if (state !== "walk") feet.reset(input.face);
-      var next = input.swimming ? "swim" : input.climb ? (input.climb.ledge ? "pull" : "climb") : skidding ? "skid:" + skidding : input.rest ? "rest" : full ? "act:" + action.type : !input.grounded ? "air" : "walk";
+      var next = input.swimming ? "swim" : input.climb ? (input.climb.ledge ? "pull" : input.holds ? "hold" : "climb") : skidding ? "skid:" + skidding : input.rest ? "rest" : full ? "act:" + action.type : !input.grounded ? "air" : "walk";
       if (next !== state) {
         for (var i = 0; i < KEYS.length; i++) from[KEYS[i]] = current[KEYS[i]];
-        fadeTime = !state ? 0 : next === "air" ? 0.12 : state === "air" ? (next === "climb" || next === "pull" ? 0.12 : 0.16) : next === "swim" || state === "swim" ? 0.45 : next === "skid:tumble" ? 0.18 : 0.28;
+        fadeTime = !state ? 0 : next === "air" ? 0.12 : state === "air" ? (next === "climb" || next === "hold" || next === "pull" ? 0.12 : 0.16) : next === "swim" || state === "swim" ? 0.45 : next === "skid:tumble" ? 0.18 : 0.28;
         fade = 0; state = next;
       }
       var p;
       if (state === "swim") p = swimming(t, input);
-      else if (state === "climb") p = climbing(input.climb, t);
+      else if (state === "climb" || state === "hold") p = climbing(input.climb, t, input.holds, input.torch);
       else if (state === "pull") p = pullingUp(input.climb.ledge);
       else if (skidding) p = skidding === "slide" ? sliding(t) : skidding === "tumble" ? tumbling(t) : along(RISE[risen], skidTime);
       else if (state === "rest") p = sitting(input.rest, t);
@@ -1026,7 +1061,7 @@
         /* The torch is held up beside the head and swings little. */
         p.alx = p.alx * 0.12 - 1.02; p.alz = 0.30; p.el = -1.05 + p.el * 0.08;
       }
-      if (spec && spec.upper && !skidding && state !== "swim" && state !== "climb" && state !== "pull") handToMouth(p, action, action.t);
+      if (spec && spec.upper && !skidding && state !== "swim" && state !== "climb" && state !== "hold" && state !== "pull") handToMouth(p, action, action.t);
       fade = fadeTime ? Math.min(1, fade + dt / fadeTime) : 1;
       blend(current, from, p, smooth(0, 1, fade));
       apply(current, input, dt);

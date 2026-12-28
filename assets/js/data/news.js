@@ -13,6 +13,10 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Verbessert", title: "Klettern mit festem Griff",
+      text: "Beim Klettern sucht sich jede Hand und jeder Fuß einen eigenen Halt am Fels, hält ihn fest und greift dann weiter. Der Körper bleibt nah an der Wand und neigt sich mit ihr. Das Werkzeug hängt solange am Gürtel.",
+      en: { title: "Climbing with a firm grip",
+        text: "When climbing, every hand and every foot finds its own hold on the rock, keeps it and then reaches for the next one. The body stays close to the wall and leans with it. The tool hangs on the belt meanwhile." } },
     { tag: "Verbessert", title: "Im Sprung an die Kante",
       text: "Wer gegen einen Felsen springt, hält sich jetzt auch dann an der Oberkante fest und zieht sich hoch, wenn die Wand darunter schräg oder uneben ist. Bisher griffen die Hände dort oft ins Leere.",
       en: { title: "Grabbing the edge in mid-jump",

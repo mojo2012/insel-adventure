@@ -904,7 +904,7 @@
       u.uAoTexel.value.set(1 / t.ao.width, 1 / t.ao.height);
       u.uTexel.value.set(1 / t.scene.width, 1 / t.scene.height);
       u.uSoftFar.value = this.softDistance === false ? 0 : 1;
-      u.uDetail.value = this.groundDetail ? this.groundDetail.value : 1;
+      u.uDetail.value = (/** @type {any} */ (this)).groundDetail ? (/** @type {any} */ (this)).groundDetail.value : 1;
       u.uAoOn.value = this.quality === "high" && !plain ? 1 : 0;
       u.uBloom.value = plain ? 0 : BLOOM;
       u.uShaftColor.value.copy(this.sun.color).multiplyScalar(0.55 * shaft * Math.min(1, this.sun.intensity));

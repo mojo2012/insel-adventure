@@ -200,8 +200,8 @@
    * minus gravel (soft-ground.js). Geometry without aSoft reads (0, 0, 0, 1),
    * which is none of them.
    */
-  function surface(material, tex, pits, doors, treeShade, pitSizes, groundDetail) {
-    material.onBeforeCompile = function (shader) {
+  function surface(material, tex, pits, doors, treeShade, pitSizes, /** @type {{ value: number } | undefined} */ groundDetail) {
+    material.onBeforeCompile = function (/** @type {any} */ shader) {
       shader.uniforms.uTreeShade = treeShade;
       shader.uniforms.uGroundDetail = groundDetail || { value: 1 };
       shader.uniforms.uGroundTime = { value: 0 };

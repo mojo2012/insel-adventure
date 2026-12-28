@@ -106,7 +106,7 @@
       }
     }
     /** The most urgent need as a line on the screen. */
-    var lastHealth = null, hurtGlow = 0;
+    var /** @type {number | null} */ lastHealth = null, hurtGlow = 0;
     function showWarning() {
       /* Taking damage flashes the same frame as heat and cold, in red. */
       if (lastHealth !== null && S.health < lastHealth) hurtGlow = Math.min(1, 0.35 + (lastHealth - S.health) * 0.08);

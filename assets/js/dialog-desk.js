@@ -310,7 +310,7 @@
     document.querySelectorAll("#softRow .qualityBtn").forEach(function (btn) {
       btn.addEventListener("click", function () { applySoft(btn.getAttribute("data-soft") === "on"); });
     });
-    [["groundStrength", applyGround], ["rockStrength", applyRock]].forEach(function (pair) {
+    /** @type {[string, (strength: number) => void][]} */ ([["groundStrength", applyGround], ["rockStrength", applyRock]]).forEach(function (pair) {
       var slider = document.getElementById(pair[0]);
       if (slider) slider.addEventListener("input", function () { pair[1](Number(slider.value) / 100); });
     });

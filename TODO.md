@@ -886,21 +886,15 @@ For later, the cheaper lever first:
 
 ## Inverse kinematics for hands and feet (noted 2026-12-28)
 
-Big engines place every hand and foot on the wall itself: a ray from the
-limb finds the grip, then two-bone IK bends shoulder/elbow or hip/knee so
-the end point lands exactly there. Our figure follows its animation
-blindly, so hands end in stone or in air and the whole body has to be
-shifted until it roughly fits (climbing distance, 2026-12-28).
+Arms and legs are bent to a point by `limb()` in `player-animation.js`; what a hand
+or foot aims at decides whether it looks right.
 
-Plan, without rebuilding everything:
+- [x] Feet on uneven ground and steps, standing and walking (`ground` in `player-animation.js`)
+- [x] Climbing: every hand and foot on its own hold on the drawn stone, kept while the body
+      moves past, hips and chest close to the rock (`climb-holds.js`)
+- [x] Climbing takes both hands: the tool hangs on the belt meanwhile
+- [ ] Pulling up over a ledge: hands on the edge as it is, not on a straight one
+- [ ] Hands on the rungs of ladders
+- [ ] Others see one climb: the multiplayer messages do not say so yet
 
-- Two-bone IK solver as its own module (pure math, tested): given root,
-  lengths and target, return the joint angles, with a pole direction so
-  elbows and knees bend the right way.
-- Grip search reuses what exists: crags.sight/headIn and the drawn
-  triangles for rock, terrain height for feet on slopes and steps.
-- Apply after the animation pose, blended by weight: feet on uneven
-  ground and steps first, then hands while climbing, then hands on
-  ledges and trunks.
-- Keep the analytic body collision (floor/ceiling span, front face) as
-  is; IK only places the limbs, it does not move the body.
+The body itself stays where the collision puts it; this only places the limbs.

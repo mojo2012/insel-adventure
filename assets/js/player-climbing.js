@@ -727,7 +727,58 @@
       return hit ? clamp(7 - hit.distance, 0, 5) : 0;
     }
 
+    /* ---------- What hands and feet feel (climb-holds.js) ---------- */
+    /** The drawn stone around the climber, gathered again after a little way. */
+    var stone = { x: Infinity, y: 0, z: 0, /** @type {number[]} */ corners: [] };
+    var GATHER = 1.7, AGAIN = 0.35;
+    function gatherStone() {
+      if (Math.hypot(S.px - stone.x, S.py - stone.y, S.pz - stone.z) < AGAIN) return;
+      stone.x = S.px; stone.y = S.py; stone.z = S.pz;
+      var /** @type {number[]} */ c = stone.corners = [];
+      game.crags.triangles(S.px - GATHER, S.px + GATHER, S.py - 0.8, S.py + 2.8, S.pz - GATHER, S.pz + GATHER, function (/** @type {number[]} */ from, /** @type {number} */ i) {
+        for (var k = 0; k < 9; k++) c.push(Number(from[i + k]));
+      });
+      /* The sheet of the great cliff stands before the ground. */
+      if (!places.cliffMesh || Math.hypot(S.px - places.cliffMesh.matrixWorld.elements[12], S.pz - places.cliffMesh.matrixWorld.elements[14]) > 400) return;
+      var t = sheetCorners();
+      function beside(/** @type {number} */ n, /** @type {number} */ low, /** @type {number} */ high) {
+        var one = Number(t[n]), two = Number(t[n + 3]), three = Number(t[n + 6]);
+        return one < low && two < low && three < low || one > high && two > high && three > high;
+      }
+      for (var n = 0; n < t.length; n += 9) {
+        if (beside(n, S.px - GATHER, S.px + GATHER) || beside(n + 2, S.pz - GATHER, S.pz + GATHER) || beside(n + 1, S.py - 0.8, S.py + 2.8)) continue;
+        for (var k = 0; k < 9; k++) c.push(Number(t[n + k]));
+      }
+    }
+    /** @param {number} x @param {number} y @param {number} z @param {number} dx @param {number} dy @param {number} dz @param {number} far */
+    function feelRock(x, y, z, dx, dy, dz, far) {
+      var rays = InselAdventure.HoldRays, hit = rays.strike(stone.corners, x, y, z, dx, dy, dz, far);
+      return rays.march(function (/** @type {number} */ px, /** @type {number} */ py, /** @type {number} */ pz) { return groundH(px, pz) - py; }, x, y, z, dx, dy, dz, hit ? hit.far : far) || hit;
+    }
+    /** The corners of the sheet of rock at the great cliff in the world, made when somebody first climbs there. @type {Float32Array | null} */
+    var sheet = null;
+    function sheetCorners() {
+      if (sheet) return sheet;
+      var mesh = places.cliffMesh, at = mesh.geometry.attributes.position, index = mesh.geometry.index, n = index ? index.count : at.count, v = new THREE.Vector3();
+      sheet = new Float32Array(n * 3);
+      for (var i = 0; i < n; i++) v.fromBufferAttribute(at, index ? index.getX(i) : i).applyMatrix4(mesh.matrixWorld).toArray(sheet, i * 3);
+      return sheet;
+    }
+    /** What the climber holds on to, for ClimbHolds; null while there is nothing to hold: on the way there, sliding, falling, over the edge. */
+    function wallNow() {
+      var c = climb;
+      if (!c || c.fall || c.ledge || c.done || c.slide || c.t < c.reach) return null;
+      var on = c.surface;
+      if (on.tree || on.gearOnly) return { radius: c.radius || 0, feel: null };
+      if (on.rock) return { radius: 0, feel: function (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z, /** @type {number} */ dx, /** @type {number} */ dy, /** @type {number} */ dz, /** @type {number} */ far) {
+        return InselAdventure.HoldRays.march(function (/** @type {number} */ px, /** @type {number} */ py, /** @type {number} */ pz) { return on.rock.depthAt(px, py, pz); }, x, y, z, dx, dy, dz, far);
+      } };
+      gatherStone();
+      return { radius: 0, feel: feelRock };
+    }
+
     return {
+      wallNow: wallNow,
       get climb() { return climb; }, set climb(value) { climb = value; },
       get fallFrom() { return fallFrom; }, set fallFrom(value) { fallFrom = value; }, climbSpot, autoClimb,
       get gearMine() { return gearMine; }, set gearMine(value) { gearMine = value; }, gearBook, checkTreeGear, leanHere, gearChoices,

@@ -45,7 +45,7 @@
     /** One grass, one height in metres: the field says how high it
         stands there (0..1.3 m), grown says how far it is back after
         cutting. Drawing and walking both read this height. */
-    heightAt(x, z, now) {
+    heightAt(/** @type {number} */ x, /** @type {number} */ z, /** @type {number} */ now) {
       return Math.max(0, this.field(x, z)) * 1.3 * this.grown(x, z, now);
     }
     /** How much the grass holds back whoever walks there, 0..1: nothing

@@ -37,7 +37,8 @@ test("standing grass slows and forbids sprinting, a cut path does not", () => {
   assert.equal(TallGrass.pace(grass.resistance(10, 0, 0)), 1);
   assert.equal(TallGrass.canSprint(grass.resistance(10, 0, 0)), true);
   assert.equal(grass.resistance(10, 3, 0), 1);
-  assert.equal(TallGrass.canSprint(grass.resistance(10, 0, 60)), false);
+  assert.equal(TallGrass.canSprint(grass.resistance(10, 0, 60)), true);   // below the chest again
+  assert.equal(TallGrass.canSprint(grass.resistance(10, 0, 96)), false);
 });
 
 test("cuts survive saving, broken entries do not", () => {

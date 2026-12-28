@@ -22,12 +22,20 @@
       var c = Math.cos(S.face), s = Math.sin(S.face);
       return home.standingHeight(S.px + c * x + s * z, S.pz - s * x + c * z, S.py) - S.py;
     }
+    var holds = new (InselAdventure.ClimbHolds || require("./climb-holds.js"))(), root = player;
+    /** Where hands and feet hold on right now, or null. */
+    function holding(/** @type {number} */ dt) {
+      var wall = climbing.wallNow ? climbing.wallNow() : null;
+      if (wall) return holds.update(dt, { x: root.position.x, y: root.position.y, z: root.position.z, face: S.face, lean: root.rotation.x }, wall);
+      holds.release();
+      return null;
+    }
     function animatePlayer(dt, tNow) {
       playerAnimation.update(dt, {
         time: tNow, speed: S.speedNow, face: S.face, grounded: S.grounded, vy: S.vy, landed: landedWith,
         wading: S.wading, swimming: S.swimming, diving: S.diving,
         torch: S.torch > 0,
-        climb: climbing.climb && !climbing.climb.fall ? climbing.climb : null,
+        climb: climbing.climb && !climbing.climb.fall ? climbing.climb : null, holds: holding(dt),
         carrying: !climbing.climb && S.tools.equipped !== "hand" && S.tools[S.tools.equipped] ? S.tools.equipped : null,
         skid: S.skid, brake: game.downhill.brake, wobble: game.downhill.lost,
         ground: groundBelow, rest: S.resting && !(game.restMove && game.restMove.walk) ? game.restMove : null, low: input.stance.low,

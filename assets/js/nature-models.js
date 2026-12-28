@@ -878,7 +878,7 @@
   /* Worn edges on rock (a setting, to compare): one switch for every
      rock material, so crags, boulders and cliffs change together. */
   var rockDetail = { value: 1 };
-  function setRockDetail(strength) { rockDetail.value = strength === false ? 0 : strength === true || strength == null ? 1 : strength; }
+  function setRockDetail(/** @type {any} */ strength) { rockDetail.value = strength === false ? 0 : strength === true || strength == null ? 1 : strength; }
   function rock(material, textures, amount, mossTop, options) {
     /* Cast from the lit side: shadows start right at the foot of a stone, and
        walls the sun only grazes are not hatched by their own shadow. */
@@ -1196,20 +1196,20 @@
          cuts. Corners that share a place move together, so no cracks.
          The collider is a plain circle either way. */
       if (!far) {
-        var src = geometry.attributes.position, out = [];
-        function corner(i) { return [src.getX(i), src.getY(i), src.getZ(i)]; }
-        function mid(a, b) { return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]; }
-        function pushed(v) {
+        var src = geometry.attributes.position, /** @type {number[]} */ out = [];
+        function corner(/** @type {number} */ i) { return [src.getX(i), src.getY(i), src.getZ(i)]; }
+        function mid(/** @type {any} */ a, /** @type {any} */ b) { return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]; }
+        function pushed(/** @type {any} */ v) {
           var n = Math.sin(v[0] * 5.1 + v[1] * 3.7) * 0.5 +
             Math.sin(v[1] * 6.3 + v[2] * 4.9) * 0.3 +
             Math.sin(v[2] * 7.7 + v[0] * 5.9) * 0.2;
-          var d = Math.hypot(v[0], v[1], v[2]) || 1, s = 1 + n * 0.055;
+          var s = 1 + n * 0.055;
           return [v[0] * s, v[1] * s, v[2] * s];
         }
-        function split(a, b, c, depth) {
+        function split(/** @type {number[]} */ a, /** @type {number[]} */ b, /** @type {number[]} */ c, /** @type {number} */ depth) {
           if (!depth) {
-            [a, b, c].forEach(function (v) {
-              var q = pushed(v); out.push(q[0], q[1], q[2]);
+            [a, b, c].forEach(function (/** @type {number[]} */ v) {
+              out.push.apply(out, pushed(v));
             });
             return;
           }
@@ -1230,7 +1230,7 @@
          itself does not move, so collision is untouched. */
       var pos = geometry.attributes.position, nor = geometry.attributes.normal;
       if (pos && nor) {
-        var sums = {}, i, key;
+        var /** @type {Record<string, any>} */ sums = {}, /** @type {number} */ i, /** @type {string} */ key;
         for (i = 0; i < pos.count; i++) {
           key = pos.getX(i).toFixed(4) + "," + pos.getY(i).toFixed(4) + "," + pos.getZ(i).toFixed(4);
           var s = sums[key] || (sums[key] = [0, 0, 0]);
