@@ -774,6 +774,7 @@ function setTreeLod(quality) {
   var range = TREE_LOD_RANGES[softwareRenderer ? "software" : quality];
   TREE_LOD.near.value.fromArray(range.near);
   TREE_LOD.far.value.fromArray(range.far);
+  if (typeof instanceBatcher !== "undefined" && instanceBatcher) instanceBatcher.invalidateViews();
 }
 setTreeLod(atmosphere.quality);
 /** Is a level of detail needed anywhere between two distances? */
@@ -850,6 +851,7 @@ class InstanceBatcher {
     this.chunkList = [];
     this.lastKey = "";
     this.lastBucket = null;
+    this.changed = false;
     this.dummy = new THREE.Object3D();
     this.tmpColor = new THREE.Color();
   }
@@ -877,6 +879,7 @@ class InstanceBatcher {
     entry.mesh.setMatrixAt(entry.index, this.dummy.matrix);
     entry.mesh.instanceMatrix.needsUpdate = true;
     entry.mesh.userData.changed = true;
+    this.changed = true;
   }
   /**
    * Draws only those instances of a source mesh that are close enough for a
@@ -897,9 +900,17 @@ class InstanceBatcher {
     chunk.views.push(view);
     return view;
   }
+  /** Force all chunk views to re-pick instances on the next visibility pass. */
+  invalidateViews() {
+    for (var i = 0; i < this.chunkList.length; i++) {
+      var views = this.chunkList[i].views;
+      for (var j = 0; j < views.length; j++) views[j].userData.pickX = undefined;
+    }
+  }
   /** Chooses again what a view draws; picked instances are copied to the front. */
   pickView(view, cx, cz) {
     var from = view.userData.source.instanceMatrix.array, role = view.userData.role, reach = view.userData.reach, margin = 14, picked = view.userData.picked;
+    view.userData.pickX = cx; view.userData.pickZ = cz;
     picked.length = 0;
     for (var i = 0, n = view.userData.source.count; i < n; i++) {
       var d = Math.hypot(from[i * 16 + 12] - cx, from[i * 16 + 14] - cz);
@@ -922,6 +933,8 @@ class InstanceBatcher {
   }
   /** Call every frame: carry changes of single instances over to what is drawn. */
   flush() {
+    if (!this.changed) return;
+    this.changed = false;
     for (var i = 0; i < this.chunkList.length; i++) {
       var views = this.chunkList[i].views;
       for (var j = 0; j < views.length; j++) if (views[j].visible && views[j].userData.source.userData.changed) this.copyView(views[j]);
@@ -1055,7 +1068,11 @@ class InstanceBatcher {
       var dx = chunk.cx - cx, dz = chunk.cz - cz;
       var d2 = dx * dx + dz * dz, near = d2 < Math.pow(CHUNK * 0.71 + 150, 2);
       for (var v = 0; v < chunk.views.length; v++) {
-        if (near) this.pickView(chunk.views[v], cx, cz); else chunk.views[v].visible = false;
+        var view = chunk.views[v];
+        if (!near) { view.visible = false; view.userData.pickX = undefined; continue; }
+        if (view.userData.pickX === undefined || Math.hypot(cx - view.userData.pickX, cz - view.userData.pickZ) >= 4) {
+          this.pickView(view, cx, cz);
+        }
       }
       for (var j = 0; j < chunk.meshes.length; j++) {
         var vd = chunk.meshes[j].userData.viewDist || 980;
@@ -3182,6 +3199,7 @@ function streamedTreeFadeSpec(entry) {
   return entry.fadeSpec;
 }
 var fadeDirtyAttrs = new Set();
+var fadeKeys = new Set();
 function applyTreeFade(tree, value) {
   var list = tree.streamed ? (tree.parts || []) : (tree.entries || []);
   list.forEach(function (part) {
@@ -3245,10 +3263,10 @@ function updateTreeFading(dt) {
   }
   // Smooth every fading/restoring tree toward its target; no popping.
   var step = 1 - Math.exp(-dt * 6.5);
-  var keys = new Set();
-  fadedTrees.forEach(function (v, tree) { keys.add(tree); });
-  targets.forEach(function (v, tree) { keys.add(tree); });
-  keys.forEach(function (tree) {
+  fadeKeys.clear();
+  fadedTrees.forEach(function (v, tree) { fadeKeys.add(tree); });
+  targets.forEach(function (v, tree) { fadeKeys.add(tree); });
+  fadeKeys.forEach(function (tree) {
     var current = fadedTrees.has(tree) ? fadedTrees.get(tree) : 1;
     var target = targets.has(tree) ? targets.get(tree) : 1;
     var next = current + (target - current) * step;
@@ -3270,8 +3288,11 @@ function updateTreeFading(dt) {
     item.current = next;
     item.uniforms.forEach(function (uniform) { uniform.value = next; });
   });
-  fadeDirtyAttrs.forEach(function (attr) { attr.needsUpdate = attr.owner.userData.changed = true; });
-  fadeDirtyAttrs.clear();
+  if (fadeDirtyAttrs.size) {
+    fadeDirtyAttrs.forEach(function (attr) { attr.needsUpdate = attr.owner.userData.changed = true; });
+    if (typeof instanceBatcher !== "undefined" && instanceBatcher) instanceBatcher.changed = true;
+    fadeDirtyAttrs.clear();
+  }
 }
 function plantCanvas(w, h) {
   var cv = document.createElement("canvas"); cv.width = w; cv.height = h; return cv;
@@ -6444,7 +6465,6 @@ function buildCabinet(x, z, rotY, contents, floor) {
   [[-0.58, 0.62, 0.72], [0.42, 0.58, 0.66], [-0.45, 1.42, 0.62], [0.55, 2.22, 0.58]].forEach(function (c, idx) {
     var crate = new THREE.Mesh(new THREE.BoxGeometry(c[2], 0.52, 0.62), mat(crateCols[idx % 3], 1, true));
     crate.position.set(c[0], c[1], -0.08);
-    crate.castShadow = true;
     g.add(crate);
     var lid = new THREE.Mesh(new THREE.BoxGeometry(c[2] + 0.05, 0.07, 0.67), woodDarkM);
     lid.position.set(c[0], c[1] + 0.29, -0.08);
@@ -6453,7 +6473,6 @@ function buildCabinet(x, z, rotY, contents, floor) {
   [[0.62, 1.32], [-0.62, 2.12], [0.1, 2.92]].forEach(function (j) {
     var jar = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.44, 10), mat(0xb3552e, 0.85, true));
     jar.position.set(j[0], j[1], -0.05);
-    jar.castShadow = true;
     g.add(jar);
     var jarLid = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.07, 10), woodDarkM);
     jarLid.position.set(j[0], j[1] + 0.25, -0.05);
@@ -6489,7 +6508,6 @@ function buildCabinet(x, z, rotY, contents, floor) {
     }
     var knob = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(0x3d2c1a, 0.7));
     knob.position.set(-s * (doorW - 0.16), 1.72, 0.13);
-    knob.castShadow = true;
     pivot.add(knob);
     g.add(pivot);
     doors.push(pivot);
@@ -8537,26 +8555,27 @@ function mapClick(e) {
   var dist = Math.round(IA.MapRules.distance({ x: S.px, z: S.pz }, S.waypoint));
   toast("Wegpunkt gesetzt — " + dist + " m entfernt. Der Pfeil oben zeigt die Richtung.");
 }
+var wpHudCache = { show: false, arrived: false, rot: "", arrow: "", text: "" };
 /** Direction arrow + distance to the waypoint, relative to the camera. */
 function updateWaypointHud() {
   var hud = $("waypointHud");
   if (!hud) return;
   if (!S.waypoint || S.mode !== "playing") {
-    hud.classList.remove("show");
+    if (wpHudCache.show) { hud.classList.remove("show"); wpHudCache.show = false; }
     return;
   }
   var dist = IA.MapRules.distance({ x: S.px, z: S.pz }, S.waypoint);
   var arrived = dist <= IA.MapRules.ARRIVED_METRES;
-  hud.classList.add("show");
-  hud.classList.toggle("arrived", arrived);
+  if (!wpHudCache.show) { hud.classList.add("show"); wpHudCache.show = true; }
+  if (wpHudCache.arrived !== arrived) { hud.classList.toggle("arrived", arrived); wpHudCache.arrived = arrived; }
   var rel = IA.MapRules.relativeBearing(
     IA.MapRules.bearing({ x: S.px, z: S.pz }, S.waypoint), S.yaw);
-  $("waypointArrow").style.transform =
-    "rotate(" + (arrived ? 0 : rel) + "rad)";
-  $("waypointArrow").textContent = arrived ? "✓" : "↑";
-  $("waypointText").textContent = arrived
-    ? "Wegpunkt erreicht"
-    : "Wegpunkt · " + Math.round(dist) + " m";
+  var rot = "rotate(" + (arrived ? 0 : Math.round(rel * 1000) / 1000) + "rad)";
+  var arrow = arrived ? "✓" : "↑";
+  var text = arrived ? "Wegpunkt erreicht" : "Wegpunkt · " + Math.round(dist) + " m";
+  if (wpHudCache.rot !== rot) { $("waypointArrow").style.transform = rot; wpHudCache.rot = rot; }
+  if (wpHudCache.arrow !== arrow) { $("waypointArrow").textContent = arrow; wpHudCache.arrow = arrow; }
+  if (wpHudCache.text !== text) { $("waypointText").textContent = text; wpHudCache.text = text; }
 }
 
 function refreshHUD() {
@@ -9186,6 +9205,7 @@ function collect(node) {
     var item = ITEMS[node.type];
     node.available = false;
     node.timer = item.respawn;
+    regrowingNodes.add(node);
     setNodeScale(node, 0.0001, node.type === "berry" || isTreeFruit(node.type));
     gainItem(node.type, item.give);
   });
@@ -10542,7 +10562,7 @@ function fellTree(tree, silent) {
 /** This tree's fruit node pauses until it regrows. */
 function pauseTreeNodes(tree) {
   nodes.forEach(function (n) {
-    if (n.tree === tree) { n.available = false; n.timer = 72 * 50; }
+    if (n.tree === tree) { n.available = false; n.timer = 72 * 50; regrowingNodes.delete(n); }
   });
 }
 /** Fruit on a felled tree; returns what to add to the message. */
@@ -10731,6 +10751,7 @@ toast("Rüste den Hammer aus (Taste 3), um den Felsen zu zertrümmern.");
     var gained = IA.BoulderRules.yieldFor(Math.random());
     b.hitsLeft--;
     b.shake = 1;
+    shakingBoulders.add(b);
     S.inv.stone += gained;
     S.totals.stone += gained;
     bumpChip("stone");
@@ -11298,7 +11319,7 @@ function regrowCheck() {
       setTreeVisible(tree, true);
       removeFelledTree(tree);
       nodes.forEach(function (n) {
-        if (n.tree === tree) { n.available = true; n.timer = 0; setNodeScale(n, 1, false); }
+        if (n.tree === tree) { n.available = true; n.timer = 0; regrowingNodes.delete(n); setNodeScale(n, 1, false); }
       });
     }
   });
@@ -12774,6 +12795,7 @@ function resetGame() {
   campfires = []; huts = []; mats = []; beds = []; holes = []; wells = []; cabinets = []; furnaces = []; kilns = []; forges = []; smokehouses = []; saltPans = []; fishTraps = [];
   openCabinet = null;
   $("storagePanel").classList.remove("open");
+  shakingBoulders.clear();
   boulders.forEach(function (b) {
     b.hitsLeft = b.maxHits;
     b.shake = 0;
@@ -12822,6 +12844,7 @@ function resetGame() {
   places.log.restore([]);
   places.refresh();
   setTorch(false);
+  regrowingNodes.clear();
   nodes.forEach(function (n) {
     n.available = !n.gone; n.timer = 0;
     setNodeScale(n, 1, false);
@@ -13347,7 +13370,7 @@ function applySave(d) {
       layFelledTree(tree, tree.fallDir, false);
       setTreeVisible(tree, false);
       nodes.forEach(function (n) {
-        if (n.tree === tree) { n.available = false; n.timer = 72 * 50; }
+        if (n.tree === tree) { n.available = false; n.timer = 72 * 50; regrowingNodes.delete(n); }
       });
     });
   }
@@ -13393,7 +13416,7 @@ function applySave(d) {
     if (tree.removed || tree.felled || !huts.concat(beds, wells, cabinets, campfires, mats, furnaces, kilns, forges, smokehouses, saltPans).some(function (b) { return Math.hypot(b.x - tree.x, b.z - tree.z) < 4.5; })) return;
     tree.removed = true;
     setTreeVisible(tree, false);
-    nodes.forEach(function (n) { if (n.tree === tree) { n.available = false; n.timer = 1e9; } });
+    nodes.forEach(function (n) { if (n.tree === tree) { n.available = false; n.timer = 1e9; regrowingNodes.delete(n); } });
   });
   if (Array.isArray(d.landmarks)) {
     SIGHTS.forEach(function (lm, i) { lm.found = !!d.landmarks[i]; });
@@ -13405,6 +13428,7 @@ function applySave(d) {
       if (!n) return;
       n.available = false;
       n.timer = saveNum(nd[1], ITEMS[n.type].respawn, 1, 3600);
+      regrowingNodes.add(n);
       setNodeScale(n, 0.0001, n.type === "berry" || isTreeFruit(n.type));
     });
   }
@@ -13832,7 +13856,7 @@ function updateSky() {
 
 /* ================= Update ================= */
 var camDist = 11.5;
-var hudTimer = 0, chirpTimer = 4, chunkTimer = 0, landmarkTimer = 0, saveTimer = 8, plantedTimer = 2;
+var hudTimer = 0, chirpTimer = 4, chunkTimer = 0, landmarkTimer = 0, saveTimer = 8, plantedTimer = 2, lastCompassX = null;
 
 /* ================= Swimming and wading =================
    The state depends only on the actual water depth at the player's
@@ -14709,6 +14733,8 @@ function animateWorld(dt, tNow) {
   });
 }
 var shakingTrees = new Set();
+var shakingBoulders = new Set();
+var regrowingNodes = new Set();
 /** Trees shake briefly after an axe hit. */
 function shakeTrees(dt, tNow) {
   shakingTrees.forEach(function (shTree) {
@@ -14739,13 +14765,13 @@ function animateBuildings(dt, tNow) {
     }
   });
   /* Boulders shudder briefly after a hammer hit. */
-  boulders.forEach(function (b) {
-    if (!b.shake) return;
+  shakingBoulders.forEach(function (b) {
+    if (!b.shake) { shakingBoulders.delete(b); return; }
     b.shake = Math.max(0, b.shake - dt * 3.2);
     var off = Math.sin(tNow * 46 + b.id) * 0.05 * b.shake;
     b.main.position.x = off;
     b.main.rotation.z = off * 0.35;
-    if (b.shake === 0) { b.main.position.x = 0; b.main.rotation.z = 0; }
+    if (b.shake === 0) { b.main.position.x = 0; b.main.rotation.z = 0; shakingBoulders.delete(b); }
   });
   /* Cabinet doors swing open while its storage panel is shown. */
   cabinets.forEach(function (cab) {
@@ -14793,13 +14819,14 @@ function animateBuildings(dt, tNow) {
 }
 /** Gathered things grow back after a while. */
 function regrowNodes(dt) {
-  nodes.forEach(function (n) {
-    if (n.available || n.tree && (n.tree.felled || n.tree.removed)) return;
+  regrowingNodes.forEach(function (n) {
+    if (n.available || n.tree && (n.tree.felled || n.tree.removed)) { regrowingNodes.delete(n); return; }
     n.timer -= dt;
     /* Nothing grows through the floor of a house. */
     if (n.timer <= 0 && parts.near(n.x, n.z, 0.4)) n.timer = 60;
     else if (n.timer <= 0) {
       n.available = true;
+      regrowingNodes.delete(n);
       setNodeScale(n, 1, false);
     }
   });
@@ -15510,7 +15537,11 @@ function update(dt, tNow) {
   var heading = Math.atan2(-Math.sin(S.yaw), Math.cos(S.yaw));
   var deg = ((heading * 180 / Math.PI) + 360) % 360;
   var stripW = 47.5 * 8;
-  $("compassStrip").style.transform = "translateX(" + (95 - 23.75 - stripW - deg / 360 * stripW) + "px)";
+  var compassX = Math.round((95 - 23.75 - stripW - deg / 360 * stripW) * 10) / 10;
+  if (compassX !== lastCompassX) {
+    lastCompassX = compassX;
+    $("compassStrip").style.transform = "translateX(" + compassX + "px)";
+  }
   updateWaypointHud();
 }
 

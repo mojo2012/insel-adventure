@@ -425,7 +425,7 @@
     [starMesh, spiralMesh, bivalveMesh].forEach(function (m) {
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       m.frustumCulled = false;
-      m.castShadow = true;
+      m.castShadow = false;
       m.count = 0;
       root.add(m);
     });

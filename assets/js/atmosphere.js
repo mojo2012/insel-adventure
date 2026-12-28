@@ -424,6 +424,7 @@
       atmos[8] = this.sun.color.r; atmos[9] = this.sun.color.g; atmos[10] = this.sun.color.b;
       atmos[11] = 260;
       if (this.weather) this.applyWeather(this.weather, haze);
+      this.sun.castShadow = this.sun.intensity > 0.02;
     }
 
     /** Clouds take the sun away, rain and fog take the distance. */
@@ -582,17 +583,20 @@
       }
       /* Shafts only while the sun is in or near the picture. */
       var sun = this.tmp.copy(this.sunDir).transformDirection(camera.matrixWorldInverse);
-      var facing = -sun.z, shaft = 0;
-      if (facing > 0.15 && this.sunDir.y > -0.03) {
-        shaft = Math.min(1, (facing - 0.15) * 2.5) * (1 - this.night);
-        u = p.shafts.uniforms;
-        var e = camera.projectionMatrix.elements;
-        u.uSunUv.value.set(sun.x / facing * e[0] * 0.5 + 0.5, sun.y / facing * e[5] * 0.5 + 0.5);
-        u.uViewUp.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
-        u.uAspect.value = t.w / t.h;
-        u.tDepth.value = depth;
-        u.uInvProj.value = camera.projectionMatrixInverse;
-        this.draw(p.shafts, t.shafts);
+      var facing = -sun.z, shaft = 0, sunPower = Math.min(1, this.sun.intensity);
+      if (facing > 0.15 && this.sunDir.y > -0.03 && sunPower > 0.02 && (!this.weather || this.weather.cloud < 0.98)) {
+        var candidate = Math.min(1, (facing - 0.15) * 2.5) * (1 - this.night);
+        if (candidate * sunPower > 0.005) {
+          shaft = candidate;
+          u = p.shafts.uniforms;
+          var e = camera.projectionMatrix.elements;
+          u.uSunUv.value.set(sun.x / facing * e[0] * 0.5 + 0.5, sun.y / facing * e[5] * 0.5 + 0.5);
+          u.uViewUp.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
+          u.uAspect.value = t.w / t.h;
+          u.tDepth.value = depth;
+          u.uInvProj.value = camera.projectionMatrixInverse;
+          this.draw(p.shafts, t.shafts);
+        }
       }
       /* Bloom: blur by walking down and back up the size chain. */
       var from = t.scene.texture, fw = t.w, fh = t.h;

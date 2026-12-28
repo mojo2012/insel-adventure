@@ -169,7 +169,7 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [ ] Hide the outside world (forest, grass, undergrowth, sea, weather,
       wildlife, distant islands) when deep inside a cave with no sight to the
       mouth or windows (`places.js`, `atmosphere.js` `CAVE_GLSL`).
-- [ ] Disable sun shadow casting (`sun.castShadow = this.sun.intensity > 0.02`)
+- [x] Disable sun shadow casting (`sun.castShadow = this.sun.intensity > 0.02`)
       at night and under thick storm clouds (`atmosphere.js`).
 - [ ] Shorten view distances / cull distant land geometry when underwater
       (`atmosphere.dive.w > 0`) or in dense fog/rain (`weather.js`).
@@ -179,7 +179,7 @@ assets, materials, lighting, vegetation, and performance optimization.
       skinned meshes, and `distant-islands.js` (merged into 2 meshes).
       (`groundSets` was split into 4 cullable quarters in `6f53efb`, though
       each quarter still allocates the full `cfg.count` capacity.)
-- [ ] Disable `castShadow` on underwater finds (`starMesh`, `spiralMesh`,
+- [x] Disable `castShadow` on underwater finds (`starMesh`, `spiralMesh`,
       `bivalveMesh` in `sea-life.js`) and tiny interior/cabinet details
       (e.g. knobs, crates, jars in `game-app.js`).
 - [ ] Throttle or pause 3D rendering and background world ticks when obscured
@@ -189,11 +189,11 @@ assets, materials, lighting, vegetation, and performance optimization.
       outside LOD blend bands keep early-Z / Hi-Z rejection (especially on
       mobile TBDR GPUs).
 - [ ] Optimize post-processing in `atmosphere.js`: replace the 4x4 (16-tap)
-      full-res AO blur in the final pass with a separable half-res blur, skip
-      the 28-tap sun-shaft pass under heavy cloud cover/fog, evaluate
-      `samples: 4/2` MSAA on `HalfFloatType` (and `antialias: true` on the
-      default renderer), and reduce double 5-octave cloud noise evaluations in
-      the sky shader where possible.
+      full-res AO blur in the final pass with a separable half-res blur,
+      evaluate `samples: 4/2` MSAA on `HalfFloatType` (and `antialias: true` on
+      the default renderer), and reduce double 5-octave cloud noise evaluations
+      in the sky shader where possible. (The 28-tap sun-shaft pass is now
+      skipped when sun contribution is near zero or cloud cover is closed.)
 - [ ] Trim expensive triplanar rock shader sampling on distant cliffs/rocks
       (currently up to 16 texture taps per pixel in `nature-models.js`).
 - [ ] Evaluate or reduce permanent `backdrop-filter: blur(...)` plates over
@@ -202,7 +202,7 @@ assets, materials, lighting, vegetation, and performance optimization.
       `ensureFadeAttribute()` and `InstanceBatcher.addView` (`game-app.js`);
       share base vertex/index buffers via `InstancedBufferGeometry` with a
       per-mesh `aFade` attribute to cut VRAM and chunk-build cost.
-- [ ] Gate `InstanceBatcher.flush()` and `pickView()` (`game-app.js`) on real
+- [x] Gate `InstanceBatcher.flush()` and `pickView()` (`game-app.js`) on real
       changes / movement thresholds instead of scanning and re-uploading every
       frame / 0.45 s.
 - [ ] Time-slice `refreshLocalGround()` (`game-app.js`, like
@@ -211,9 +211,9 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [ ] Move `volcanoSmoke` / `volcanoEmbers` particle motion from CPU buffer
       uploads (`animateWorld()` in `game-app.js`) into a vertex shader, and
       skip updates when out of view or inside caves.
-- [ ] Track active sets instead of scanning all `nodes` in `regrowNodes()` and
+- [x] Track active sets instead of scanning all `nodes` in `regrowNodes()` and
       all `boulders` in `animateBuildings()` (`game-app.js`), reuse
-      `Set`/`Map` instances in `updateTreeFading()`, and write
+      `fadeKeys` `Set` in `updateTreeFading()`, and write
       `compassStrip` / `updateWaypointHud()` DOM styles/text only when values
       change.
 - [ ] Check whether occlusion culling behind hills, cliffs, or the volcano is
