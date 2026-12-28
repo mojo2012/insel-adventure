@@ -66,11 +66,12 @@ body[data-dialog="storage"] #clock { max-width: min(370px, calc(100vw - 24px)); 
 #compass::after { top: 1px; border: 5px solid transparent; border-top: 8px solid var(--red); }
 
 /* ---------- clock and way to the goal ---------- */
-#clock { top: max(55px, calc(env(safe-area-inset-top) + 43px)); padding: 6px 14px 3px; font: 14px/1.3 var(--typed); }
+/* Beside the compass: same top edge, one gap to its right. */
+#clock { top: max(12px, env(safe-area-inset-top)); left: calc(50% + 135px); transform: none; padding: 6px 14px 3px; font: 14px/1.3 var(--typed); }
 #clock .dot { width: 11px; height: 11px; margin-top: -3px; border: 1.5px solid var(--ink); background: #c98a1c; box-shadow: none; }
 /* At night the sun becomes a crescent. */
 #clock.night .dot { background: none; border: 0; box-shadow: inset 3.5px -1.5px 0 0 #1d3557; }
-#waypointHud { top: calc(max(12px, env(safe-area-inset-top)) + 77px); font-size: 17px; font-weight: 700; }
+#waypointHud { top: calc(max(12px, env(safe-area-inset-top)) + 34px); font-size: 17px; font-weight: 700; }
 #waypointArrow, #waypointHud.arrived #waypointArrow { color: var(--red); }
 #waypointHud.arrived { color: #3d5a1c; }
 

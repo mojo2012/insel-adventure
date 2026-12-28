@@ -100,8 +100,9 @@
     content: ""; position: absolute; left: 50%; top: 3px; transform: translateX(-50%);
     border: 5px solid transparent; border-top: 7px solid #ffd97a;
   }
+  /* Day and weather beside the compass, not under it. */
   #clock {
-    position: fixed; top: max(50px, calc(env(safe-area-inset-top) + 38px)); left: 50%; transform: translateX(-50%);
+    position: fixed; top: max(12px, env(safe-area-inset-top)); height: 30px; box-sizing: border-box; left: calc(50% + 135px);
     max-width: calc(100vw - 24px); white-space: nowrap;
     padding: 3px 12px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; border-radius: 11px;
     display: flex; gap: 7px; align-items: center;
@@ -116,7 +117,7 @@
   /* Waypoint direction + distance, in its slot under the clock. */
   #waypointHud {
     position: fixed; left: 50%; transform: translateX(-50%);
-    top: calc(max(12px, env(safe-area-inset-top)) + 71px);
+    top: calc(max(12px, env(safe-area-inset-top)) + 34px);
     display: none; align-items: center; gap: 8px; padding: 6px 14px;
     font-size: 14px; font-weight: 800; color: #f4f1e6; white-space: nowrap;
     font-variant-numeric: tabular-nums;
@@ -696,7 +697,6 @@
 <div id="game"></div>
 <div id="aimDot" aria-hidden="true"></div>
 <nav id="topBar" data-text-label="page.menuBar">
-  <button id="btnMultiplayer" type="button" data-text-label="page.openMultiplayer" data-text-title="page.playTogetherMultiplayer">Multiplayer</button>
   <button id="btnSettings" type="button" data-text-label="page.openSettings" aria-expanded="false" data-text-title="page.settings"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L14.9 3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4L6.4 11a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/></svg></button>
   <button id="btnHelp" type="button" data-text-label="page.openHelpControls" aria-expanded="false" data-text-title="page.helpControls">?</button>
 </nav>
@@ -1057,6 +1057,7 @@
         <button type="button" class="active" role="tab" data-tab="general" aria-selected="true" data-text="page.general"></button>
         <button type="button" class="" role="tab" data-tab="graphics" aria-selected="false" data-text="page.graphics"></button>
         <button type="button" class="" role="tab" data-tab="keys" aria-selected="false" data-text="page.keyBindings"></button>
+        <button type="button" class="" role="tab" data-tab="multiplayer" aria-selected="false">Multiplayer</button>
       </div>
     <div class="dlgHead"><h2 data-text="page.settings"></h2>
       <button class="dlgClose" id="btnSettingsClose" type="button" data-text-label="page.closeSettings">✕</button></div>
@@ -1069,6 +1070,42 @@
           <button type="button" class="qualityBtn" data-language="en" aria-pressed="false" lang="en">English</button>
         </div>
         <p class="setNote" data-text="page.languageNote"></p>
+      </section>
+      <section class="setGroup" data-tab="multiplayer" aria-labelledby="setMultiplayerHead">
+        <h3 class="setHeading" id="setMultiplayerHead">Multiplayer</h3>
+        <div id="mpOverlay">
+    
+    <p class="mpIntro" data-text="page.onePlayerStartsGame"></p>
+    <div class="mpRow">
+      <label for="mpNameInput" data-text="page.name"></label>
+      <input class="mpInput" id="mpNameInput" type="text" maxlength="16" data-text-placeholder="page.matthias" autocomplete="off">
+    </div>
+    <div id="mpSetup">
+      <div class="mpRow">
+        <button class="mpBtn" id="btnMpHost" type="button" data-text="page.hostGame"></button>
+        <span class="setNote" data-text="page.getRoomCodeFellow"></span>
+      </div>
+      <div class="mpRow">
+        <input class="mpInput" id="mpCodeInput" type="text" maxlength="12" data-text-placeholder="page.roomCodeInsel7" autocomplete="off" autocapitalize="characters">
+        <button class="mpBtn ghost" id="btnMpJoin" type="button" data-text="page.join"></button>
+      </div>
+    </div>
+    <div id="mpCodeBox">
+      <div class="mpCodeLabel" data-text="page.roomCode"></div>
+      <div id="mpCode">INSEL-····</div>
+      <button class="mpBtn ghost" id="btnMpCopy" type="button" data-text="page.copyCode"></button>
+    </div>
+    <div id="mpStatus" aria-live="polite"></div>
+    <ul id="mpPlayers"></ul>
+    <div id="mpChatLog" aria-live="polite"></div>
+    <div class="mpRow" id="mpChatRow">
+      <input class="mpInput" id="mpChatInput" type="text" maxlength="160" data-text-placeholder="page.messageEveryone" autocomplete="off">
+      <button class="mpBtn ghost" id="btnMpChatSend" type="button" data-text="page.send"></button>
+    </div>
+    <div class="mpRow" style="justify-content:space-between">
+      <button class="mpBtn ghost" id="btnMpLeave" type="button" hidden data-text="page.disconnect"></button>
+    </div>
+          </div>
       </section>
       <section class="setGroup" data-tab="graphics" aria-labelledby="setGraphicsHead">
         <h3 class="setHeading" id="setGraphicsHead" data-text="page.graphics"></h3>
@@ -1156,43 +1193,6 @@
   </div></div>
 </div>
 
-<div class="overlay" id="mpOverlay" role="dialog" aria-modal="true" aria-labelledby="mpTitle">
-  <div class="card sheet"><div class="cardBody">
-    <div class="kicker" data-text="page.playTogether"></div>
-    <h2 id="mpTitle">Multiplayer</h2>
-    <p class="mpIntro" data-text="page.onePlayerStartsGame"></p>
-    <div class="mpRow">
-      <label for="mpNameInput" data-text="page.name"></label>
-      <input class="mpInput" id="mpNameInput" type="text" maxlength="16" data-text-placeholder="page.matthias" autocomplete="off">
-    </div>
-    <div id="mpSetup">
-      <div class="mpRow">
-        <button class="mpBtn" id="btnMpHost" type="button" data-text="page.hostGame"></button>
-        <span class="setNote" data-text="page.getRoomCodeFellow"></span>
-      </div>
-      <div class="mpRow">
-        <input class="mpInput" id="mpCodeInput" type="text" maxlength="12" data-text-placeholder="page.roomCodeInsel7" autocomplete="off" autocapitalize="characters">
-        <button class="mpBtn ghost" id="btnMpJoin" type="button" data-text="page.join"></button>
-      </div>
-    </div>
-    <div id="mpCodeBox">
-      <div class="mpCodeLabel" data-text="page.roomCode"></div>
-      <div id="mpCode">INSEL-····</div>
-      <button class="mpBtn ghost" id="btnMpCopy" type="button" data-text="page.copyCode"></button>
-    </div>
-    <div id="mpStatus" aria-live="polite"></div>
-    <ul id="mpPlayers"></ul>
-    <div id="mpChatLog" aria-live="polite"></div>
-    <div class="mpRow" id="mpChatRow">
-      <input class="mpInput" id="mpChatInput" type="text" maxlength="160" data-text-placeholder="page.messageEveryone" autocomplete="off">
-      <button class="mpBtn ghost" id="btnMpChatSend" type="button" data-text="page.send"></button>
-    </div>
-    <div class="mpRow" style="justify-content:space-between">
-      <button class="mpBtn ghost" id="btnMpLeave" type="button" hidden data-text="page.disconnect"></button>
-      <button class="mpBtn" id="btnMpClose" type="button" data-text="page.close"></button>
-    </div>
-  </div></div>
-</div>
 
 <button id="updateNotice" type="button" hidden data-text="page.newVersionReload"></button>
 <div id="fade"></div>
