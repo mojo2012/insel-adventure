@@ -25,8 +25,8 @@
   /** @typedef {{ x: number, y: number, z: number, face: number, lean: number }} HoldFrame */
   /** @typedef {{ far: number, nx: number, ny: number, nz: number }} HoldHit */
   /** @typedef {(x: number, y: number, z: number, dx: number, dy: number, dz: number, far: number) => HoldHit | null} HoldFeel */
-  /** at: wrist or ankle, n: way out of the stone. @typedef {{ at: HoldPoint, n: HoldPoint | null }} Hold */
-  /** @typedef {{ hand: boolean, side: number, pair: number, home: HoldPoint, hold: Hold | null, from: Hold | null, t: number, time: number }} HoldLimb */
+  /** at: wrist or ankle, n: way out of the stone; room: how far forward the stone lets the knee, for feet. @typedef {{ at: HoldPoint, n: HoldPoint | null, room?: number | null }} Hold */
+  /** @typedef {{ hand: boolean, side: number, pair: number, home: HoldPoint, hold: Hold | null, from: Hold | null, t: number, time: number, room: number | null }} HoldLimb */
   /** middle, direction and half length of a rung, in the world. @typedef {{ x: number, y: number, z: number, sx: number, sz: number, half: number }} HoldRung */
   /** @typedef {{ radius?: number, feel?: HoldFeel | null, rungs?: HoldRung[] | null }} HoldWall */
 
@@ -36,18 +36,22 @@
   var REACH = { slow: 0.36, fast: 0.17 };
   /** Rays begin this far behind the climber and end this far before them, metres. */
   var BACK = 0.5, AHEAD = 1.15;
-  /** How far the hips, the chest and the head keep from the stone. */
-  var HIPS = 0.27, CHEST = 0.25, HEAD = 0.17;
+  /** How far the hips, the chest and the head keep from the stone; the hips further on a slope that leans back (per radian): there one goes on all fours. */
+  var HIPS = 0.31, CHEST = 0.25, HEAD = 0.17, SLOPE = 0.28;
   /** Shoulder and hip in the frame and how far the wrist and the ankle get from them. */
-  var SHOULDER = { x: 0.19, y: 1.36, far: 0.53 }, HIP = { x: 0.10, y: 0.90, far: 0.80 };
+  var SHOULDER = { x: 0.19, y: 1.36, far: 0.53 }, HIP = { x: 0.10, y: 0.90, far: 0.79 };
   /** From the wrist to the middle of the palm, and half as thick as the hand; from the ankle to the ball of the foot, forward and down. */
   var PALM = 0.085, THICK = 0.028, BALL = 0.12, SOLE = 0.09;
   /** Half as thick as a rung, and how far off the wished height one may be. */
   var RUNG = 0.021, RUNG_OFF = 0.24;
   /** How far behind an edge the palm lies. */
   var OVER = 0.07;
-  /** Most a foot is pitched up against the wall. */
-  var PITCH = 0.55;
+  /** Most a foot is pitched up against the wall, and how it hangs without a hold. */
+  var PITCH = 0.55, HANGS = 0.55;
+  /** Metres from home: one hand and the foot across begin higher, the others lower. */
+  var STAGGER = { high: 0.18, low: -0.04 };
+  /** A foot does not try for what is further out of reach than this, metres. */
+  var TOO_FAR = 0.10;
 
   /** @returns {HoldPoint} */
   function point(/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) { return { x: x, y: y, z: z }; }
@@ -76,12 +80,12 @@
   class ClimbHolds {
     constructor() {
       function limb(/** @type {boolean} */ hand, /** @type {number} */ side, /** @type {number} */ pair, /** @type {HoldPoint} */ home) {
-        return /** @type {HoldLimb} */ ({ hand: hand, side: side, pair: pair, home: home, hold: null, from: null, t: 1, time: 1 });
+        return /** @type {HoldLimb} */ ({ hand: hand, side: side, pair: pair, home: home, hold: null, from: null, t: 1, time: 1, room: null });
       }
       /** The left hand goes with the right foot. */
       this.limbs = {
-        handL: limb(true, 1, 0, point(0.25, 1.60, 0)), footR: limb(false, -1, 0, point(-0.17, 0.30, 0)),
-        handR: limb(true, -1, 1, point(-0.25, 1.60, 0)), footL: limb(false, 1, 1, point(0.17, 0.30, 0))
+        handL: limb(true, 1, 0, point(0.25, 1.63, 0)), footR: limb(false, -1, 0, point(-0.23, 0.17, 0)),
+        handR: limb(true, -1, 1, point(-0.25, 1.63, 0)), footL: limb(false, 1, 1, point(0.23, 0.17, 0))
       };
       this.body = { hips: -0.10, pitch: 0.16 };
       /** @type {HoldPoint | null} */ this.last = null;
@@ -93,7 +97,7 @@
     /** Lets go: the next climb begins with new holds. */
     release() {
       this.last = null; this.speed = point(0, 0, 0);
-      this.all.forEach(function (l) { l.hold = l.from = null; l.t = 1; });
+      this.all.forEach(function (l) { l.hold = l.from = null; l.t = 1; l.room = null; });
     }
 
     /** Ray along the frame's own z at a place of the body, or null: { z, n }. @param {HoldFrame} f @param {HoldFeel} feel @param {number} x @param {number} y */
@@ -132,7 +136,8 @@
     search(limb, f, feel, x, y) {
       var self = this, /** @type {Hold | null} */ best = null, least = Infinity;
       function offer(/** @type {HoldPoint} */ at, /** @type {HoldPoint} */ n, /** @type {number} */ cost) {
-        var joint = self.joint(limb, at, n), all = cost + self.beyond(limb, joint) * 5 + Math.max(0, 0.4 + Math.min(n.z, -n.y)) * 0.5;
+        var joint = self.joint(limb, at, n), far = self.beyond(limb, joint), all = cost + far * 5 + Math.max(0, 0.4 + Math.min(n.z, -n.y)) * 0.5;
+        if (!limb.hand && far > TOO_FAR) return;
         if (all < least) { least = all; best = { at: outOf(f, joint), n: outOf(f, n, true) }; }
       }
       var ups = limb.hand ? [0, 0.10, -0.12, -0.26, -0.45, -0.62] : [0, 0.09, -0.10, -0.20, 0.25], ins = [0, 0.09, 0.19, 0.30];
@@ -172,15 +177,15 @@
       }
       return best;
     }
-    /** Sends a limb to its next hold, in seconds. @param {HoldLimb} limb @param {HoldFrame} f @param {HoldWall} wall @param {number} time */
-    reach(limb, f, wall, time) {
+    /** Sends a limb to its next hold, in seconds. @param {HoldLimb} limb @param {HoldFrame} f @param {HoldWall} wall @param {number} time @param {number} [higher] than usual, metres */
+    reach(limb, f, wall, time, higher) {
       var v = this.speed, l = Math.max(Math.abs(v.x) / STRIDE.x, Math.abs(v.y) / STRIDE.y);
       /* Half a stride ahead of where the body will be by then. */
-      var lead = l > 0.05 ? 0.5 / l + time : 0, x = limb.home.x + clamp(v.x * lead, -0.24, 0.24), y = limb.home.y + clamp(v.y * lead, -0.4, 0.4);
+      var lead = l > 0.05 ? 0.5 / l + time : 0, x = limb.home.x + clamp(v.x * lead, -0.24, 0.24), y = limb.home.y + clamp(v.y * lead, -0.4, 0.4) + (higher || 0);
       var next = wall.rungs ? this.rung(limb, wall.rungs, f, y) : null;
       if (!next) next = wall.feel ? this.search(limb, f, wall.feel, x, y) : this.around(limb, wall.radius || 0, f, x, y);
-      /* Nothing to hold on to: the hand stays near the body. */
-      if (!next) next = { at: outOf(f, limb.hand ? point(limb.side * 0.18, 1.25, this.body.hips + 0.26) : point(limb.side * 0.13, 0.22, this.body.hips + 0.02)), n: null };
+      /* Nothing to hold on to: the hand stays near the body, the leg hangs. */
+      if (!next) next = { at: outOf(f, limb.hand ? point(limb.side * 0.18, 1.25, this.body.hips + 0.26) : point(limb.side * 0.12, 0.17, this.body.hips - 0.03)), n: null };
       /* The best one is where it is already. */
       if (limb.hold && Math.hypot(next.at.x - limb.hold.at.x, next.at.y - limb.hold.at.y, next.at.z - limb.hold.at.z) < 0.02) return;
       limb.from = limb.hold || next; limb.hold = next; limb.t = 0; limb.time = time;
@@ -203,7 +208,7 @@
         var low = near([0.8, 1.0], 0.13), high = near([1.2, 1.42], 0.15), head = near([1.66], 0.05);
         if (low === Infinity) low = high;
         if (low < Infinity) {
-          hips = clamp(low - HIPS, -0.25, 0.45);
+          hips = clamp(low - HIPS - Math.max(0, f.lean) * SLOPE, -0.32, 0.45);
           pitch = high < Infinity ? Math.asin(clamp((high - CHEST - hips) / 0.42, -0.3, 0.55)) : 0.35;
           if (head < Infinity) pitch = Math.min(pitch, Math.asin(clamp((head - HEAD - hips) / 0.70, -0.4, 0.6)));
         }
@@ -220,7 +225,7 @@
         this.speed = between(this.speed, point(way.x / dt, way.y / dt, 0), k);
       }
       this.last = point(f.x, f.y, f.z);
-      if (first) this.all.forEach(function (l) { self.reach(l, f, wall, REACH.fast); l.t = 1; });
+      if (first) this.all.forEach(function (l) { self.reach(l, f, wall, REACH.fast, wall.rungs ? 0 : l.pair ? STAGGER.low : STAGGER.high); l.t = 1; });
       this.all.forEach(function (l) { l.t = Math.min(1, l.t + dt / l.time); });
       if (this.all.every(function (l) { return l.t >= 1; })) {
         var late = [0, 1].map(function (pair) { return Math.max.apply(null, self.all.filter(function (l) { return l.pair === pair; }).map(function (l) { return self.behind(l, f); })); });
@@ -233,7 +238,19 @@
           this.all.forEach(function (l) { if (l.pair === next) self.reach(l, f, wall, time); });
         }
       }
-      return Object.assign(this.seen(f), { frog: wall.feel && !wall.rungs ? 1 : 0 });
+      this.knees(dt, f, wall);
+      return this.seen(f);
+    }
+    /** How far forward the stone lets each knee, followed softly. @param {number} dt @param {HoldFrame} f @param {HoldWall} wall */
+    knees(dt, f, wall) {
+      var self = this, feel = wall.rungs ? null : wall.feel;
+      [this.limbs.footL, this.limbs.footR].forEach(function (l) {
+        if (!feel) { l.room = null; return; }
+        var y = (self.place(l, f).at.y + HIP.y) / 2 + 0.08, room = Infinity;
+        [y - 0.08, y + 0.08].forEach(function (h) { var hit = self.ahead(f, /** @type {HoldFeel} */ (feel), l.side * 0.22, h); if (hit) room = Math.min(room, hit.z); });
+        room = Math.min(room, self.body.hips + 0.6);
+        l.room = l.room == null ? room : l.room + (room - l.room) * (1 - Math.exp(-dt * 10));
+      });
     }
     /** Where a limb is right now, in the frame: { at, n }. @param {HoldLimb} limb @param {HoldFrame} f @returns {Hold} */
     place(limb, f) {
@@ -241,7 +258,7 @@
       /* Off the stone in between, in an arc. */
       if (limb.t < 1) at.z -= off * (limb.hand ? 0.10 : 0.09);
       var n = to.n && from.n ? unit(between(from.n, to.n, t)) : to.n || from.n;
-      return { at: at, n: n && into(f, n, true) };
+      return { at: at, n: n && into(f, n, true), room: limb.room };
     }
     /** What the figure needs to be posed: every limb, hips (how far forward) and pitch (of the upper body). @param {HoldFrame} f */
     seen(f) {
@@ -326,6 +343,6 @@
   }
 
   InselAdventure.ClimbHolds = ClimbHolds;
-  InselAdventure.HoldRays = { strike: strike, march: march, fingers: fingers, pitch: pitch };
+  InselAdventure.HoldRays = { strike: strike, march: march, fingers: fingers, pitch: pitch, HANGS: HANGS, BALL: BALL };
   if (typeof module !== "undefined" && module.exports) module.exports = ClimbHolds;
 })(typeof window !== "undefined" ? window : globalThis);

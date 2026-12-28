@@ -71,6 +71,27 @@ test("feet stand on a ledge rather than against the wall", () => {
   const seen = new ClimbHolds().update(1 / 60, { x: 0, y: 5, z: 0, face: 0, lean: 0 }, wall((_x, y, z) => y < 5.3 ? z - 0.35 : z - 0.5));
   for (const l of ["footL", "footR"]) assert.ok(seen[l].n.y > 0.8 && Math.abs(seen[l].at.y - 0.39) < 0.03, l + " at " + seen[l].at.y);
 });
+test("nobody hangs like a frog: one foot is low while the other steps high", () => {
+  const first = new ClimbHolds().update(1 / 60, { x: 0, y: 5, z: 0, face: 0, lean: 0 }, wall(flat));
+  assert.ok(Math.abs(first.footL.at.y - first.footR.at.y) > 0.15, "already when the climb begins");
+  assert.ok(first.footR.at.y > first.footL.at.y && first.handL.at.y > first.handR.at.y, "the left hand goes with the right foot");
+  let straight = 1;
+  climb(wall(flat), { up: 0.8 }, (seen) => { straight = Math.min(straight, seen.footL.at.y, seen.footR.at.y); });
+  assert.ok(straight < 0.18, "a leg is stretched before it steps on: " + straight);
+});
+test("the hips stay further from a slope than from a wall, and the knees know their room", () => {
+  const lean = 0.55, at = { x: 0, y: 5, z: 0, face: 0 };
+  const steep = new ClimbHolds().update(1 / 60, { ...at, lean: 0 }, wall(flat));
+  const slope = new ClimbHolds().update(1 / 60, { ...at, lean }, wall((_x, y, z) => (z - 0.4 / Math.cos(lean) - (y - 5) * Math.tan(lean)) * Math.cos(lean)));
+  assert.ok(steep.hips - slope.hips > 0.1, steep.hips + " and " + slope.hips);
+  for (const seen of [steep, slope]) assert.ok(Math.abs(seen.footL.room - 0.4) < 0.02, "stone before the knee at " + seen.footL.room);
+});
+test("a foot does not stretch for stone out of reach: the leg hangs", () => {
+  /* Below the hips the rock is 0.9 m further in. */
+  const seen = new ClimbHolds().update(1 / 60, { x: 0, y: 5, z: 0, face: 0, lean: 0 }, wall((_x, y, z) => z - (y < 6 ? 1.1 : 0.3)));
+  for (const l of ["footL", "footR"]) assert.ok(seen[l].n === null && seen[l].at.y < 0.25, l + " at " + seen[l].at.y);
+  assert.ok(seen.handL.n);
+});
 test("without rock hands wait near the body, and a trunk is held around", () => {
   const none = new ClimbHolds().update(1 / 60, { x: 0, y: 5, z: 0, face: 0, lean: 0 }, wall(() => -1));
   for (const l of LIMBS) assert.ok(none[l].n === null && none[l].at.z < 0.5);
@@ -95,7 +116,7 @@ test("on a ladder every hand and foot takes a rung", () => {
   const holds = new ClimbHolds();
   for (let i = 0; i < 160; i++) {
     const y = 0.4 + i / 60, seen = holds.update(1 / 60, { x: 0, y, z: y / 5 - 0.35, face: 0, lean }, { feel: null, rungs });
-    assert.equal(seen.frog, 0);
+    assert.equal(seen.footL.room, null, "the knees go between the rungs");
   }
   holds.all.forEach((/** @type {any} */ limb) => {
     const lies = Math.min(...rungs.map((/** @type {any} */ r) => Math.hypot(r.y - (limb.hold.at.y + (limb.hand ? 0.085 : -0.11)), r.z - limb.hold.at.z - (limb.hand ? 0 : 0.10))));

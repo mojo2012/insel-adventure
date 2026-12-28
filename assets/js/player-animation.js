@@ -184,7 +184,7 @@
     ihr: 0, hrx_: -0.2, hry_: 1, hrz_: 0.3,
     breath: 0, lay: 0, stick: 1,                                      // lay: whole body on the slope, stick: feet follow the ground
     tilt: 0,                                                          // like lay, for somebody on the backside
-    frog: 0, pl: 0, pr: 0                                             // knees out to the sides; left, right hand lies on the stone (palms)
+    frog: 0, pl: 0, pr: 0                                             // knees exactly as far apart as kl, kr say, and ankles that turn only so far; left, right hand lies on the stone (palms)
   };
   var KEYS = Object.keys(REST);
   function pose(values) {
@@ -757,20 +757,39 @@
       });
     }
 
+    /** Knees keep this far from the stone, metres; how far apart they go at least and at most, and how much of that the toes follow. */
+    var KNEE = 0.10, APART = { least: 0.32, most: 1.2 }, TOES = 0.6;
+    /**
+     * A leg on the rock: the knee forward as far as the stone lets it, the rest of the bend to the side, the toes after the knee.
+     * @param {any} hold from ClimbHolds @param {number} side 1 left @param {number} hx @param {number} hy @param {number} hz the hips
+     */
+    function footOn(hold, side, hx, hy, hz) {
+      var rays = InselAdventure.HoldRays, at = hold.at, apart = 0.68, hip = parts.legL.position;
+      if (hold.room != null) {
+        var dx = at.x - hx - side * Math.abs(hip.x), dy = at.y - hy - hip.y, dz = at.z - hz, d = clamp(Math.hypot(dx, dy, dz), 0.1, THIGH + SHIN - 0.002);
+        var cos = clamp((THIGH * THIGH + d * d - SHIN * SHIN) / (2 * THIGH * d), -1, 1), bend = THIGH * Math.sqrt(1 - cos * cos);
+        /* The knee is on a circle around the line from hip to ankle. */
+        apart = Math.acos(clamp((hold.room - KNEE - hz - dz / d * THIGH * cos) / Math.max(bend, 0.02), Math.cos(APART.most), Math.cos(APART.least)));
+      }
+      var turn = apart * TOES;
+      /* The ball of the foot stays where it stands. */
+      return { knee: apart, turn: turn, x: at.x - (hold.n ? side * rays.BALL * Math.sin(turn) : 0), z: at.z + (hold.n ? rays.BALL * (1 - Math.cos(turn)) : 0), pitch: hold.n ? rays.pitch(hold.n) : hold.room != null ? rays.HANGS : -0.10 };
+    }
+
     /**
      * Every hand and foot on its own hold, the hips over the lower foot and close to the stone.
      * @param {any} holds @param {number} breath @param {number} pick @param {boolean} [torch] in the left hand
      */
     function holdingOn(holds, breath, pick, torch) {
-      var a = holds.handL, b = holds.handR, l = holds.footL, r = holds.footR, sway = clamp(a.at.y - b.at.y, -0.5, 0.5), feet = clamp((l.at.y + r.at.y) / 2 - 0.42, -0.12, 0.12);
-      var turned = InselAdventure.HoldRays.pitch;
+      var a = holds.handL, b = holds.handR, l = holds.footL, r = holds.footR, sway = clamp(a.at.y - b.at.y, -0.5, 0.5), feet = clamp((l.at.y + r.at.y) / 2 - 0.30, -0.12, 0.14);
+      var hy = 0.96 + feet * 0.4, hx = clamp((l.at.x + r.at.x) * 0.25, -0.06, 0.06) - sway * 0.035, left = footOn(l, 1, hx, hy, holds.hips), right = footOn(r, -1, hx, hy, holds.hips);
       if (a.n) palms.L.copy(a.n);
       if (b.n) palms.R.copy(b.n);
       return pose({
-        hx: clamp((l.at.x + r.at.x) * 0.25, -0.06, 0.06) - sway * 0.035, hy: 0.93 + feet * 0.4, hz: holds.hips, hrx: 0.10, hrz: sway * 0.10, srx: holds.pitch - 0.10, srz: -sway * 0.09,
+        hx: hx, hy: hy, hz: holds.hips, hrx: 0.10, hrz: sway * 0.10, srx: holds.pitch - 0.10, srz: -sway * 0.09,
         nrx: -0.30 - holds.pitch * 0.5, nry: sway * 0.16,
-        lx: l.at.x, ly: l.at.y - ANKLE, lz: l.at.z, lp: l.n ? turned(l.n) : -0.10, lt: 0.35, kl: 0.95,
-        rx: r.at.x, ry: r.at.y - ANKLE, rz: r.at.z, rp: r.n ? turned(r.n) : -0.10, rt: 0.35, kr: 0.95, stick: 0, frog: holds.frog,
+        lx: left.x, ly: l.at.y - ANKLE, lz: left.z, lp: left.pitch, lt: left.turn, kl: left.knee,
+        rx: right.x, ry: r.at.y - ANKLE, rz: right.z, rp: right.pitch, rt: right.turn, kr: right.knee, stick: 0, frog: 1,
         ihl: 1, hlx: a.at.x, hly: a.at.y, hlz: a.at.z, wl: -0.5,
         /* The right hand picks something above. */
         ihr: 1, hrx_: mix(b.at.x, b.at.x - 0.12, pick), hry_: mix(b.at.y, 2.05, pick), hrz_: b.at.z - pick * 0.05, wr: -0.5,
@@ -940,14 +959,17 @@
       var far = 2 * Math.acos(Math.min(1, Math.abs(q1.w)));
       hand.quaternion.slerp(q1, weight * Math.min(1, PALM_TURN / Math.max(far, 1e-3)));
     }
-    var v3b = new V(), pole = new V(), end = new V();
+    var v3b = new V(), pole = new V(), end = new V(), ANKLE_TURN = 0.95;
     function leg(upper, lower, foot, x, y, z, pitch, out, apart, lay, stick, /** @type {number} */ frog) {
       end.set(x, y + ANKLE, z).sub(parts.hips.position).applyQuaternion(hipsQ);
-      limb(upper, lower, THIGH, SHIN, end, pole.set(Math.sin(apart), 0, 1 - lay * 1.15 - frog * 0.65), 1, 1);
+      limb(upper, lower, THIGH, SHIN, end, pole.set(Math.sin(apart), 0, 1 - lay * 1.15 - frog * (1 - Math.cos(apart))), 1, 1);
       /* Sole flat on the ground, whatever the leg does. */
       q1.copy(parts.hips.quaternion).multiply(upper.quaternion).multiply(lower.quaternion).invert();
       q2.setFromEuler(e1.set(pitch - Math.atan(slope) * stick * 0.9, out, 0, "YXZ"));
       foot.quaternion.copy(q1).multiply(q2);
+      /* On rock only as far as an ankle turns. */
+      var far = 2 * Math.acos(Math.min(1, Math.abs(foot.quaternion.w)));
+      if (frog > 0 && far > ANKLE_TURN) foot.quaternion.slerp(q1.identity(), frog * (1 - ANKLE_TURN / far));
     }
     function arm(upper, lower, to, side, weight) {
       end.copy(to).sub(parts.hips.position).applyQuaternion(q3.copy(parts.hips.quaternion).invert()).sub(parts.spine.position)
