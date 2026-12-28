@@ -30,10 +30,12 @@
   /** middle, direction and half length of a rung, in the world. @typedef {{ x: number, y: number, z: number, sx: number, sz: number, half: number }} HoldRung */
   /** @typedef {{ radius?: number, feel?: HoldFeel | null, rungs?: HoldRung[] | null }} HoldWall */
 
-  /** Metres the body moves past one hold, up and to the side. */
-  var STRIDE = { y: 0.50, x: 0.34 };
-  /** Seconds to the next hold: slowest and fastest. */
-  var REACH = { slow: 0.36, fast: 0.17 };
+  /** Metres the body climbs from one reach of a hand to its next, up and to the side: long and calm rather than many small ones. */
+  var STRIDE = { y: 0.86, x: 0.56 };
+  /** Seconds to the next hold: slowest and fastest, and the share of a stride it takes. */
+  var REACH = { slow: 0.55, fast: 0.20, share: 0.42 };
+  /** Metres between the places where a limb rests and the middle of its way while climbing: the hands a little lower, the feet higher. */
+  var UNDERWAY = { hand: -0.04, foot: 0.20 };
   /** Rays begin this far behind the climber and end this far before them, metres. */
   var BACK = 0.5, AHEAD = 1.15;
   /** How far the hips, the chest and the head keep from the stone; the hips further on a slope that leans back (per radian): there one goes on all fours. */
@@ -91,12 +93,13 @@
       /** @type {HoldPoint | null} */ this.last = null;
       this.speed = point(0, 0, 0);
       this.pair = 1;
+      /** Strides climbed since the last reach. */ this.gone = 0;
     }
     /** All limbs, hands and feet. */
     get all() { return [this.limbs.handL, this.limbs.footR, this.limbs.handR, this.limbs.footL]; }
     /** Lets go: the next climb begins with new holds. */
     release() {
-      this.last = null; this.speed = point(0, 0, 0);
+      this.last = null; this.speed = point(0, 0, 0); this.gone = 0;
       this.all.forEach(function (l) { l.hold = l.from = null; l.t = 1; l.room = null; });
     }
 
@@ -131,12 +134,13 @@
     /**
      * The best hold near a wished place of the frame: on the stone, within reach,
      * rather on a ledge; around a corner, where there is no stone, further in.
-     * @param {HoldLimb} limb @param {HoldFrame} f @param {HoldFeel} feel @param {number} x @param {number} y @returns {Hold | null}
+     * way: how far the body gets until the limb is there; only then it has to be within reach.
+     * @param {HoldLimb} limb @param {HoldFrame} f @param {HoldFeel} feel @param {number} x @param {number} y @param {HoldPoint} way @returns {Hold | null}
      */
-    search(limb, f, feel, x, y) {
+    search(limb, f, feel, x, y, way) {
       var self = this, /** @type {Hold | null} */ best = null, least = Infinity;
       function offer(/** @type {HoldPoint} */ at, /** @type {HoldPoint} */ n, /** @type {number} */ cost) {
-        var joint = self.joint(limb, at, n), far = self.beyond(limb, joint), all = cost + far * 5 + Math.max(0, 0.4 + Math.min(n.z, -n.y)) * 0.5;
+        var joint = self.joint(limb, at, n), far = self.beyond(limb, point(joint.x - way.x, joint.y - way.y, joint.z)), all = cost + far * 5 + Math.max(0, 0.4 + Math.min(n.z, -n.y)) * 0.5;
         if (!limb.hand && far > TOO_FAR) return;
         if (all < least) { least = all; best = { at: outOf(f, joint), n: outOf(f, n, true) }; }
       }
@@ -177,24 +181,29 @@
       }
       return best;
     }
+    /** Strides per second. */
+    pace() { return Math.max(Math.abs(this.speed.x) / STRIDE.x, Math.abs(this.speed.y) / STRIDE.y); }
     /** Sends a limb to its next hold, in seconds. @param {HoldLimb} limb @param {HoldFrame} f @param {HoldWall} wall @param {number} time @param {number} [higher] than usual, metres */
     reach(limb, f, wall, time, higher) {
-      var v = this.speed, l = Math.max(Math.abs(v.x) / STRIDE.x, Math.abs(v.y) / STRIDE.y);
-      /* Half a stride ahead of where the body will be by then. */
-      var lead = l > 0.05 ? 0.5 / l + time : 0, x = limb.home.x + clamp(v.x * lead, -0.24, 0.24), y = limb.home.y + clamp(v.y * lead, -0.4, 0.4) + (higher || 0);
+      var v = this.speed, l = this.pace(), way = point(v.x * time, v.y * time, 0), x = limb.home.x + way.x, y = limb.home.y + way.y + (higher || 0);
+      if (l > 0.05) {
+        /* As far ahead of the middle when it gets there as behind it when it lets go. */
+        var half = Math.max(0, 1 / l - time) / 2;
+        x += v.x * half; y += v.y * half + (limb.hand ? UNDERWAY.hand : UNDERWAY.foot) * Math.min(1, Math.abs(v.y) / STRIDE.y / l);
+      }
       var next = wall.rungs ? this.rung(limb, wall.rungs, f, y) : null;
-      if (!next) next = wall.feel ? this.search(limb, f, wall.feel, x, y) : this.around(limb, wall.radius || 0, f, x, y);
+      if (!next) next = wall.feel ? this.search(limb, f, wall.feel, x, y, way) : this.around(limb, wall.radius || 0, f, x, y);
       /* Nothing to hold on to: the hand stays near the body, the leg hangs. */
       if (!next) next = { at: outOf(f, limb.hand ? point(limb.side * 0.18, 1.25, this.body.hips + 0.26) : point(limb.side * 0.12, 0.17, this.body.hips - 0.03)), n: null };
       /* The best one is where it is already. */
       if (limb.hold && Math.hypot(next.at.x - limb.hold.at.x, next.at.y - limb.hold.at.y, next.at.z - limb.hold.at.z) < 0.02) return;
       limb.from = limb.hold || next; limb.hold = next; limb.t = 0; limb.time = time;
     }
-    /** How far a limb is behind, in strides: 0.5 is time for the next hold. @param {HoldLimb} limb @param {HoldFrame} f */
+    /** How far a limb is from where it rests, in strides; 1 when its hold is out of reach. @param {HoldLimb} limb @param {HoldFrame} f */
     behind(limb, f) {
       if (!limb.hold) return 9;
       var p = into(f, limb.hold.at), home = limb.hand ? limb.home.y - PALM : limb.home.y + 0.03;
-      return Math.max(Math.abs(p.y - home) / STRIDE.y, Math.abs(p.x - limb.home.x) / STRIDE.x * 0.8, this.beyond(limb, p) > 0.05 ? 1 : 0);
+      return this.beyond(limb, p) > 0.05 ? 1 : Math.max(Math.abs(p.y - home) / STRIDE.y, Math.abs(p.x - limb.home.x) / STRIDE.x);
     }
     /** Hips and chest follow the stone. @param {number} dt @param {HoldFrame} f @param {HoldWall} wall */
     lie(dt, f, wall) {
@@ -223,17 +232,20 @@
       if (this.last && dt > 0) {
         var way = into(f, point(f.x - this.last.x, f.y - this.last.y, f.z - this.last.z), true), k = 1 - Math.exp(-dt * 14);
         this.speed = between(this.speed, point(way.x / dt, way.y / dt, 0), k);
+        this.gone += Math.max(Math.abs(way.x) / STRIDE.x, Math.abs(way.y) / STRIDE.y);
       }
       this.last = point(f.x, f.y, f.z);
       if (first) this.all.forEach(function (l) { self.reach(l, f, wall, REACH.fast, wall.rungs ? 0 : l.pair ? STAGGER.low : STAGGER.high); l.t = 1; });
-      this.all.forEach(function (l) { l.t = Math.min(1, l.t + dt / l.time); });
+      /* Who has only just set off, or gets faster, does not wait for a slow hand. */
+      var least = Math.min(1 / REACH.fast, this.pace() / REACH.share);
+      this.all.forEach(function (l) { l.t = Math.min(1, l.t + dt * Math.max(1 / l.time, least)); });
       if (this.all.every(function (l) { return l.t >= 1; })) {
         var late = [0, 1].map(function (pair) { return Math.max.apply(null, self.all.filter(function (l) { return l.pair === pair; }).map(function (l) { return self.behind(l, f); })); });
-        /* In turns; whoever just moved waits a little longer. */
-        var next = (late[1 - this.pair] || 0) >= 0.36 ? 1 - this.pair : (late[this.pair] || 0) >= 0.62 ? this.pair : -1;
+        /* In turns, half a stride apart; sooner only for a hold that gets out of reach. */
+        var other = 1 - this.pair, next = (late[other] || 0) >= 1 || this.gone >= 0.5 && (late[other] || 0) >= 0.12 ? other : (late[this.pair] || 0) >= 1 ? this.pair : -1;
         if (next >= 0) {
-          var pace = Math.max(Math.abs(this.speed.y) / STRIDE.y, Math.abs(this.speed.x) / STRIDE.x);
-          var time = clamp(0.42 / Math.max(pace, 0.1), REACH.fast, REACH.slow);
+          var time = clamp(REACH.share / Math.max(this.pace(), 0.1), REACH.fast, REACH.slow);
+          this.gone = 0;
           this.pair = next;
           this.all.forEach(function (l) { if (l.pair === next) self.reach(l, f, wall, time); });
         }

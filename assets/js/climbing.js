@@ -33,7 +33,7 @@
   var ClimbRules = {
     /* Metres per second up the wall, stamina per second while moving. */
     vine: { speed: 1.30, stamina: 2.6 },
-    rock: { speed: 0.80, stamina: 3.0 },
+    rock: { speed: 0.65, stamina: 2.45 },
     tree: { speed: 1.05, stamina: 2.3 },
     /** Metres per second sliding down a trunk or, exhausted, down the vines. */
     slide: 2.4, sag: 0.9,

@@ -43,6 +43,19 @@ test("hands stay between chest and full reach, feet below the hips", () => {
     assert.ok(seen.handL.at.x > 0 && seen.handR.at.x < 0, "the arms do not cross");
   });
 });
+test("long calm reaches: far ahead with the hand, about one a second", () => {
+  const lean = 0.55, on = wall((_x, y, z) => (z - 0.4 / Math.cos(lean) - y * Math.tan(lean)) * Math.cos(lean));
+  const holds = new ClimbHolds(), limb = holds.limbs.handL, v = 0.65, seconds = 10;
+  let reaches = 0, top = 0, /** @type {any} */ hold = null;
+  for (let i = 0; i < seconds * 60; i++) {
+    const y = v * i / 60 * Math.cos(lean), seen = holds.update(1 / 60, { x: 0, y, z: y * Math.tan(lean), face: 0, lean }, on);
+    if (hold && limb.hold !== hold) reaches++;
+    hold = limb.hold;
+    top = Math.max(top, seen.handL.at.y);
+  }
+  assert.ok(reaches / seconds < 0.9, reaches + " reaches in " + seconds + " s");
+  assert.ok(top > 1.7, "the hand gets up to " + top);
+});
 test("whoever hangs still does not fidget", () => {
   const places = new Set();
   climb(wall(flat), {}, (seen) => places.add(LIMBS.map((l) => seen[l].at.y.toFixed(4)).join()));
