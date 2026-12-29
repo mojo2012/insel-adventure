@@ -261,8 +261,31 @@ Still open, about 14,000 bare numbers as of 29 December 2026 (`tools/numbers.jso
       butterfly-meadows 123, instancing 90, core 84, places 79, player-climbing 78, ...). Mostly lengths of time,
       sizes on the screen and tolerances: a named constant where the file is worked on anyway.
 
-Left as they are, 1,744 in 11 files: how the island is calculated from its plan (`terrain-model.js`, `island-ground.js`,
-planting), since pictures and lists have taken over. The numbers in shaders are not counted.
+The numbers in shaders are not counted. Another 1,744 in 11 files belong to how the island is calculated and planted, see
+the next section: about half of them can go, the rest (colours of the ground, meadow, forest between the listed trees)
+stays in use and gets names like everything else.
+
+### Take out how the island was calculated
+
+The island is what its pictures and lists say (`assets/islands/home/`). The code that once calculated it from a plan is
+still there. Measured on 29 December 2026 while the game loads: about 950 of the 1,744 bare numbers and 2,250 lines in
+these 11 files do not run any more. A small part of them only runs later while playing (sinking into mud in `Footing`,
+`cutGround` for trenches, `findSafePosition`) and has to stay: check each function before it goes.
+
+- [ ] Decide: without it the island can only be changed by its pictures and lists. `tools/island-maps.js --calculate` and
+      `tools/plant-island.js` go, and a second island would have to be painted and planted from nothing. The old code
+      stays in the history of git.
+- [ ] First the tests that use a small calculated island (`GameConfig("small")`, `"normal"`: terrain, world, sites, relics,
+      palm-habitat, rock-arches, soft-ground, island-maps): onto the real map.
+- [ ] Planting by rules: `plantIsland` (`tree-planting.js`), `plantBoulders` and `plantStoneFields` (`stone-planting.js`),
+      `plantReedBelts`, `plantRiverBanks`, `dressSlopes` and `plantMireReeds` (`shore-planting.js`), the branches for a
+      planter without a list, `tools/plant-island.js`, and what only they read in `data/planting.js`.
+- [ ] Ground by rules: `SoftGround.amounts` and `byRule`. `Soil.byRule` still runs for the colours of the ground: see what of it is needed.
+- [ ] Terrain from the plan: relief, coast, river paths and heights in `terrain-model.js`, `terrain-erosion.js`, the shaping of
+      the ground by places in `terrain-places.js`, `--calculate` in `tools/island-maps.js` (packing the pictures stays), and
+      what only they read in `data/world.js`.
+- [ ] After every step the island has to be exactly the same: compare heights, colours and everything planted with before.
+- [ ] README, `CLAUDE.md` and the heads of the files: no word of calculating the island any more.
 
 ### Speed
 
