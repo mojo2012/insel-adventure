@@ -136,7 +136,7 @@ async function main() {
         furnaces: [[42, 6, 0.2, 100]], kilns: [[48, 6, 0.3, 0]], fires: [[0, 6]], chests: [[7, 6, 0.8, { stone: 3 }]] };
     const [host, guest] = await Promise.all([open("host", save), open("guest")]);
     const click = (page, id) => page.evaluate((id) => document.getElementById(id).click(), id);
-    const text = (page) => page.evaluate(() => document.getElementById("mpOverlay").textContent);
+    const text = (/** @type {any} */ page) => page.evaluate(() => document.getElementById("mpOverlay").textContent);
     const until = async (what, work) => {
         for (const from = Date.now(); Date.now() - from < ANSWER;) {
             if (await work()) {
