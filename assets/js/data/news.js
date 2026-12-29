@@ -13,6 +13,10 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Behoben", title: "Kein Blick mehr durch den Fels",
+      text: "Wer sich dicht an einen Felsen drückte oder in einem Spalt lag, sah manchmal durch den Stein hindurch in den Himmel. Jetzt hält die Kamera rundum Abstand zu den Felsen.",
+      en: { title: "No more looking through the rock",
+        text: "Close to a rock or lying in a crack, you sometimes saw the sky right through the stone. Now the camera keeps its distance from the rocks all around." } },
     { tag: "Behoben", title: "Erlegte Vögel und Affen verschwinden",
       text: "Wer einen Ara traf, brachte das Spiel aus dem Tritt, und erlegte Affen lagen noch da, obwohl ihr Fleisch schon in der Tasche war. Beides ist behoben.",
       en: { title: "Hunted birds and monkeys are gone",

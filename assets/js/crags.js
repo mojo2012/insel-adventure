@@ -359,19 +359,6 @@
     /** World point in the crag's own space and back. */
     static into(c, x, z) { var dx = (x - c.x) / c.size, dz = (z - c.z) / c.size; return { x: dx * c.cos - dz * c.sin, z: dx * c.sin + dz * c.cos }; }
     static outOf(c, x, z) { return { x: c.x + (x * c.cos + z * c.sin) * c.size, z: c.z + (z * c.cos - x * c.sin) * c.size }; }
-    /**
-     * Would the body of someone standing at height y, from the knees to the head, be in the stone one sees?
-     * @param {number} x @param {number} z @param {number} y @param {number} height
-     */
-    headIn(x, z, y, height) {
-      var inside = false;
-      this.drawn(x, z, 0, function (c, b, p, corners) {
-        if (inside || c.y + b.y1 * c.size < y + 0.6 || c.y + b.y0 * c.size > y + height) return;
-        var span = spanAt(corners, p.x, p.z);
-        inside = !!span && c.y + Number(span[1]) * c.size > y + 0.6 && c.y + Number(span[0]) * c.size < y + height;
-      });
-      return inside;
-    }
     /** The blocks of a crag where they stand in the world, made when somebody first comes near. */
     placed(/** @type {any} */ c) {
       return c.placed || (c.placed = this.shapes[c.shape].surfaces.map(function (/** @type {number[]} */ own) {

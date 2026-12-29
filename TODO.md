@@ -913,3 +913,23 @@ The body itself stays where the collision puts it; this only places the limbs.
 Bend trunk, branches and crown as one mesh per seed (demo: baum-demo space).
 Needs per-seed tree variants so collision and climbing stay on the drawn
 shape; do not shift branches separately, they detach from the trunk.
+
+## Heightmap / voxel terrain (noted 2026-12-29, no decision)
+Idea: bake the analytic island into a heightmap; digging stores only the
+height difference per spot in the save. Ground material either from a
+splatmap (grass/sand/rock/snow weights, digging paints earth) or computed
+from height/slope/moisture as now. Heightmap is what most open-world games
+use: fast, smooth, but no overhangs or caves in the terrain itself.
+Voxel/SDF (Minecraft, No Mans Sky, Astroneer) allows caves and overhangs in
+the map and more shaping freedom, at higher cost and a grainier surface;
+deformations are stored as edited voxels or as a CSG edit list (sphere/box
+add/subtract) replayed on load. An SDF can be meshed (marching cubes) and
+opened in Blender as a mesh; editing back needs the voxel/SDF data, not the
+mesh. No commitment yet; rivers, paths and collision would need rework.
+
+## Room around the camera for every object (noted 2026-12-29)
+The camera keeps a small ball of free space around it (Capsule.nearest), so
+the picture never cuts a hole into stone. That holds for the crags. Boulders,
+rock arches, vine rocks, trunks and house walls should answer triangles(),
+too, and then join in. No colour fill over the picture: in caves the camera is always
+below the ground of the map, and near a face it is not inside yet.
