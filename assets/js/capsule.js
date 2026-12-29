@@ -9,6 +9,7 @@
  *   rest()     how far down its round foot comes: what it stands on
  *   rise()     how far up its round head comes: the ceiling
  *   settle()   the free place next to a wanted one, sliding along walls
+ *   nearest()  the way from the nearest face to a point, for the camera
  *
  * A solid is anything with triangles(x0, x1, y0, y1, z0, z1, visit): it calls
  * visit(corners, i) for the triangles that may reach into that space, nine
@@ -188,6 +189,27 @@
     return null;
   }
 
-  InselAdventure.Capsule = { RADIUS: RADIUS, HAIR: HAIR, contact: contact, rest: rest, rise: rise, settle: settle };
+  /**
+   * How far the nearest face is from a point, and the way from that face to it; null if none is nearer than most.
+   * @param {CapsuleSolid} solid @param {number} x @param {number} y @param {number} z @param {number} most metres
+   * @returns {{ away: number, x: number, y: number, z: number } | null}
+   */
+  function nearest(solid, x, y, z, most) {
+    var best = most * most, bx = 0, by = 0, bz = 0, found = false;
+    solid.triangles(x - most, x + most, y - most, y + most, z - most, z + most, function (c, i) {
+      var ax = c[i] - x, ay = c[i + 1] - y, az = c[i + 2] - z, ux = c[i + 3] - x - ax, uy = c[i + 4] - y - ay, uz = c[i + 5] - z - az, vx = c[i + 6] - x - ax, vy = c[i + 7] - y - ay, vz = c[i + 8] - z - az;
+      var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, n = Math.hypot(nx, ny, nz);
+      if (n < 1e-9) return;
+      nx /= n; ny /= n; nz /= n;
+      near.d2 = best;
+      edge(0, ax, ay, az, ux, uy, uz); edge(0, ax + ux, ay + uy, az + uz, vx - ux, vy - uy, vz - uz); edge(0, ax + vx, ay + vy, az + vz, -vx, -vy, -vz);
+      var d = -(ax * nx + ay * ny + az * nz);
+      if (within(ax, ay, az, ux, uy, uz, vx, vy, vz, nx, ny, nz, -d * nx, -d * ny, -d * nz)) offer(d * nx, d * ny, d * nz);
+      if (near.d2 < best) { best = near.d2; bx = near.x; by = near.y; bz = near.z; found = true; }
+    });
+    return found ? { away: Math.sqrt(best), x: bx, y: by, z: bz } : null;
+  }
+
+  InselAdventure.Capsule = { RADIUS: RADIUS, HAIR: HAIR, nearest: nearest, contact: contact, rest: rest, rise: rise, settle: settle };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.Capsule;
 })(typeof window !== "undefined" ? window : globalThis);

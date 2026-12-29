@@ -107,6 +107,8 @@
         pParts.beltTools[type].traverse(function (o) { o.layers.set(seen ? 0 : 1); });
       });
     }
+    /** The room the camera needs so that its picture, which begins this near, cuts nothing open. */
+    function ballOf(/** @type {number} */ near) { return InselAdventure.CameraRoom.ball(near, camera.fov, camera.aspect); }
     function orbitCam(dt, tNow, slowOrbit) {
       if (!slowOrbit) updateOwnEyes(dt);
       else if (ownEyes.on) { S.pitch = ownEyes.pitch; ownEyes.on = false; ownEyes.share = 0; }
@@ -123,6 +125,10 @@
          the body, which no stone gets into (capsule.js). */
       ahead = Math.max(ahead, 0.19);
       var eyes = places.eyesAt({ x: S.px + headAt.x - Math.sin(S.yaw) * ahead, y: S.py + headAt.y + stride, z: S.pz + headAt.z - Math.cos(S.yaw) * ahead }, S.px, S.pz, S.py);
+      /* Next to stone the eyes go back towards the middle of the body: lying in a
+         crack they would otherwise be so near that the picture cuts the stone open. */
+      var tall = input.stance.height + InselAdventure.Capsule.HAIR;
+      eyes = InselAdventure.CameraRoom.back(game.crags, eyes, { x: S.px, y: S.py + tall - Math.min(InselAdventure.Capsule.RADIUS, tall / 2), z: S.pz }, ballOf(EYES_NEAR));
       camera.position.set(lerp(camera.position.x, eyes.x, share), lerp(camera.position.y, eyes.y, share), lerp(camera.position.z, eyes.z, share));
       camera.lookAt(camera.position.x - Math.sin(S.yaw) * flat, camera.position.y - Math.sin(S.pitch), camera.position.z - Math.cos(S.yaw) * flat);
       if (camera.near !== EYES_NEAR) { camera.near = EYES_NEAR; camera.updateProjectionMatrix(); }
@@ -167,6 +173,10 @@
       for (var s = 0.5; s < limit; s += 0.5) if (groundH(S.px + dx * s, S.pz + dz * s) + 0.15 > eyeY + dy * s) return Math.max(0.3, s - 0.5);
       return limit;
     }
+    /** How far a ray from the head gets, past every solid thing that can stop it. */
+    function sight(/** @type {number} */ eyeY, /** @type {number} */ dx, /** @type {number} */ dy, /** @type {number} */ dz, /** @type {number} */ limit) {
+      return [places, vineRocks, rockArches, game.crags].reduce(function (free, solid) { return solid.sight(S.px, eyeY, S.pz, dx, dy, dz, free); }, limit);
+    }
     /* Aiming bow or spear: the camera slides sideways, over the
        shoulder, and closer, so the white flight dots are seen from
        the side and their arc can be judged - from directly behind,
@@ -205,10 +215,7 @@
       if (room || !slowOrbit) {
         /* Never behind a wall: come closer instead. */
         var eyeY = S.py + 1.55 - down, vx = cx - S.px, vy = cy - eyeY, vz = cz - S.pz, reach = Math.hypot(vx, vy, vz);
-        var free = places.sight(S.px, eyeY, S.pz, vx / reach, vy / reach, vz / reach, Math.min(reach, room ? 5.2 : reach));
-        free = vineRocks.sight(S.px, eyeY, S.pz, vx / reach, vy / reach, vz / reach, free);
-        free = rockArches.sight(S.px, eyeY, S.pz, vx / reach, vy / reach, vz / reach, free);
-        free = game.crags.sight(S.px, eyeY, S.pz, vx / reach, vy / reach, vz / reach, free);
+        var free = sight(eyeY, vx / reach, vy / reach, vz / reach, Math.min(reach, room ? 5.2 : reach));
         /* A wall of earth steeper than that. */
         if (!room && !S.diving) free = groundSight(eyeY, vx / reach, vy / reach, vz / reach, free);
         camReach = free < camReach ? free : Math.min(free, camReach + dt * 7);
@@ -247,10 +254,7 @@
         var eyeY2 = S.py + 1.55 - down;
         var wx = ax - S.px, wy = ay - eyeY2, wz = az - S.pz;
         var want = Math.hypot(wx, wy, wz);
-        var clear = places.sight(S.px, eyeY2, S.pz, wx / want, wy / want, wz / want, want);
-        clear = vineRocks.sight(S.px, eyeY2, S.pz, wx / want, wy / want, wz / want, clear);
-        clear = rockArches.sight(S.px, eyeY2, S.pz, wx / want, wy / want, wz / want, clear);
-        clear = game.crags.sight(S.px, eyeY2, S.pz, wx / want, wy / want, wz / want, clear);
+        var clear = sight(eyeY2, wx / want, wy / want, wz / want, want);
         clear = groundSight(eyeY2, wx / want, wy / want, wz / want, clear);
         if (clear < want) {
           var pull = Math.max(clear, 0.7) / want;
@@ -266,12 +270,20 @@
         lookZ = lerp(lookZ, S.pz + fz * 8, aimBlend);
         player.visible = true;
       }
-      /* The ray can pass a gap and still leave the camera inside the stone
-         beside it: pull in until the camera itself is in the open. */
-      for (var pullIn = 0; pullIn < 6 && game.crags.headIn(cx, cz, cy - 0.3, 0.6); pullIn++) {
-        cx = S.px + (cx - S.px) * 0.7; cz = S.pz + (cz - S.pz) * 0.7; cy = lookY + (cy - lookY) * 0.7;
+      /* The ray can pass a gap and still leave the camera in the stone beside it,
+         or so near that the picture cuts it open: then the picture begins
+         closer, and the camera keeps out of the stone. */
+      var spot = { x: cx, y: cy, z: cz };
+      if (!InselAdventure.CameraRoom.free(game.crags, cx, cy, cz, ballOf(camera.near))) {
+        var near = { x: S.px, y: S.py + 1.55 - down, z: S.pz }, /** @type {{ x: number, y: number, z: number } | null} */ found = null;
+        for (var lenses = [0.2, EYES_NEAR], i = 0; i < lenses.length && !found; i++) {
+          lens(Math.min(camera.near, Number(lenses[i])));
+          found = InselAdventure.CameraRoom.clear(game.crags, spot, near, ballOf(camera.near));
+        }
+        /* Aside, but not into the ground. */
+        if (found) { spot = found; spot.y = Math.max(spot.y, Math.min(cy, groundH(spot.x, spot.z) + ballOf(camera.near))); }
       }
-      camera.position.set(cx, cy, cz);
+      camera.position.set(spot.x, spot.y, spot.z);
       camera.lookAt(lookX, lookY, lookZ);
     }
 

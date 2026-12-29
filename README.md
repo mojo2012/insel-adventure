@@ -1294,6 +1294,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/capsule.js` — `Capsule`: the body of the player as an upright
   capsule against drawn triangles: where it touches, what it stands on, the
   ceiling above it and the nearest free place. Crags are solid through it
+- `assets/js/camera-room.js` — `CameraRoom`: a ball of free space around the
+  camera, so that the picture never cuts a stone open and looks through it
 - `assets/js/climb-holds.js` — `ClimbHolds`: where every hand and foot holds on
   while climbing, found on the drawn stone with rays, kept while the body moves
   past, and how close the hips and the chest keep to the rock. Only the look;
