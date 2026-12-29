@@ -30,6 +30,11 @@ for (const set of [MODELS, SCENES]) {
     for (const file of names(set).map((name) => name + ".glb")) {
         test(file + " comes out of the packing as it went in", () => {
             const bytes = fs.readFileSync(path.join(set.dir, file)), packed = pack(bytes);
+            if (open(bytes).json.images) {
+                /* A file with pictures of its own stays as it is, down to the last byte. */
+                assert.ok(Buffer.from(unpack(packed)).equals(bytes));
+                return;
+            }
             assert.equal(typeof packed, "object");
             const was = open(bytes), is = open(new Uint8Array(unpack(packed)));
             assert.equal(is.json.nodes.length, was.json.nodes.length);

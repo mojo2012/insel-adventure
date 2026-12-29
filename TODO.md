@@ -237,7 +237,7 @@ file get more. The game must not change on the way: compare old and new with the
 - [x] Mud and bog, camera, butterflies and frogs: `data/soft-ground.js`, `data/camera.js`, `data/small-animals.js`
       (tall grass and songbirds already had theirs in their classes).
 
-Still open, 14,005 bare numbers as of 29 December 2026 (`tools/numbers.json` has every file):
+Still open, about 14,000 bare numbers as of 29 December 2026 (`tools/numbers.json` has every file):
 
 - [ ] Rules of the game as data, 2,458 in 39 files: felled trees and their branches, trenches and river courses,
       balloon and wind, sounds, chopping, digging, hunting, fields, building, resting. Most: felled-trees 155,
