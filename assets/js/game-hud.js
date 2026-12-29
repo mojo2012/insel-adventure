@@ -74,15 +74,9 @@
                     : torches > 0 ? phrase("gameHud.lightTorchUses1")
                         : phrase("gameHud.noTorchMakeSome");
             $("btnTorch").style.display = S.torch > 0 || places.daylight() < 0.4 || isNight() ? "" : "none";
-            $("btnRest").innerHTML = S.resting ? phrase("gameHud.standUp") : phrase("gameHud.sitDown");
-            if (game.input && game.input.stance) {
-                $("btnLow").textContent = [phrase("gameHud.crouch"), phrase("gameHud.lieDown"), phrase("gameHud.standUp2")][game.input.stance.want];
-                $("btnLow").style.display = S.swimming || S.resting || game.climbing.climb ? "none" : "";
-            }
             const hh = Math.floor(S.hour), mm = Math.floor((S.hour - hh) * 60);
             $("clockTxt").textContent = phrase("gameHud.dayDaySeasonClock", { day: S.day, season: InselAdventure.TimeSystem.seasonForDay(S.day), clock: String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0"), label: game.sky.weatherNow.label });
             $("clock").classList.toggle("night", isNight());
-            $("btnEat").disabled = !Items.carried(S, InselAdventure.ItemAbilities.Food);
             const breathRow = $("breathRow");
             if (breathRow) {
                 breathRow.style.display = S.swimming || S.diving ? "flex" : "none";

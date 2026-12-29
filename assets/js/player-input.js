@@ -520,9 +520,9 @@
                 endPress();
             }
             setInputMode(e.pointerType === "mouse" ? "mouseLook" : "touch");
-            const dx = e.clientX - lookLast.x, dy = e.clientY - lookLast.y;
+            const raw = InselAdventure.Landscape.delta(e.clientX - lookLast.x, e.clientY - lookLast.y);
             lookLast = { x: e.clientX, y: e.clientY };
-            look(dx, dy);
+            look(raw.x, raw.y);
         });
         function endLook(e) {
             if (e.pointerId === lookPointer) {
@@ -660,7 +660,8 @@
         function joyUpdate(e) {
             const r = joyEl.getBoundingClientRect();
             const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-            let dx = e.clientX - cx, dy = e.clientY - cy;
+            const turnedDelta = InselAdventure.Landscape.delta(e.clientX - cx, e.clientY - cy);
+            let dx = turnedDelta.x, dy = turnedDelta.y;
             const max = r.width / 2 - 8;
             const len = Math.hypot(dx, dy);
             if (len > max) {
@@ -748,29 +749,6 @@
             }
             interact();
         });
-        /* The collect button, apart from the action button: it only picks up
-           what lies there, and keeping it down repeats the gathering. */
-        let btnCollectHandled = false;
-        $("btnCollect").addEventListener("pointerdown", function (e) {
-            initAudio();
-            btnCollectHandled = true;
-            holdPress("collectTouch");
-            collect();
-            armHold();
-            e.preventDefault();
-        });
-        ["pointerup", "pointercancel", "pointerleave"].forEach(function (ev) {
-            $("btnCollect").addEventListener(ev, function () {
-                holdRelease("collectTouch");
-            });
-        });
-        $("btnCollect").addEventListener("click", function () {
-            initAudio();
-            if (btnCollectHandled) {
-                btnCollectHandled = false; return;
-            }
-            collect();
-        });
         $("btnTurn").addEventListener("click", function () {
             initAudio(); parts.turn();
         });
@@ -782,9 +760,6 @@
         });
         $("btnDescend").addEventListener("click", function () {
             initAudio(); game.climbing.descendTree();
-        });
-        $("btnMore").addEventListener("click", function () {
-            initAudio(); openActionMenu();
         });
         let diveTouch = false, riseTouch = false;
         [["btnDive", function (v) {
@@ -805,23 +780,6 @@
                     cfg[1](false);
                 });
             });
-        });
-        $("btnEat").addEventListener("click", function () {
-            initAudio(); eat();
-        });
-        $("btnJump").addEventListener("click", function () {
-            initAudio(); jump();
-        });
-        /* On a phone one button goes round: crouch, lie down, get up. */
-        $("btnLow").addEventListener("click", function () {
-            initAudio(); if (stance.want === 2) {
-                getUp();
-            } else {
-                lowerStance(stance.want + 1);
-            }
-        });
-        $("btnRest").addEventListener("click", function () {
-            initAudio(); toggleRest();
         });
         $("btnPitClose").addEventListener("click", function () {
             closeChoiceMenu();
@@ -898,11 +856,13 @@
         });
 
         window.addEventListener("resize", function () {
-            camera.aspect = window.innerWidth / window.innerHeight;
+            InselAdventure.Landscape.check();
+            const view = InselAdventure.Landscape.size();
+            camera.aspect = view.w / view.h;
             camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setSize(view.w, view.h);
             if (!game.softwareRenderer) {
-                atmosphere.setPixelRatio(InselAdventure.FrameGovernor.pixelRatio(devicePixelRatio, window.innerWidth, window.innerHeight));
+                atmosphere.setPixelRatio(InselAdventure.FrameGovernor.pixelRatio(devicePixelRatio, view.w, view.h));
             }
             drawMinimap();
         });

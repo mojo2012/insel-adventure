@@ -13,7 +13,7 @@
     if (typeof require === "function") {
         require("../abilities/roams.js"); require("../abilities/walks.js"); require("../abilities/swims.js"); require("../abilities/circles.js");
     }
-    const { Coats, Drinks, Family, Hooves, LivesOnMeadows, MovesOn, Noted, Roams, ShiesAway, Voice, Walks } = InselAdventure.AnimalAbilities;
+    const { Coats, Drinks, Family, Hooves, LivesOnMeadows, MovesOn, Noted, Roams, ShiesAway, SolidBody, Voice, Walks } = InselAdventure.AnimalAbilities;
 
     class Horse extends InselAdventure.Animal {
         static id = "horse";
@@ -32,6 +32,7 @@
             new Walks({ walk: 1.95, trot: 2.7, run: 5.4, lift: 0.17, bob: 0.028, graze: [1.55, -0.42], alert: -0.14 }),
             new Drinks({ trot: 3.9 }),
             new MovesOn({ reach: 22 }),
+            new SolidBody({ parts: [{ z: [-0.7, 0.6], r: 0.28, up: [0, 1.7] }, { z: [0.7, 1.4], r: 0.16, up: [1.3, 2.1] }] }),
             new Roams({ walk: 1.6, run: 11.5, notice: 40, flee: 25, fleeTime: 4.5, roam: 27, turn: 2.1, radius: 0.55, slope: 0.55 }),
             new Voice({
                 /* A soft blow through the nostrils now and then, a whinny when the herd bolts. */

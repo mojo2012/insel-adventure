@@ -16,7 +16,10 @@
     if (typeof require === "function" && !InselAdventure.Animals) {
         require("../animal.js");
     }
-    const { Nature } = InselAdventure.AnimalAbilities, f = InselAdventure.fields;
+    if (typeof require === "function" && !InselAdventure.AnimalAbilities.SolidBody) {
+        require("./bodies.js");
+    }
+    const { Nature, SolidBody } = InselAdventure.AnimalAbilities, f = InselAdventure.fields;
 
     const /** @type {any} */ PHASE = { walk: [0.25, 0.75, 0, 0.5], run: [0.52, 0.62, 0, 0.12], trot: [0, 0.5, 0.5, 0] };   // front left, front right, hind left, hind right
     /** How far the head goes down, 1 is to the grass. @type {Record<string, number>} */
@@ -71,9 +74,14 @@
         neck = [];
         /** @type {any[]} */
         tail = [];
-        /** How far a long tail trails behind in a turn, and how far it is raised over the ground, radians for the whole tail. */
-        trail = 0;
+        /** Bend of each joint of a long tail, and where these are. @type {number[]} */
+        bends = [];
+        /** @type {{ x: number, z: number }[]} */
+        line = [];
+        /** How far a long tail is raised over the ground, radians for the whole of it. */
         raised = 0;
+        /** How far a long neck is bent to the side, radians for the whole of it. */
+        aside = 0;
         /** Metres of its tail at size 1. */
         long = 0;
         /** Does it sit down to eat? */
@@ -86,26 +94,70 @@
             this.phase = birth.random(); this.curl = (birth.random() - 0.5) * 0.4; this.sitter = birth.random() < 0.55;
         }
         /**
-         * A tail of many joints: waves run down to its tip, it trails behind in turns and stays over the ground.
-         * @param {number} dt @param {number} t @param {number} turned radians since the last time
+         * A tail of many joints is dragged behind like a rope: it follows where the animal went, waves run down
+         * to its tip, it slides around trunks and legs, and it stays over the ground.
+         * @param {number} dt @param {number} t
          */
-        swing(dt, t, turned) {
-            const { clamp } = InselAdventure.MathUtils, animal = this.entity, rule = InselAdventure.GameData.animals.gait.longTail, tail = this.tail, count = tail.length, rest = animal.model.rest, ground = this.game.ground;
-            const sin = Math.sin(animal.facing), cos = Math.cos(animal.facing), slope = Math.tan(animal.pitch), length = animal.size * this.long;
+        swing(dt, t) {
+            const { clamp, turn } = InselAdventure.MathUtils, animal = this.entity, size = animal.size, rule = InselAdventure.GameData.animals.gait.longTail, tail = this.tail, count = tail.length, rest = animal.model.rest, ground = this.game.ground;
+            const sin = Math.sin(animal.facing), cos = Math.cos(animal.facing), slope = Math.tan(animal.pitch), length = size * this.long, root = Math.abs(rest[BONE.rump].z + rest[BONE.tail].z) * size;
             let up = -rule.most;
             for (const part of rule.feels) {
-                const away = length * part + Math.abs(rest[BONE.rump].z) * animal.size, z = animal.z - cos * away, x = animal.x - sin * away;
-                up = Math.max(up, Math.atan2(ground(x, z) - animal.y - slope * away, length * part));
+                const away = length * part + root;
+                up = Math.max(up, Math.atan2(ground(animal.x - sin * away, animal.z - cos * away) - animal.y - slope * away, length * part));
             }
             /* Bent all along, its end rises half as far as a stiff one would. */
-            const raise = clamp(up * 2 * (up < 0 ? rule.sinks : 1), -rule.most, rule.most), soon = Math.min(1, dt * rule.follows);
-            this.raised += (raise - this.raised) * soon;
-            this.trail += (clamp(-turned / (dt || 1) * rule.trails, -rule.most, rule.most) - this.trail) * soon;
+            const raise = clamp(up * 2 * (up < 0 ? rule.sinks : 1), -rule.most, rule.most);
+            this.raised += (raise - this.raised) * Math.min(1, dt * rule.follows);
+            const solids = this.solids(), straight = Math.min(1, dt * rule.straightens), soon = Math.min(1, dt * rule.soon);
+            let x = animal.x - sin * root, z = animal.z - cos * root, way = animal.facing + Math.PI, y = animal.y + (rest[BONE.rump].y + rest[BONE.tail].y) * size;
             tail.forEach((bone, i) => {
+                const next = tail[i + 1] || bone, far = next.position.length() * size, was = this.line[i];
+                let bend = this.bends[i] || 0;
+                if (was && Math.hypot(was.x - x, was.z - z) < far * 2) {
+                    bend = clamp(turn(way, Math.atan2(was.x - x, was.z - z)), -rule.bend, rule.bend) * (1 - straight);
+                }
+                y += tail[i + 1] ? next.position.y * size : 0;
+                const out = SolidBody.push(solids, x + Math.sin(way + bend) * far, z + Math.cos(way + bend) * far, rule.thick * size, y);
+                if (out.deep) {
+                    const away = clamp(turn(way, Math.atan2(out.x - x, out.z - z)), -rule.bend, rule.bend);
+                    bend += (away - bend) * soon;
+                }
+                this.bends[i] = bend; way += bend; x += Math.sin(way) * far; z += Math.cos(way) * far;
+                this.line[i] = { x: x, z: z };
                 const wave = t * rule.beats + animal.seed - i * rule.lag;
-                bone.rotation.y = this.trail / count + this.settings.tail * rule.sway * Math.sin(wave);
+                bone.rotation.y = bend + this.settings.tail * rule.sway * Math.sin(wave);
                 bone.rotation.x = this.raised / count + this.settings.tail * rule.bob * Math.sin(wave * rule.bobs);
             });
+        }
+        /** What its neck and tail must go around. @returns {any[]} */
+        solids() {
+            const animal = this.entity, body = animal.get(SolidBody);
+            return body ? body.solids(animal.x, animal.z) : [];
+        }
+        /** Bends a long neck past the trunks in front of it. @param {number} dt */
+        dodge(dt) {
+            const animal = this.entity, size = animal.size, rule = InselAdventure.GameData.animals.gait.longNeck, neck = this.neck, rest = animal.model.rest, solids = this.solids();
+            const from = (rest[BONE.rump].z + rest[BONE.chest].z + rest[BONE.neck].z) * size, joints = neck.slice(1).concat(animal.model.bones[BONE.head]), aside = this.aside;
+            let /** @type {any} */ best = null;
+            for (const way of rule.ways) {
+                for (const bend of way ? [way, -way] : [0]) {
+                    let x = animal.x + Math.sin(animal.facing) * from, z = animal.z + Math.cos(animal.facing) * from, to = animal.facing, deep = 0;
+                    for (const joint of joints) {
+                        to += bend / neck.length;
+                        /* The last one is the head, longer than its joint. */
+                        const far = joint.position.length() * size;
+                        x += Math.sin(to) * far; z += Math.cos(to) * far;
+                        deep = Math.max(deep, SolidBody.push(solids, x, z, rule.thick * size, animal.y + rest[BONE.rump].y * size).deep);
+                    }
+                    const cost = deep / rule.deep + Math.abs(bend) * (1 - rule.stays) + Math.abs(bend - aside) * rule.stays;
+                    if (!best || cost < best.cost) {
+                        best = { cost: cost, bend: bend, deep: deep };
+                    }
+                }
+            }
+            this.aside += (best.bend - aside) * Math.min(1, dt * rule.soon);
+            animal.hindered = best.deep > rule.deep;
         }
         /** @param {number} dt @param {number} t */
         pose(dt, t) {
@@ -117,11 +169,11 @@
                     return sum + bone.position.length();
                 }, 0);
             }
-            const speed = animal.speed / size, running = gait.run ? smooth(animal.pace.walk * 1.6, animal.pace.run * 0.6, animal.speed) : 0, moving = smooth(0.03, animal.pace.walk * 0.5, animal.speed);
+            const speed = animal.speed / size, running = gait.run ? smooth(animal.pace.walk * 1.6, animal.pace.run * 0.6, animal.speed) : 0, moving = smooth(0.03, animal.pace.walk * 0.5, Math.abs(animal.speed));
             /* Horses have a trot between walk and gallop: diagonal pairs together. */
             const trotMix = gait.trot ? smooth(0.08, 0.38, running) * (1 - smooth(0.62, 0.92, running)) : 0;
             const stride = gait.trot ? (running < 0.5 ? mix(gait.walk, gait.trot, running * 2) : mix(gait.trot, gait.run, (running - 0.5) * 2)) : mix(gait.walk, gait.run || gait.walk, running);
-            const phase = this.phase = (this.phase + dt * speed / stride) % 1, round = phase * Math.PI * 2;
+            const phase = this.phase = (this.phase + dt * speed / stride + 1) % 1, round = phase * Math.PI * 2;
             /* Head: down to the grass, further down to drink, up when alert. */
             const state = animal.state;
             let down = DOWN[state] || 0, sit = gait.sits && (state === "rest" || state === "graze" && this.sitter) && moving < 0.1 ? 1 : 0;
@@ -134,7 +186,7 @@
             animal.pitch += (clamp(pitch, -0.7, 0.7) - animal.pitch) * Math.min(1, dt * 8);
             const y = (front + back) / 2; this.y = this.y == null || Math.abs(this.y - y) > 2 ? y : this.y + (y - this.y) * Math.min(1, dt * 12);
             animal.y = this.y;
-            const turn = InselAdventure.MathUtils.turn(animal.facing, animal.heading), turned = turn * Math.min(1, dt * 8); animal.facing += turned;
+            const turn = InselAdventure.MathUtils.turn(animal.facing, animal.heading); animal.facing += turn * Math.min(1, dt * 8);
             m.root.position.set(animal.x, animal.y, animal.z); m.root.rotation.set(animal.pitch, animal.facing, 0, "YXZ");
 
             const gaitRule = InselAdventure.GameData.animals.gait;
@@ -143,8 +195,12 @@
             bones[0].position.y = rest[0].y + bob - sag - sit * rest[0].y * 0.42; bones[0].rotation.x = lean - sit * 0.95 + running * 0.055 * Math.sin(round - 0.8); bones[1].rotation.x = -lean * 1.4 + sit * 0.12 + down * 0.05;
             bones[0].rotation.y = gait.winds ? 0.16 * swing * moving : 0; bones[1].rotation.y = gait.winds ? -0.30 * swing * moving : clamp(turn, -0.4, 0.4) * 0.3;
             const bent = down * gait.graze[0] + this.up * gait.alert + running * (0.25 + 0.11 * Math.sin(round + 0.5)) + nibble + sit * 0.35 + moving * 0.04 * Math.sin(round * 2), neck = this.neck;
+            if (neck.length > 1) {
+                this.dodge(dt);
+            }
+            const aside = this.aside;
             neck.forEach(function (bone) {
-                bone.rotation.x = bent / neck.length; bone.rotation.y = look * 0.5 / neck.length;
+                bone.rotation.x = bent / neck.length; bone.rotation.y = (look * 0.5 + aside) / neck.length;
             });
             bones[BONE.head].rotation.x = down * gait.graze[1] - running * 0.25 + sit * 0.45 - this.up * gait.alert * 0.6; bones[BONE.head].rotation.y = look;
             if (bones[BONE.jaw]) {
@@ -153,7 +209,7 @@
             if (gait.winds) {
                 bones[BONE.tail].rotation.y = 0.28 * Math.sin(round - 1.2) * moving + this.curl; bones[BONE.tailTip].rotation.y = 0.45 * Math.sin(round - 2.4) * moving + this.curl;
             } else if (this.tail.length > 2) {
-                this.swing(dt, t, turned);
+                this.swing(dt, t);
             } else {
                 const tailRule = gaitRule.tail, sway = gait.tail;
                 bones[BONE.tail].rotation.x = -running * 0.9 + tailRule.bob * Math.sin(t * tailRule.beats + seed) + sit * 0.8;

@@ -10,7 +10,7 @@
     if (typeof require === "function") {
         require("../abilities/roams.js"); require("../abilities/walks.js"); require("../abilities/swims.js"); require("../abilities/circles.js");
     }
-    const { Health, Herd, LeavesCarcass, LivesOnLand, Meat, Roams, Voice, Walks } = InselAdventure.AnimalAbilities;
+    const { Health, Herd, LeavesCarcass, LivesOnLand, Meat, Roams, SolidBody, Voice, Walks } = InselAdventure.AnimalAbilities;
 
     class Iguana extends InselAdventure.Animal {
         static id = "iguana";
@@ -19,6 +19,7 @@
             new Herd({ count: [1, 3] }),
             new LivesOnLand({ places: [{ chance: 0.30, height: [0, 9], shore: 45 }] }),
             new Walks({ walk: 0.22, run: 0.6, lift: 0.03, bob: 0.003, graze: [0.05, 0.05], alert: -0.28, winds: true }),
+            new SolidBody({ parts: [{ z: [-0.5, 0.35], r: 0.08, up: [0, 0.2] }] }),
             new Roams({ walk: 0.35, run: 3.0, notice: 6, flee: 2.6, roam: 6, turn: 3.5, radius: 0.25, slope: 0.9 }),
             new Voice({ alarm: [{ shape: "noise", hz: 2600, seconds: 0.25, loud: 0.12 }] }),
             new Health({ life: 40 }),

@@ -1,21 +1,22 @@
 "use strict";
-/* Collecting has its own button everywhere interacting has one: F on the
-   keyboard (rebindable, in the settings), a collect button on touch and
-   LT on a gamepad. The prompt lights the button that applies. */
+/* Collecting is its own verb: F on the keyboard (rebindable, in the
+   settings) and LT on a gamepad. There is no touch button for it any
+   more, nor for jump, crouch, sit, eat or the options menu; those
+   actions live on keys until a new touch control is designed. */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 
-test("the collect button sits with the action button and is wired", () => {
+test("no touch buttons for collect, jump, crouch, sit, eat or options", () => {
     const html = read("index.html");
-    assert.ok(html.includes('id="btnCollect"'), "collect button in the page");
-    assert.ok(html.indexOf('id="btnCollect"') < html.indexOf('id="btnAct"'),
-        "collect above the action button");
     const input = read("assets/js/player-input.js");
-    assert.ok(input.includes('$("btnCollect").addEventListener("pointerdown"'));
-    assert.ok(input.includes('holdPress("collectTouch")'), "holding it repeats");
+    for (const id of ["btnCollect", "btnJump", "btnLow", "btnRest", "btnEat", "btnMore"]) {
+        assert.ok(!html.includes('id="' + id + '"'), id + " gone from the page");
+        assert.ok(!input.includes('$("' + id + '")'), id + " not wired");
+    }
+    assert.ok(html.includes('id="btnAct"'), "the action button stays");
     assert.ok(input.includes('isBound("collect", e.code)'), "its own key");
     assert.ok(!input.includes('isBound("eat"'), "no eat key any more");
     assert.ok(input.includes("tapped(6)"), "LT collects on a gamepad");
@@ -25,12 +26,11 @@ test("the collect button sits with the action button and is wired", () => {
     assert.ok(app.includes("isCollect: actions.isCollect"), "and the prompt knows collectibles");
 });
 
-test("the prompt names the bound keys and lights the right button", () => {
+test("the prompt names the bound keys", () => {
     const prompt = read("assets/js/interaction-prompt.js");
-    assert.ok(prompt.includes('$("btnCollect")'));
+    assert.ok(!prompt.includes('$("btnCollect")'));
     assert.ok(prompt.includes('boundCode("collect")'));
     assert.ok(prompt.includes('boundCode("interact")'));
-    assert.ok(prompt.includes("collectBtn.classList.toggle(\"ready\""));
     assert.ok(prompt.includes("actBtn.classList.toggle(\"ready\", !collectable)"));
 });
 
