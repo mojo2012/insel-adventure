@@ -344,13 +344,14 @@ number in the grid, so the grid has to keep its size or old saves are carried ov
       no carrying over: with the first change of the planting `SAME_WORLD` becomes 12, and they lose only
       what they note about single things. Players send each other numbers, they have the same island.
 - [x] 2. The ground as a height map: `assets/islands/home/ground.png`, grey with 16 bit, 705 x 705
-      points, a centimetre each grey (`height-map.js`, `tools/height-map.js`). It is the finished ground, with
+      points, a centimetre each grey (`island-maps.js`, `tools/island-maps.js`). It is the finished ground, with
       banks mended and places levelled; `spots.js` beside it says where the places stand.
 - [x] 3. The planting: every tree, stone, reed and pile in a list with place, size and seed
       (`assets/islands/home/planting.js`, `planter.js`), a script and not JSON because of `file://`. The rules that found the
       places stay for planting anew (`tools/plant-island.js`).
-- [ ] 3b. How dense forest and meadow are as grey pictures. Still rules, as are the stones in the river beds,
-      sea rocks, mushrooms and flowers.
+- [x] 3b. How dense the forest and the fields of tall grass are as grey pictures with 8 bit: `forest.png`,
+      `tall-grass.png` (`plant-cover.js`, `tools/island-maps.js`). Ordinary grass follows from what the ground is
+      made of and comes with step 4. Still rules: stones in the river beds, sea rocks, mushrooms and flowers.
 - [ ] 4. What the ground is made of (grass, sand, rock, snow) as a picture, a colour each (splat map).
 - [ ] 5. Rivers, lakes, coast, trails and the places of caves and sights as lines and points (JSON)
       that can be edited. They are calculated together with the ground now and have to fit it.

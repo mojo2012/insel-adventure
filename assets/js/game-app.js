@@ -444,7 +444,7 @@
         await loadStep(66, phrase("game.meadowsFlowersTallGrass"));
         atmosphere.groundDetail = ground.groundDetail;   // AO and grade follow the ground-detail slider
         const meadow = IA.Meadow.create(THREE, {
-            clamp, lerp, smooth, reducedMotion, D, H, LAKES, VOLCANO, SPAWN, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, vnoise, moisture, riverInfo,
+            terrain, clamp, lerp, smooth, reducedMotion, D, H, LAKES, VOLCANO, SPAWN, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, vnoise, moisture, riverInfo,
             waterLevelAt, waterDepthAt, groundH, groundSlope, scene, get softwareRenderer() {
                 return softwareRenderer;
             }, atmosphere,

@@ -14,7 +14,7 @@
  *   from the sea, share: of the way to it.
  * ground: metres of the darkest (black) and the brightest (white) grey of assets/islands/home/ground.png, the
  *   finished ground of the island. Peaks, lakes, ridges and so on shape it only when that picture is made
- *   anew from here (tools/height-map.js --calculate); water, trails and the map on paper still follow this file.
+ *   anew from here (tools/island-maps.js --calculate); water, trails and the map on paper still follow this file.
  * peaks: h height, s how wide. lakes, volcano, plateaus: r radius. ridges: from
  *   1 to 2, w wide.
  * rivers: pts are [x, z, height of the bed] and only stake out the valley; the

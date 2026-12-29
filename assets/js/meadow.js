@@ -9,8 +9,8 @@
 
     function create(THREE, game) {
         const {
-            clamp, lerp, smooth, reducedMotion, D, H, LAKES, VOLCANO, SPAWN, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, vnoise, moisture, riverInfo,
-            waterLevelAt, waterDepthAt, groundH, groundSlope, scene, atmosphere, siteTaken, models, sheetMaterial, _dummy, _tmpColor, trailDist,
+            clamp, lerp, smooth, reducedMotion, D, H, VOLCANO, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, vnoise, moisture, riverInfo,
+            terrain, waterLevelAt, waterDepthAt, groundH, scene, atmosphere, siteTaken, models, sheetMaterial, _dummy, _tmpColor,
             meadowRng, windTime, addWind, rockNear, everyBuilding, absHours, groundDetail
         } = game;
 
@@ -266,29 +266,12 @@
             return smooth(pair[0], pair[1], value);
         }
         /**
-         * How much tall grass belongs to a spot, 0..1: wide patches in open, gentle
-         * country below the mountains, most of them near rivers and lakes.
+         * How much tall grass belongs to a spot, 0..1: what the map of the island says
+         * (plant-cover.js), where there is meadow and no forest.
          */
         function tallGrassAt(x, z, cover) {
-            const patch = vnoise(x * TALL.patch.large + 91.3, z * TALL.patch.large + 17.9) + TALL.patch.share * vnoise(x * TALL.patch.small + 5.7, z * TALL.patch.small + 33.1);
-            if (patch + TALL.wet < TALL.patch.from[0]) {
-                return 0;
-            }
-            const h = groundH(x, z);
-            if (h < TALL.height[0] || h > H(TALL.height[1])) {
-                return 0;
-            }
-            const ri = riverInfo(x, z);
-            let wet = ri && !ri.dry ? full(TALL.river, ri.dist) : 0;
-            LAKES.forEach(function (lk) {
-                wet = Math.max(wet, full(TALL.lake, Math.hypot(x - lk.x, z - lk.z) - lk.r));
-            });
-            let amount = full(TALL.patch.from, patch + wet * TALL.wet);
-            if (amount <= 0) {
-                return 0;
-            }
-            amount *= full(TALL.start, Math.hypot(x - SPAWN.x, z - SPAWN.z)) * full(TALL.trail, trailDist(x, z)) * full(TALL.slope, groundSlope(x, z));
-            if (amount <= 0 || siteTaken(x, z, 3) || Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.r * TALL.volcano) {
+            const amount = terrain.cover.tallGrassAt(x, z);
+            if (amount <= 0 || siteTaken(x, z, 3)) {
                 return 0;
             }
             sampleGround(x, z, cover || (cover = {}));

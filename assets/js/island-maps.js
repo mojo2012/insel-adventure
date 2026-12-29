@@ -1,14 +1,14 @@
 /**
- * Insel Adventure - the ground of the island as a map of heights.
+ * Insel Adventure - the maps of the island: grey pictures in assets/islands/<island>/, north is up.
  *
- * assets/islands/<island>/ground.png is a grey picture with 16 bit: one point for every corner of the grid the
- * ground is made of, black the deepest and white the highest (ground in data/world.js says how many metres that is).
- * tools/height-map.js packs it into ground.js, because the page may not read the points of a picture
- * when it is opened from the disk.
+ * ground.png is the ground as heights, with 16 bit: one point for every corner of the grid it is made of, black the
+ * deepest and white the highest (ground in data/world.js says how many metres that is). forest.png and
+ * tall-grass.png say how densely both cover it, with 8 bit (plant-cover.js). tools/island-maps.js packs them into
+ * maps.js, because the page may not read the points of a picture when it is opened from the disk.
  *
  * Packed is what is left when every point is guessed from its three neighbours above and to the left: mostly small
  * numbers of one byte. Seven bits a byte, the lowest first, the eighth says that more follow; odd numbers are
- * negative. All that as base64. No DOM and no Three.js in here.
+ * negative. A zero is followed by how many more of them come. All that as base64. No DOM and no Three.js in here.
  */
 (function (global) {
     "use strict";
@@ -31,14 +31,23 @@
     /** @param {Picture} picture @returns {Packed} */
     function pack({ points, greys }) {
         const /** @type {number[]} */ bytes = [];
-        for (let i = 0; i < greys.length; i++) {
-            const by = (greys[i] || 0) - guess(greys, i, points);
-            let left = by < 0 ? -by * 2 - 1 : by * 2;
-            while (left > 127) {
+        /** @param {number} left */
+        function put(left) {
+            for (; left > 127; left = Math.floor(left / 128)) {
                 bytes.push(left % 128 + 128);
-                left = Math.floor(left / 128);
             }
             bytes.push(left);
+        }
+        const off = (/** @type {number} */ i) => (greys[i] || 0) - guess(greys, i, points);
+        for (let i = 0; i < greys.length; i++) {
+            const by = off(i), from = i;
+            put(by < 0 ? -by * 2 - 1 : by * 2);
+            if (!by) {
+                while (i + 1 < greys.length && !off(i + 1)) {
+                    i++;
+                }
+                put(i - from);
+            }
         }
         let text = "";
         for (let i = 0; i < bytes.length; i += 8192) {
@@ -51,19 +60,25 @@
     function unpack({ points, packed }) {
         const text = global.atob(packed), greys = new Uint16Array(points * points);
         let at = 0;
-        for (let i = 0; i < greys.length; i++) {
+        function take() {
             let by = 0, worth = 1, byte = 128;
             while (byte > 127) {
                 if (at >= text.length) {
-                    throw new Error("height map: it ends too early");
+                    throw new Error("map of the island: it ends too early");
                 }
                 byte = text.charCodeAt(at++);
                 by += byte % 128 * worth; worth *= 128;
             }
+            return by;
+        }
+        let same = 0;
+        for (let i = 0; i < greys.length; i++) {
+            const by = same ? 0 : take();
+            same = same ? same - 1 : by ? 0 : take();
             greys[i] = guess(greys, i, points) + (by % 2 ? -(by + 1) / 2 : by / 2);
         }
-        if (at !== text.length) {
-            throw new Error("height map: it has more points than " + points + " x " + points);
+        if (at !== text.length || same) {
+            throw new Error("map of the island: it has more points than " + points + " x " + points);
         }
         return { points, greys };
     }
@@ -78,8 +93,26 @@
         return Uint16Array.from(metres, (height) => Math.max(0, Math.min(WHITE, Math.round((height - black) * WHITE / (white - black)))));
     }
 
-    InselAdventure.HeightMap = { pack, unpack, heights, greys };
+    /** How dense something is, from a picture with 8 bit whose middle is the middle of the island. */
+    class Shades {
+        /** @param {Packed} map @param {number} step metres between two points */
+        constructor(map, step) {
+            this.greys = unpack(map).greys;
+            this.points = map.points;
+            this.step = step;
+        }
+        /** From 0, black, to 1, white; between the points evenly from one to the other. @param {number} x @param {number} z */
+        at(x, z) {
+            const { greys, points, step } = this, last = points - 1;
+            const fx = Math.max(0, Math.min(last, x / step + last / 2)), fz = Math.max(0, Math.min(last, z / step + last / 2));
+            const ix = Math.min(last - 1, Math.floor(fx)), iz = Math.min(last - 1, Math.floor(fz)), dx = fx - ix, dz = fz - iz, i = iz * points + ix;
+            const north = (greys[i] || 0) * (1 - dx) + (greys[i + 1] || 0) * dx, south = (greys[i + points] || 0) * (1 - dx) + (greys[i + points + 1] || 0) * dx;
+            return (north * (1 - dz) + south * dz) / 255;
+        }
+    }
+
+    InselAdventure.IslandMaps = { pack, unpack, heights, greys, Shades };
     if (typeof module !== "undefined" && module.exports) {
-        module.exports = InselAdventure.HeightMap;
+        module.exports = InselAdventure.IslandMaps;
     }
 })(typeof window !== "undefined" ? window : globalThis);

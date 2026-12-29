@@ -29,6 +29,9 @@
     if (typeof require === "function" && !InselAdventure.GameData.planting) {
         require("./data/planting.js");
     }
+    if (typeof require === "function" && !InselAdventure.PlantCover) {
+        require("./plant-cover.js");
+    }
     /* The plan of the island. Coordinates and radii are multiplied by config.scale,
        heights by config.heightScale and the relief multipliers. */
     const WORLD = InselAdventure.GameData.world;
@@ -543,15 +546,17 @@
             if (!this.painted) {
                 this.buildHeightGrid();
             }
+            /** Forest and tall grass. */
+            this.cover = new InselAdventure.PlantCover(this);
         }
 
-        /** Takes the ground from assets/islands/home/ground.png (height-map.js), if this is that island. */
+        /** Takes the ground from assets/islands/home/ground.png (island-maps.js), if this is that island. */
         readMap() {
-            const { ground, world } = InselAdventure.GameData;
-            if (!ground || this.config.islandSize !== InselAdventure.GameConfig.ISLAND || ground.points !== this.terrainSegments + 1) {
+            const { maps, world } = InselAdventure.GameData;
+            if (!maps || !maps.ground || this.config.islandSize !== InselAdventure.GameConfig.ISLAND || maps.ground.points !== this.terrainSegments + 1) {
                 return false;
             }
-            this.heights = InselAdventure.HeightMap.heights(ground, world.ground);
+            this.heights = InselAdventure.IslandMaps.heights(maps.ground, world.ground);
             return true;
         }
 
@@ -1388,73 +1393,9 @@
             return info ? info.dist : 1e9;
         }
 
-        /**
-         * Forest biome mask in [0,1]. Core forest reaches 1 and therefore the
-         * full configured density; meadows, cliffs, water, trails, fords, spawn
-         * and landmarks are carved out.
-         */
+        /** How dense the forest is here, from 0 to 1 (plant-cover.js). @param {number} x @param {number} z */
         forestMaskAt(x, z) {
-            const config = this.config, rule = InselAdventure.GameData.planting.forest, tall = config.heightScale;
-            /** 0 at the first end of a pair in the data, 1 at the second. */
-            function full(pair, value) {
-                return smooth(pair[0], pair[1], value);
-            }
-            const h = this.groundHeightAt(x, z);
-            const d = this.coastDistance(x, z);
-            if (h < rule.height[0] || h > rule.treeLine[0] * tall || d > rule.coast[0]) {
-                return 0;
-            }
-            if (this.inLake(x, z, rule.lake)) {
-                return 0;
-            }
-
-            const moisture = this.moistureAt(x, z);
-            let mask = full(rule.height, h) *
-        (1 - smooth(rule.treeLine[1] * tall, rule.treeLine[0] * tall, h));
-            const pineCountry = smooth(rule.pines[0] * tall, rule.pines[1] * tall, h) +
-        (z < -rule.north.beyond * config.scale ? rule.north.more : 0);
-            mask *= rule.dryFloor + (1 - rule.dryFloor) * Math.max(
-                full(rule.moist, moisture), clamp(pineCountry, 0, 1));
-            mask *= 1 - smooth(rule.slope[1], rule.slope[0], this.slopeAt(x, z));
-            mask *= rule.coastFloor + (1 - rule.coastFloor) * full(rule.coast, d);
-            // The low beach band belongs to the palms: streamed broadleaf and
-            // pine forest starts behind it instead of mixing into the palm
-            // groves. Measured in metres from the shoreline so the band is
-            // the same on every island size; high cliff coasts (h above the
-            // fade) keep their forest right up to the edge.
-            const shore = this.shoreDistance(x, z);
-            mask *= 1 - (1 - full(rule.beach.shore, shore)) *
-        (1 - full(rule.beach.height, h)) * rule.beach.share;
-
-            const river = this.riverInfo(x, z);
-            if (river) {
-                mask *= full(rule.river, river.dist);
-            }
-            const volcanoDistance = Math.hypot(x - this.volcano.x, z - this.volcano.z);
-            mask *= smooth(this.volcano.r * rule.volcano[0], this.volcano.r * rule.volcano[1], volcanoDistance);
-            if (this.places && this.places.reserved(x, z, 3)) {
-                return 0;
-            }
-            mask *= full(rule.start, Math.hypot(x - this.spawn.x, z - this.spawn.z));
-            mask *= rule.trailFloor + (1 - rule.trailFloor) * full(rule.trail, this.trailDistanceAt(x, z));
-
-            for (let i = 0; i < this.landmarks.length; i++) {
-                const landmark = this.landmarks[i];
-                mask *= full(rule.sights, Math.hypot(x - landmark.x, z - landmark.z));
-            }
-            for (let r = 0; r < this.rivers.length; r++) {
-                const fords = this.rivers[r].fords || [];
-                for (let f = 0; f < fords.length; f++) {
-                    mask *= full(rule.fords, Math.hypot(x - fords[f][0], z - fords[f][1]));
-                }
-            }
-
-            // Large clearing patches keep meadows and sight lines in the forest.
-            const clearing = this.noise.value(
-                x / config.scale * rule.clearing.scale + 61.0,
-                z / config.scale * rule.clearing.scale + 17.0);
-            mask *= rule.clearing.floor + (1 - rule.clearing.floor) * full(rule.clearing.patch, clearing);
-            return clamp(mask, 0, 1);
+            return this.cover.forestAt(x, z);
         }
 
         forestDensityAt(x, z) {

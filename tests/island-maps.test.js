@@ -4,32 +4,32 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const zlib = require("node:zlib");
 
-const tool = require("../tools/height-map.js");
-const IA = /** @type {any} */ (globalThis).InselAdventure, { HeightMap, GameConfig, TerrainModel, GameData } = IA;
+const tool = require("../tools/island-maps.js");
+const IA = /** @type {any} */ (globalThis).InselAdventure, { IslandMaps, GameConfig, TerrainModel, GameData, PlantCover } = IA;
 const RANGE = GameData.world.ground;
 
-/** The island from its files, with other ground or other spots if wanted. @param {{ ground?: any, spots?: any }} [other] */
+/** The island from its files, with other ground or other spots if wanted. @param {{ maps?: any, spots?: any }} [other] */
 function painted(other) {
-    ["ground", "spots"].forEach((name) => require("../assets/islands/home/" + name + ".js"));
-    const { ground, spots } = GameData;
+    ["maps", "spots"].forEach((name) => require("../assets/islands/home/" + name + ".js"));
+    const { maps, spots } = GameData;
     Object.assign(GameData, other);
     const land = new TerrainModel(new GameConfig(GameConfig.ISLAND));
-    Object.assign(GameData, { ground, spots });
+    Object.assign(GameData, { maps, spots });
     return land;
 }
 
 test("a map comes out of its pack as it went in, however steep it is", () => {
     const greys = Uint16Array.from({ length: 49 }, (_none, i) => [0, 65535, 10000, 10001, 9000, 300, 65535][i * 5 % 7] || 0);
-    assert.deepEqual(HeightMap.unpack(HeightMap.pack({ points: 7, greys })), { points: 7, greys });
-    const { packed } = HeightMap.pack({ points: 7, greys });
-    assert.throws(() => HeightMap.unpack({ points: 8, packed }), /too early/);
-    assert.throws(() => HeightMap.unpack({ points: 6, packed }), /more points/);
+    assert.deepEqual(IslandMaps.unpack(IslandMaps.pack({ points: 7, greys })), { points: 7, greys });
+    const { packed } = IslandMaps.pack({ points: 7, greys });
+    assert.throws(() => IslandMaps.unpack({ points: 8, packed }), /too early/);
+    assert.throws(() => IslandMaps.unpack({ points: 6, packed }), /more points/);
 });
 
 test("a grey is a centimetre, and what is out of range is cut off", () => {
-    const greys = HeightMap.greys([-100, 0, 12.344, 9999, -9999], RANGE);
+    const greys = IslandMaps.greys([-100, 0, 12.344, 9999, -9999], RANGE);
     assert.deepEqual([...greys], [0, 10000, 11234, 65535, 0]);
-    const back = HeightMap.heights(HeightMap.pack({ points: 2, greys: greys.slice(0, 4) }), RANGE);
+    const back = IslandMaps.heights(IslandMaps.pack({ points: 2, greys: greys.slice(0, 4) }), RANGE);
     assert.ok(Math.abs(back[2] - 12.34) < 1e-4);
 });
 
@@ -56,8 +56,23 @@ test("the picture is read whatever filter a program saved it with", () => {
     assert.throws(() => tool.read(Buffer.concat([head, length, Buffer.from("IDAT"), data, Buffer.alloc(4)])), /16 bit/);
 });
 
-test("the page gets the ground as it is in the picture (node tools/height-map.js)", () => {
-    assert.ok(fs.readFileSync(tool.PACKED, "utf8") === tool.packed(fs.readFileSync(tool.PICTURE)), "ground.js is older than ground.png");
+test("the page gets the maps as they are in the pictures (node tools/island-maps.js)", () => {
+    assert.ok(fs.readFileSync(tool.PACKED, "utf8") === tool.packed(tool.pictures()), "maps.js is older than a picture beside it");
+});
+
+test("a picture with 8 bit is good enough for how dense something is, one with 16 is read as well", () => {
+    const greys = Uint16Array.from({ length: 25 }, (_none, i) => i * 10), picture = { points: 5, greys };
+    assert.deepEqual(tool.read(tool.png(picture, 8), 8), picture);
+    assert.deepEqual(tool.read(tool.png({ points: 5, greys: greys.map((grey) => grey * 257) }), 8), picture);
+    assert.throws(() => tool.read(tool.png(picture, 8)), /16 bit/);
+});
+
+test("between the points of a picture it goes evenly from one to the other", () => {
+    const shades = new IslandMaps.Shades(IslandMaps.pack({ points: 3, greys: Uint16Array.from([0, 0, 0, 0, 255, 0, 0, 0, 51]) }), 10);
+    assert.equal(shades.at(0, 0), 1);
+    assert.equal(shades.at(5, 0), 0.5);
+    assert.ok(Math.abs(shades.at(10, 10) - 0.2) < 1e-9);
+    assert.ok(Math.abs(shades.at(500, 500) - 0.2) < 1e-9, "beyond the edge it stays as at the edge");
 });
 
 test("the island stands on the painted ground, and nothing mends it any more", () => {
@@ -74,9 +89,9 @@ test("the island stands on the painted ground, and nothing mends it any more", (
 
 test("what is painted is the ground one walks on", () => {
     painted();
-    const { points, greys } = HeightMap.unpack(GameData.ground), at = 300 * points + 400;
+    const { points, greys } = IslandMaps.unpack(GameData.maps.ground), at = 300 * points + 400;
     greys[at] = 40000;
-    const land = painted({ ground: HeightMap.pack({ points, greys }) }), step = land.terrainStep, half = land.terrainSize / 2;
+    const land = painted({ maps: { ground: IslandMaps.pack({ points, greys }) } }), step = land.terrainStep, half = land.terrainSize / 2;
     assert.ok(Math.abs(land.groundHeightAt(400 * step - half, 300 * step - half) - 300) < 0.01);
 });
 
@@ -88,4 +103,12 @@ test("a place that is not in spots.js finds its spot and shapes the ground there
     assert.equal(place.inGround, false);
     assert.ok(Math.hypot(place.x - GameData.spots.colliery.x, place.z - GameData.spots.colliery.z) < 250);
     changed.forEach((/** @type {number} */ i) => assert.notEqual(land.heights[i], before[i]));
+});
+
+test("forest grows where it is painted, but never on a place", () => {
+    const plain = painted(), points = PlantCover.forestPoints(plain), white = IslandMaps.pack({ points, greys: new Uint16Array(points * points).fill(255) });
+    const land = painted({ maps: { ...GameData.maps, forest: white, tallGrass: undefined } }), place = land.places.find("village")[0];
+    assert.equal(land.forestMaskAt(0, 0), 1);
+    assert.equal(land.forestMaskAt(place.x, place.z), 0);
+    assert.equal(land.cover.tallGrass, null, "without a picture the rule speaks");
 });

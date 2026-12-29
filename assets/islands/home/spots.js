@@ -4,7 +4,7 @@
  * x and z are metres from the middle of the island (x east, z south), out is the direction a place faces in radians,
  * h the height of its ground. May be changed by hand, but the ground around it is painted in ground.png and does
  * not move along. A place of data/world.js that is missing here looks for its spot by itself and shapes the
- * ground there. tools/height-map.js --calculate writes this file anew.
+ * ground there. tools/island-maps.js --calculate writes this file anew.
  */
 (function (global) {
 "use strict";

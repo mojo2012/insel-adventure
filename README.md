@@ -303,11 +303,19 @@ The outline of the island is drawn by hand (`OUTLINE` in
 irregularities on top. The authored plan of mountains, lakes, rivers and
 trails is moved along with it (`TerrainModel.place`).
 
-The ground itself is a picture: `assets/islands/home/ground.png`, grey with 16 bit, one point every
-6.68 m, north is up. Every grey is a centimetre, the sea level is 10000. Paint it with a program
-that keeps 16 bit (GIMP, Krita, Blender), then run `node tools/height-map.js`; the commit hook does it
-too. Water, trails and the planting do not move along. The relief below is how the picture
-was made from the plan, `node tools/height-map.js --calculate` makes it anew and forgets what was
+The island itself is painted, in grey pictures in `assets/islands/home/`, north is up:
+
+- `ground.png`: the ground, 16 bit, one point every 6.68 m. Every grey is a centimetre, the sea level
+  is 10000. The program has to keep 16 bit (GIMP, Krita, Blender).
+- `forest.png`: how dense the forest is, 8 bit, one point every 12 m. Black is none, white as dense
+  as it gets. The single trees of `planting.js` stand there besides.
+- `tall-grass.png`: how dense the fields of tall grass are, 8 bit, the same points as the ground.
+  In the shade of a forest and on bare ground none grows all the same.
+
+After painting run `node tools/island-maps.js`; the commit hook does it too. Water, trails and
+single trees do not move along when the ground changes. `node tools/island-maps.js --calculate forest`
+draws the forest anew by the rules of `data/planting.js`, on the ground as it is painted. The relief
+below is how the ground was made from the plan, `--calculate ground` makes it anew and forgets what was
 painted; islands of other sizes are still calculated at the start.
 
 - **Relief:** peaks, ridges, plateaus and the volcano are "uplifted"
@@ -1149,8 +1157,9 @@ Three.js dependency and can be tested in Node.
   queries, forest-density mask and safe-position lookup for old saves;
   `mendRiverShores` piles up even banks where a river runs just above the sea.
   If the island has a painted ground (`painted`), all of that rests and the picture counts
-- `assets/js/height-map.js` — `HeightMap`: packs and unpacks that picture, greys to metres
-- `assets/islands/home/ground.png`, `ground.js` — the ground of the island, and the same as the page loads it
+- `assets/js/island-maps.js` — `IslandMaps`: packs and unpacks the pictures, greys to metres or shares
+- `assets/js/plant-cover.js` — `PlantCover`: how dense forest and tall grass are, from the pictures or by rule
+- `assets/islands/home/*.png`, `maps.js` — ground, forest and tall grass of the island, and the same as the page loads it
 - `assets/islands/home/spots.js` — where the places of the island stand
 - `assets/js/tree-species.js` — `TreeSpecies`: the forms of all
   `Broadleaf` and `Conifer` classes with name and colour, and which one grows at a place: weeping and

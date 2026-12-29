@@ -227,11 +227,11 @@
                 return spot;
             }
             maskAt(x, z) {
-                const mx = Math.round(x / 12), mz = Math.round(z / 12);
+                const step = InselAdventure.PlantCover.FOREST_STEP, mx = Math.round(x / step), mz = Math.round(z / step);
                 const key = -((mx + 32768) * 65536 + mz + 32768) - 1;
                 let mask = this.candidates.get(key);
                 if (mask === undefined) {
-                    mask = this.terrain.forestMaskAt(mx * 12, mz * 12);
+                    mask = this.terrain.forestMaskAt(mx * step, mz * step);
                     this.candidates.set(key, mask);
                 }
                 return mask;

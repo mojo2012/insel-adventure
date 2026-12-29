@@ -14,7 +14,7 @@ git add "$file"
 if command -v node > /dev/null && git diff --cached --name-only | grep -q "^assets/\(models\|scenes\)/.*\.glb$"; then
   node tools/models/pack.js > /dev/null && git add assets/models/models.js assets/scenes/scenes.js
 fi
-# The same for the painted ground of the island.
-if command -v node > /dev/null && git diff --cached --name-only | grep -q "^assets/islands/.*/ground\.png$"; then
-  node tools/height-map.js > /dev/null && git add assets/islands/home/ground.js
+# The same for the painted maps of the island.
+if command -v node > /dev/null && git diff --cached --name-only | grep -q "^assets/islands/.*/.*\.png$"; then
+  node tools/island-maps.js > /dev/null && git add assets/islands/home/maps.js
 fi

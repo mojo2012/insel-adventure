@@ -4,7 +4,9 @@
  * What kind of tree stands at a spot is in wilds/trees-*.js, what a boulder is like in wilds/stones.js, flowers and ferns are in
  * data/meadow.js.
  *
- * Of these rules the game itself only uses palmBeach, forest, tallGrass and volcano.grass. All single trees, stones and
+ * Of these rules the game itself only uses palmBeach, volcano.grass and, in tallGrass, meadow and forest. How dense
+ * forest and tall grass are comes out of forest.png and tall-grass.png in assets/islands/home/, which
+ * tools/island-maps.js --calculate forest tall-grass draws by these rules. All single trees, stones and
  * reeds come out of the list assets/islands/home/planting.js, which tools/plant-island.js wrote by these rules: run it after a change here.
  * An island without a list is planted by them when the game starts.
  *
