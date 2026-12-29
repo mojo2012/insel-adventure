@@ -10,6 +10,7 @@ const asset = (file) => require(path.join(__dirname, "..", "assets", file));
 asset("js/core.js"); asset("js/mesh-tools.js"); asset("js/data/world.js");
 const Crags = asset("js/crags.js"), { load } = asset("js/model-store.js");
 const { read, MODELS } = require("../tools/models/pack.js");
+const { groups } = require("../tools/models/crag-settle.js");
 const THREE = globalThis.THREE, Capsule = asset("js/capsule.js");
 
 /** @type {any[]} */
@@ -33,6 +34,13 @@ test("every shape is made of blocks, some of them jutting out over others", () =
     const over = shape.solids.some((a) => shape.solids.some((b) => a.y0 > 0 && b.y1 <= a.y0 + 0.2 && b.y1 > a.y0 - 1 &&
       a.x0 < b.x1 - 0.5 && a.x1 > b.x0 + 0.5 && a.z1 > b.z1 + 0.5));
     assert.ok(over, nameOf(shape) + " has an overhang");
+  }
+});
+
+test("no block hangs loose in the air: each lies on its neighbours or stands with others", () => {
+  for (const shape of shapes) {
+    const names = groups(shape.surfaces, nameOf(shape)).loose.flat().map((/** @type {number} */ i) => "block " + (i + 1));
+    assert.deepEqual(names, [], nameOf(shape) + ": run node tools/models/crag-settle.js");
   }
 });
 

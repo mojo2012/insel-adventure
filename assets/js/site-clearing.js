@@ -42,6 +42,8 @@
       if (crag.gone || !taken(crag.x, crag.z, crag.reach * 0.75)) return;
       crag.gone = true;
       if (crag.entry) crag.entry.dropped = true;
+      /* What grows on its ledges would hang in the air. */
+      game.batcher.drop(crag.grown || []);
       count.crags++;
     });
 

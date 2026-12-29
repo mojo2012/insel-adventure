@@ -13,6 +13,10 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Behoben", title: "Keine schwebenden Felsblöcke mehr",
+      text: "In manchen Felswänden hingen einzelne Blöcke frei in der Luft, und man sah unter ihnen den Himmel. Jetzt liegt jeder Block auf seinen Nachbarn auf. Auch die Kiefern und Büsche, die an manchen Orten ohne Fels in der Luft standen, sind weg.",
+      en: { title: "No more floating blocks of rock",
+        text: "In some crags single blocks hung in the air, and you saw the sky below them. Now every block lies on its neighbours. The pines and bushes that stood in the air without their rock in some places are gone, too." } },
     { tag: "Behoben", title: "Kein Blick mehr durch den Fels",
       text: "Wer sich dicht an einen Felsen drückte oder in einem Spalt lag, sah manchmal durch den Stein hindurch in den Himmel. Jetzt hält die Kamera rundum Abstand zu den Felsen.",
       en: { title: "No more looking through the rock",

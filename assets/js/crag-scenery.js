@@ -36,6 +36,13 @@
       }
       function riverNear(x, z, r) { var river = riverInfo(x, z); return !!river && river.dist < r + terrain.riverChannelHalfWidth(river); }
       function chance(x, z, salt) { var n = Math.sin(x * 12.9898 + z * 78.233 + salt * 37.719) * 43758.5453; return n - Math.floor(n); }
+      /** What grows on the ledges of a crag is taken away with it. */
+      var /** @type {any} */ host = null;
+      function grow(/** @type {any[]} */ ...what) {
+        var entry = instanceBatcher.add(...what);
+        if (host) host.grown.push(entry);
+        return entry;
+      }
       /**
        * What joins a tree to rock: earth that gathered around its foot, roots that
        * grip the stone and often a low bush. Draws no random numbers. ground: height
@@ -43,11 +50,11 @@
        */
       function foot(ground, x, z, wide, bark, soil, bushy, room) {
         var m = moundAt(ground, x, z, wide, room || Infinity), out = [], y = ground(x, z), turn = m.q.clone().multiply(qEuler(0, chance(x, z, 1) * 6.283, 0));
-        if (soil) out.push(instanceBatcher.add("treeSoil", m.x, m.y, m.z, m.q, m.r, m.r * 1.2, m.r, null));
-        if (bark != null) out.push(instanceBatcher.add("treeRoots", x, y, z, turn, m.r * 1.1, m.r * 0.9, m.r * 1.1, bark));
+        if (soil) out.push(grow("treeSoil", m.x, m.y, m.z, m.q, m.r, m.r * 1.2, m.r, null));
+        if (bark != null) out.push(grow("treeRoots", x, y, z, turn, m.r * 1.1, m.r * 0.9, m.r * 1.1, bark));
         if (chance(x, z, 2) < bushy) {
           var a = chance(x, z, 3) * 6.283, r = m.r * (0.42 + 0.25 * chance(x, z, 4)), bx = x + Math.cos(a) * m.r * 0.6, bz = z + Math.sin(a) * m.r * 0.6;
-          instanceBatcher.add("shrub", bx, ground(bx, bz) + r * 0.3, bz, qEuler(0, a, 0), r * 1.2, r * 0.8, r * 1.1, LEAF_COLS[Math.floor(chance(x, z, 5) * LEAF_COLS.length)]);
+          grow("shrub", bx, ground(bx, bz) + r * 0.3, bz, qEuler(0, a, 0), r * 1.2, r * 0.8, r * 1.1, LEAF_COLS[Math.floor(chance(x, z, 5) * LEAF_COLS.length)]);
         }
         return out;
       }
@@ -55,23 +62,23 @@
       function char(x, y, z, high) {
         if (lava.plan.ash(x, z) || lava.plan.edge(x, z) < InselAdventure.LavaContact.SWALLOWED) return;
         var form = InselAdventure.TreeSpecies.BARE, black = 0x51463f, tall = form.trunkFrac * high, wide = form.trunkWidth * high, turn = chance(x, z, 6) * 6.283;
-        instanceBatcher.add("trunk", x, y - 0.12, z, qEuler(0, turn, 0), wide, tall, wide, black);
+        grow("trunk", x, y - 0.12, z, qEuler(0, turn, 0), wide, tall, wide, black);
         form.sides.forEach(function (side) {
           var thick = limbWidth("trunk", wide, side.baseFrac, 0.215 * high, "branch"), dx = Math.cos(side.angle + turn) * side.dist * high, dz = Math.sin(side.angle + turn) * side.dist * high;
           var dy = tall * (1 - side.baseFrac) + (side.dy + 0.04) * high;
-          instanceBatcher.add("branch", x, y - 0.12 + side.baseFrac * tall, z, qDir(dx, dy, dz), thick, Math.hypot(dx, dy, dz) * 1.18, thick, black);
+          grow("branch", x, y - 0.12 + side.baseFrac * tall, z, qDir(dx, dy, dz), thick, Math.hypot(dx, dy, dz) * 1.18, thick, black);
         });
         charred.push({ x: x, y: y, z: z, height: high, r: wide * 0.25 });
       }
       /** Bent by the wind, too thin to be worth an axe. */
       function dwarfPine(x, y, z, high, ground, room) {
         var q = qEuler((random() - 0.5) * 0.3, random() * 6, (random() - 0.5) * 0.3), wide = high * (0.30 + random() * 0.14);
-        var parts = [instanceBatcher.add("pineTrunk", x, y, z, q, high * 0.16, high * 0.5, high * 0.16, 0x8a6f55),
-          instanceBatcher.add("pine", x, y + high * 0.2, z, q, wide, high, wide, pick(PINE_COLS))];
+        var parts = [grow("pineTrunk", x, y, z, q, high * 0.16, high * 0.5, high * 0.16, 0x8a6f55),
+          grow("pine", x, y + high * 0.2, z, q, wide, high, wide, pick(PINE_COLS))];
         if (lava.plan.scorched(x, z)) { instanceBatcher.drop(parts); char(x, y, z, high * 1.2); return; }
         foot(ground || groundH, x, z, high * 0.16 + 0.35, 0x8a6f55, true, 0.55, room);
       }
-      function cushion(x, y, z, r) { instanceBatcher.add("shrub", x, y + r * 0.35, z, qEuler(0, random() * 6, 0), r * 1.25, r * 0.8, r * 1.1, pick(LEAF_COLS)); }
+      function cushion(x, y, z, r) { grow("shrub", x, y + r * 0.35, z, qEuler(0, random() * 6, 0), r * 1.25, r * 0.8, r * 1.1, pick(LEAF_COLS)); }
       function treesWithin(x, z, r) {
         var out = [];
         for (var i = Math.floor((x - r) / 40) - 1; i <= Math.floor((x + r) / 40) + 1; i++) for (var j = Math.floor((z - r) / 40) - 1; j <= Math.floor((z + r) / 40) + 1; j++) {
@@ -101,6 +108,7 @@
           c.entry = instanceBatcher.add(shape.kind.model, c.x, c.y, c.z, qEuler(0, c.face, 0), s, s, s, tint);
           treesWithin(c.x, c.z, c.reach + 1).forEach(function (tree) { if (crags.covers(tree.x, tree.z, groundH(tree.x, tree.z), 0.8)) lost.add(tree); });
           var alive = smooth(168 * lift, 120 * lift, c.y) * (basalt ? 0.25 : 1);
+          host = c; c.grown = [];
           shape.ledges.forEach(function (p) {
             var at = InselAdventure.Crags.CragField.outOf(c, p.x, p.z), y = c.y + p.y * s;
             if (random() > 0.42 * alive || groundH(at.x, at.z) > y - 0.1) return;
@@ -110,6 +118,7 @@
             if (random() < 0.45) dwarfPine(to.x, top - 0.12, to.z, 1.1 + random() * 1.9, function (x, z) { return top + (x - to.x) * fallX + (z - to.z) * fallZ; }, Math.max(0.3, spot.room * s));
             else cushion(to.x, top, to.z, Math.min(0.35 + random() * 0.5, Math.max(0.25, spot.room * s * 0.8)));   // no wider than its ledge
           });
+          host = null;
           /* What broke off lies at the foot. */
           for (var n = 2 + Math.floor(random() * 6); n > 0; n--) {
             var foot = InselAdventure.Crags.CragField.outOf(c, (random() - 0.5) * shape.kind.wide, 5 + random() * 8);
