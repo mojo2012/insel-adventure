@@ -94,5 +94,5 @@ test("the game wires key, touch button and gamepad A to the hold", () => {
     assert.match(app, /a dialog ends a held repeat/);
     assert.match(app, /startAim\(S\.tools\.equipped, "touch"\);   \/\/ hold to aim, release to loose/);
     assert.match(require("./page-source.js").html, /assets\/js\/hold-action\.js/);
-    assert.match(require("./page-source.js").html, /gedrückt halten \(am Handy der Aktions- oder Sammelknopf/);
+    assert.match(require("./page-source.js").html, /gedrückt halten \(am Handy der Aktionsknopf für E/);
 });

@@ -1,6 +1,7 @@
 /** Insel Adventure - data: the picture on a phone, always landscape. */
 (function (global) {
     "use strict";
+    /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
     data.display = {

@@ -4,6 +4,7 @@
  * the real orientation instead. */
 (function (global) {
     "use strict";
+    /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     const PHONE = InselAdventure.GameData.display.phone;
     let turned = false;
@@ -16,7 +17,7 @@
     function size() {
         return turned ? { w: global.innerHeight, h: global.innerWidth } : { w: global.innerWidth, h: global.innerHeight };
     }
-    /* A touch delta in screen pixels, as the turned picture sees it. */
+    /** A touch delta in screen pixels, as the turned picture sees it. @param {number} dx @param {number} dy */
     function delta(dx, dy) {
         return turned ? { x: dy, y: -dx } : { x: dx, y: dy };
     }
