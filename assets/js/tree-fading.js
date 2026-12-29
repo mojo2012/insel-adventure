@@ -218,8 +218,8 @@
             if (typeof meshes !== "function") {
                 const materials = Array.isArray(meshes) ? meshes : [];
                 meshes = function () {
-                    const found = [];
-                    scene.traverse(function (object) {
+                    const found = /** @type {any[]} */ ([]);
+                    scene.traverse(function (/** @type {any} */ object) {
                         if (object.isMesh && materials.indexOf(object.material) >= 0) {
                             found.push(object);
                         }
