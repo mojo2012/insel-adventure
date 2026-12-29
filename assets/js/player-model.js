@@ -89,18 +89,6 @@
      * Standard material with triplanar detail in bind-pose space, so the grain
      * sticks to the surface while it bends and no UV layout is needed.
      */
-    /* What is closer to the camera than this is the own head, seen from inside.
-       Only the picture leaves it out: the shadow keeps its head. */
-    const OWN_HEAD = "#include <clipping_planes_fragment>\nif (dot(vViewPosition, vViewPosition) < 0.085) discard;";
-    function besideOwnHead(material) {
-        material.onBeforeCompile = function (shader) {
-            shader.fragmentShader = shader.fragmentShader.replace("#include <clipping_planes_fragment>", OWN_HEAD);
-        };
-        material.customProgramCacheKey = function () {
-            return "player-head";
-        };
-        return material;
-    }
     function detailMaterial(THREE, options) {
         const m = new THREE.MeshStandardMaterial({
             vertexColors: true, roughness: options.roughness, metalness: 0,
@@ -122,7 +110,6 @@
                 "  vec3 p = vBindPos * uDetailParams.x;",
                 "  return texture2D(uDetail, p.zy).r * w.x + texture2D(uDetail, p.xz).r * w.y + texture2D(uDetail, p.xy).r * w.z;",
                 "}\n"].join("\n") + shader.fragmentShader
-                .replace("#include <clipping_planes_fragment>", OWN_HEAD)
                 .replace("#include <color_fragment>", [
                     "#include <color_fragment>",
                     "float detailH = detailHeight();",
@@ -156,6 +143,9 @@
     function create(THREE, options) {
         const file = options.models.file("figure/figure");
         const root = new THREE.Group(), body = new THREE.Group(), parts = { body: body };
+        /* What the own eyes never see, marked in the file with the property ownHead. */
+        /** @type {any[]} */
+        const ownHead = parts.ownHead = [];
         let triangles = 0;
         root.add(body);
         const hips = file.getObjectByName("hips").clone(true);
@@ -164,8 +154,8 @@
             if (o.isBone) {
                 parts[o.name] = o;
             }
-            if (o.isMesh && o.material.name === "eye") {
-                besideOwnHead(o.material);
+            if (o.userData.ownHead) {
+                ownHead.push(o);
             }
         });
         root.updateMatrixWorld(true);
@@ -194,7 +184,13 @@
             root.add(mesh);
             mesh.bind(skeleton, mesh.matrixWorld);
             parts[o.name + "Mesh"] = mesh;
+            if (o.userData.ownHead) {
+                ownHead.push(mesh);
+            }
         });
+
+        /* Where the figure looks from: an empty object on the head. */
+        parts.eyes = hips.getObjectByName("eyes");
 
         /* Tools: equipped in the right hand, otherwise stowed. */
         parts.handTools = {};

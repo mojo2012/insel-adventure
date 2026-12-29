@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Behoben", title: "Schwimmen mit freiem Blick",
+            text: "Wer beim Schwimmen oder Tauchen durch die Augen der Figur schaute, sah ihr Gesicht und ihre Augäpfel vor sich. Jetzt sitzt der Blick wirklich in den Augen, bleibt beim Schwimmen über dem Wasser, und nur Hände und Arme kommen ins Bild.",
+            en: { title: "Swimming with a clear view",
+                text: "Looking through your character's eyes while swimming or diving, you saw their face and eyeballs in front of you. Now the view really sits in the eyes, stays above the water while you swim, and only hands and arms come into the picture." } },
         { tag: "Verbessert", title: "Wasser sucht sich seinen Weg",
             text: "Flüsse und Seen folgen jetzt wirklich dem Gelände: Von der Quelle rinnt das Wasser immer am tiefsten Punkt weiter, bis es im Meer ist. Es reicht auch über Löcher im Flussbett hinweg bis ans Ufer und endet dort nicht mehr mit einer Kante in der Luft.",
             en: { title: "Water finds its own way",

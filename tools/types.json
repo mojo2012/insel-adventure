@@ -254,7 +254,7 @@
  "tests/soft-ground.test.js": 16,
  "tests/stance.test.js": 8,
  "tests/standing.test.js": 8,
- "tests/sun-shadow.test.js": 30,
+ "tests/sun-shadow.test.js": 28,
  "tests/survival.test.js": 4,
  "tests/tall-grass.test.js": 2,
  "tests/terrain-tiles.test.js": 12,

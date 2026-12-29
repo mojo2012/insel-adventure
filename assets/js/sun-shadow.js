@@ -24,6 +24,9 @@
     /* Farther than this from where the still map was made (metres), or with the
        light turned by more than this (radians), it is made anew in one go. */
     const MAX_SHIFT = 12, MAX_TURN = 0.02;
+    /* What lies on this layer is not in the picture, but it has a shadow all the same: the own
+       head while one looks through its eyes. The camera of a mirror has to see this layer as well. */
+    const SHADOW_ONLY = 2;
     /* The window around the player: half its width (metres), and about the share of the map it is drawn in. */
     const CLOSE_HALF = 2.4, CLOSE_SHARE = 1 / 6;
 
@@ -98,6 +101,16 @@
             } };
             sun.shadow.autoUpdate = false;
             shadows.render = function (lights, from, camera) {
+                /* Three.js asks the camera of the picture what has a shadow. */
+                const seen = camera.layers.mask;
+                camera.layers.enable(SHADOW_ONLY);
+                try {
+                    drawAll(lights, from, camera);
+                } finally {
+                    camera.layers.mask = seen;
+                }
+            };
+            function drawAll(/** @type {any[]} */ lights, /** @type {any} */ from, /** @type {any} */ camera) {
                 if (from === scene) {
                     self.draw(function (light, children, clear) {
                         const wipe = renderer.clear;
@@ -118,7 +131,7 @@
                     });
                 }
                 draw.call(shadows, lights, from, camera);
-            };
+            }
         }
         /** A light with a map of the same kind; it is never part of the scene. */
         twin() {
@@ -208,6 +221,7 @@
         }
     }
     SunShadow.PARTS = PARTS;
+    SunShadow.SHADOW_ONLY = SHADOW_ONLY;
     SunShadow.Plan = ShadowPlan;
     SunShadow.sortCasters = sortCasters;
     InselAdventure.SunShadow = SunShadow;

@@ -98,24 +98,43 @@
             }
             ownEyes.share = clamp(ownEyes.share + (ownEyes.on ? dt : -dt) / 0.3, 0, 1);
         }
-        /* Where the head is against the feet, followed softly so that work does not shake the view. */
-        const head = new THREE.Vector3(), headAt = { x: 0, y: 1.62, z: 0, known: false };
-        function followHead(dt) {
-            player.updateWorldMatrix(false, true);
-            head.setFromMatrixPosition(pParts.head.matrixWorld);
-            /* On the feet the eyes keep their height; climbing and in the water they go with the head. */
-            const inBed = (InselAdventure.Abilities.SleepingPlace.of(S.restingOn) || {}).pose === "edge" || game.restMove && game.restMove.lay > 0, free = climbing.climb || S.swimming || S.diving || inBed, follow = headAt.known ? 1 - Math.exp(-dt * (free ? 14 : 9)) : 1;
-            const y = free ? head.y - S.py + 0.10 : (S.resting ? 1.0 : input.stance.eye) - footing.sink;
-            /* Sideways and forward the head bobs with every stride; the eyes
-               follow that only faintly and slowly, or the picture pumps. */
-            const calm = headAt.known ? 1 - Math.exp(-dt * 1.5) : 1;
-            headAt.x += (clamp(head.x - S.px, -0.9, 0.9) * 0.15 - headAt.x) * calm; headAt.z += (clamp(head.z - S.pz, -0.9, 0.9) * 0.15 - headAt.z) * calm;
-            headAt.y += (y - headAt.y) * follow;
-            headAt.known = true;
-        }
         /** Where the picture through the own eyes begins, metres. Its corners have to stay
             inside the body, which is round at the top (capsule.js): farther off they reach into stone. */
         const EYES_NEAR = 0.08;
+        /* How fast the eyes follow the head, per second: up and down on the feet and off them,
+           and to the sides, where walking and swimming would else pump the picture. */
+        const FOLLOW_UP = 9, FOLLOW_FREE = 14, FOLLOW_ASIDE = 1.5, FOLLOW_EYES = 3;
+        /* Where the eyes are against the feet, in the frame of the body, followed softly so that work
+           does not shake the view. own: how much they are the eyes of the figure (1) and not those of
+           somebody walking (0), which look out just ahead of the body. */
+        const head = new THREE.Vector3(), headAt = { x: 0, y: 1.62, z: 0, own: 0, known: false };
+        function followHead(dt) {
+            player.updateWorldMatrix(false, true);
+            /* On the feet the eyes keep their height; climbing, lying and in the water they have that of the
+               figure. Lying and in the water they are in its place too, but the face of a climber is so
+               close to the wall that the picture would cut it open. */
+            const inBed = (InselAdventure.Abilities.SleepingPlace.of(S.restingOn) || {}).pose === "edge" || game.restMove && game.restMove.lay > 0, own = S.swimming || S.diving || inBed, free = own || climbing.climb;
+            function reached(/** @type {number} */ speed) {
+                return headAt.known ? 1 - Math.exp(-dt * speed) : 1;
+            }
+            const eyesY = head.setFromMatrixPosition(pParts.eyes.matrixWorld).y;
+            if (!own) {
+                head.setFromMatrixPosition(pParts.head.matrixWorld);
+            }
+            let y = free ? eyesY - S.py : (S.resting ? 1.0 : input.stance.eye) - footing.sink;
+            if (S.swimming && !S.diving) {
+                /* The whole picture stays above the water, not only the eyes. */
+                y = Math.max(y, waterLevelAt(S.px, S.pz) + ballOf(EYES_NEAR) - S.py);
+            }
+            /* Sideways and forward the head bobs with every stride; the eyes
+               follow that only faintly and slowly, or the picture pumps. */
+            const share = own ? 1 : 0.15, aside = reached(own ? FOLLOW_EYES : FOLLOW_ASIDE);
+            const dx = clamp(head.x - S.px, -0.9, 0.9) * share, dz = clamp(head.z - S.pz, -0.9, 0.9) * share, c = Math.cos(S.face), s = Math.sin(S.face);
+            headAt.x += (c * dx - s * dz - headAt.x) * aside; headAt.z += (s * dx + c * dz - headAt.z) * aside;
+            headAt.own += ((own ? 1 : 0) - headAt.own) * aside;
+            headAt.y += (y - headAt.y) * reached(free ? FOLLOW_FREE : FOLLOW_UP);
+            headAt.known = true;
+        }
         /* What hangs on the back would reach into the picture when the body leans. */
         let stowedSeen = true;
         function showStowed(seen) {
@@ -133,6 +152,16 @@
                 });
             });
         }
+        /** The own head is no part of what its eyes see. Its shadow stays. */
+        function showHead(/** @type {boolean} */ seen) {
+            pParts.ownHead.forEach(function (/** @type {any} */ o) {
+                o.layers.set(seen ? 0 : InselAdventure.SunShadow.SHADOW_ONLY);
+            });
+        }
+        /** The view from outside: the figure is whole. */
+        function outside() {
+            headAt.known = false; showStowed(true); showHead(true);
+        }
         /** The room the camera needs so that its picture, which begins this near, cuts nothing open. */
         function ballOf(/** @type {number} */ near) {
             return InselAdventure.CameraRoom.ball(near, camera.fov, camera.aspect);
@@ -148,10 +177,10 @@
                player chose that view: the camera slides over the shoulder
                instead (chaseCam), and the eyes return after the shot. */
             if (hunting && hunting.bowAim.draw.drawing) {
-                headAt.known = false; showStowed(true); return;
+                outside(); return;
             }
             if (slowOrbit || !ownEyes.share) {
-                headAt.known = false; showStowed(true); return;
+                outside(); return;
             }
             followHead(dt);
             const share = smooth(0, 1, ownEyes.share), flat = Math.cos(S.pitch);
@@ -159,8 +188,9 @@
             let ahead = 0.07 + 0.17 * Math.max(0, Math.sin(S.pitch));   // looking down past the chest
             /* On the front of the head, just ahead of the nose. That is well inside
                the body, which no stone gets into (capsule.js). */
-            ahead = Math.max(ahead, 0.19);
-            let eyes = places.eyesAt({ x: S.px + headAt.x - Math.sin(S.yaw) * ahead, y: S.py + headAt.y + stride, z: S.pz + headAt.z - Math.cos(S.yaw) * ahead }, S.px, S.pz, S.py);
+            ahead = Math.max(ahead, 0.19) * (1 - headAt.own);
+            const c = Math.cos(S.face), s = Math.sin(S.face), aside = { x: c * headAt.x + s * headAt.z, z: c * headAt.z - s * headAt.x };
+            let eyes = places.eyesAt({ x: S.px + aside.x - Math.sin(S.yaw) * ahead, y: S.py + headAt.y + stride, z: S.pz + aside.z - Math.cos(S.yaw) * ahead }, S.px, S.pz, S.py);
             /* Next to stone the eyes go back towards the middle of the body: lying in a
                crack they would otherwise be so near that the picture cuts the stone open. */
             const tall = input.stance.height + InselAdventure.Capsule.HAIR;
@@ -170,12 +200,11 @@
             if (camera.near !== EYES_NEAR) {
                 camera.near = EYES_NEAR; camera.updateProjectionMatrix();
             }
-            /* One sees one's own arms and body, but not on the way through the back;
-               the head leaves itself out (player-model.js). */
+            /* One sees one's own arms and body, but not on the way through the back. */
             if (share > 0.4) {
                 player.visible = share > 0.98;
             }
-            showStowed(share <= 0.4);
+            showStowed(share <= 0.4); showHead(share <= 0.4);
             if (share > 0.55 && !climbing.climb && !S.resting && !(game.playerAction && !InselAdventure.PlayerAnimation.ACTIONS[game.playerAction.type].upper)) {
                 S.face = S.yaw + Math.PI;
             }

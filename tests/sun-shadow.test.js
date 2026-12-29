@@ -50,24 +50,29 @@ test("the map is copied before the moving things are added, and only when due", 
         }
         updateMatrixWorld() {}
     }
+    const camera = { layers: { mask: 1, enable(/** @type {number} */ layer) {
+        this.mask |= 1 << layer;
+    } } };
     const log = [], sun = new DirectionalLight(), tree = { visible: true, castShadow: true, userData: { shadowShare: 2 } }, man = { visible: true, userData: {} };
     const scene = { layers: {}, children: [sun, tree, man] };
     const renderer = { clear() {
         log.push("clear");
     }, copyTextureToTexture() {
         log.push("copy");
-    }, shadowMap: { enabled: true, render(lights, root) {
+    }, shadowMap: { enabled: true, render(/** @type {any[]} */ lights, /** @type {any} */ root, /** @type {any} */ eye) {
         if (root === scene) {
             return;
         }
+        assert.equal(eye.layers.mask, 1 | 1 << SunShadow.SHADOW_ONLY, "the own head has a shadow");
         lights[0].shadow.map = lights[0].shadow.map || { depthTexture: {} };
         renderer.clear();
         root.children.forEach((o) => log.push(o === tree ? "tree" : "man"));
     } } };
     const shadow = new SunShadow({ Vector3, DirectionalLight }, renderer, scene, sun), picture = () => {
-        log.length = 0; renderer.shadowMap.render([], scene); return log.join(" ");
+        log.length = 0; renderer.shadowMap.render([], scene, camera); return log.join(" ");
     };
     assert.equal(picture(), "clear tree clear copy man");
+    assert.equal(camera.layers.mask, 1, "but is not in the picture");
     assert.equal(picture(), "clear copy man");
     assert.equal(picture(), "copy man");
     shadow.wanted.target.x = 3;
