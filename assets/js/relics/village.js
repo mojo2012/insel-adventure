@@ -3,11 +3,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Relics) {
         require("../relic.js");
     }
-    var { Relic, Relics } = InselAdventure, { Tells, Holds } = InselAdventure.RelicAbilities;
+    const { Relic, Relics } = InselAdventure, { Tells, Holds } = InselAdventure.RelicAbilities;
 
     Relics.add(class FishermensDiary extends Relic {
         static id = "diary";

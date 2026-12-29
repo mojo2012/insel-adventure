@@ -166,8 +166,8 @@ test("birches have limbs and foliage of their own, on standing and on lying tree
     for (const part of ["birchTrunk", "birchBranch", "canopyBirch"]) {
         assert.match(app, new RegExp("\\n\\s+" + part + ":\\{ geo"), part + " is drawn");
         assert.match(app, new RegExp("part === \"" + part + "\""), part + " survives felling");
-        assert.match(app.match(/var FADE_PARTS = .*/)[0], new RegExp(part + ": 1"));
-        assert.match(app.match(/var partLists = .*/)[0], new RegExp(part + ": \\[\\]"));
+        assert.match(app.match(/const FADE_PARTS = .*/)[0], new RegExp(part + ": 1"));
+        assert.match(app.match(/const partLists = .*/)[0], new RegExp(part + ": \\[\\]"));
     }
     assert.match(nature, /shape\("birch-crown"\)/);
     for (const birch of LEAFY.filter((f) => f.id === "birch")) {

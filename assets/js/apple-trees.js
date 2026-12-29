@@ -17,7 +17,7 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     class AppleCrop {
         constructor() {
@@ -26,7 +26,7 @@
 
         /** Apples a full tree carries: always between 10 and 20. */
         static capacity(count) {
-            var n = Math.floor(Number(count));
+            const n = Math.floor(Number(count));
             if (!isFinite(n)) {
                 return AppleCrop.PLANTED;
             }
@@ -43,20 +43,20 @@
          * the tree empties, and never into the reserve. roll is 0..1.
          */
         static shakeYield(remaining, count, roll) {
-            var above = remaining - AppleCrop.reserve(count);
+            const above = remaining - AppleCrop.reserve(count);
             if (above <= 0) {
                 return 0;
             }
-            var r = typeof roll === "number" && isFinite(roll)
+            const r = typeof roll === "number" && isFinite(roll)
                 ? Math.max(0, Math.min(0.999, roll)) : 0.5;
-            var drop = Math.round(above * (0.25 + 0.25 * r));
+            const drop = Math.round(above * (0.25 + 0.25 * r));
             return Math.max(1, Math.min(4, above, drop));
         }
 
         /** Missing apples of a tree whose regrowth is still pending. */
         pending(key, count, now) {
-            var cap = AppleCrop.capacity(count);
-            var list = (this.missing.get(key) || []).filter(function (pair) {
+            const cap = AppleCrop.capacity(count);
+            const list = (this.missing.get(key) || []).filter(function (pair) {
                 return pair[0] >= 0 && pair[0] < cap && pair[1] > now;
             });
             if (list.length) {
@@ -69,12 +69,12 @@
 
         /** Indices of the apples still hanging on the tree, in index order. */
         present(key, count, now) {
-            var cap = AppleCrop.capacity(count), gone = {};
+            const cap = AppleCrop.capacity(count), gone = {};
             this.pending(key, count, now).forEach(function (pair) {
                 gone[pair[0]] = true;
             });
-            var out = [];
-            for (var i = 0; i < cap; i++) {
+            const out = [];
+            for (let i = 0; i < cap; i++) {
                 if (!gone[i]) {
                     out.push(i);
                 }
@@ -94,12 +94,12 @@
          * Returns the indices that were really taken.
          */
         take(key, count, indices, now) {
-            var cap = AppleCrop.capacity(count);
-            var gone = {}, list = this.pending(key, count, now).slice();
+            const cap = AppleCrop.capacity(count);
+            const gone = {}, list = this.pending(key, count, now).slice();
             list.forEach(function (pair) {
                 gone[pair[0]] = true;
             });
-            var taken = [];
+            const taken = [];
             (indices || []).forEach(function (index) {
                 index = Math.floor(Number(index));
                 if (index < 0 || index >= cap || gone[index]) {
@@ -127,12 +127,12 @@
          * Returns the indices that fell.
          */
         shake(key, count, now, roll, ordered) {
-            var present = this.present(key, count, now);
-            var drop = AppleCrop.shakeYield(present.length, count, roll);
+            const present = this.present(key, count, now);
+            const drop = AppleCrop.shakeYield(present.length, count, roll);
             if (!drop) {
                 return [];
             }
-            var order = (ordered || present).filter(function (index) {
+            const order = (ordered || present).filter(function (index) {
                 return present.indexOf(index) >= 0;
             });
             present.forEach(function (index) {
@@ -154,9 +154,9 @@
 
         /** [[tree key, apple index, ripe hour, ...], ...] */
         serialize() {
-            var out = [];
+            const out = [];
             this.missing.forEach(function (list, key) {
-                var entry = [key];
+                const entry = [key];
                 list.forEach(function (pair) {
                     entry.push(pair[0], Math.round(pair[1] * 10) / 10);
                 });
@@ -174,15 +174,15 @@
                 if (!Array.isArray(entry)) {
                     return;
                 }
-                var key = entry[0];
-                var wild = Number.isInteger(key) && key >= 0;
-                var planted = typeof key === "string" && /^p-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(key);
+                const key = entry[0];
+                const wild = Number.isInteger(key) && key >= 0;
+                const planted = typeof key === "string" && /^p-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(key);
                 if (!wild && !planted) {
                     return;
                 }
-                var pairs = [], seen = {};
-                for (var i = 1; i + 1 < entry.length && pairs.length < AppleCrop.MAX; i += 2) {
-                    var index = entry[i], at = entry[i + 1];
+                const pairs = [], seen = {};
+                for (let i = 1; i + 1 < entry.length && pairs.length < AppleCrop.MAX; i += 2) {
+                    const index = entry[i], at = entry[i + 1];
                     if (!Number.isInteger(index) || index < 0 || index >= AppleCrop.MAX ||
               seen[index] || typeof at !== "number" || !isFinite(at) ||
               at <= now || at > now + AppleCrop.MAX_REGROW_HOURS + 1) {

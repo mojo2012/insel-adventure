@@ -3,11 +3,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !(InselAdventure.WildAbilities && InselAdventure.WildAbilities.OldTrunk)) {
         require("../abilities/trunks.js");
     }
-    var { Wild, Wilds } = InselAdventure, { LiesInWoods, LiesUnderPalms, OldTrunk, WitheredCrown } = InselAdventure.WildAbilities;
+    const { Wild, Wilds } = InselAdventure, { LiesInWoods, LiesUnderPalms, OldTrunk, WitheredCrown } = InselAdventure.WildAbilities;
 
     Wilds.add(class MossyTrunk extends Wild {
         static id = "mossyTrunk";

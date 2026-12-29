@@ -17,18 +17,18 @@
 (function (global) {
     "use strict";
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     /** @typedef {{ x: number, y: number, z: number }} CameraSpot */
     /** Between the pane and the stone, metres. */
-    var HAIR = 0.01;
+    const HAIR = 0.01;
 
     /**
      * From the camera to the farthest corner of the pane where its picture begins.
      * @param {number} near metres @param {number} fov upright, in degrees @param {number} aspect width by height
      */
     function ball(near, fov, aspect) {
-        var up = Math.tan(fov * Math.PI / 360);
+        const up = Math.tan(fov * Math.PI / 360);
         return near * Math.hypot(1, up, up * aspect) + HAIR;
     }
     /** @param {any} solid @param {number} x @param {number} y @param {number} z @param {number} room */
@@ -46,9 +46,9 @@
         if (!free(solid, from.x, from.y, from.z, room)) {
             return null;
         }
-        var good = 0, bad = 1;
-        for (var i = 0; i < 6; i++) {
-            var half = (good + bad) / 2;
+        let good = 0, bad = 1;
+        for (let i = 0; i < 6; i++) {
+            const half = (good + bad) / 2;
             if (free(solid, from.x + (to.x - from.x) * half, from.y + (to.y - from.y) * half, from.z + (to.z - from.z) * half, room)) {
                 good = half;
             } else {
@@ -64,7 +64,7 @@
      * @param {number} room @returns {CameraSpot}
      */
     function back(solid, eyes, head, room) {
-        var over = { x: head.x, y: eyes.y, z: head.z };
+        const over = { x: head.x, y: eyes.y, z: head.z };
         return towards(solid, over, eyes, room) || towards(solid, head, over, room) || head;
     }
     /**
@@ -73,20 +73,20 @@
      * @param {any} solid @param {CameraSpot} at @param {CameraSpot} home @param {number} room @returns {CameraSpot | null}
      */
     function clear(solid, at, home, room) {
-        for (var pull = 0; pull < 8; pull++) {
-            var share = Math.pow(0.7, pull), spot = { x: home.x + (at.x - home.x) * share, y: home.y + (at.y - home.y) * share, z: home.z + (at.z - home.z) * share };
-            for (var push = 0; push < 5; push++) {
+        for (let pull = 0; pull < 8; pull++) {
+            const share = Math.pow(0.7, pull), spot = { x: home.x + (at.x - home.x) * share, y: home.y + (at.y - home.y) * share, z: home.z + (at.z - home.z) * share };
+            for (let push = 0; push < 5; push++) {
                 if (solid.inside && solid.inside(spot.x, spot.y, spot.z)) {
                     break;
                 }
-                var hit = InselAdventure.Capsule.nearest(solid, spot.x, spot.y, spot.z, room);
+                const hit = InselAdventure.Capsule.nearest(solid, spot.x, spot.y, spot.z, room);
                 if (!hit) {
                     return pull || push ? spot : at;
                 }
                 if (hit.away < 1e-6) {
                     break;
                 }
-                var step = (room - hit.away + 1e-4) / hit.away;
+                const step = (room - hit.away + 1e-4) / hit.away;
                 spot.x += hit.x * step; spot.y += hit.y * step; spot.z += hit.z * step;
             }
         }

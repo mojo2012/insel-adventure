@@ -13,42 +13,43 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
     /* ---------- Materials ---------- */
     /** Tileable grey height textures for skin, cloth, leather and hair. */
     function detailTexture(THREE, kind) {
-        var size = 256, data = new Uint8Array(size * size * 4), TAU = Math.PI * 2;
-        var seed = 7;
+        const size = 256, data = new Uint8Array(size * size * 4), TAU = Math.PI * 2;
+        let seed = 7;
         function rnd() {
             seed = seed * 16807 % 2147483647; return seed / 2147483647;
         }
         function lattice(n) {
-            var g = [];
-            for (var i = 0; i < n * n; i++) {
+            const g = [];
+            for (let i = 0; i < n * n; i++) {
                 g.push(rnd());
             }
             return function (u, v) {
-                var x = u * n, y = v * n, x0 = Math.floor(x), y0 = Math.floor(y);
-                var fx = smooth(0, 1, x - x0), fy = smooth(0, 1, y - y0);
+                const x = u * n, y = v * n, x0 = Math.floor(x), y0 = Math.floor(y);
+                const fx = smooth(0, 1, x - x0), fy = smooth(0, 1, y - y0);
                 function at(a, b) {
                     return g[(a % n) + (b % n) * n];
                 }
                 return mix(mix(at(x0, y0), at(x0 + 1, y0), fx), mix(at(x0, y0 + 1), at(x0 + 1, y0 + 1), fx), fy);
             };
         }
-        var points = [], cells = 14;
-        for (var p = 0; p < cells * cells; p++) {
+        const points = [], cells = 14;
+        for (let p = 0; p < cells * cells; p++) {
             points.push([rnd(), rnd()]);
         }
         /** Distance to the nearest cell border: leather grain. */
         function grain(u, v) {
-            var x = u * cells, y = v * cells, x0 = Math.floor(x), y0 = Math.floor(y), a = 9, b = 9;
-            for (var j = -1; j <= 1; j++) {
-                for (var i = -1; i <= 1; i++) {
-                    var q = points[(x0 + i + cells) % cells + (y0 + j + cells) % cells * cells];
-                    var d = Math.hypot(x0 + i + q[0] - x, y0 + j + q[1] - y);
+            const x = u * cells, y = v * cells, x0 = Math.floor(x), y0 = Math.floor(y);
+            let a = 9, b = 9;
+            for (let j = -1; j <= 1; j++) {
+                for (let i = -1; i <= 1; i++) {
+                    const q = points[(x0 + i + cells) % cells + (y0 + j + cells) % cells * cells];
+                    const d = Math.hypot(x0 + i + q[0] - x, y0 + j + q[1] - y);
                     if (d < a) {
                         b = a; a = d;
                     } else if (d < b) {
@@ -58,23 +59,24 @@
             }
             return smooth(0, 0.35, b - a);
         }
-        var coarse = lattice(8), mid = lattice(32), fine = lattice(128);
-        for (var y = 0; y < size; y++) {
-            for (var x = 0; x < size; x++) {
-                var u = x / size, v = y / size, h;
+        const coarse = lattice(8), mid = lattice(32), fine = lattice(128);
+        for (let y = 0; y < size; y++) {
+            for (let x = 0; x < size; x++) {
+                const u = x / size, v = y / size;
+                let h;
                 if (kind === "cloth") {
-                    var warp = Math.sin(u * TAU * 32), weft = Math.sin(v * TAU * 32);
+                    const warp = Math.sin(u * TAU * 32), weft = Math.sin(v * TAU * 32);
                     h = 0.5 + 0.22 * (warp * weft > 0 ? Math.abs(warp) : -Math.abs(weft)) + (mid(u, v) - 0.5) * 0.3 + (coarse(u, v) - 0.5) * 0.3;
                 } else if (kind === "leather") {
                     h = 0.25 + grain(u, v) * 0.35 + mid(u, v) * 0.15 + coarse(u, v) * 0.25;
                 } else {
                     h = 0.3 + fine(u, v) * 0.25 + mid(u, v) * 0.2 + coarse(u, v) * 0.15;
                 }
-                var o = (y * size + x) * 4;
+                const o = (y * size + x) * 4;
                 data[o] = data[o + 1] = data[o + 2] = clamp(h, 0, 1) * 255; data[o + 3] = 255;
             }
         }
-        var tex = new THREE.DataTexture(data, size, size);
+        const tex = new THREE.DataTexture(data, size, size);
         tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
         tex.magFilter = THREE.LinearFilter;
         tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -89,7 +91,7 @@
      */
     /* What is closer to the camera than this is the own head, seen from inside.
        Only the picture leaves it out: the shadow keeps its head. */
-    var OWN_HEAD = "#include <clipping_planes_fragment>\nif (dot(vViewPosition, vViewPosition) < 0.085) discard;";
+    const OWN_HEAD = "#include <clipping_planes_fragment>\nif (dot(vViewPosition, vViewPosition) < 0.085) discard;";
     function besideOwnHead(material) {
         material.onBeforeCompile = function (shader) {
             shader.fragmentShader = shader.fragmentShader.replace("#include <clipping_planes_fragment>", OWN_HEAD);
@@ -100,7 +102,7 @@
         return material;
     }
     function detailMaterial(THREE, options) {
-        var m = new THREE.MeshStandardMaterial({
+        const m = new THREE.MeshStandardMaterial({
             vertexColors: true, roughness: options.roughness, metalness: 0,
             side: options.doubleSide ? THREE.DoubleSide : THREE.FrontSide
         });
@@ -152,10 +154,11 @@
     /* ---------- Assembly ---------- */
     /** options: models (ModelStore), coarse: the simple figure, for others and slow machines. */
     function create(THREE, options) {
-        var file = options.models.file("figure/figure");
-        var root = new THREE.Group(), body = new THREE.Group(), parts = { body: body }, triangles = 0;
+        const file = options.models.file("figure/figure");
+        const root = new THREE.Group(), body = new THREE.Group(), parts = { body: body };
+        let triangles = 0;
         root.add(body);
-        var hips = file.getObjectByName("hips").clone(true);
+        const hips = file.getObjectByName("hips").clone(true);
         body.add(hips);
         hips.traverse(function (o) {
             if (o.isBone) {
@@ -167,14 +170,14 @@
         });
         root.updateMatrixWorld(true);
 
-        var cloth = detailTexture(THREE, "cloth"), leather = detailTexture(THREE, "leather"), pores = detailTexture(THREE, "skin");
-        var materials = {
+        const cloth = detailTexture(THREE, "cloth"), leather = detailTexture(THREE, "leather"), pores = detailTexture(THREE, "skin");
+        const materials = {
             skin: detailMaterial(THREE, { texture: pores, scale: 9, contrast: 0.22, bump: 0.0010, roughness: 0.58, rim: 0.35 }),
             cloth: detailMaterial(THREE, { texture: cloth, scale: 8, contrast: 0.50, bump: 0.0014, roughness: 0.95, rim: 0.45 }),
             leather: detailMaterial(THREE, { texture: leather, scale: 8, contrast: 0.60, bump: 0.0018, roughness: 0.66, doubleSide: true }),
             hair: detailMaterial(THREE, { texture: pores, scale: 14, contrast: 0.5, bump: 0.0012, roughness: 0.62, rim: 0.3 })
         };
-        var skeleton = null;
+        let skeleton = null;
         file.traverse(function (o) {
             if (!o.isSkinnedMesh) {
                 return;
@@ -182,8 +185,8 @@
             skeleton = skeleton || new THREE.Skeleton(o.skeleton.bones.map(function (bone) {
                 return parts[bone.name];
             }));
-            var simpler = InselAdventure.FarShapes.of(THREE, o.geometry), shape = options.coarse ? simpler : o.geometry;
-            var mesh = new THREE.SkinnedMesh(shape, materials[o.material.name]);
+            const simpler = InselAdventure.FarShapes.of(THREE, o.geometry), shape = options.coarse ? simpler : o.geometry;
+            const mesh = new THREE.SkinnedMesh(shape, materials[o.material.name]);
             triangles += shape.index.count / 3;
             mesh.castShadow = true;
             mesh.receiveShadow = true;
@@ -200,8 +203,8 @@
             if (o.name.indexOf("hold-") !== 0) {
                 return;
             }
-            var type = o.name.slice(5), held = hips.getObjectByName(o.name), stowed = hips.getObjectByName("stow-" + type);
-            var tool = options.models.piece("tools/" + type), toolModel = tool.group;
+            const type = o.name.slice(5), held = hips.getObjectByName(o.name), stowed = hips.getObjectByName("stow-" + type);
+            const tool = options.models.piece("tools/" + type), toolModel = tool.group;
             held.add(toolModel);
             toolModel.children.forEach(function (c) {
                 if (c.isMesh || c.isLine) {

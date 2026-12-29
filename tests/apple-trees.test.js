@@ -112,7 +112,7 @@ test("shaking, falling apples and crown harvest are wired into the game", () => 
     assert.ok(html.includes('<script src="assets/js/apple-trees.js"></script>'));
     // Wild trees keep their 13-19 apples and their original size; the
     // planted tree hangs the crop module's count.
-    assert.ok(app.includes("var count = 13 + Math.floor(rng() * 7);"));
+    assert.ok(app.includes("const count = 13 + Math.floor(rng() * 7);"));
     assert.ok(app.includes("IA.AppleCrop.PLANTED"));
     // Among the fruit trees, the apple kind keeps its own crop count and
     // tree type, so shaking and crown harvest apply to it alone.

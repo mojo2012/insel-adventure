@@ -10,10 +10,10 @@
 (function (global) {
     "use strict";
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
-    var MARGIN = 1.03;   // air around a crown on its photograph
-    var VIEWS = 4;       // photographs beside each other: three sides and from above
+    const MARGIN = 1.03;   // air around a crown on its photograph
+    const VIEWS = 4;       // photographs beside each other: three sides and from above
 
     /**
      * Takes the shape key "far" of a crown (assets/models/README.md) as the attribute aFar:
@@ -22,13 +22,13 @@
      * @param {any} THREE @param {any} geometry
      */
     function takeKey(THREE, geometry) {
-        var key = geometry.morphAttributes.position && geometry.morphAttributes.position[0];
+        const key = geometry.morphAttributes.position && geometry.morphAttributes.position[0];
         geometry.morphAttributes = {};
         if (!key) {
             throw new Error("a crown without the shape key far, see tools/models/far.js");
         }
-        var light = (geometry.userData.farLight || 1) - 1, values = new Float32Array(key.count * 4);
-        for (var i = 0; i < key.count; i++) {
+        const light = (geometry.userData.farLight || 1) - 1, values = new Float32Array(key.count * 4);
+        for (let i = 0; i < key.count; i++) {
             values.set([key.getX(i), key.getY(i), key.getZ(i), light], i * 4);
         }
         geometry.setAttribute("aFar", new THREE.BufferAttribute(values, 4));
@@ -39,22 +39,22 @@
      * @param {any} THREE @param {any} geometry
      */
     function reached(THREE, geometry) {
-        var from = geometry.attributes, far = from.aFar, index = geometry.index, made = new THREE.BufferGeometry();
+        const from = geometry.attributes, far = from.aFar, index = geometry.index, made = new THREE.BufferGeometry();
         /** @type {{ position: number[], normal: number[], uv: number[], color: number[] }} */
-        var to = { position: [], normal: [], uv: [], color: [] };
+        const to = { position: [], normal: [], uv: [], color: [] };
         /** @type {Map<number, number>} */
-        var known = new Map();
+        const known = new Map();
         /** @type {number[]} */
-        var corners = [];
+        const corners = [];
         function at(/** @type {number} */ c) {
             return new THREE.Vector3(from.position.getX(c) + far.getX(c), from.position.getY(c) + far.getY(c), from.position.getZ(c) + far.getZ(c));
         }
         function corner(/** @type {number} */ c) {
-            var number = known.get(c);
+            let number = known.get(c);
             if (number != null) {
                 return number;
             }
-            var p = at(c), light = 1 + far.getW(c);
+            const p = at(c), light = 1 + far.getW(c);
             known.set(c, number = known.size);
             to.position.push(p.x, p.y, p.z);
             to.normal.push(from.normal.getX(c), from.normal.getY(c), from.normal.getZ(c));
@@ -62,8 +62,8 @@
             to.color.push(from.color.getX(c) * light, from.color.getY(c) * light, from.color.getZ(c) * light);
             return number;
         }
-        for (var i = 0; i < index.count; i += 3) {
-            var a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2), p = at(a), q = at(b), r = at(c);
+        for (let i = 0; i < index.count; i += 3) {
+            const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2), p = at(a), q = at(b), r = at(c);
             if (q.sub(p).cross(r.sub(p)).length() < 1e-5) {
                 continue;
             }
@@ -78,12 +78,13 @@
 
     /** How far a crown reaches: { wide, low, high }.  @param {any} geometry */
     function frameOf(geometry) {
-        var p = geometry.attributes.position, wide = 0, low = Infinity, high = -Infinity;
-        for (var i = 0; i < p.count; i++) {
+        const p = geometry.attributes.position;
+        let wide = 0, low = Infinity, high = -Infinity;
+        for (let i = 0; i < p.count; i++) {
             wide = Math.max(wide, Math.hypot(p.getX(i), p.getZ(i)));
             low = Math.min(low, p.getY(i)); high = Math.max(high, p.getY(i));
         }
-        var mid = (low + high) / 2, half = (high - low) / 2 * MARGIN;
+        const mid = (low + high) / 2, half = (high - low) / 2 * MARGIN;
         return { wide: wide * MARGIN, low: mid - half, high: mid + half };
     }
     /**
@@ -92,18 +93,18 @@
      * @param {any} THREE @param {any} geometry @param {number} level @param {boolean} round
      */
     function standIn(THREE, geometry, level, round) {
-        var f = frameOf(geometry), mid = (f.low + f.high) / 2, made = new THREE.BufferGeometry();
+        const f = frameOf(geometry), mid = (f.low + f.high) / 2, made = new THREE.BufferGeometry();
         /** @type {{ position: number[], normal: number[], uv: number[] }} */
-        var to = { position: [], normal: [], uv: [] };
+        const to = { position: [], normal: [], uv: [] };
         /** @type {number[]} */
-        var index = [];
+        const index = [];
         /** @type {[number, number][]} */
-        var around = [[0, 0], [1, 0], [1, 1], [0, 1]];
+        const around = [[0, 0], [1, 0], [1, 1], [0, 1]];
         /** One plane; at(u, v) is where that point of its photograph lies, light(point) where the light finds it. */
         function plane(/** @type {number} */ view, /** @type {(u: number, v: number) => [number, number, number]} */ at, /** @type {(x: number, y: number, z: number) => number[]} */ light) {
-            var first = to.position.length / 3;
+            const first = to.position.length / 3;
             around.forEach(function (corner) {
-                var p = at(corner[0], corner[1]);
+                const p = at(corner[0], corner[1]);
                 to.position.push(p[0], p[1], p[2]);
                 light(p[0], p[1], p[2]).forEach(function (n) {
                     to.normal.push(n);
@@ -113,7 +114,7 @@
             index.push(first, first + 1, first + 2, first, first + 2, first + 3);
         }
         [0, 1, 2].forEach(function (view) {
-            var c = Math.cos(view / 3 * Math.PI) * f.wide, s = Math.sin(view / 3 * Math.PI) * f.wide;
+            const c = Math.cos(view / 3 * Math.PI) * f.wide, s = Math.sin(view / 3 * Math.PI) * f.wide;
             plane(view, function (u, v) {
                 return [c * (u * 2 - 1), f.low + (f.high - f.low) * v, s * (u * 2 - 1)];
             },
@@ -136,9 +137,9 @@
     }
     /** The crown four times beside each other, turned as standIn() shows it, and the camera for that. @param {any} THREE @param {any} geometry @param {any} material */
     function sitting(THREE, geometry, material) {
-        var f = frameOf(geometry), scene = new THREE.Group(), tall = f.high - f.low, mid = (f.low + f.high) / 2;
-        for (var i = 0; i < VIEWS; i++) {
-            var place = new THREE.Group(), mesh = new THREE.Mesh(geometry, material);
+        const f = frameOf(geometry), scene = new THREE.Group(), tall = f.high - f.low, mid = (f.low + f.high) / 2;
+        for (let i = 0; i < VIEWS; i++) {
+            const place = new THREE.Group(), mesh = new THREE.Mesh(geometry, material);
             place.position.x = (i * 2 + 1) * f.wide;
             if (i < 3) {
                 mesh.rotation.y = i / 3 * Math.PI;
@@ -148,7 +149,7 @@
             place.add(mesh);
             scene.add(place);
         }
-        var camera = new THREE.OrthographicCamera(0, VIEWS * 2 * f.wide, f.high, f.low, 0.1, 20);
+        const camera = new THREE.OrthographicCamera(0, VIEWS * 2 * f.wide, f.high, f.low, 0.1, 20);
         camera.position.set(0, 0, 10);
         return { scene: scene, camera: camera, views: VIEWS };
     }

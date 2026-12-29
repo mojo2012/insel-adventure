@@ -9,21 +9,21 @@
 (function (global) {
     "use strict";
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
-    var SETTLE = 12, FRAMES = 60, WARM = 60;   // pictures to wait after a change, pictures that count, wait at the start
+    const SETTLE = 12, FRAMES = 60, WARM = 60;   // pictures to wait after a change, pictures that count, wait at the start
 
     function median(values) {
         if (!values.length) {
             return 0;
         }
-        var sorted = values.slice().sort(function (a, b) {
+        const sorted = values.slice().sort(function (a, b) {
                 return a - b;
             }), half = sorted.length >> 1;
         return sorted.length % 2 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2;
     }
-    var comma = InselAdventure.decimal;
+    const comma = InselAdventure.decimal;
 
     /**
      * Goes through the cases one after the other; the first is the full picture
@@ -33,7 +33,7 @@
     class PerfTest {
         constructor(cases) {
             this.order = [0];
-            for (var i = 1; i < cases.length; i++) {
+            for (let i = 1; i < cases.length; i++) {
                 this.order.push(i, 0);
             }
             this.cases = cases; this.at = 0; this.count = 0; this.runs = [];
@@ -66,7 +66,7 @@
         }
         /** { full, cpu, parts: [{ name, saves }] }, the dearest part first. */
         result() {
-            var runs = this.runs, full = runs.filter(function (_, i) {
+            const runs = this.runs, full = runs.filter(function (_, i) {
                 return i % 2 === 0;
             });
             return {
@@ -76,7 +76,7 @@
                     return r.cpu;
                 })),
                 parts: this.cases.slice(1).map(function (c, i) {
-                    var k = i * 2 + 1;
+                    const k = i * 2 + 1;
                     return { name: c.name, saves: (runs[k - 1].total + runs[k + 1].total) / 2 - runs[k].total };
                 }).sort(function (a, b) {
                     return b.saves - a.saves;
@@ -101,7 +101,7 @@
      */
     class PerfMeter {
         constructor(options) {
-            var doc = options.host.ownerDocument, self = this;
+            const doc = options.host.ownerDocument, self = this;
             this.options = options;
             this.logic = []; this.drawing = []; this.frames = []; this.shown = 0; this.waiting = false; this.open = true;
             this.box = doc.createElement("div");
@@ -152,11 +152,11 @@
             if (this.waiting) {
                 return;
             }   // the picture before is not finished
-            var from = performance.now(), test = this.test, self = this;
+            const from = performance.now(), test = this.test, self = this;
             draw();
-            var cpu = performance.now() - from;
+            const cpu = performance.now() - from;
             if (test) {
-                var wait = this.options.finished(), note = function () {
+                const wait = this.options.finished(), note = function () {
                     self.waiting = false;
                     if (self.test === test) {
                         self.note(performance.now() - from, cpu);
@@ -175,7 +175,7 @@
         }
         /** The times of one finished picture of the test. */
         note(total, cpu) {
-            var /** @type {any} */ test = this.test, before = test.current;
+            const /** @type {any} */ test = this.test, before = test.current;
             if (!test.add(total, cpu)) {
                 return;
             }
@@ -187,10 +187,10 @@
             }
         }
         show() {
-            var mean = this.frames.reduce(function (a, b) {
+            const mean = this.frames.reduce(function (a, b) {
                 return a + b;
             }, 0) / this.frames.length;
-            var lines = this.test ? [phrase("perfMeter.measuringProgress", { progress: Math.round(this.test.progress * 100) }), phrase("perfMeter.pleaseStandStill")] : [
+            const lines = this.test ? [phrase("perfMeter.measuringProgress", { progress: Math.round(this.test.progress * 100) }), phrase("perfMeter.pleaseStandStill")] : [
                 phrase("perfMeter.meanFpsLongestFrame", { mean: Math.round(1000 / mean), comma: comma(Math.max.apply(null, this.frames), 0) }),
                 phrase("perfMeter.processorGameCommaMs", { comma: comma(median(this.logic), 1), comma2: comma(median(this.drawing), 1) })
             ].concat(this.lines || this.options.facts());

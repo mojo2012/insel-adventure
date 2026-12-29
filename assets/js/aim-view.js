@@ -5,14 +5,14 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     function create(THREE, game) {
-        var {
+        const {
             waterLevelAt, groundH, groundNormal, scene
         } = game;
-        var { WildAbilities: { Peels, treeCan } } = InselAdventure;
-        var $ = function (id) {
+        const { WildAbilities: { Peels, treeCan } } = InselAdventure;
+        const $ = function (id) {
             return document.getElementById(id);
         };
 
@@ -23,7 +23,7 @@
            autofocuses the object nearest the sector's centre line. The last
            input used decides (ActionSector.inputMode). There is no focus
            ring: the autofocus only gets a small, quiet ground marker. */
-        var inputMode = "auto";
+        let inputMode = "auto";
         function aimHeading() {
             return Math.atan2(-Math.sin(game.S.yaw), -Math.cos(game.S.yaw));
         }
@@ -31,23 +31,23 @@
             return InselAdventure.ActionSector.heading(inputMode, game.S.face, aimHeading());
         }
         function setInputMode(kind) {
-            var mode = InselAdventure.ActionSector.inputMode(kind);
+            const mode = InselAdventure.ActionSector.inputMode(kind);
             if (mode) {
                 inputMode = mode;
             }
         }
-        var aimDotState = "";
+        let aimDotState = "";
         function updateAimDot() {
             /* While bow or spear is held, a ring in the middle fills with
                the draw/wind-up power; the white dots in the world, not this
                ring, show where the shot will land. */
-            var aiming = game.hunting && game.hunting.bowAim.draw.drawing &&
+            const aiming = game.hunting && game.hunting.bowAim.draw.drawing &&
         game.S && game.S.mode === "playing";
-            var show = inputMode === "mouse" && game.S && game.S.mode === "playing" && !game.S.sleeping &&
+            const show = inputMode === "mouse" && game.S && game.S.mode === "playing" && !game.S.sleeping &&
         !document.body.classList.contains("dialogOpen");
-            var valid = show && !!(game.S.nearAction && InselAdventure.ActionSector.inForward(
+            const valid = show && !!(game.S.nearAction && InselAdventure.ActionSector.inForward(
                 game.S.px, game.S.pz, controlHeading(), game.S.nearAction.x, game.S.nearAction.z));
-            var state = aiming ? "show bow" : show ? (valid ? "show valid" : "show") : "";
+            const state = aiming ? "show bow" : show ? (valid ? "show valid" : "show") : "";
             if (state !== aimDotState) {
                 aimDotState = state; $("aimDot").className = state;
             }
@@ -56,15 +56,15 @@
                     game.hunting.bowAim.draw.power.toFixed(3));
             }
         }
-        var focusMarker = new THREE.Mesh(new THREE.CircleGeometry(0.11, 20),
+        const focusMarker = new THREE.Mesh(new THREE.CircleGeometry(0.11, 20),
             new THREE.MeshBasicMaterial({ color: 0xfff6d8, transparent: true, opacity: 0,
                 depthWrite: false, side: THREE.DoubleSide }));
         focusMarker.visible = false; focusMarker.renderOrder = 3;
         scene.add(focusMarker);
-        var markerGoal = { on: false, x: 0, z: 0, y: null };
-        var markerOpacity = 0;
+        const markerGoal = { on: false, x: 0, z: 0, y: null };
+        let markerOpacity = 0;
         function fadeMarker(dt, tNow) {
-            var on = markerGoal.on && inputMode !== "mouse";
+            const on = markerGoal.on && inputMode !== "mouse";
             markerOpacity += ((on ? 1 : 0) - markerOpacity) * (1 - Math.exp(-dt * 9));
             focusMarker.material.opacity = markerOpacity * (0.42 + Math.sin(tNow * 2.2) * 0.08);
             focusMarker.visible = markerOpacity > 0.02;
@@ -78,7 +78,7 @@
             }
         }
         /* Lay a marker exactly on the ground surface (slope). */
-        var _zAxis = new THREE.Vector3(0, 0, 1), _yAxis = new THREE.Vector3(0, 1, 0);
+        const _zAxis = new THREE.Vector3(0, 0, 1), _yAxis = new THREE.Vector3(0, 1, 0);
         function layFlat(mesh, x, z, yOff) {
             mesh.position.set(x, groundH(x, z) + (yOff || 0.12), z);
             mesh.quaternion.setFromUnitVectors(_zAxis, groundNormal(x, z).clone());
@@ -90,21 +90,21 @@
            the terrain and the control heading (mouse aim or facing).
            Greenish with a valid target or context inside, reddish without.
            It is a hint at the edge of attention, never the picture itself. */
-        var SECTOR_RINGS = 12, SECTOR_SEGS = 28;
-        var sectorGeo = new THREE.BufferGeometry();
+        const SECTOR_RINGS = 12, SECTOR_SEGS = 28;
+        const sectorGeo = new THREE.BufferGeometry();
         sectorGeo.setAttribute("position", new THREE.BufferAttribute(
             new Float32Array((SECTOR_RINGS + 1) * (SECTOR_SEGS + 1) * 3), 3));
         (function () {
-            var index = [];
-            for (var r = 0; r < SECTOR_RINGS; r++) {
-                for (var s = 0; s < SECTOR_SEGS; s++) {
-                    var a = r * (SECTOR_SEGS + 1) + s, b = a + SECTOR_SEGS + 1;
+            const index = [];
+            for (let r = 0; r < SECTOR_RINGS; r++) {
+                for (let s = 0; s < SECTOR_SEGS; s++) {
+                    const a = r * (SECTOR_SEGS + 1) + s, b = a + SECTOR_SEGS + 1;
                     index.push(a, b, a + 1, a + 1, b, b + 1);
                 }
             }
             sectorGeo.setIndex(index);
         })();
-        var sectorFill = new THREE.Mesh(sectorGeo, new THREE.MeshBasicMaterial({
+        const sectorFill = new THREE.Mesh(sectorGeo, new THREE.MeshBasicMaterial({
             color: 0x9fe8b0, transparent: true, opacity: 0.02,
             depthWrite: false, side: THREE.DoubleSide }));
         sectorFill.visible = false; sectorFill.renderOrder = 2;
@@ -114,28 +114,28 @@
            about a third thicker than a hairline, with rounded joins - a
            small arc around the feet instead of a sharp apex and filleted
            corners where the sides meet the reach arc. */
-        var SECTOR_EDGE_W = 0.055;
-        var SECTOR_POINTS = SECTOR_SEGS + 17;
-        var sectorLineGeo = new THREE.BufferGeometry();
+        const SECTOR_EDGE_W = 0.055;
+        const SECTOR_POINTS = SECTOR_SEGS + 17;
+        const sectorLineGeo = new THREE.BufferGeometry();
         sectorLineGeo.setAttribute("position", new THREE.BufferAttribute(
             new Float32Array(SECTOR_POINTS * 2 * 3), 3));
         (function () {
-            var index = [];
-            for (var i = 0; i < SECTOR_POINTS; i++) {
-                var a = i * 2, b = a + 1, c = ((i + 1) % SECTOR_POINTS) * 2, d = c + 1;
+            const index = [];
+            for (let i = 0; i < SECTOR_POINTS; i++) {
+                const a = i * 2, b = a + 1, c = ((i + 1) % SECTOR_POINTS) * 2, d = c + 1;
                 index.push(a, b, c, b, d, c);
             }
             sectorLineGeo.setIndex(index);
         })();
-        var sectorLine = new THREE.Mesh(sectorLineGeo, new THREE.MeshBasicMaterial({
+        const sectorLine = new THREE.Mesh(sectorLineGeo, new THREE.MeshBasicMaterial({
             color: 0xeaffea, transparent: true, opacity: 0.38,
             depthWrite: false, side: THREE.DoubleSide }));
         sectorLine.visible = false; sectorLine.renderOrder = 3;
         sectorLine.frustumCulled = false;
         scene.add(sectorLine);
         /* shown: how far the sector is faded in. */
-        var sectorState = { key: "", valid: false, on: false, reach: 0, shown: 0 };
-        var SECTOR_LOOK = {
+        const sectorState = { key: "", valid: false, on: false, reach: 0, shown: 0 };
+        const SECTOR_LOOK = {
             valid: { fill: new THREE.Color(0x9fe8b0), line: new THREE.Color(0xd8ffd8), opacity: 0.022 },
             idle: { fill: new THREE.Color(0xe86a5a), line: new THREE.Color(0xffc0b0), opacity: 0.017 }
         };
@@ -145,10 +145,10 @@
             sectorState.valid = false;
         }
         function fadeSector(dt) {
-            var st = sectorState, look = st.valid ? SECTOR_LOOK.valid : SECTOR_LOOK.idle;
-            var ease = 1 - Math.exp(-dt * 7);
+            const st = sectorState, look = st.valid ? SECTOR_LOOK.valid : SECTOR_LOOK.idle;
+            const ease = 1 - Math.exp(-dt * 7);
             /* What appears has its right colour at once, later changes flow. */
-            var tint = st.shown < 0.02 ? 1 : ease;
+            const tint = st.shown < 0.02 ? 1 : ease;
             st.shown += ((st.on ? 1 : 0) - st.shown) * ease;
             if (st.on) {
                 sectorFill.material.color.lerp(look.fill, tint);
@@ -158,15 +158,15 @@
             sectorLine.material.opacity = 0.38 * st.shown;
             sectorFill.visible = sectorLine.visible = st.shown > 0.02;
         }
-        var Tools = InselAdventure.Tools, { Digs } = InselAdventure.ToolAbilities;
+        const Tools = InselAdventure.Tools, { Digs } = InselAdventure.ToolAbilities;
         /** What is around that the equipped tool could work on. */
         function sectorContext(act, windfall) {
-            var tool = game.S.tools.equipped, reach = InselAdventure.ActionSector.reach(tool), targets = InselAdventure.ActionSector.targets(tool), ctx = {};
-            var heading = controlHeading();
+            const tool = game.S.tools.equipped, reach = InselAdventure.ActionSector.reach(tool), targets = InselAdventure.ActionSector.targets(tool), ctx = {};
+            const heading = controlHeading();
             function inside(x, z, r) {
                 return InselAdventure.ActionSector.inSectorRadius(game.S.px, game.S.pz, heading, x, z, reach, r || 0);
             }
-            var tree = game.S.nearTree;
+            const tree = game.S.nearTree;
             if (tree && !tree.felled && inside(tree.x, tree.z)) {
                 if (tree.giant) {
                     ctx.giantTree = true;
@@ -255,8 +255,8 @@
             return ctx;
         }
         function updateActionSector(act, windfall) {
-            var tool = game.S.tools.equipped;
-            var dialogOpen = document.body.classList.contains("dialogOpen");
+            const tool = game.S.tools.equipped;
+            const dialogOpen = document.body.classList.contains("dialogOpen");
             if (game.hunting && game.hunting.bowAim.draw.drawing) {
                 hideActionSector(); return;
             }
@@ -267,26 +267,27 @@
             })) {
                 hideActionSector(); return;
             }
-            var reach = InselAdventure.ActionSector.reach(tool);
-            var valid = !!InselAdventure.ActionSector.applicable(tool, sectorContext(act, windfall));
+            const reach = InselAdventure.ActionSector.reach(tool);
+            const valid = !!InselAdventure.ActionSector.applicable(tool, sectorContext(act, windfall));
             sectorState.valid = valid;
             sectorState.on = true;
             sectorState.reach = reach;
             /* Rebuild the terrain-following fan only when something moved. */
-            var heading = controlHeading();
-            var key = tool + "|" + Math.round(game.S.px * 100) + "|" + Math.round(game.S.pz * 100) +
+            const heading = controlHeading();
+            const key = tool + "|" + Math.round(game.S.px * 100) + "|" + Math.round(game.S.pz * 100) +
         "|" + Math.round(heading * 200);
             if (key !== sectorState.key) {
                 sectorState.key = key;
-                var inner = Math.min(0.38, reach * 0.22);
-                var pos = sectorGeo.attributes.position.array, i = 0;
-                for (var r = 0; r <= SECTOR_RINGS; r++) {
-                    var dist = inner + (reach - inner) * r / SECTOR_RINGS;
-                    for (var s = 0; s <= SECTOR_SEGS; s++) {
-                        var heading2 = heading - InselAdventure.ActionSector.HALF +
+                const inner = Math.min(0.38, reach * 0.22);
+                const pos = sectorGeo.attributes.position.array;
+                let i = 0;
+                for (let r = 0; r <= SECTOR_RINGS; r++) {
+                    const dist = inner + (reach - inner) * r / SECTOR_RINGS;
+                    for (let s = 0; s <= SECTOR_SEGS; s++) {
+                        const heading2 = heading - InselAdventure.ActionSector.HALF +
               InselAdventure.ActionSector.HALF * 2 * s / SECTOR_SEGS;
-                        var x = game.S.px + Math.sin(heading2) * dist;
-                        var z = game.S.pz + Math.cos(heading2) * dist;
+                        const x = game.S.px + Math.sin(heading2) * dist;
+                        const z = game.S.pz + Math.cos(heading2) * dist;
                         pos[i++] = x;
                         pos[i++] = Math.max(groundH(x, z), waterLevelAt(x, z)) + 0.14;
                         pos[i++] = z;
@@ -295,38 +296,39 @@
                 sectorGeo.attributes.position.needsUpdate = true;
                 /* Outline path with rounded joins: inner arc, filleted outer
                    corners, reach arc. Fixed point count, see SECTOR_POINTS. */
-                var fillet = Math.min(0.45, reach * 0.18), pts = [];
+                const fillet = Math.min(0.45, reach * 0.18), pts = [];
                 function polar(angle, d) {
                     return [game.S.px + Math.sin(angle) * d, game.S.pz + Math.cos(angle) * d];
                 }
                 function bezier(p0, pc, p1) {
-                    for (var k = 1; k <= 4; k++) {
-                        var t = k / 4, u = 1 - t;
+                    for (let k = 1; k <= 4; k++) {
+                        const t = k / 4, u = 1 - t;
                         pts.push([u * u * p0[0] + 2 * u * t * pc[0] + t * t * p1[0],
                             u * u * p0[1] + 2 * u * t * pc[1] + t * t * p1[1]]);
                     }
                 }
-                var a0 = heading - InselAdventure.ActionSector.HALF, a1 = heading + InselAdventure.ActionSector.HALF;
-                var inset = fillet / reach;
+                const a0 = heading - InselAdventure.ActionSector.HALF, a1 = heading + InselAdventure.ActionSector.HALF;
+                const inset = fillet / reach;
                 pts.push(polar(a0, inner), polar(a0, reach - fillet));
                 bezier(polar(a0, reach - fillet), polar(a0, reach), polar(a0 + inset, reach));
-                for (var s2 = 1; s2 < SECTOR_SEGS; s2++) {
+                for (let s2 = 1; s2 < SECTOR_SEGS; s2++) {
                     pts.push(polar(a0 + inset + (InselAdventure.ActionSector.HALF * 2 - inset * 2) * s2 / SECTOR_SEGS, reach));
                 }
                 bezier(polar(a1 - inset, reach), polar(a1, reach), polar(a1, reach - fillet));
                 pts.push(polar(a1, inner));
-                for (var s3 = 1; s3 < 8; s3++) {
+                for (let s3 = 1; s3 < 8; s3++) {
                     pts.push(polar(a1 - InselAdventure.ActionSector.HALF * 2 * s3 / 8, inner));
                 }
-                var line = sectorLineGeo.attributes.position.array, j = 0;
-                for (var n = 0; n < SECTOR_POINTS; n++) {
-                    var at = pts[n], prev = pts[(n + SECTOR_POINTS - 1) % SECTOR_POINTS];
-                    var next = pts[(n + 1) % SECTOR_POINTS];
-                    var tx = next[0] - prev[0], tz = next[1] - prev[1];
-                    var tl = Math.hypot(tx, tz) || 1, nx = -tz / tl, nz = tx / tl;
-                    for (var side = -1; side <= 1; side += 2) {
-                        var vx = at[0] + nx * SECTOR_EDGE_W / 2 * side;
-                        var vz = at[1] + nz * SECTOR_EDGE_W / 2 * side;
+                const line = sectorLineGeo.attributes.position.array;
+                let j = 0;
+                for (let n = 0; n < SECTOR_POINTS; n++) {
+                    const at = pts[n], prev = pts[(n + SECTOR_POINTS - 1) % SECTOR_POINTS];
+                    const next = pts[(n + 1) % SECTOR_POINTS];
+                    const tx = next[0] - prev[0], tz = next[1] - prev[1];
+                    const tl = Math.hypot(tx, tz) || 1, nx = -tz / tl, nz = tx / tl;
+                    for (let side = -1; side <= 1; side += 2) {
+                        const vx = at[0] + nx * SECTOR_EDGE_W / 2 * side;
+                        const vz = at[1] + nz * SECTOR_EDGE_W / 2 * side;
                         line[j++] = vx;
                         line[j++] = Math.max(groundH(vx, vz), waterLevelAt(vx, vz)) + 0.17;
                         line[j++] = vz;

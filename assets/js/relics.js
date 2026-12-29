@@ -8,18 +8,18 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Catalogs) {
         require("./catalogs.js");
     }
-    var { Relics, RelicAbilities: { Tells, OpensGate } } = InselAdventure;
+    const { Relics, RelicAbilities: { Tells, OpensGate } } = InselAdventure;
 
     /* The opened gate of the temple is kept along with the finds. */
-    var GATE = "sungate";
+    const GATE = "sungate";
     /* So is the fall of rock in the great mine, once it is cleared away. */
-    var FALL = "minefall";
+    const FALL = "minefall";
     /* And the gate of fire in the volcano, once all three bowls burned. */
-    var FIRE = "firegate";
+    const FIRE = "firegate";
 
     class RelicLog {
         constructor() {
@@ -36,7 +36,7 @@
         }
         /** Marks a find; false when it was found before or does not exist. @param {string} id */
         add(id) {
-            var keys = this.keys(GATE);
+            const keys = this.keys(GATE);
             if (this.found[id] || !(Relics.get(id) || id === FALL || id === FIRE || id === GATE && keys.found >= keys.all)) {
                 return false;
             }
@@ -51,7 +51,7 @@
         }
         /** What belongs into a gate: how many there are, and how many were found. @param {string} gate */
         keys(gate) {
-            var keys = Relics.able(OpensGate).filter(function (/** @type {any} */ relic) {
+            const keys = Relics.able(OpensGate).filter(function (/** @type {any} */ relic) {
                 return relic.get(OpensGate).settings.gate === gate;
             });
             return { all: keys.length, found: keys.filter((/** @type {any} */ relic) => this.has(relic.id)).length };
@@ -60,7 +60,7 @@
             return Object.keys(this.found);
         }
         restore(list) {
-            var self = this;
+            const self = this;
             this.found = {};
             if (!Array.isArray(list)) {
                 return;

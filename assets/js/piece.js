@@ -21,19 +21,19 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Abilities) {
         require("./abilities.js");
     }
-    var { Ability, Entity, fields: f } = InselAdventure;
+    const { Ability, Entity, fields: f } = InselAdventure;
 
     /* The grid: size of a cell, height of a storey, thickness of floors and walls, a half wall, how far a roof rises over a cell, the door. */
-    var CELL = 3, STOREY = 3, SLAB = 0.2, WALL = 0.2, HALF = 1.0, RISE = 1.8, DOOR_W = 1.4, DOOR_H = 2.25, STEPS_W = 1.8;
-    var LEVELS = 5, MAX_DROP = 3;   // storeys above the ground; how far a foundation or steps reach down
+    const CELL = 3, STOREY = 3, SLAB = 0.2, WALL = 0.2, HALF = 1.0, RISE = 1.8, DOOR_W = 1.4, DOOR_H = 2.25, STEPS_W = 1.8;
+    const LEVELS = 5, MAX_DROP = 3;   // storeys above the ground; how far a foundation or steps reach down
     /* The materials, from the first to the last a piece can be upgraded to: ends of the file names. */
-    var TIERS = ["branches", "planks", "stone"];
+    const TIERS = ["branches", "planks", "stone"];
     /** One step in each direction, [x, z]: 0-3 are +z, +x, -z, -x. @type {any[]} */
-    var DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+    const DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
     /** The edge of cell (i, k) in a direction. @param {number} i @param {number} k @param {number} dir */
     function edgeOf(i, k, dir) {
@@ -68,7 +68,7 @@
         /** @param {number} d direction 0 to 3 */
         turnTo(d) {
             this.d = d;
-            var at = this.place(), w = this.base.toWorld(at.x, at.z);
+            const at = this.place(), w = this.base.toWorld(at.x, at.z);
             this.x = w.x; this.z = w.z; this.y = this.base.y + at.y; this.rot = this.base.rot + at.turn;
         }
         /** Its middle in the base: x, z, height of its foot, and the turn. @returns {{ x: number, z: number, y: number, turn: number }} */
@@ -81,8 +81,8 @@
         }
         /** The first answer of its abilities. @param {(ability: any) => any} ask */
         ask(ask) {
-            for (var n = 0; n < this.abilities.length; n++) {
-                var answer = ask(this.abilities[n]); if (answer !== undefined) {
+            for (let n = 0; n < this.abilities.length; n++) {
+                const answer = ask(this.abilities[n]); if (answer !== undefined) {
                     return answer;
                 }
             }
@@ -138,7 +138,7 @@
         static texts = ["label", "desc"];
         /** What demolishing gives back: about half. @param {number} tier */
         refund(tier) {
-            var cost = this.settings.cost[tier], /** @type {Record<string, number>} */ back = {};
+            const cost = this.settings.cost[tier], /** @type {Record<string, number>} */ back = {};
             Object.keys(cost).forEach(function (item) {
                 back[item] = Math.round(cost[item] / 2);
             });
@@ -149,9 +149,9 @@
             if (tier >= TIERS.length - 1) {
                 return null;
             }
-            var next = this.settings.cost[tier + 1], old = this.refund(tier), /** @type {Record<string, number>} */ cost = {};
+            const next = this.settings.cost[tier + 1], old = this.refund(tier), /** @type {Record<string, number>} */ cost = {};
             Object.keys(next).forEach(function (item) {
-                var left = next[item] - (old[item] || 0);
+                const left = next[item] - (old[item] || 0);
                 if (left > 0) {
                     cost[item] = left;
                 }
@@ -202,7 +202,7 @@
         }
         /** A reason of building-grid.js or a text when it cannot go there, though the slot is free; else null. @param {any} world see Base.refusal @returns {string | null} */
         refusal(world) {
-            var p = this.entity, why = this.unfit();
+            const p = this.entity, why = this.unfit();
             if (why) {
                 return why;
             }
@@ -225,10 +225,10 @@
     /** Takes a whole cell. */
     class CellSlot extends Slot {
     /** @override */ key() {
-            var p = this.entity; return this.takes + ":" + p.i + "," + p.k + "," + p.l;
+            const p = this.entity; return this.takes + ":" + p.i + "," + p.k + "," + p.l;
         }
         /** @override */ place() {
-            var p = this.entity; return { x: p.i * CELL, z: p.k * CELL, y: p.l * STOREY, turn: p.d * Math.PI / 2 };
+            const p = this.entity; return { x: p.i * CELL, z: p.k * CELL, y: p.l * STOREY, turn: p.d * Math.PI / 2 };
         }
     }
     /** Stands between two cells. */
@@ -240,15 +240,15 @@
             return 1;
         }
         /** @override */ key() {
-            var p = this.entity; return this.takes + ":" + p.a + "," + p.i + "," + p.k + "," + p.l;
+            const p = this.entity; return this.takes + ":" + p.a + "," + p.i + "," + p.k + "," + p.l;
         }
         /** @override */ place() {
-            var p = this.entity;
+            const p = this.entity;
             return { x: (p.i - (p.a ? 0.5 : 0)) * CELL, z: (p.k - (p.a ? 0 : 0.5)) * CELL, y: p.l * STOREY, turn: p.a ? Math.PI / 2 : 0 };
         }
         /** @param {any} base @param {number} i @param {number} k @param {number} l @override */
         offers(base, i, k, l) {
-            var self = this; return [0, 1].filter(function (a) {
+            const self = this; return [0, 1].filter(function (a) {
                 return self.suits(base, a, i, k, l);
             });
         }
@@ -281,17 +281,17 @@
         }
         /** @param {any} world @override */
         refusal(world) {
-            var p = this.entity, base = p.base;
+            const p = this.entity, base = p.base;
             if (base.pieces.size && !this.offers(base, p.i, p.k, 0).length) {
                 return "noBase";
             }
             if (base.stepsOver(p.i, p.k)) {
                 return "onSteps";
             }
-            var min = Infinity, max = -Infinity, wet = -Infinity;
-            for (var u = -2; u <= 2; u++) {
-                for (var v = -2; v <= 2; v++) {
-                    var w = base.toWorld((p.i + u / 4) * CELL, (p.k + v / 4) * CELL), h = world.ground(w.x, w.z);
+            let min = Infinity, max = -Infinity, wet = -Infinity;
+            for (let u = -2; u <= 2; u++) {
+                for (let v = -2; v <= 2; v++) {
+                    const w = base.toWorld((p.i + u / 4) * CELL, (p.k + v / 4) * CELL), h = world.ground(w.x, w.z);
                     min = Math.min(min, h); max = Math.max(max, h);
                     wet = Math.max(wet, world.water(w.x, w.z) - h);
                     if (world.water(w.x, w.z) > base.y - 0.4 && wet > 0) {
@@ -335,17 +335,17 @@
         }
         /** @param {Set<any>} ok @override */
         held(ok) {
-            var p = this.entity;
+            const p = this.entity;
             return DIRS.some(function (_d, dir) {
                 return ok.has(bearing(p.base, edgeOf(p.i, p.k, dir), p.l - 1));
             });
         }
         /** @override */ unfit() {
-            var p = this.entity; return p.base.stairs(p.i, p.k, p.l - 1) ? "overStairs" : null;
+            const p = this.entity; return p.base.stairs(p.i, p.k, p.l - 1) ? "overStairs" : null;
         }
         /** @param {any} world @override */
         obstructed(world) {
-            var p = this.entity;
+            const p = this.entity;
             if (p.base.cover(p.i, p.k, 0)) {
                 return null;
             }
@@ -357,7 +357,7 @@
     }
     /** The piece on an edge that carries what is above, or null. @param {any} base @param {{ a: number, i: number, k: number }} e @param {number} l */
     function bearing(base, e, l) {
-        var under = base.edge(e.a, e.i, e.k, l); return under && under.has(Bears) ? under : null;
+        const under = base.edge(e.a, e.i, e.k, l); return under && under.has(Bears) ? under : null;
     }
 
     /** Stands in the middle of a deck, open above. */
@@ -374,10 +374,10 @@
         }
         /** @param {Set<any>} ok @override */
         held(ok) {
-            var p = this.entity; return p.base.ground(p.i, p.k, p.l) && ok.has(p.base.cover(p.i, p.k, p.l));
+            const p = this.entity; return p.base.ground(p.i, p.k, p.l) && ok.has(p.base.cover(p.i, p.k, p.l));
         }
         /** @override */ unfit() {
-            var p = this.entity;
+            const p = this.entity;
             return !p.base.ground(p.i, p.k, p.l) ? "noFloor" : p.base.cover(p.i, p.k, p.l + 1) ? "underCover" : null;
         }
         /** Away from the viewer. @param {number} view @override */
@@ -396,7 +396,7 @@
         }
         /** @param {Set<any>} ok @override */
         held(ok) {
-            var p = this.entity;
+            const p = this.entity;
             return this.beside(p.base, p.a, p.i, p.k, p.l).some(function (c) {
                 return ok.has(c) && c.has(Deck);
             }) || ok.has(bearing(p.base, p, p.l - 1));
@@ -417,12 +417,12 @@
         }
         /** @param {Set<any>} ok @override */
         held(ok) {
-            var p = this.entity; return this.beside(p.base, p.a, p.i, p.k, p.l).some(function (c) {
+            const p = this.entity; return this.beside(p.base, p.a, p.i, p.k, p.l).some(function (c) {
                 return ok.has(c) && !c.has(Deck);
             });
         }
         /** @override */ obstructed() {
-            var p = this.entity; return p.base.gableLine(p.a, p.i, p.k, p.l) ? null : "noRoof";
+            const p = this.entity; return p.base.gableLine(p.a, p.i, p.k, p.l) ? null : "noRoof";
         }
     }
 
@@ -436,14 +436,14 @@
         }
         /** @param {any} base @param {number} a @param {number} i @param {number} k @param {number} l @override */
         suits(base, a, i, k, l) {
-            var frame = base.edge(a, i, k, l); return !!frame && frame.has(Frame);
+            const frame = base.edge(a, i, k, l); return !!frame && frame.has(Frame);
         }
         /** @param {Set<any>} ok @override */
         held(ok) {
-            var p = this.entity; return ok.has(p.base.edge(p.a, p.i, p.k, p.l));
+            const p = this.entity; return ok.has(p.base.edge(p.a, p.i, p.k, p.l));
         }
         /** @override */ unfit() {
-            var p = this.entity; return this.suits(p.base, p.a, p.i, p.k, p.l) ? null : "noDoorway";
+            const p = this.entity; return this.suits(p.base, p.a, p.i, p.k, p.l) ? null : "noDoorway";
         }
     }
 
@@ -457,28 +457,28 @@
         }
         /** @param {any} base @param {number} a @param {number} i @param {number} k @param {number} l @override */
         suits(base, a, i, k, l) {
-            var c = this.beside(base, a, i, k, 0); return l === 0 && !c[0] !== !c[1];
+            const c = this.beside(base, a, i, k, 0); return l === 0 && !c[0] !== !c[1];
         }
         /** @override */ place() {
             return Object.assign(super.place(), { turn: this.entity.d * Math.PI / 2 });
         }
         /** Up towards the foundation. @override */
         facing() {
-            var p = this.entity; return this.beside(p.base, p.a, p.i, p.k, 0)[0] ? p.a : p.a + 2;
+            const p = this.entity; return this.beside(p.base, p.a, p.i, p.k, 0)[0] ? p.a : p.a + 2;
         }
         /** @param {Set<any>} ok @override */
         held(ok) {
-            var p = this.entity; return this.beside(p.base, p.a, p.i, p.k, p.l).some(function (c) {
+            const p = this.entity; return this.beside(p.base, p.a, p.i, p.k, p.l).some(function (c) {
                 return ok.has(c) && c.has(Deck);
             });
         }
         /** @param {any} world @override */
         refusal(world) {
-            var p = this.entity;
+            const p = this.entity;
             if (!this.suits(p.base, p.a, p.i, p.k, p.l) || p.d !== this.facing()) {
                 return "notOutside";
             }
-            var shape = p.base.stepsShape(p, world.ground);
+            const shape = p.base.stepsShape(p, world.ground);
             if (shape.drop > MAX_DROP) {
                 return "drop";
             }
@@ -522,17 +522,18 @@
     class Footing extends PieceAbility {
     /** @param {(...box: any[]) => void} add @param {(x: number, z: number) => number} ground @override */
         boxes(add, ground) {
-            var p = this.entity, low = Infinity;
-            for (var u = -1; u <= 1; u++) {
-                for (var v = -1; v <= 1; v++) {
-                    var w = p.base.toWorld((p.i + u / 2) * CELL, (p.k + v / 2) * CELL);
+            const p = this.entity;
+            let low = Infinity;
+            for (let u = -1; u <= 1; u++) {
+                for (let v = -1; v <= 1; v++) {
+                    const w = p.base.toWorld((p.i + u / 2) * CELL, (p.k + v / 2) * CELL);
                     low = Math.min(low, ground(w.x, w.z));
                 }
             }
             add(0, 0, SEAM, SEAM, low - 1 - p.y, 0);
         }
         /** @override */ footprint() {
-            var at = this.entity.place(); return { x: at.x, z: at.z, half: CELL / 2 + 0.12 };
+            const at = this.entity.place(); return { x: at.x, z: at.z, half: CELL / 2 + 0.12 };
         }
         /** @param {number} above @override */
         traps(above) {
@@ -540,7 +541,7 @@
         }
     }
     /* Decks overlap a little: no gap to fall through at a seam. */
-    var SEAM = CELL / 2 + 0.01;
+    const SEAM = CELL / 2 + 0.01;
 
     /** Rises by a storey over its cell. */
     class Rises extends PieceAbility {
@@ -559,11 +560,11 @@
     class Flight extends PieceAbility {
     /** @param {(...box: any[]) => void} add @param {(x: number, z: number) => number} ground @override */
         boxes(add, ground) {
-            var p = this.entity, shape = p.base.stepsShape(p, ground);
+            const p = this.entity, shape = p.base.stepsShape(p, ground);
             add(0, -shape.length / 2, STEPS_W / 2, shape.length / 2, shape.ground - 1 - p.y, shape.ground - p.y, 0);
         }
         /** @override */ footprint() {
-            var p = this.entity, at = p.place(); return { x: at.x - DIRS[p.d][0] * 0.9, z: at.z - DIRS[p.d][1] * 0.9, half: 0.95 };
+            const p = this.entity, at = p.place(); return { x: at.x - DIRS[p.d][0] * 0.9, z: at.z - DIRS[p.d][1] * 0.9, half: 0.95 };
         }
     }
 
@@ -572,18 +573,19 @@
         static fields = { sides: f.whole(1, 2) };   // 1: rises one way; 2: joins two slopes over a corner of the house
         /** The directions it rises to. @returns {number[]} */
         get towards() {
-            var d = this.entity.d; return this.settings.sides === 2 ? [d, mod4(d + 1)] : [d];
+            const d = this.entity.d; return this.settings.sides === 2 ? [d, mod4(d + 1)] : [d];
         }
         /** Is this a plain slope that rises the same way? @param {any} piece @param {number} d */
         static along(piece, d) {
-            var slope = piece && piece.get(Slopes); return !!slope && slope.settings.sides === 1 && piece.d === d;
+            const slope = piece && piece.get(Slopes); return !!slope && slope.settings.sides === 1 && piece.d === d;
         }
         /** Rows of its slope before it. */
         rows() {
-            var p = this.entity;
+            const p = this.entity;
             return Math.max.apply(null, this.towards.map(function (d) {
-                for (var n = 1; Slopes.along(p.base.cover(p.i - DIRS[d][0] * n, p.k - DIRS[d][1] * n, p.l), d); n++) {
-                    ;
+                let n = 1;
+                while (Slopes.along(p.base.cover(p.i - DIRS[d][0] * n, p.k - DIRS[d][1] * n, p.l), d)) {
+                    n++;
                 }
                 return n - 1;
             }));
@@ -600,37 +602,38 @@
         }
         /** @param {(...box: any[]) => void} add @override */
         boxes(add) {
-            var h = CELL / 2, low = this.rows() * RISE + 0.1, slab = { slab: true };
+            const h = CELL / 2, low = this.rows() * RISE + 0.1, slab = { slab: true };
             if (this.settings.sides === 1) {
                 add(0, 0, SEAM, SEAM, -0.1, low, low + RISE, slab); return;
             }
             /* min(u, v) in strips: a ramp and what is flat beyond it. */
-            for (var n = 0; n < 4; n++) {
-                var u = (n + 0.5) / 4, x = (u - 0.5) * CELL;
+            for (let n = 0; n < 4; n++) {
+                const u = (n + 0.5) / 4, x = (u - 0.5) * CELL;
                 add(x, (u - 1) * h, h / 4, u * h, -0.1, low, low + u * RISE, slab);
                 add(x, u * h, h / 4, (1 - u) * h, -0.1, low + u * RISE, null, slab);
             }
         }
         /** From the outer wall inwards. @param {number} view @override */
         facing(view) {
-            var p = this.entity, base = p.base, two = this.settings.sides === 2, best = view, most = -1;
+            const p = this.entity, base = p.base, two = this.settings.sides === 2;
+            let best = view, most = -1;
             /** @param {number} d */
             function outer(d) {
                 /* The low side is opposite of d: a wall below and nothing beyond. */
-                var low = mod4(d + 2), i = p.i + DIRS[low][0], k = p.k + DIRS[low][1], row = base.cover(i, k, p.l);
-                var score = (bearing(base, edgeOf(p.i, p.k, low), p.l - 1) ? 2 : 0) + (base.cover(i, k, 0) || row ? 0 : 2);
+                const low = mod4(d + 2), i = p.i + DIRS[low][0], k = p.k + DIRS[low][1], row = base.cover(i, k, p.l);
+                let score = (bearing(base, edgeOf(p.i, p.k, low), p.l - 1) ? 2 : 0) + (base.cover(i, k, 0) || row ? 0 : 2);
                 if (Slopes.along(row, d)) {
                     score += 5;
                 }
                 [1, 3].forEach(function (s) {
-                    var side = DIRS[mod4(d + s)]; if (Slopes.along(base.cover(p.i + side[0], p.k + side[1], p.l), d)) {
+                    const side = DIRS[mod4(d + s)]; if (Slopes.along(base.cover(p.i + side[0], p.k + side[1], p.l), d)) {
                         score += 3;
                     }
                 });
                 return score;
             }
-            for (var n = 0; n < 4; n++) {
-                var d = mod4(view + n), score = two ? outer(d) + outer(mod4(d + 1)) : outer(d);
+            for (let n = 0; n < 4; n++) {
+                const d = mod4(view + n), score = two ? outer(d) + outer(mod4(d + 1)) : outer(d);
                 if (score > most) {
                     most = score; best = d;
                 }
@@ -643,7 +646,7 @@
     class FillsGable extends PieceAbility {
     /** Its height at both ends. @returns {number[]} */
         line() {
-            var p = this.entity; return p.base.gableLine(p.a, p.i, p.k, p.l) || [0.1, 0.1];
+            const p = this.entity; return p.base.gableLine(p.a, p.i, p.k, p.l) || [0.1, 0.1];
         }
         /** @param {(...box: any[]) => void} add @override */
         boxes(add) {

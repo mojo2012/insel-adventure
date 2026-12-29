@@ -3,11 +3,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Abilities) {
         require("../abilities.js");
     }
-    var { BuildPlan, Placement, Solid, SleepingPlace, Dismantle, MapSign } = InselAdventure.Abilities;
+    const { BuildPlan, Placement, Solid, SleepingPlace, Dismantle, MapSign } = InselAdventure.Abilities;
 
     class Bed extends InselAdventure.Entity {
         static id = "bed";

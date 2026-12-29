@@ -3,11 +3,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Gears) {
         require("../tree-gear.js");
     }
-    var { Hangs } = InselAdventure.GearAbilities;
+    const { Hangs } = InselAdventure.GearAbilities;
 
     class Rope extends InselAdventure.Gear {
         static id = "rope";

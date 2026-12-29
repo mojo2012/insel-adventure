@@ -7,11 +7,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Abilities) {
         require("../abilities.js");
     }
-    var Ability = InselAdventure.Ability, f = InselAdventure.fields;
+    const Ability = InselAdventure.Ability, f = InselAdventure.fields;
 
     /**
      * With one product E makes it at once, with several it opens the building book; G offers
@@ -35,9 +35,10 @@
         }
         /** What the game says while the player stands here. @param {any} context home.craftContext() */
         prompt(context) {
-            var heard = { hints: /** @type {string[]} */ ([]) }, words = this.words, says = words.ready;
+            const heard = { hints: /** @type {string[]} */ ([]) }, words = this.words;
+            let says = words.ready;
             if (this.only) {
-                var able = InselAdventure.BirchRules.recipeOption(this.only, context), detail = able.enabled ? able.fuel : able.reason;
+                const able = InselAdventure.BirchRules.recipeOption(this.only, context), detail = able.enabled ? able.fuel : able.reason;
                 says = words[(able.enabled ? "ready" : "need") + (detail ? named(detail) : "")] || !able.enabled && words.need || says;
             }
             this.entity.emit("prompting", heard);
@@ -54,9 +55,9 @@
 
         /** All in reach of the player, the nearest first, but only one of a kind. @param {any} world @returns {any[]} */
         static here(world) {
-            var S = world.game.S, /** @type {{ e: any, d: number }[]} */ found = [];
+            const S = world.game.S, /** @type {{ e: any, d: number }[]} */ found = [];
             world.with(Workshop).forEach(function (/** @type {any} */ e) {
-                var d = Math.hypot(e.x - S.px, e.z - S.pz);
+                const d = Math.hypot(e.x - S.px, e.z - S.pz);
                 if (d < e.get(Workshop).settings.reach) {
                     found.push({ e: e, d: d });
                 }
@@ -74,7 +75,7 @@
         }
         /** For recipes that need a place: { nearForge: true, nearKiln: false, ... }. @param {any} world */
         static context(world) {
-            var /** @type {Record<string, boolean>} */ out = {}, here = Workshop.here(world);
+            const /** @type {Record<string, boolean>} */ out = {}, here = Workshop.here(world);
             Workshop.kinds().forEach(function (id) {
                 out["near" + named(id)] = here.some(function (e) {
                     return e.kind === id;

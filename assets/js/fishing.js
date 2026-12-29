@@ -5,31 +5,31 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(THREE, game) {
-        var {
+        const {
             clamp, lerp, models, riverInfo, waterLevelAt, waterDepthAt, coastDist, inLake, scene, tire, pParts, seaLife, riverCourses, controlHeading, S, tone,
             noiseBurst, sfx, toast, refreshHUD, collectSea, pickupSea, beginAction, chipBurst
         } = game;
-        var Items = InselAdventure.Items, { Bait } = InselAdventure.ItemAbilities;
+        const Items = InselAdventure.Items, { Bait } = InselAdventure.ItemAbilities;
 
-        var RULES = InselAdventure.GameData.fishing, ROD = RULES.rod, DIVE = RULES.dive;
+        const RULES = InselAdventure.GameData.fishing, ROD = RULES.rod, DIVE = RULES.dive;
         function between(range) {
             return range[0] + Math.random() * (range[1] - range[0]);
         }
-        var diveSearchCooldown = 0;
+        let diveSearchCooldown = 0;
         function diveSearch() {
-            var now = performance.now() / 1000;
+            const now = performance.now() / 1000;
             if (now < diveSearchCooldown) {
                 return;
             }
             diveSearchCooldown = now + DIVE.every;
             tire(DIVE.stamina);
             /* Something visible within a short swim: very likely to get it. */
-            var visible = seaLife.nearestPickup(S.px, S.py, S.pz, DIVE.reach, true);
-            var chance = InselAdventure.SeaLifeRules.diveFindChance(visible ? 1 : 0);
+            const visible = seaLife.nearestPickup(S.px, S.py, S.pz, DIVE.reach, true);
+            const chance = InselAdventure.SeaLifeRules.diveFindChance(visible ? 1 : 0);
             if (Math.random() < chance) {
                 if (visible) {
                     pickupSea(visible);
@@ -46,7 +46,7 @@
             refreshHUD();
         }
 
-        var fishing = {
+        const fishing = {
             phase: "idle",        // idle | casting | waiting | bite | reeling
             x: 0, z: 0, wl: 0, castX: 0, castZ: 0,
             timer: 0, window: 0, fromX: 0, fromY: 0, fromZ: 0, caught: false,
@@ -58,24 +58,24 @@
         function worms() {
             return Items.count(S, Bait);
         }
-        var NO_BAIT = phrase("fishing.noFishBitesWithout");
-        var bobber = (function () {
-            var g = models.piece("tools/float").group;
+        const NO_BAIT = phrase("fishing.noFishBitesWithout");
+        const bobber = (function () {
+            const g = models.piece("tools/float").group;
             g.visible = false;
             scene.add(g);
             return g;
         })();
-        var fishLineGeo = new THREE.BufferGeometry();
+        const fishLineGeo = new THREE.BufferGeometry();
         fishLineGeo.setAttribute("position",
             new THREE.BufferAttribute(new Float32Array(18 * 3), 3));
-        var fishLine = new THREE.Line(fishLineGeo,
+        const fishLine = new THREE.Line(fishLineGeo,
             new THREE.LineBasicMaterial({ color: 0xe8e4d4, transparent: true, opacity: 0.9 }));
         fishLine.frustumCulled = false;
         fishLine.visible = false;
         scene.add(fishLine);
-        var ripples = [];
-        for (var rippleI = 0; rippleI < 5; rippleI++) {
-            var ripple = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 28),
+        const ripples = [];
+        for (let rippleI = 0; rippleI < 5; rippleI++) {
+            const ripple = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 28),
                 new THREE.MeshBasicMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
             ripple.rotation.x = -Math.PI / 2;
             ripple.visible = false;
@@ -84,7 +84,7 @@
             ripples.push({ mesh: ripple, age: 99 });
         }
         function spawnRipple(x, y, z, big) {
-            var r = ripples.reduce(function (a, b) {
+            const r = ripples.reduce(function (a, b) {
                 return a.age > b.age ? a : b;
             });
             r.age = 0;
@@ -92,32 +92,32 @@
             r.mesh.position.set(x, y + 0.03, z);
             r.mesh.visible = true;
         }
-        var Tools = InselAdventure.Tools, { Fishes } = InselAdventure.ToolAbilities;
+        const Tools = InselAdventure.Tools, { Fishes } = InselAdventure.ToolAbilities;
         /** Water spot the rod can cast into from here, or null. */
         function castSpot() {
             if (!Tools.held(S, Fishes) || S.swimming || S.resting) {
                 return null;
             }
-            var cast = ROD.cast;
+            const cast = ROD.cast;
             if (coastDist(S.px, S.pz) < cast.coast && !inLake(S.px, S.pz, cast.lake)) {
-                var ri = riverInfo(S.px, S.pz);
+                const ri = riverInfo(S.px, S.pz);
                 if ((!ri || ri.dry || ri.dist > cast.river) && !riverCourses.inStream(S.px, S.pz, cast.stream)) {
                     return null;
                 }
             }
-            var heading = controlHeading(), fx = Math.sin(heading), fz = Math.cos(heading);
-            var best = null;
-            for (var d = cast.away[0]; d <= cast.away[1]; d += 1) {
-                var x = S.px + fx * d, z = S.pz + fz * d;
-                var depth = waterDepthAt(x, z);
+            const heading = controlHeading(), fx = Math.sin(heading), fz = Math.cos(heading);
+            let best = null;
+            for (let d = cast.away[0]; d <= cast.away[1]; d += 1) {
+                const x = S.px + fx * d, z = S.pz + fz * d;
+                const depth = waterDepthAt(x, z);
                 if (depth < cast.depth) {
                     continue;
                 }
-                var wl = waterLevelAt(x, z);
+                const wl = waterLevelAt(x, z);
                 if (S.py - wl > cast.bank || S.py < wl - 0.6) {
                     return null;
                 }
-                var score = Math.abs(d - cast.best) - Math.min(depth, 3) * 0.7;
+                const score = Math.abs(d - cast.best) - Math.min(depth, 3) * 0.7;
                 if (!best || score < best.score) {
                     best = { x: x, z: z, wl: wl, depth: depth, score: score };
                 }
@@ -131,14 +131,14 @@
             return out.set(S.px + Math.sin(S.face), S.py + 1.6, S.pz + Math.cos(S.face));
         }
         function startCast() {
-            var /** @type {any} */ spot = castSpot();
+            const /** @type {any} */ spot = castSpot();
             if (!spot) {
                 toast(phrase("fishing.cantFishStandBank"));
                 sfx.denied();
                 return;
             }
             beginAction("cast", { x: spot.x, z: spot.z, stay: true }, function () {
-                var tip = rodTipWorld(new THREE.Vector3());
+                const tip = rodTipWorld(new THREE.Vector3());
                 fishing.phase = "casting";
                 fishing.timer = 0;
                 fishing.x = spot.x; fishing.z = spot.z; fishing.wl = spot.wl;
@@ -153,7 +153,7 @@
                     pParts.rodIdleLine.visible = false;
                 }
                 noiseBurst(0.18, 2400, 0.10);
-                var seen = seaLife.visibleFishNear(spot.x, spot.z, RULES.seen);
+                const seen = seaLife.visibleFishNear(spot.x, spot.z, RULES.seen);
                 toast(!fishing.bait
                     ? phrase("fishing.lineCastButNo")
                     : seen.count > 0
@@ -195,7 +195,7 @@
                     r.mesh.visible = false; return;
                 }
                 r.age += dt;
-                var f = r.age / 1.6;
+                const f = r.age / 1.6;
                 r.mesh.scale.setScalar((0.5 + f * 2.6) * (r.big || 1));
                 r.mesh.material.opacity = 0.55 * (1 - f);
             });
@@ -210,7 +210,7 @@
             }
             fishing.timer += dt;
             if (fishing.phase === "casting") {
-                var cf = clamp(fishing.timer / 0.75, 0, 1);
+                const cf = clamp(fishing.timer / 0.75, 0, 1);
                 bobber.position.set(
                     lerp(fishing.fromX, fishing.x, cf),
                     lerp(fishing.fromY, fishing.wl, cf) + Math.sin(cf * Math.PI) * 2.6,
@@ -243,13 +243,13 @@
                 if (fishing.timer >= fishing.window) {
                     fishing.timer = 0;
                     fishing.window = between(ROD.wait.again);
-                    var seen = seaLife.visibleFishNear(fishing.x, fishing.z, RULES.seen);
-                    var chance = InselAdventure.SeaLifeRules.fishingChance(seen.score, fishing.bait);
+                    const seen = seaLife.visibleFishNear(fishing.x, fishing.z, RULES.seen);
+                    const chance = InselAdventure.SeaLifeRules.fishingChance(seen.score, fishing.bait);
                     if (Math.random() < chance) {
                         fishing.phase = "bite";
                         fishing.timer = 0;
                         /* The fish takes the worm: one bait per bite. */
-                        var eaten = Items.carried(S, Bait);
+                        const eaten = Items.carried(S, Bait);
                         if (eaten) {
                             S.inv[eaten.item]--;
                         }
@@ -280,14 +280,14 @@
                         : phrase("fishing.tooLateFishGoneLast", { NO_BAIT }));
                 }
             } else if (fishing.phase === "reeling") {
-                var rf = clamp(fishing.timer / 0.65, 0, 1);
-                var tip2 = rodTipWorld(new THREE.Vector3());
+                const rf = clamp(fishing.timer / 0.65, 0, 1);
+                const tip2 = rodTipWorld(new THREE.Vector3());
                 bobber.position.set(
                     lerp(fishing.x, tip2.x, rf),
                     lerp(fishing.wl, tip2.y - 0.25, rf) + Math.sin(rf * Math.PI) * 1.1,
                     lerp(fishing.z, tip2.z, rf));
                 if (rf >= 1) {
-                    var wasCaught = fishing.caught && seaLife.onHook(fishing.x, fishing.z, RULES.seen);
+                    const wasCaught = fishing.caught && seaLife.onHook(fishing.x, fishing.z, RULES.seen);
                     endFishing();
                     if (wasCaught) {
                         collectSea(wasCaught);
@@ -295,11 +295,11 @@
                 }
             }
             /* Line from the rod tip to the bobber, with a gentle sag. */
-            var tip = rodTipWorld(new THREE.Vector3());
-            var pos = fishLineGeo.attributes.position;
-            for (var i = 0; i < 18; i++) {
-                var f = i / 17;
-                var sag = Math.sin(f * Math.PI) *
+            const tip = rodTipWorld(new THREE.Vector3());
+            const pos = fishLineGeo.attributes.position;
+            for (let i = 0; i < 18; i++) {
+                const f = i / 17;
+                const sag = Math.sin(f * Math.PI) *
           (fishing.phase === "waiting" || fishing.phase === "bite" ? 0.55 : 0.12);
                 pos.setXYZ(i,
                     lerp(tip.x, bobber.position.x, f),

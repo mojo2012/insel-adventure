@@ -11,15 +11,15 @@
 (function (global) {
     "use strict";
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !(InselAdventure.WildAbilities && InselAdventure.WildAbilities.OnFields)) {
         require("./wilds/stands.js");
     }
-    var Wilds = InselAdventure.Wilds, { OnFields, GrowsWild, Gives } = InselAdventure.WildAbilities;
-    var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
+    const Wilds = InselAdventure.Wilds, { OnFields, GrowsWild, Gives } = InselAdventure.WildAbilities;
+    const MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
     function hash(a, b, c) {
-        var h = Math.imul(a ^ Math.imul(b, 374761393) ^ Math.imul(c, 1103515245), 668265263) | 0;
+        let h = Math.imul(a ^ Math.imul(b, 374761393) ^ Math.imul(c, 1103515245), 668265263) | 0;
         h = Math.imul(h ^ (h >>> 13), 1274126177) | 0;
         return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
     }
@@ -50,14 +50,14 @@
         }
         /** Middle of the cell a point lies in, with the cell itself if tilled. */
         spotAt(x, z) {
-            var i = Math.floor(x / Farm.CELL), j = Math.floor(z / Farm.CELL);
+            const i = Math.floor(x / Farm.CELL), j = Math.floor(z / Farm.CELL);
             return { i: i, j: j, x: (i + 0.5) * Farm.CELL, z: (j + 0.5) * Farm.CELL, cell: this.cells.get(i + "," + j) || null };
         }
         has(i, j) {
             return this.cells.has(i + "," + j);
         }
         till(x, z, now) {
-            var s = this.spotAt(x, z);
+            const s = this.spotAt(x, z);
             if (s.cell || this.cells.size >= Farm.MOST) {
                 return false;
             }
@@ -85,9 +85,11 @@
         }
         /** What is ripe within the radius: { cells, wild (indices), x, z and kind of the nearest } or null. */
         ripeNear(x, z, radius, now) {
-            var self = this, best = 1e9, out = { cells: /** @type {any[]} */ ([]), wild: /** @type {any[]} */ ([]), x: x, z: z, kind: "" }, reach = Math.ceil(radius / Farm.CELL);
+            const self = this;
+            let best = 1e9;
+            const out = { cells: /** @type {any[]} */ ([]), wild: /** @type {any[]} */ ([]), x: x, z: z, kind: "" }, reach = Math.ceil(radius / Farm.CELL);
             function near(o, kind) {
-                var d = Math.hypot(o.x - x, o.z - z);
+                const d = Math.hypot(o.x - x, o.z - z);
                 if (d > radius) {
                     return false;
                 }
@@ -96,10 +98,10 @@
                 }
                 return true;
             }
-            var at = this.spotAt(x, z);
-            for (var i = at.i - reach; i <= at.i + reach; i++) {
-                for (var j = at.j - reach; j <= at.j + reach; j++) {
-                    var cell = this.cells.get(i + "," + j);
+            const at = this.spotAt(x, z);
+            for (let i = at.i - reach; i <= at.i + reach; i++) {
+                for (let j = at.j - reach; j <= at.j + reach; j++) {
+                    const cell = this.cells.get(i + "," + j);
                     if (cell && Farm.growth(cell, now) === 1 && near(cell, cell.crop)) {
                         out.cells.push(cell);
                     }
@@ -114,7 +116,7 @@
         }
         /** Cuts what ripeNear() found; returns what it gives: [{ kind, item, count }], @returns {{ kind: string, item: string, count: number }[]} */
         harvest(found, now) {
-            var /** @type {Map<string, number>} */ got = new Map();
+            const /** @type {Map<string, number>} */ got = new Map();
             function more(/** @type {string} */ kind, /** @type {number} */ count) {
                 got.set(kind, (got.get(kind) || 0) + count);
             }
@@ -122,7 +124,7 @@
                 more(cell.crop, rules(cell.crop).gives); cell.sown = null; cell.crop = null; cell.tilled = now;
             });
             found.wild.forEach((index) => {
-                var kind = this.wild[index].kind; more(kind, wildRules(kind).gives); this.wildCut.set(index, now);
+                const kind = this.wild[index].kind; more(kind, wildRules(kind).gives); this.wildCut.set(index, now);
             });
             this.version++;
             return Array.from(got, function (one) {
@@ -131,7 +133,7 @@
         }
         /** Crops where wet(x, z) are hours further than time alone would have them. */
         water(hours, now, wet) {
-            var changed = false;
+            let changed = false;
             this.cells.forEach(function (cell) {
                 if (cell.sown === null || Farm.growth(cell, now) >= 1 || !wet(cell.x, cell.z)) {
                     return;
@@ -187,7 +189,7 @@
                     return;
                 }
                 this.till((e[0] + 0.5) * Farm.CELL, (e[1] + 0.5) * Farm.CELL, e[2]);
-                var crop = e[4] == null ? firstCrop() : e[4];
+                const crop = e[4] == null ? firstCrop() : e[4];
                 if (e[3] != null && rules(crop)) {
                     this.sow(this.cells.get(e[0] + "," + e[1]), e[3], crop);
                 }
@@ -206,29 +208,30 @@
 
     /* ---------- Presentation ---------- */
 
-    var REACH = 90, STEP = 18;   // metres drawn, metres walked before it is redone
+    const REACH = 90, STEP = 18;   // metres drawn, metres walked before it is redone
 
     /**
      * options: farm, models, heightAt(x, z), map (soil texture), soil (scan of soil, optional), wind(material).
      * Returns { group, update(x, z, now) }.
      */
     function create(THREE, options) {
-        var farm = options.farm, group = new THREE.Group(), CELL = Farm.CELL;
-        var soil = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: options.map, vertexColors: true }));
+        const farm = options.farm, group = new THREE.Group(), CELL = Farm.CELL;
+        const soil = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: options.map, vertexColors: true }));
         if (options.soil) {
             soil.material.map = options.soil.map; soil.material.bumpMap = options.soil.bump; soil.material.bumpScale = 3;
             soil.material.color.setScalar(0.51 / options.soil.mean[1]);   // as light as the sand before
         }
         soil.receiveShadow = true; soil.frustumCulled = true; soil.visible = false;
-        var stalkMat = options.wind(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-        var seen = "", dummy = new THREE.Object3D(), tint = new THREE.Color();
-        var looks = Wilds.able(OnFields).map(function (/** @type {any} */ one) {
+        const stalkMat = options.wind(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+        let seen = "";
+        const dummy = new THREE.Object3D(), tint = new THREE.Color();
+        const looks = Wilds.able(OnFields).map(function (/** @type {any} */ one) {
             return { kind: one.kind, geo: options.models.shape(Wilds.get(one.kind).models[0]), crops: /** @type {any} */ (null), young: new THREE.Color(one.ability.settings.young), ripe: new THREE.Color(one.ability.settings.ripe) };
         });
         group.add(soil);
 
         /* Four furrows per cell that run on into the next one. */
-        var ROWS = 17, COLS = 4;
+        const ROWS = 17, COLS = 4;
         function plough(cells) {
             soil.visible = cells.length > 0;
             soil.geometry.dispose();
@@ -236,21 +239,21 @@
             if (!cells.length) {
                 return;
             }
-            var pos = [], col = [], uv = [], idx = [];
+            const pos = [], col = [], uv = [], idx = [];
             cells.forEach(function (c) {
-                var open = { w: !farm.has(c.i - 1, c.j), e: !farm.has(c.i + 1, c.j), n: !farm.has(c.i, c.j - 1), s: !farm.has(c.i, c.j + 1) };
-                var first = pos.length / 3, wet = c.sown != null ? 0.86 : 1;
-                for (var r = 0; r < ROWS; r++) {
-                    for (var q = 0; q < COLS; q++) {
-                        var u = q / (COLS - 1), v = r / (ROWS - 1), x = (c.i + u) * CELL, z = (c.j + v) * CELL;
-                        var ridge = 0.5 - 0.5 * Math.cos(v * 4 * 2 * Math.PI), rough = hash(Math.round(x * 20), Math.round(z * 20), 7);
-                        var edge = open.w && !q || open.e && q === COLS - 1 || open.n && !r || open.s && r === ROWS - 1;
+                const open = { w: !farm.has(c.i - 1, c.j), e: !farm.has(c.i + 1, c.j), n: !farm.has(c.i, c.j - 1), s: !farm.has(c.i, c.j + 1) };
+                const first = pos.length / 3, wet = c.sown != null ? 0.86 : 1;
+                for (let r = 0; r < ROWS; r++) {
+                    for (let q = 0; q < COLS; q++) {
+                        const u = q / (COLS - 1), v = r / (ROWS - 1), x = (c.i + u) * CELL, z = (c.j + v) * CELL;
+                        const ridge = 0.5 - 0.5 * Math.cos(v * 4 * 2 * Math.PI), rough = hash(Math.round(x * 20), Math.round(z * 20), 7);
+                        const edge = open.w && !q || open.e && q === COLS - 1 || open.n && !r || open.s && r === ROWS - 1;
                         pos.push(x, options.heightAt(x, z) + (edge ? -0.04 : 0.035 + 0.085 * ridge + 0.03 * rough), z);
-                        var k = (0.55 + 0.45 * ridge) * (0.85 + 0.3 * rough) * wet;
+                        const k = (0.55 + 0.45 * ridge) * (0.85 + 0.3 * rough) * wet;
                         col.push(0.60 * k, 0.40 * k, 0.26 * k);
                         uv.push(x / 1.7, z / 1.7);
                         if (r && q) {
-                            var n = first + r * COLS + q; idx.push(n - COLS - 1, n - 1, n - COLS, n - COLS, n - 1, n);
+                            const n = first + r * COLS + q; idx.push(n - COLS - 1, n - 1, n - COLS, n - COLS, n - 1, n);
                         }
                     }
                 }
@@ -263,9 +266,10 @@
         }
         /** Draws the stalks of one kind. @param {any} look @param {any[]} all of every kind */
         function plant(look, all) {
-            var list = all.filter(function (p) {
-                    return p.kind === look.kind;
-                }), crops = look.crops;
+            const list = all.filter(function (p) {
+                return p.kind === look.kind;
+            });
+            let crops = look.crops;
             if (!crops || crops.instanceMatrix.count < list.length) {
                 if (crops) {
                     group.remove(crops); crops.dispose();
@@ -293,21 +297,21 @@
             group: group,
             /** Call every frame; it only works when something changed. */
             update: function (x, z, now) {
-                var key = farm.version + "|" + Math.floor(now / 1.5) + "|" + Math.round(x / STEP) + "," + Math.round(z / STEP);
+                const key = farm.version + "|" + Math.floor(now / 1.5) + "|" + Math.round(x / STEP) + "," + Math.round(z / STEP);
                 if (key === seen) {
                     return;
                 }
                 seen = key;
                 farm.prune(now);
-                var cells = Array.from(farm.cells.values()).filter(function (c) {
+                const cells = Array.from(farm.cells.values()).filter(function (c) {
                         return Math.hypot(c.x - x, c.z - z) < REACH;
                     }), list = [];
                 cells.forEach(function (c) {
-                    var g = Farm.growth(c, now);
+                    const g = Farm.growth(c, now);
                     if (g === null) {
                         return;
                     }
-                    for (var k = 0; k < 12; k++) {
+                    for (let k = 0; k < 12; k++) {
                         /* Sown along the furrows. */
                         list.push({ kind: c.crop, g: g, turn: hash(c.i, c.j, k) * 6.283, high: 0.92 + 0.16 * hash(c.j, c.i, k), light: 0.85 + 0.25 * hash(k, c.i, c.j),
                             x: (c.i + (k % 3 + 0.5 + (hash(c.i, k, c.j) - 0.5) * 0.5) / 3) * CELL,
@@ -318,8 +322,8 @@
                     if (Math.hypot(w.x - x, w.z - z) > REACH || !farm.wildStands(i, now)) {
                         return;
                     }
-                    for (var k = 0; k < 3; k++) {
-                        var a = hash(i, k, 21) * 6.283, d = 0.32 * k * 0.6;
+                    for (let k = 0; k < 3; k++) {
+                        const a = hash(i, k, 21) * 6.283, d = 0.32 * k * 0.6;
                         list.push({ kind: w.kind, g: 1, x: w.x + Math.cos(a) * d, z: w.z + Math.sin(a) * d, turn: a, high: 0.82 + 0.3 * hash(i, k, 22), light: 0.82 + 0.3 * hash(i, k, 23) });
                     }
                 });

@@ -5,24 +5,24 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(game) {
-        var {
+        const {
             waterLevelAt, waterDepthAt, groundH, tire, RIPE_NUT, writeEntry, seaLife, swarms, forage, ITEMS, emptyNode,
             S, noiseBurst, sfx, recordDiscovery, discoverItem, toast, refreshHUD, bumpChip, absHours, chipBurst
         } = game;
 
 
-        var Tools = InselAdventure.Tools, { DigsLittle, Nets } = InselAdventure.ToolAbilities;
-        var Items = InselAdventure.Items, { Counts, Food, Gathered, Poisonous } = InselAdventure.ItemAbilities;
-        var Wilds = InselAdventure.Wilds, { Shatters, Shaken, treeCan } = InselAdventure.WildAbilities;
-        var Animals = InselAdventure.Animals, { Netted } = InselAdventure.AnimalAbilities;
+        const Tools = InselAdventure.Tools, { DigsLittle, Nets } = InselAdventure.ToolAbilities;
+        const Items = InselAdventure.Items, { Counts, Food, Gathered, Poisonous } = InselAdventure.ItemAbilities;
+        const Wilds = InselAdventure.Wilds, { Shatters, Shaken, treeCan } = InselAdventure.WildAbilities;
+        const Animals = InselAdventure.Animals, { Netted } = InselAdventure.AnimalAbilities;
 
         /* ---------- Digging a little ---------- */
         function trowelDig() {
-            var digs = Tools.held(S, DigsLittle);
+            const digs = Tools.held(S, DigsLittle);
             if (!digs) {
                 return;
             }
@@ -36,12 +36,12 @@
                 sfx.denied();
                 return;
             }
-            var spot = game.pits.digSpot("trowel");
+            const spot = game.pits.digSpot("trowel");
             game.work.beginAction("trowel", { x: spot.x, z: spot.z, r: 0 }, function () {
                 tire(digs.settings.stamina);
                 chipBurst(spot.x, groundH(spot.x, spot.z) + 0.3, spot.z, 0x5d4226, 12, 2.0, 1.8);
-                var clay = game.pits.findClay(spot.x, spot.z, false);
-                var worms = game.pits.findWorms(spot.x, spot.z);
+                const clay = game.pits.findClay(spot.x, spot.z, false);
+                const worms = game.pits.findWorms(spot.x, spot.z);
                 if (worms.count > 0 && !worms.isNew) {
                     toast(InselAdventure.sentences(game.pits.wormWords(worms), clay > 0 ? phrase("gathering.plusClayClay", { clay }) : phrase("gathering.allWithoutBigHole")));
                 } else if (clay > 0) {
@@ -71,14 +71,14 @@
                 if (!node.available) {
                     return;
                 }
-                var found = Items.trait(node.type, Gathered).settings;
+                const found = Items.trait(node.type, Gathered).settings;
                 emptyNode(node, found.respawn);
                 gainItem(node.type, found.give);
             });
         }
         /** A stone pile under the hammer: smashed apart, a little more stone. */
         function smashStonePile(node) {
-            var shatters = node && Wilds.settings(node.type, Shatters);
+            const shatters = node && Wilds.settings(node.type, Shatters);
             if (!shatters || !node.available) {
                 return;
             }
@@ -91,7 +91,7 @@
                 if (!node.available) {
                     return;
                 }
-                var found = Items.trait(node.type, Gathered).settings;
+                const found = Items.trait(node.type, Gathered).settings;
                 emptyNode(node, found.respawn);
                 tire(shatters.stamina);
                 sfx.smash();
@@ -101,7 +101,7 @@
         }
         /** Gathered: into the inventory, with sound and message. */
         function gainItem(type, give) {
-            var item = ITEMS[type], counts = Items.trait(type, Counts);
+            const item = ITEMS[type], counts = Items.trait(type, Counts);
             S.inv[type] += give;
             if (Items.trait(type, Food)) {
                 S.totals.food += give;
@@ -123,7 +123,7 @@
         }
 
         /* Ripe (brown) coconuts in the crowns, for those who climb up there. */
-        var palmNuts = new InselAdventure.PalmNuts();
+        const palmNuts = new InselAdventure.PalmNuts();
         function ripeNutsOf(palm) {
             return palm.entries.filter(function (e) {
                 return e.part === "coconut" && e.color === RIPE_NUT;
@@ -143,9 +143,9 @@
         }
         /** Shows only the nuts that have not been picked. */
         function showNuts(palm) {
-            var missing = palmNuts.missing(palm.id, absHours());
+            const missing = palmNuts.missing(palm.id, absHours());
             ripeNutsOf(palm).forEach(function (e, i) {
-                var gone = i < missing;
+                const gone = i < missing;
                 if (!!e.gone === gone) {
                     return;
                 }
@@ -221,7 +221,7 @@
         }
         function pickupSea(pickup) {
             function take() {
-                var type = seaLife.collect(pickup, absHours(), performance.now() / 1000);
+                const type = seaLife.collect(pickup, absHours(), performance.now() / 1000);
                 if (type) {
                     collectSea(type);
                 }
@@ -246,12 +246,12 @@
         }
         /** @param {any} swarm @param {any} act @param {any} forward @returns {any} */
         function netOne(swarm, act, forward) {
-            var animal = swarm.nearest(S.px, S.pz, forward);
+            const animal = swarm.nearest(S.px, S.pz, forward);
             if (!animal) {
                 return null;
             }
-            var small = Animals.trait(animal.kind, Netted), nets = Tools.held(S, Nets), stowed = nets || Tools.choose(S, Nets);
-            var here = { x: animal.x, y: animal.aloft ? animal.y : null, z: animal.z, markerScale: small.settings.marker };
+            const small = Animals.trait(animal.kind, Netted), nets = Tools.held(S, Nets), stowed = nets || Tools.choose(S, Nets);
+            const here = { x: animal.x, y: animal.aloft ? animal.y : null, z: animal.z, markerScale: small.settings.marker };
             if (nets) {
                 return Object.assign({ kind: "netAnimal", animal: animal, swarm: swarm, label: small.says("catch"), prompt: small.says(animal.rests && small.words.netResting ? "netResting" : "netPrompt") }, here);
             }
@@ -269,7 +269,7 @@
         }
         /** @param {{ animal: any, swarm: any }} act */
         function netAnimal(act) {
-            var nets = Tools.held(S, Nets), swarm = act.swarm, small = Animals.trait(act.animal.kind, Netted);
+            const nets = Tools.held(S, Nets), swarm = act.swarm, small = Animals.trait(act.animal.kind, Netted);
             if (!nets) {
                 return;
             }
@@ -277,9 +277,9 @@
                 toast(phrase("gathering.exhaustedRestSitDown")); sfx.denied(); return;
             }
             /* The net comes down where the animal was when the stroke began. */
-            var x = act.animal.x, z = act.animal.z;
+            const x = act.animal.x, z = act.animal.z;
             game.work.beginAction("net", { x: x, z: z, r: 0 }, function () {
-                var got = swarm.net(x, z), wet = waterDepthAt(x, z) > 0.05;
+                const got = swarm.net(x, z), wet = waterDepthAt(x, z) > 0.05;
                 tire(nets.settings.stamina);
                 noiseBurst(0.12, wet ? 1300 : 2400, 0.2);
                 if (wet) {
@@ -300,7 +300,7 @@
         }
         /** Caught: into the bag with it. @param {any} got @param {any} swarm */
         function bagAnimal(got, swarm) {
-            var small = Animals.trait(got.kind, Netted), item = small.settings.item, milestone = small.settings.milestone;
+            const small = Animals.trait(got.kind, Netted), item = small.settings.item, milestone = small.settings.milestone;
             S.inv[item] = (S.inv[item] || 0) + 1;
             if (Items.trait(item, Food)) {
                 S.totals.food += 1;
@@ -323,7 +323,9 @@
             if (!(S.inv[item] > 0)) {
                 return;
             }
-            var x = S.px + Math.sin(S.face || 0) * 1.2, z = S.pz + Math.cos(S.face || 0) * 1.2, /** @type {any} */ free = null;
+            const x = S.px + Math.sin(S.face || 0) * 1.2, z = S.pz + Math.cos(S.face || 0) * 1.2;
+            /** @type {any} */
+            let free = null;
             swarms.forEach(function (/** @type {any} */ swarm) {
                 if (!free && swarm.release) {
                     free = swarm.release(item, x, z);
@@ -341,7 +343,7 @@
 
         function pickupForage(pickup) {
             game.work.beginAction("pick", { x: pickup.x, z: pickup.z, r: 0, height: groundH(pickup.x, pickup.z) - S.py + 0.05 }, function () {
-                var type = forage.collect(pickup, absHours());
+                const type = forage.collect(pickup, absHours());
                 if (!type) {
                     return;
                 }

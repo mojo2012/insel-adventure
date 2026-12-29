@@ -75,7 +75,7 @@ test("the flat crown shows on each plane the photograph from that side", () => {
     assert.ok(frame.high > frame.low);
 });
 test("large trees change further away, for the shaders and the graphics card alike", () => {
-    const largest = (/** @type {string} */ name) => source(name).match(/var LARGEST = ([\d.]+);/)?.[1];
+    const largest = (/** @type {string} */ name) => source(name).match(/const LARGEST = ([\d.]+);/)?.[1];
     assert.ok(largest("instancing"));
     assert.equal(largest("instancing"), largest("webgpu-culling"));
     assert.match(source("tree-fading"), /lodDist \/= clamp\(length\(instanceMatrix\[0\]\.xyz\)/);

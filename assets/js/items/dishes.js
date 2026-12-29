@@ -4,11 +4,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Items) {
         require("../item.js");
     }
-    var { Item, Items } = InselAdventure, { Secret, Recipe, Food } = InselAdventure.ItemAbilities;
+    const { Item, Items } = InselAdventure, { Secret, Recipe, Food } = InselAdventure.ItemAbilities;
 
     Items.add(class Roast extends Item {
         static id = "roast";

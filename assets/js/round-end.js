@@ -5,19 +5,19 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(game) {
-        var {
+        const {
             S, SIGHTS, spawn, places, parts, home, hud, saving, work, sound, angling, syncSwimTool, isNight
         } = game;
-        var $ = function (id) {
+        const $ = function (id) {
             return document.getElementById(id);
         };
 
         function endStatsHtml() {
-            var mins = Math.floor(S.playTime / 60), secs = Math.floor(S.playTime % 60);
+            const mins = Math.floor(S.playTime / 60), secs = Math.floor(S.playTime % 60);
             function stat(value, label) {
                 return "<div><b>" + value + "</b><span>" + label + "</span></div>";
             }
@@ -58,22 +58,22 @@
             S.mode = "over";
             game.input.mouseFollowsDialogs();
             /* No restart from zero: wake in the nearest bed or on the nearest mat, else in a house or on the starting beach; items and buildings remain. */
-            var wake = { x: spawn.x, z: spawn.z }, wakePlace = "";
-            var bestD = Infinity;
+            let wake = { x: spawn.x, z: spawn.z }, wakePlace = "";
+            let bestD = Infinity;
             game.entities.with(InselAdventure.Abilities.House).forEach(function (/** @type {any} */ h) {
-                var d = Math.hypot(h.x - S.px, h.z - S.pz);
+                const d = Math.hypot(h.x - S.px, h.z - S.pz);
                 if (d < bestD) {
                     bestD = d; wake = h; wakePlace = h.kind;
                 }
             });
-            var refuge = parts.refuge(S.px, S.pz);
+            const refuge = parts.refuge(S.px, S.pz);
             if (refuge && Math.hypot(refuge.x - S.px, refuge.z - S.pz) < bestD) {
                 bestD = Math.hypot(refuge.x - S.px, refuge.z - S.pz); wake = refuge; wakePlace = "house";
             }
             /* The bed in a house comes before its bare floor. */
-            var bedD = bestD + 8, bedSpot = null;
+            let bedD = bestD + 8, bedSpot = null;
             game.entities.with(InselAdventure.Abilities.SleepingPlace).forEach(function (b) {
-                var d = Math.hypot(b.x - S.px, b.z - S.pz);
+                const d = Math.hypot(b.x - S.px, b.z - S.pz);
                 if (d < bedD) {
                     bedD = d; wake = b; bedSpot = { kind: b.kind, x: b.x, z: b.z, ref: b }; wakePlace = b.kind;
                 }

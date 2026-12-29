@@ -7,8 +7,8 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     /**
      * Whether somebody looking through the camera sees a sight that shows from
@@ -16,20 +16,20 @@
      * nor the forest stands in between. ground(x, z) is the terrain height.
      */
     function sees(camera, sight, ground, clearAir) {
-        var from = camera.position, dx = sight.x - from.x, dy = sight.seen.top - from.y, dz = sight.z - from.z, far = Math.hypot(dx, dz);
+        const from = camera.position, dx = sight.x - from.x, dy = sight.seen.top - from.y, dz = sight.z - from.z, far = Math.hypot(dx, dz);
         if (far > sight.seen.from || far > clearAir) {
             return false;
         }
-        var v = camera.matrixWorldInverse.elements, p = camera.projectionMatrix.elements;
+        const v = camera.matrixWorldInverse.elements, p = camera.projectionMatrix.elements;
         function row(i) {
             return v[i] * sight.x + v[i + 4] * sight.seen.top + v[i + 8] * sight.z + v[i + 12];
         }
-        var ahead = -row(2);
+        const ahead = -row(2);
         if (ahead <= 0 || Math.abs(row(0) * p[0]) > ahead * 0.95 || Math.abs(row(1) * p[5]) > ahead * 0.95) {
             return false;
         }
-        for (var d = 4; d < far; d += 8) {
-            var k = d / far, h = ground(from.x + dx * k, from.z + dz * k);
+        for (let d = 4; d < far; d += 8) {
+            const k = d / far, h = ground(from.x + dx * k, from.z + dz * k);
             /* Behind the beach the forest begins; only what is close by leaves gaps. */
             if (from.y + dy * k < h + (d > 40 && h > 4 ? 15 : 0)) {
                 return false;
@@ -39,19 +39,20 @@
     }
 
     function create(game) {
-        var {
+        const {
             S, SIGHTS, parts, hud, logbook, pits, treeWork, round, sound, saving, places, sights, home, resting, prompt,
             camera, atmosphere, groundH
         } = game;
-        var { Fire, Hearth } = InselAdventure.Abilities;
-        var $ = function (id) {
+        const { Fire, Hearth } = InselAdventure.Abilities;
+        const $ = function (id) {
             return document.getElementById(id);
         };
 
-        var landmarkTimer = 0, NEEDS = InselAdventure.GameData.needs;
+        let landmarkTimer = 0;
+        const NEEDS = InselAdventure.GameData.needs;
         /** Time runs: one day takes 20 minutes. */
         function advanceDay(dt) {
-            var timeEvents = InselAdventure.TimeSystem.advance(S, dt);
+            const timeEvents = InselAdventure.TimeSystem.advance(S, dt);
             if (timeEvents.newDay) {
                 pits.updatePlanted();
                 treeWork.regrowCheck();
@@ -99,12 +100,12 @@
         /** Hunger, thirst, cold and what the player is told about it. */
         function survive(dt, sprint) {
             // Survival rules live in SurvivalSystem; this layer only presents them.
-            var nearFire = Fire.warms(game.entities) || Hearth.warms(game.entities) || places.log.can(InselAdventure.RelicAbilities.Warms);
+            const nearFire = Fire.warms(game.entities) || Hearth.warms(game.entities) || places.log.can(InselAdventure.RelicAbilities.Warms);
             /* Lava heat: the crater lake and its streams, and the lakes in the
                hall of the fire temple. Nearer is hotter; touching is death. */
-            var lavaHeat = sights.lava.plan.heatAt(S.px, S.pz, S.py);
-            var templeHeat = places.lavaHeat(S.px, S.py, S.pz);
-            var survivalFlags = InselAdventure.SurvivalSystem.tick(S, dt, {
+            const lavaHeat = sights.lava.plan.heatAt(S.px, S.pz, S.py);
+            const templeHeat = places.lavaHeat(S.px, S.py, S.pz);
+            const survivalFlags = InselAdventure.SurvivalSystem.tick(S, dt, {
                 sprinting: sprint,
                 nearFire: nearFire,
                 heat: Math.max(lavaHeat.heat, templeHeat.heat),
@@ -128,7 +129,7 @@
             }
         }
         /** The most urgent need as a line on the screen. */
-        var /** @type {number | null} */ lastHealth = null, hurtGlow = 0;
+        let /** @type {number | null} */ lastHealth = null, hurtGlow = 0;
         function showWarning() {
             /* Taking damage flashes the same frame as heat and cold, in red. */
             if (lastHealth !== null && S.health < lastHealth) {
@@ -141,7 +142,7 @@
             /* A gentle glow in the pleasant band, the warning glow only above it. */
             $("heatVin").style.opacity = S.heat > NEEDS.heat.hurts ? Math.min(1, 0.25 + S.heat) :
                 S.heat >= NEEDS.heat.warms ? 0.12 : 0;
-            var warn = $("warn"), text =
+            const warn = $("warn"), text =
         S.diving && S.breath < NEEDS.low.breath ? phrase("game.airRunningLowSurface") :
             S.heat > NEEDS.heat.warns ? phrase("game.lavaGlowingHotMove") :
                 S.cold ? phrase("game.coldBuildCampfireGet") :

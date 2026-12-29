@@ -10,8 +10,8 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     /** Small numeric helpers shared by domain and presentation code. */
     class MathUtils {
@@ -29,13 +29,13 @@
 
         /** Smoothstep with the same argument order as the original game code. */
         static smooth(edge0, edge1, value) {
-            var t = MathUtils.clamp((value - edge0) / (edge1 - edge0), 0, 1);
+            const t = MathUtils.clamp((value - edge0) / (edge1 - edge0), 0, 1);
             return t * t * (3 - 2 * t);
         }
 
         /** A whole number out of [from, to], each as likely as the others, for a roll of 0 to 1. @param {number[]} range @param {number} roll @returns {number} */
         static evenly(range, roll) {
-            var from = /** @type {number} */ (range[0]), to = /** @type {number} */ (range[1]);
+            const from = /** @type {number} */ (range[0]), to = /** @type {number} */ (range[1]);
             return from + Math.floor(MathUtils.clamp(roll, 0, 0.999999) * (to - from + 1));
         }
 
@@ -49,7 +49,7 @@
     class SeededRandom {
     /** The same source as a plain function returning the next number. */
         static source(seed) {
-            var random = new SeededRandom(seed);
+            const random = new SeededRandom(seed);
             return function () {
                 return random.next();
             };
@@ -60,8 +60,8 @@
         }
 
         next() {
-            var seed = this.state = this.state + 0x6D2B79F5 | 0;
-            var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+            const seed = this.state = this.state + 0x6D2B79F5 | 0;
+            let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
             t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
             return ((t ^ t >>> 14) >>> 0) / 4294967296;
         }
@@ -91,8 +91,8 @@
      */
     class GameConfig {
         constructor(islandSizeId, overrides) {
-            var preset = GameConfig.PRESETS[GameConfig.normalizeIslandSize(islandSizeId)];
-            var options = overrides || {};
+            const preset = GameConfig.PRESETS[GameConfig.normalizeIslandSize(islandSizeId)];
+            const options = overrides || {};
 
             this.islandSize = preset.id;
             this.islandLabel = preset.label;
@@ -162,9 +162,9 @@
         }
 
         static normalizeIslandSize(value) {
-            var id = String(value || "normal").toLowerCase()
+            const id = String(value || "normal").toLowerCase()
                 .replace("ß", "ss").replace("groß", "gross");
-            var aliases = {
+            const aliases = {
                 small: "small", normal: "normal", medium: "normal", large: "large", huge: "huge",
                 // German ids from older saves and links.
                 klein: "small", gross: "large", riesig: "huge"
@@ -195,10 +195,10 @@
         require("./data/digging.js");
         require("./data/needs.js");
     }
-    var FISHING = InselAdventure.GameData.fishing, PALM_BEACH = InselAdventure.GameData.planting.palmBeach;
-    var FORESTRY = InselAdventure.GameData.forestry, DIGGING = InselAdventure.GameData.digging, NEEDS = InselAdventure.GameData.needs;
-    var Catalogs = InselAdventure.Catalogs;
-    var Items = InselAdventure.Items, Traits = InselAdventure.ItemAbilities;
+    const FISHING = InselAdventure.GameData.fishing, PALM_BEACH = InselAdventure.GameData.planting.palmBeach;
+    const FORESTRY = InselAdventure.GameData.forestry, DIGGING = InselAdventure.GameData.digging, NEEDS = InselAdventure.GameData.needs;
+    const Catalogs = InselAdventure.Catalogs;
+    const Items = InselAdventure.Items, Traits = InselAdventure.ItemAbilities;
 
     /** How far a value is on the way [none, full], 0 to 1; the range may run downwards. */
     function along(range, value) {
@@ -216,7 +216,7 @@
         }
 
         canAfford(cost) {
-            var inv = this.state.inv;
+            const inv = this.state.inv;
             return Object.keys(cost || {}).every(function (type) {
                 return (inv[type] || 0) >= (cost[type] || 0);
             });
@@ -226,7 +226,7 @@
             if (!this.canAfford(cost)) {
                 return false;
             }
-            var inv = this.state.inv;
+            const inv = this.state.inv;
             Object.keys(cost || {}).forEach(function (type) {
                 inv[type] = (inv[type] || 0) - (cost[type] || 0);
             });
@@ -283,7 +283,7 @@
          * Returns the stowed tool, or null.
          */
         stowForSwim() {
-            var equipped = this.state.tools.equipped;
+            const equipped = this.state.tools.equipped;
             if (equipped && equipped !== "hand" && this.owns(equipped)) {
                 this.state.tools.stowed = equipped;
             }
@@ -297,7 +297,7 @@
          * chose the bare hand meanwhile. Returns what is now equipped.
          */
         restoreAfterSwim() {
-            var stowed = this.state.tools.stowed;
+            const stowed = this.state.tools.stowed;
             this.state.tools.stowed = null;
             if (stowed && this.owns(stowed)) {
                 this.state.tools.equipped = stowed;
@@ -334,7 +334,7 @@
 
         /** Slots occupied by the current contents. */
         usedSlots() {
-            var slots = 0;
+            let slots = 0;
             CabinetStorage.STORABLE.forEach((type) => {
                 slots += CabinetStorage.isTool(type)
                     ? this.contents[type]
@@ -358,9 +358,9 @@
             if (CabinetStorage.ITEMS.indexOf(type) < 0) {
                 return 0;
             }
-            var count = this.contents[type];
-            var partial = count % CabinetStorage.STACK_SIZE;
-            var roomInOpenSlot = partial === 0 ? 0 : CabinetStorage.STACK_SIZE - partial;
+            const count = this.contents[type];
+            const partial = count % CabinetStorage.STACK_SIZE;
+            const roomInOpenSlot = partial === 0 ? 0 : CabinetStorage.STACK_SIZE - partial;
             return roomInOpenSlot + this.freeSlots() * CabinetStorage.STACK_SIZE;
         }
 
@@ -370,7 +370,7 @@
          * moved (limited by what the player carries and what fits).
          */
         deposit(inv, type, amount) {
-            var moved = Math.max(0, Math.min(
+            const moved = Math.max(0, Math.min(
                 Math.floor(amount) || 0,
                 Math.floor(inv[type]) || 0,
                 this.freeCapacityFor(type)));
@@ -389,7 +389,7 @@
             if (CabinetStorage.ITEMS.indexOf(type) < 0) {
                 return 0;
             }
-            var moved = Math.max(0, Math.min(
+            const moved = Math.max(0, Math.min(
                 Math.floor(amount) || 0,
                 this.contents[type]));
             if (moved > 0) {
@@ -441,7 +441,7 @@
 
         /** Plain serializable copy for the save game. */
         serialize() {
-            var out = {};
+            const out = {};
             CabinetStorage.STORABLE.forEach((type) => {
                 out[type] = this.contents[type];
             });
@@ -454,11 +454,11 @@
          * Excess from a corrupt save is trimmed item by item.
          */
         static normalize(contents, slots) {
-            var out = {};
-            var slotsLeft = slots || CabinetStorage.SLOTS;
+            const out = {};
+            let slotsLeft = slots || CabinetStorage.SLOTS;
             CabinetStorage.STORABLE.forEach(function (type) {
-                var raw = contents && typeof contents === "object" ? Number(contents[type]) : 0;
-                var count = isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
+                const raw = contents && typeof contents === "object" ? Number(contents[type]) : 0;
+                let count = isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
                 if (CabinetStorage.isTool(type)) {
                     /* A tool takes a whole compartment, never a stack. */
                     count = Math.min(count, slotsLeft);
@@ -466,7 +466,7 @@
                     slotsLeft -= count;
                     return;
                 }
-                var maxHere = slotsLeft * CabinetStorage.STACK_SIZE;
+                const maxHere = slotsLeft * CabinetStorage.STACK_SIZE;
                 count = Math.min(count, maxHere);
                 out[type] = count;
                 slotsLeft -= Math.ceil(count / CabinetStorage.STACK_SIZE);
@@ -507,8 +507,8 @@
      * @returns {{factor:number, ageClass:string}}
      */
         static ageFor(roll, within) {
-            var w = MathUtils.clamp(within, 0, 1), ages = FORESTRY.ages;
-            var age = ages.find(function (a) {
+            const w = MathUtils.clamp(within, 0, 1), ages = FORESTRY.ages;
+            const age = ages.find(function (a) {
                 return roll < a.upTo;
             }) || ages[ages.length - 1];
             return { factor: MathUtils.lerp(age.size[0], age.size[1], w), ageClass: age.age };
@@ -539,7 +539,7 @@
 
         /** Wood yield scaled by size; tiny saplings give almost none. */
         static woodFor(factor, matureWood) {
-            var wood = FORESTRY.wood;
+            const wood = FORESTRY.wood;
             if (factor < wood.none) {
                 return 0;
             }
@@ -553,11 +553,11 @@
 
     /** On the line through the points [size, share]; past the last it goes on as before. */
     function shareAt(points, size) {
-        var i = 1;
+        let i = 1;
         while (i < points.length - 1 && size > points[i][0]) {
             i++;
         }
-        var a = points[i - 1], b = points[i];
+        const a = points[i - 1], b = points[i];
         return MathUtils.lerp(a[1], b[1], (size - a[0]) / (b[0] - a[0]));
     }
 
@@ -570,12 +570,12 @@
     class TreeSpacingRules {
     /** group: "broadleaf", "pine" or "palm", see TreeShape.room in abilities/trees.js. */
         static radiusFor(height, group) {
-            var room = FORESTRY.room, own = room[group];
+            const room = FORESTRY.room, own = room[group];
             return own[0] + own[1] * Math.min(height, room.tallest);
         }
     }
 
-    var DAY = NEEDS.day, NIGHT = DAY.night, SEASONS = 4;
+    const DAY = NEEDS.day, NIGHT = DAY.night, SEASONS = 4;
 
     /** Day/night clock rules. One game day lasts 20 real minutes. */
     class TimeSystem {
@@ -588,7 +588,7 @@
          * then summer, autumn, winter, and spring again on day 61.
          */
         static seasonForDay(day) {
-            var seasons = [phrase("core.spring"), phrase("core.summer"), phrase("core.fall"), phrase("core.winter")];
+            const seasons = [phrase("core.spring"), phrase("core.summer"), phrase("core.fall"), phrase("core.winter")];
             return seasons[TimeSystem.seasonIndexForDay(day)];
         }
 
@@ -599,8 +599,8 @@
 
         /** Day within the sixty-day year, 0..59 (day 1 is 0). */
         static dayOfYear(day) {
-            var n = Math.floor(day) || 1;
-            var year = SEASONS * DAY.season;
+            const n = Math.floor(day) || 1;
+            const year = SEASONS * DAY.season;
             return ((n - 1) % year + year) % year;
         }
 
@@ -612,7 +612,7 @@
          * autumn day 5.
          */
         static warmNight(day) {
-            var ofYear = TimeSystem.dayOfYear(day);
+            const ofYear = TimeSystem.dayOfYear(day);
             return ofYear >= DAY.warm[0] && ofYear < DAY.warm[1];
         }
 
@@ -621,7 +621,7 @@
             if (!TimeSystem.isNight(state)) {
                 return false;
             }
-            var evening = state.hour >= NIGHT[0] ? state.day : state.day - 1;
+            const evening = state.hour >= NIGHT[0] ? state.day : state.day - 1;
             return !TimeSystem.warmNight(evening);
         }
 
@@ -631,9 +631,9 @@
 
         /** Advance time and return transition flags for presentation feedback. */
         static advance(state, dt) {
-            var previousHour = state.hour;
+            const previousHour = state.hour;
             state.hour += dt * (24 / DAY.seconds);
-            var newDay = false;
+            let newDay = false;
             if (state.hour >= 24) {
                 state.hour -= 24;
                 state.day++;
@@ -642,7 +642,7 @@
             if (TimeSystem.isNight(state)) {
                 state.wasNight = true;
             }
-            var survivedNight = state.wasNight && previousHour < DAY.survived && state.hour >= DAY.survived;
+            const survivedNight = state.wasNight && previousHour < DAY.survived && state.hour >= DAY.survived;
             if (survivedNight) {
                 state.wasNight = false;
             }
@@ -679,11 +679,11 @@
         }
         /** Health per second at this share of heat; nothing in the pleasant band. */
         static damage(heat) {
-            var share = MathUtils.clamp(heat || 0, 0, 1), hurts = NEEDS.heat.hurts;
+            const share = MathUtils.clamp(heat || 0, 0, 1), hurts = NEEDS.heat.hurts;
             if (share <= hurts) {
                 return 0;
             }
-            var over = (share - hurts) / (1 - hurts);
+            const over = (share - hurts) / (1 - hurts);
             return NEEDS.heat.health * over * over;
         }
         /** Does this much lava heat keep the night cold away? @param {number} heat */
@@ -708,24 +708,24 @@
         }
 
         static tick(state, dt, context) {
-            var clamp = MathUtils.clamp;
-            var flags = {};
+            const clamp = MathUtils.clamp;
+            const flags = {};
             // Already dead (e.g. from a fall): regeneration must not revive.
             if (state.health <= 0) {
                 return flags;
             }
 
-            var thirst = NEEDS.thirst, midday = thirst.midday, resting = NEEDS.resting, standing = NEEDS.standing;
+            const thirst = NEEDS.thirst, midday = thirst.midday, resting = NEEDS.resting, standing = NEEDS.standing;
             state.hunger = clamp(state.hunger - dt * NEEDS.hunger.always * SurvivalSystem.NEED, 0, 100);
-            var thirstRate = thirst.always +
+            const thirstRate = thirst.always +
         (state.hour > midday.hours[0] && state.hour < midday.hours[1] ? midday.more : 0) +
         (state.speedNow > 0.4 ? thirst.walking : 0) +
         (context.sprinting ? thirst.sprinting : 0);
             state.thirst = clamp(state.thirst - dt * thirstRate * SurvivalSystem.NEED, 0, 100);
 
             if (state.resting) {
-                var rest = InselAdventure.Abilities.SleepingPlace.of(state.restingOn) ? resting.soft : resting;
-                var restRate = rest.stamina * (state.thirst < resting.thirsty.below ? resting.thirsty.times : 1);
+                const rest = InselAdventure.Abilities.SleepingPlace.of(state.restingOn) ? resting.soft : resting;
+                const restRate = rest.stamina * (state.thirst < resting.thirsty.below ? resting.thirsty.times : 1);
                 state.stamina = clamp(state.stamina + dt * restRate, 0, 100);
                 if (state.hunger > resting.fed && state.thirst > resting.fed && !state.cold) {
                     state.health = clamp(state.health + dt * rest.health, 0, 100);
@@ -784,7 +784,7 @@
             if (state.resting && (state.cold || state.heat > NEEDS.heat.warns || state.hunger <= 0 || state.thirst <= 0)) {
                 flags.mustStandUp = true;
             }
-            var healing = NEEDS.healing;
+            const healing = NEEDS.healing;
             if (state.hunger > healing.hunger && state.thirst > healing.thirst && !state.cold && state.heat < healing.heat) {
                 state.health = clamp(state.health + dt * healing.health, 0, 100);
             }
@@ -798,7 +798,7 @@
 
     /** Hunger, thirst, stamina and health per hour of sleep on or in a kind of thing. @param {string} kind @returns {any} */
     function restOn(kind) {
-        var { SleepingPlace, House } = InselAdventure.Abilities, of = InselAdventure.Entities.settings;
+        const { SleepingPlace, House } = InselAdventure.Abilities, of = InselAdventure.Entities.settings;
         return SleepingPlace.of(kind) || of(kind, House).sleep;
     }
 
@@ -820,20 +820,20 @@
         }
 
         static plan(state, option) {
-            var found = SleepRules.OPTIONS.filter(function (o) {
+            const found = SleepRules.OPTIONS.filter(function (o) {
                 return o.id === (typeof option === "string" ? option : option && option.id);
             })[0];
             if (!found) {
                 return null;
             }
-            var hours = found.hours;
+            let hours = found.hours;
             if (hours == null) {
                 hours = (found.hour - state.hour + 24) % 24;
                 if (hours < NEEDS.sleep.nap) {
                     hours += 24;
                 }
             }
-            var wake = TimeSystem.absoluteHours(state) + hours;
+            const wake = TimeSystem.absoluteHours(state) + hours;
             return {
                 id: found.id, label: found.label, hours: hours,
                 wakeDay: Math.floor(wake / 24) + 1,
@@ -865,13 +865,14 @@
         }
 
         static nightHoursWhere(start, hours, counts) {
-            var total = 0, end = start + hours;
-            for (var day = Math.floor(start / 24) - 1; day * 24 < end; day++) {
+            let total = 0;
+            const end = start + hours;
+            for (let day = Math.floor(start / 24) - 1; day * 24 < end; day++) {
                 if (!counts(day + 1)) {
                     continue;
                 }   // the evening belongs to day + 1
-                var from = Math.max(start, day * 24 + NIGHT[0]);
-                var to = Math.min(end, day * 24 + 24 + NIGHT[1]);
+                const from = Math.max(start, day * 24 + NIGHT[0]);
+                const to = Math.min(end, day * 24 + 24 + NIGHT[1]);
                 if (to > from) {
                     total += to - from;
                 }
@@ -889,32 +890,32 @@
                 return null;
             }
             context = context || {};
-            var clamp = MathUtils.clamp;
-            var sleep = NEEDS.sleep, least = sleep.least, rates = restOn(spotKind);
-            var start = TimeSystem.absoluteHours(state);
-            var coldHours = context.sheltered || context.nearFire
+            const clamp = MathUtils.clamp;
+            const sleep = NEEDS.sleep, least = sleep.least, rates = restOn(spotKind);
+            const start = TimeSystem.absoluteHours(state);
+            const coldHours = context.sheltered || context.nearFire
                 ? 0 : SleepRules.coldNightHours(start, plan.hours);
-            var hungerBefore = state.hunger, thirstBefore = state.thirst;
-            var staminaBefore = state.stamina, healthBefore = state.health;
+            const hungerBefore = state.hunger, thirstBefore = state.thirst;
+            const staminaBefore = state.stamina, healthBefore = state.health;
             state.hunger = clamp(state.hunger - rates.hunger * SurvivalSystem.NEED * plan.hours, least, 100);
             state.thirst = clamp(state.thirst - rates.thirst * SurvivalSystem.NEED * plan.hours, least, 100);
-            var nourished = Math.min(state.hunger, state.thirst);
-            var gained = function (rule) {
+            const nourished = Math.min(state.hunger, state.thirst);
+            const gained = function (rule) {
                 if (nourished <= least) {
                     return rule.least;
                 }
-                var step = rule.below.find(function (s) {
+                const step = rule.below.find(function (s) {
                     return nourished < s[0];
                 });
                 return step ? step[1] : 1;
             };
             state.stamina = clamp(state.stamina +
         rates.stamina * plan.hours * gained(sleep.stamina), 0, 100);
-            var healthFactor = gained(sleep.health);
+            let healthFactor = gained(sleep.health);
             if (coldHours > 0) {
                 healthFactor *= sleep.health.cold;
             }
-            var harm = sleep.harm, penalty = Math.min(harm.most,
+            const harm = sleep.harm, penalty = Math.min(harm.most,
                 (nourished <= least ? harm.least * plan.hours : 0) +
         Math.min(harm.coldMost, harm.cold * coldHours));
             state.health = clamp(
@@ -964,7 +965,7 @@
             if (hasBait === false) {
                 return 0;
             }
-            var score = Math.max(0, Number(visibleScore) || 0);
+            const score = Math.max(0, Number(visibleScore) || 0);
             return byFishSeen(FISHING.rod.chance, score);
         }
 
@@ -975,8 +976,8 @@
          * lower, non-zero chance of turning up a hidden shell or starfish.
          */
         static diveFindChance(visibleCount) {
-            var count = Math.max(0, Math.floor(Number(visibleCount) || 0));
-            var chance = FISHING.dive.chance;
+            const count = Math.max(0, Math.floor(Number(visibleCount) || 0));
+            const chance = FISHING.dive.chance;
             if (count <= 0) {
                 return chance.blind;
             }
@@ -994,14 +995,14 @@
          * migrating never loses or duplicates anything.
          */
         static migrateInventory(inv, totals) {
-            var outInv = {};
+            const outInv = {};
             CabinetStorage.ITEMS.forEach(function (type) {
-                var raw = inv && typeof inv === "object" ? Number(inv[type]) : 0;
+                const raw = inv && typeof inv === "object" ? Number(inv[type]) : 0;
                 outInv[type] = isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
             });
-            var outTotals = {};
+            const outTotals = {};
             ["food", "wood", "stone", "eaten", "sea", "forage"].forEach(function (key) {
-                var raw = totals && typeof totals === "object" ? Number(totals[key]) : 0;
+                const raw = totals && typeof totals === "object" ? Number(totals[key]) : 0;
                 outTotals[key] = isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
             });
             return { inv: outInv, totals: outTotals };
@@ -1026,7 +1027,7 @@
             if (!site) {
                 return false;
             }
-            var on = FISHING.worms;
+            const on = FISHING.worms;
             return site.height >= on.height[0] && site.height <= on.height[1] &&
         site.slope <= on.slope && site.forest <= on.forest && site.shore >= on.shore;
         }
@@ -1035,17 +1036,17 @@
             if (!WormRules.isMeadow(site)) {
                 return 0;
             }
-            var range = FISHING.worms.moist, chance = FISHING.worms.chance;
-            var moist = MathUtils.clamp(((Number(site.moisture) || 0) - range[0]) / (range[1] - range[0]), 0, 1);
+            const range = FISHING.worms.moist, chance = FISHING.worms.chance;
+            const moist = MathUtils.clamp(((Number(site.moisture) || 0) - range[0]) / (range[1] - range[0]), 0, 1);
             return MathUtils.lerp(chance[0], chance[1], moist);
         }
         /** Worms from one dig, 0 when the roll misses or no meadow. */
         static yield(site, roll, countRoll) {
-            var r = roll == null ? Math.random() : roll;
+            const r = roll == null ? Math.random() : roll;
             if (r >= WormRules.chance(site)) {
                 return 0;
             }
-            var c = countRoll == null ? Math.random() : countRoll;
+            const c = countRoll == null ? Math.random() : countRoll;
             return FISHING.worms.found.filter(function (n) {
                 return c < n[1];
             })[0][0];
@@ -1195,22 +1196,22 @@
      * (within its `allow` distance) replaces it.
      */
         static digBlock(spot, obstacles) {
-            var best = null, bestOverlap = 0;
+            let best = null, bestOverlap = 0;
             (obstacles || []).forEach(function (o) {
                 if (!o || !isFinite(o.x) || !isFinite(o.z)) {
                     return;
                 }
-                var dist;
+                let dist;
                 if (o.hw != null) {
-                    var dx = spot.x - o.x, dz = spot.z - o.z;
-                    var cos = Math.cos(o.rot || 0), sin = Math.sin(o.rot || 0);
-                    var lx = Math.abs(dx * cos - dz * sin) - o.hw;
-                    var lz = Math.abs(dx * sin + dz * cos) - o.hd;
+                    const dx = spot.x - o.x, dz = spot.z - o.z;
+                    const cos = Math.cos(o.rot || 0), sin = Math.sin(o.rot || 0);
+                    const lx = Math.abs(dx * cos - dz * sin) - o.hw;
+                    const lz = Math.abs(dx * sin + dz * cos) - o.hd;
                     dist = Math.hypot(Math.max(lx, 0), Math.max(lz, 0)) +
             Math.min(Math.max(lx, lz), 0);
                 } else if (o.ax != null) {
-                    var vx = o.bx - o.ax, vz = o.bz - o.az;
-                    var t = MathUtils.clamp(
+                    const vx = o.bx - o.ax, vz = o.bz - o.az;
+                    const t = MathUtils.clamp(
                         ((spot.x - o.ax) * vx + (spot.z - o.az) * vz) /
               (vx * vx + vz * vz || 1), 0, 1);
                     dist = Math.hypot(spot.x - (o.ax + vx * t),
@@ -1221,7 +1222,7 @@
                 if (o.allow != null && Math.hypot(spot.x - o.x, spot.z - o.z) <= o.allow) {
                     return;
                 }
-                var overlap = PitRules.FOOTPRINT - dist;
+                const overlap = PitRules.FOOTPRINT - dist;
                 if (overlap > bestOverlap) {
                     bestOverlap = overlap; best = o.kind;
                 }
@@ -1241,8 +1242,8 @@
          */
         static fruitOptions(inv, palmHabitat) {
             return Object.keys(PitRules.FRUITS).map(function (type) {
-                var count = Math.max(0, Math.floor(Number(inv && inv[type]) || 0));
-                var reason = count <= 0 ? "none"
+                const count = Math.max(0, Math.floor(Number(inv && inv[type]) || 0));
+                const reason = count <= 0 ? "none"
                     : PitRules.FRUITS[type].beach && !palmHabitat ? "palmHabitat" : null;
                 return { type: type, count: count, enabled: !reason, reason: reason };
             });
@@ -1254,7 +1255,7 @@
          * @returns {{ok:boolean, reason:string|null}}
          */
         static plant(inv, type, palmHabitat) {
-            var option = PitRules.fruitOptions(inv, palmHabitat)
+            const option = PitRules.fruitOptions(inv, palmHabitat)
                 .filter(function (o) {
                     return o.type === type;
                 })[0];
@@ -1278,7 +1279,8 @@
          *   freshDistance metres to the nearest river or lake shore.
          */
         static waterChance(site) {
-            var rule = DIGGING.groundwater, chance = rule.always;
+            const rule = DIGGING.groundwater;
+            let chance = rule.always;
             chance += MathUtils.clamp(site.moisture, -1, 1) * rule.moist;
             chance += rule.fresh.more * Math.pow(along(rule.fresh.metres, site.freshDistance), 1.5);
             chance += rule.low.more * along(rule.low.height, site.height);
@@ -1290,7 +1292,7 @@
 
         /** True where groundwater would be brackish sea water. */
         static isSaltSite(site) {
-            var salt = DIGGING.groundwater.salt;
+            const salt = DIGGING.groundwater.salt;
             return site.shoreDistance < salt.shore && site.height < salt.height;
         }
 
@@ -1336,11 +1338,11 @@
     class BirchRules {
     /** Strips a birch of this age factor can give at once. */
         static maxStrips(ageFactor) {
-            var age = Number(ageFactor), bark = FORESTRY.bark;
+            const age = Number(ageFactor), bark = FORESTRY.bark;
             if (!isFinite(age)) {
                 return bark.strips[0][1];
             }
-            var step = bark.strips.find(function (s) {
+            const step = bark.strips.find(function (s) {
                 return age < s[0];
             });
             return step ? step[1] : bark.most;
@@ -1383,9 +1385,9 @@
             if ((ctx.stamina || 0) < FORESTRY.bark.stamina) {
                 return { ok: false, reason: "stamina" };
             }
-            var now = ctx.now || 0;
+            const now = ctx.now || 0;
             /* Prune in place: the caller's stored array stays the same. */
-            var active = BirchRules.activeStrips(state.cuts, now);
+            const active = BirchRules.activeStrips(state.cuts, now);
             if (!Array.isArray(state.cuts)) {
                 state.cuts = [];
             }
@@ -1403,7 +1405,7 @@
 
         /** Bark a felled birch still carries: never more than was left. */
         static fellingBark(ageFactor, cuts, now) {
-            var left = BirchRules.stripsLeft(ageFactor, cuts, now);
+            const left = BirchRules.stripsLeft(ageFactor, cuts, now);
             return Math.min(left, Number(ageFactor) >= 1 ? FORESTRY.bark.felled.grown : FORESTRY.bark.felled.young);
         }
 
@@ -1415,13 +1417,13 @@
          */
         static clayChance(site) {
             site = site || {};
-            var clay = DIGGING.clay;
-            var moist = eased(clay.moist, site.moisture || 0);
-            var fresh = eased(clay.fresh, site.freshDistance == null ? 9999 : site.freshDistance);
-            var low = eased(clay.low, site.height || 0);
-            var flat = eased(clay.flat, site.slope || 0);
-            var inland = eased(clay.inland, site.shoreDistance == null ? 9999 : site.shoreDistance);
-            var chance = clay.always + clay.wet * moist * MathUtils.lerp(clay.away, 1, fresh) +
+            const clay = DIGGING.clay;
+            const moist = eased(clay.moist, site.moisture || 0);
+            const fresh = eased(clay.fresh, site.freshDistance == null ? 9999 : site.freshDistance);
+            const low = eased(clay.low, site.height || 0);
+            const flat = eased(clay.flat, site.slope || 0);
+            const inland = eased(clay.inland, site.shoreDistance == null ? 9999 : site.shoreDistance);
+            let chance = clay.always + clay.wet * moist * MathUtils.lerp(clay.away, 1, fresh) +
         clay.nearLow * fresh * low + clay.lowland * low;
             chance *= MathUtils.lerp(clay.steep, 1, flat) * MathUtils.lerp(clay.beach, 1, inland);
             if (site.deepening) {
@@ -1432,7 +1434,7 @@
 
         /** Clay found for two rolls 0..1: usually one lump, sometimes two. */
         static clayYield(site, roll, roll2) {
-            var chance = BirchRules.clayChance(site);
+            const chance = BirchRules.clayChance(site);
             if ((roll == null ? Math.random() : roll) >= chance) {
                 return 0;
             }
@@ -1451,13 +1453,13 @@
          * first blocking reason so the UI can say what is missing.
          */
         static recipeOption(type, ctx) {
-            var recipe = Catalogs.recipes[type];
+            const recipe = Catalogs.recipes[type];
             if (!recipe) {
                 return { enabled: false, reason: "recipe" };
             }
             ctx = ctx || {};
-            var inv = ctx.inv || {};
-            var missing = BirchRules.missingPlace(recipe, ctx);
+            const inv = ctx.inv || {};
+            const missing = BirchRules.missingPlace(recipe, ctx);
             if (missing) {
                 return { enabled: false, reason: missing, recipe: recipe };
             }
@@ -1465,7 +1467,7 @@
                 return { enabled: false, reason: recipe.using, recipe: recipe };
             }
             /* Some things can be made of either of two materials. */
-            var chosen = [recipe.cost, recipe.altCost].filter(function (cost) {
+            const chosen = [recipe.cost, recipe.altCost].filter(function (cost) {
                 return cost && Object.keys(cost).every(function (item) {
                     return (inv[item] || 0) >= cost[item];
                 });
@@ -1474,7 +1476,8 @@
                 return { enabled: false, reason: "material", recipe: recipe };
             }
             /* Fuel recipes take one piece of the first fuel carried. */
-            var cost = Object.assign({}, chosen), fuel = null;
+            const cost = Object.assign({}, chosen);
+            let fuel = null;
             if (recipe.fuel) {
                 fuel = FurnaceRules.fuelFor(recipe, inv);
                 if (!fuel) {
@@ -1492,7 +1495,7 @@
 
         /** Does a queued job still have what it needs to progress? */
         static jobCanProgress(type, ctx) {
-            var recipe = Catalogs.recipes[type];
+            const recipe = Catalogs.recipes[type];
             if (!recipe) {
                 return true;
             }
@@ -1511,8 +1514,8 @@
     class FurnaceRules {
     /** First fuel of the recipe the inventory carries, or null. */
         static fuelFor(recipe, inv) {
-            var fuels = (recipe && recipe.fuel) || [];
-            for (var i = 0; i < fuels.length; i++) {
+            const fuels = (recipe && recipe.fuel) || [];
+            for (let i = 0; i < fuels.length; i++) {
                 if (((inv || {})[fuels[i]] || 0) >= 1) {
                     return fuels[i];
                 }
@@ -1523,7 +1526,7 @@
 
     /** { product: raw piece } of all recipes the test picks. */
     function rawOf(picks) {
-        var raw = {};
+        const raw = {};
         Object.keys(Catalogs.recipes).forEach(function (type) {
             if (picks(Catalogs.recipes[type])) {
                 raw[type] = Object.keys(Catalogs.recipes[type].cost)[0];
@@ -1584,7 +1587,7 @@
         /** Dishes for which everything raw is at hand, with or without a pan. */
         static possible(inv) {
             return CookRules.TYPES.filter(function (type) {
-                var cost = Catalogs.recipes[type].cost;
+                const cost = Catalogs.recipes[type].cost;
                 return Object.keys(cost).every(function (item) {
                     return ((inv || {})[item] || 0) >= cost[item];
                 });
@@ -1643,8 +1646,8 @@
          * water still fishes, just slower.
          */
         static ratePerHour(habitat, visibleScore) {
-            var base = habitat === "sea" ? FISHING.trap.perHour.sea : FISHING.trap.perHour.fresh;
-            var seen = Math.max(0, Number(visibleScore) || 0);
+            const base = habitat === "sea" ? FISHING.trap.perHour.sea : FISHING.trap.perHour.fresh;
+            const seen = Math.max(0, Number(visibleScore) || 0);
             return base * byFishSeen(FISHING.trap.seen, seen);
         }
         static totalCatch(trap) {
@@ -1659,8 +1662,8 @@
          * Returns how many pieces were caught in this stretch.
          */
         static advance(trap, nowHours, roll) {
-            var now = Number(nowHours) || 0;
-            var dt = Math.max(0, now - (trap.lastHour || 0));
+            const now = Number(nowHours) || 0;
+            const dt = Math.max(0, now - (trap.lastHour || 0));
             trap.lastHour = now;
             if (dt <= 0) {
                 return 0;
@@ -1676,12 +1679,12 @@
             }
             trap.progress = (trap.progress || 0) +
         FishTrapRules.ratePerHour(trap.habitat, trap.quality) * dt;
-            var caught = 0;
+            let caught = 0;
             while (trap.progress >= 1 &&
           FishTrapRules.totalCatch(trap) < FishTrapRules.MAX_CATCH) {
                 trap.progress -= 1;
                 caught += 1;
-                var r = roll ? roll() : Math.random();
+                const r = roll ? roll() : Math.random();
                 if (trap.habitat === "sea" && r < FISHING.trap.crab) {
                     trap.crab = (trap.crab || 0) + 1;
                 } else {
@@ -1700,7 +1703,7 @@
          */
         static collect(trap, nowHours, roll) {
             FishTrapRules.advance(trap, nowHours, roll);
-            var out = { fish: trap.fish || 0, crab: trap.crab || 0 };
+            const out = { fish: trap.fish || 0, crab: trap.crab || 0 };
             if (out.fish + out.crab <= 0) {
                 return out;
             }
@@ -1737,8 +1740,8 @@
         }
         /** The state from its save form, which may be damaged: finite, bounded, capped catch. */
         static normalize(saved) {
-            var e = Array.isArray(saved) ? saved : [];
-            var fish = MathUtils.clamp(Math.floor(Number(e[2])) || 0, 0, FishTrapRules.MAX_CATCH);
+            const e = Array.isArray(saved) ? saved : [];
+            const fish = MathUtils.clamp(Math.floor(Number(e[2])) || 0, 0, FishTrapRules.MAX_CATCH);
             return {
                 habitat: e[0] === 1 ? "sea" : "fresh",
                 quality: MathUtils.clamp(Number(e[1]) || 0, 0, 20),
@@ -1776,26 +1779,26 @@
             if (!entry || typeof entry !== "object") {
                 return null;
             }
-            var kind = LogbookRules.KINDS.indexOf(entry.kind) >= 0 ? entry.kind : "milestone";
-            var key = String(entry.key == null ? "" : entry.key).slice(0, 80);
-            var title = String(entry.title == null ? "" : entry.title).slice(0, 120);
+            const kind = LogbookRules.KINDS.indexOf(entry.kind) >= 0 ? entry.kind : "milestone";
+            const key = String(entry.key == null ? "" : entry.key).slice(0, 80);
+            const title = String(entry.title == null ? "" : entry.title).slice(0, 120);
             if (!key || !title) {
                 return null;
             }
-            var day = Math.floor(Number(entry.day));
+            const day = Math.floor(Number(entry.day));
             return { kind: kind, key: key, title: title,
                 day: isFinite(day) && day >= 1 ? Math.min(day, 9999) : null };
         }
 
         /** Clean a loaded list: valid entries only, no duplicates. */
         static normalizeDiscoveries(list) {
-            var out = [], seen = {};
+            const out = [], seen = {};
             (Array.isArray(list) ? list : []).forEach(function (entry) {
-                var clean = LogbookRules.normalizeEntry(entry);
+                const clean = LogbookRules.normalizeEntry(entry);
                 if (!clean) {
                     return;
                 }
-                var id = clean.kind + ":" + clean.key;
+                const id = clean.kind + ":" + clean.key;
                 if (seen[id]) {
                     return;
                 }
@@ -1810,11 +1813,11 @@
          * an already known entry keeps its original day.
          */
         static addDiscovery(list, entry) {
-            var /** @type {any} */ clean = LogbookRules.normalizeEntry(entry);
+            const /** @type {any} */ clean = LogbookRules.normalizeEntry(entry);
             if (!clean || !Array.isArray(list)) {
                 return false;
             }
-            var known = list.some(function (e) {
+            const known = list.some(function (e) {
                 return e.kind === clean.kind && e.key === clean.key;
             });
             if (known) {
@@ -1845,17 +1848,17 @@
             if (!wp || typeof wp !== "object") {
                 return null;
             }
-            var x = Number(wp.x), z = Number(wp.z);
+            const x = Number(wp.x), z = Number(wp.z);
             if (!isFinite(x) || !isFinite(z)) {
                 return null;
             }
-            var lim = Math.abs(range) || 2320;
+            const lim = Math.abs(range) || 2320;
             return { x: MathUtils.clamp(x, -lim, lim),
                 z: MathUtils.clamp(z, -lim, lim) };
         }
         /** The place in a text like "979 / -183", as the performance plate writes it, or null. */
         static parsePlace(text) {
-            var found = String(text || "").replace(/[\u2212\u2013]/g, "-").match(/-?\d+(?:\.\d+)?/g);
+            const found = String(text || "").replace(/[\u2212\u2013]/g, "-").match(/-?\d+(?:\.\d+)?/g);
             return found && found.length > 1 ? { x: Number(found[0]), z: Number(found[1]) } : null;
         }
         static placeText(place) {
@@ -1875,7 +1878,7 @@
          * its compass heading is -yaw.
          */
         static relativeBearing(bearing, cameraYaw) {
-            var rel = bearing + cameraYaw;
+            let rel = bearing + cameraYaw;
             while (rel > Math.PI) {
                 rel -= Math.PI * 2;
             }
@@ -1896,7 +1899,7 @@
          * from the bed under the water.
          */
         static teleportLanding(ground, waterLevel, waterDepth, swimDepth) {
-            var depth = Math.min(Number(waterDepth) || 0, waterLevel - ground);
+            const depth = Math.min(Number(waterDepth) || 0, waterLevel - ground);
             if (depth > swimDepth) {
                 return { y: waterLevel - 0.95, depth: depth, swimming: true };
             }
@@ -1918,19 +1921,19 @@
         }
         /** Segments a trunk of this wood yield / height is cut into. */
         static segmentsFor(wood, height) {
-            var byWood = Math.round((Number(wood) || 0) / FORESTRY.logs.perWood);
-            var byHeight = Math.round((Number(height) || 0) / FORESTRY.logs.perMetres);
+            const byWood = Math.round((Number(wood) || 0) / FORESTRY.logs.perWood);
+            const byHeight = Math.round((Number(height) || 0) / FORESTRY.logs.perMetres);
             return MathUtils.clamp(Math.max(byWood, byHeight), FORESTRY.logs.pieces[0], FORESTRY.logs.pieces[1]);
         }
         /** Wood one cut gives: the trunk's total spread over its
             segments (never zero), plus what the tool gets more out of it. leftBefore
             is the segment count before this cut. */
         static yieldFor(totalWood, totalSegments, leftBefore, /** @type {number} */ more) {
-            var segs = Math.max(1, Math.floor(totalSegments) || 1);
-            var total = Math.max(segs, Math.floor(totalWood) || 0);
-            var base = Math.floor(total / segs);
-            var index = segs - Math.max(1, Math.floor(leftBefore) || 1);
-            var gained = base + (index < total % segs ? 1 : 0);
+            const segs = Math.max(1, Math.floor(totalSegments) || 1);
+            const total = Math.max(segs, Math.floor(totalWood) || 0);
+            const base = Math.floor(total / segs);
+            const index = segs - Math.max(1, Math.floor(leftBefore) || 1);
+            const gained = base + (index < total % segs ? 1 : 0);
             return LogRules.YIELD_FACTOR * (gained + more);
         }
         /** Clean a stored segment count; null when absent (old save). */
@@ -2003,15 +2006,15 @@
          * counts as discovered.
          */
         static normalizeKnown(list, inv, cabinetContents) {
-            var known = ItemCatalog.knownInitially();
+            const known = ItemCatalog.knownInitially();
             (Array.isArray(list) ? list : []).forEach(function (type) {
                 if (Catalogs.items[type] && known.indexOf(type) < 0) {
                     known.push(type);
                 }
             });
             CabinetStorage.ITEMS.forEach(function (type) {
-                var carried = inv && Number(inv[type]) > 0;
-                var stored = (Array.isArray(cabinetContents) ? cabinetContents : [])
+                const carried = inv && Number(inv[type]) > 0;
+                const stored = (Array.isArray(cabinetContents) ? cabinetContents : [])
                     .some(function (c) {
                         return c && Number(c[type]) > 0;
                     });
@@ -2039,10 +2042,10 @@
     class RareDropRules {
     /** Bonus type for a roll 0..1, or null. factor scales the chance. */
         static roll(randomValue, factor) {
-            var r = (randomValue == null ? Math.random() : randomValue) /
+            const r = (randomValue == null ? Math.random() : randomValue) /
         Math.max(0.0001, factor == null ? 1 : factor);
-            var acc = 0;
-            for (var i = 0; i < RareDropRules.TABLE.length; i++) {
+            let acc = 0;
+            for (let i = 0; i < RareDropRules.TABLE.length; i++) {
                 acc += RareDropRules.TABLE[i][1];
                 if (r < acc) {
                     return RareDropRules.TABLE[i][0];
@@ -2091,7 +2094,7 @@
             if (!sample.hammer) {
                 return false;
             }
-            var face = DIGGING.rockFace;
+            const face = DIGGING.rockFace;
             return sample.slopeAhead >= face.slope && sample.rise >= face.rise && sample.facing >= face.facing;
         }
         /** Hits still counting against a spot after regeneration. */
@@ -2099,7 +2102,7 @@
             if (!spot) {
                 return 0;
             }
-            var regrown = Math.floor(Math.max(0, (now || 0) - (spot.lastHour || 0)) /
+            const regrown = Math.floor(Math.max(0, (now || 0) - (spot.lastHour || 0)) /
         MiningRules.REGEN_HOURS_PER_HIT);
             return Math.max(0, (spot.hits || 0) - regrown);
         }
@@ -2112,8 +2115,8 @@
          * quarter of the rare chance.
          */
         static yieldFor(spot, now, stoneRoll, rareRoll) {
-            var tired = MiningRules.exhausted(spot, now);
-            var stone = MathUtils.evenly(DIGGING.mining.stones, stoneRoll == null ? Math.random() : stoneRoll);
+            const tired = MiningRules.exhausted(spot, now);
+            let stone = MathUtils.evenly(DIGGING.mining.stones, stoneRoll == null ? Math.random() : stoneRoll);
             if (tired) {
                 stone = (stoneRoll == null ? Math.random() : stoneRoll) < DIGGING.mining.worn.stone ? 1 : 0;
             }
@@ -2125,9 +2128,9 @@
         }
         /** Find the stored spot near a point, or null. */
         static spotNear(spots, x, y, z) {
-            var best = null, bestD = MiningRules.MERGE_METRES;
+            let best = null, bestD = MiningRules.MERGE_METRES;
             (Array.isArray(spots) ? spots : []).forEach(function (spot) {
-                var d = Math.hypot(spot.x - x, (spot.y - y) * 0.7, spot.z - z);
+                const d = Math.hypot(spot.x - x, (spot.y - y) * 0.7, spot.z - z);
                 if (d < bestD) {
                     bestD = d; best = spot;
                 }
@@ -2140,7 +2143,7 @@
          * new ones. Returns the spot.
          */
         static recordHit(spots, point, now) {
-            var /** @type {any} */ spot = MiningRules.spotNear(spots, point.x, point.y, point.z);
+            let /** @type {any} */ spot = MiningRules.spotNear(spots, point.x, point.y, point.z);
             if (!spot) {
                 spot = { x: point.x, y: point.y, z: point.z,
                     nx: point.nx || 0, nz: point.nz || 1,
@@ -2158,12 +2161,12 @@
         }
         /** Clean a loaded spot list: finite, bounded, merged. */
         static normalizeSpots(list) {
-            var out = [];
+            const out = [];
             (Array.isArray(list) ? list : []).forEach(function (e) {
                 if (!e || !isFinite(e.x) || !isFinite(e.y) || !isFinite(e.z)) {
                     return;
                 }
-                var /** @type {any} */ spot = MiningRules.spotNear(out, e.x, e.y, e.z);
+                const /** @type {any} */ spot = MiningRules.spotNear(out, e.x, e.y, e.z);
                 if (spot) {
                     spot.hits = Math.max(spot.hits, Math.floor(Number(e.hits)) || 0);
                     spot.lastHour = Math.max(spot.lastHour, Number(e.lastHour) || 0);
@@ -2208,12 +2211,12 @@
         }
         /** Clean a loaded { key: [hours] } map, bounded. */
         static normalizeCutMap(map, now, regrowHours) {
-            var out = {};
+            const out = {};
             if (!map || typeof map !== "object") {
                 return out;
             }
             Object.keys(map).slice(0, 2000).forEach(function (key) {
-                var cuts = GrowthRules.activeCuts(map[key], now, regrowHours).slice(0, 8);
+                const cuts = GrowthRules.activeCuts(map[key], now, regrowHours).slice(0, 8);
                 if (cuts.length) {
                     out[key] = cuts;
                 }
@@ -2335,7 +2338,7 @@
 
     class GameState {
         static create(spawn, groundY) {
-            var inv = {}, tools = { equipped: "axe", stowed: null }, kit = StarterKit.items();
+            const inv = {}, tools = { equipped: "axe", stowed: null }, kit = StarterKit.items();
             CabinetStorage.ITEMS.forEach(function (type) {
                 inv[type] = Items.trait(type, Traits.Lasting) ? 1 : kit.indexOf(type) >= 0 ? StarterKit.AMOUNT : 0;
             });
@@ -2370,7 +2373,7 @@
     }
 
     /* How far the camera stands behind the player (metres). */
-    var CameraDistance = {
+    const CameraDistance = {
         START: 6.7, NEAREST: 4, FARTHEST: 20, STEP: 1.4,
         /** One notch of the wheel; direction: 1 away, -1 closer. */
         zoom: function (distance, direction) {

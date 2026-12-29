@@ -1606,6 +1606,8 @@ npx eslint@9.39.5 .
 
 It also keeps the format: four spaces as in `.editorconfig`, and every block in braces
 on lines of its own. `npx eslint@9.39.5 --fix .` puts that right by itself.
+There is no `var`: `const` wherever it can be, `let` for what changes. In `game-app.js` the parts
+that others already ask for while the island is being built stand together at the top as `let`.
 
 ```bash
 npx -p typescript@6.0.3 tsc -p .

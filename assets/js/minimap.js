@@ -5,12 +5,12 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     /* What stands on the map for the places: their sign and which explanation
        (sights.tips in lang/) fits; the big rocks and arches are numbered. */
-    var SIGHT_LOOKS = {
+    const SIGHT_LOOKS = {
         lake: [null, "lake"],
         peak: ["peak", "rock"],
         circle: ["stones", "circle"],
@@ -45,8 +45,8 @@
     function sightTip(id) {
         return { title: phrase("sights.titles." + id), text: phrase("sights.tips." + sightLook(id)[1]) };
     }
-    var OWN_SIGNS = { house: phrase("minimap.myHouse"), fire: phrase("minimap.campfire"), well: phrase("minimap.well"), work: phrase("minimap.workshop"), bed: phrase("minimap.sleepingPlace"), chest: phrase("minimap.supplies"), trap: phrase("minimap.fishTrap"), plant: phrase("minimap.planted") };
-    var OWN_TIPS = {
+    const OWN_SIGNS = { house: phrase("minimap.myHouse"), fire: phrase("minimap.campfire"), well: phrase("minimap.well"), work: phrase("minimap.workshop"), bed: phrase("minimap.sleepingPlace"), chest: phrase("minimap.supplies"), trap: phrase("minimap.fishTrap"), plant: phrase("minimap.planted") };
+    const OWN_TIPS = {
         house: phrase("minimap.liveInsideSafeWeather"),
         fire: phrase("minimap.campfireCookingRoastingWarmth"),
         well: phrase("minimap.wellFillDrinkingVessel"),
@@ -63,11 +63,11 @@
     }
 
     function create(game) {
-        var {
+        const {
             clamp, D, LAKES, RIVERS, SPAWN, treeRegistry, groundH, riverCourses, softGround, SIGHTS, S, parts,
             closeOtherDialogs, dialogsChanged, toast, gameSettings
         } = game;
-        var $ = function (id) {
+        const $ = function (id) {
             return document.getElementById(id);
         };
 
@@ -81,9 +81,9 @@
            of the player, the large one (M) the whole island, with mouse wheel, two
            fingers or the buttons also closer. Each has a painted sheet that is made
            anew in the background; player and waypoint are drawn on top every time. */
-        var MAP_RANGE = D(2320);
-        var paperMap = new InselAdventure.PaperMap((function () {
-            var ground = {};
+        const MAP_RANGE = D(2320);
+        const paperMap = new InselAdventure.PaperMap((function () {
+            const ground = {};
             return {
                 range: MAP_RANGE, height: groundH, trees: treeRegistry, lakes: LAKES, rivers: RIVERS,
                 soft: function (x, z) {
@@ -91,13 +91,13 @@
                 }
             };
         })());
-        var smallSheet = new InselAdventure.MapSheet(paperMap), largeSheet = new InselAdventure.MapSheet(paperMap);
-        var mapView = null, mapFit = null, mapSettled = 0;   // section on the large map, the whole island, when to repaint
-        var lastView = null, lastPointerType = "mouse";      // view last drawn (for tooltips), how the last press came
-        var swallowMapClick = function () {
+        const smallSheet = new InselAdventure.MapSheet(paperMap), largeSheet = new InselAdventure.MapSheet(paperMap);
+        let mapView = null, mapFit = null, mapSettled = 0;   // section on the large map, the whole island, when to repaint
+        let lastView = null, lastPointerType = "mouse";      // view last drawn (for tooltips), how the last press came
+        let swallowMapClick = function () {
             return false;
         };
-        var SMALL_MAP_SCALE = 0.27, MAP_ZOOM = 6;            // pixels per metre; how much closer it goes
+        const SMALL_MAP_SCALE = 0.27, MAP_ZOOM = 6;            // pixels per metre; how much closer it goes
 
         /** Everything the player knows: found places and what they built.
             Every mark carries its tooltip; only the still-undiscovered volcano
@@ -106,7 +106,7 @@
             and ruin stands on the map, the still-undiscovered ones written
             in red, and their tooltip says so and gives the coordinates. */
         function mapMarks() {
-            var /** @type {any[]} */ marks = [], debug = debugOn();
+            const /** @type {any[]} */ marks = [], debug = debugOn();
             function own(list, symbol, text) {
                 list.forEach(function (o) {
                     marks.push({ x: o.x, z: o.z, symbol: symbol, own: true, red: !!text, text: text || "", tip: ownTip(symbol, text) });
@@ -114,11 +114,11 @@
             }
             marks.push({ x: SPAWN.x + 34, z: SPAWN.z + 20, symbol: null, text: phrase("minimap.startingBeach"), tip: { title: phrase("minimap.startingBeach"), text: phrase("minimap.whereCameAshore") } });
             SIGHTS.forEach(function (lm) {
-                var sign = sightSign(lm.id);
+                const sign = sightSign(lm.id);
                 if (!lm.found && !debug && sign !== "volcano") {
                     return;
                 }
-                var tip = null;
+                let tip = null;
                 if (lm.found) {
                     tip = sightTip(lm.id);
                 } else if (debug) {
@@ -142,7 +142,7 @@
         }
         /** Rivers the player led away: dry game.beds first, then the new courses. */
         function mapRivers() {
-            var list = [];
+            const list = [];
             if (riverCourses.changed) {
                 [true, false].forEach(function (dry) {
                     riverCourses.pieces.forEach(function (p) {
@@ -167,14 +167,14 @@
             return !!(gameSettings && gameSettings.debug);
         }
         function hideMapCoords() {
-            var el = $("mapCoords"); if (el) {
+            const el = $("mapCoords"); if (el) {
                 el.hidden = true;
             }
         }
         /** Size the canvas backing store to its CSS size x devicePixelRatio. */
         function fitMapCanvas() {
-            var cv = $("mapCanvas"), dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-            var w = Math.max(40, cv.clientWidth), h = Math.max(40, cv.clientHeight);
+            const cv = $("mapCanvas"), dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+            const w = Math.max(40, cv.clientWidth), h = Math.max(40, cv.clientHeight);
             if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
                 cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
             }
@@ -182,7 +182,7 @@
         }
         /** What the large map shows: the island and the marks out at sea. */
         function mapBounds() {
-            var b = Object.assign({}, paperMap.bounds), room = 110;
+            const b = Object.assign({}, paperMap.bounds), room = 110;
             SIGHTS.forEach(function (lm) {
                 if (!lm.seen || !lm.found && !debugOn()) {
                     return;
@@ -193,15 +193,16 @@
         }
         /** Where the whole island lies between title, legend and compass. */
         function wholeIsland(w, h) {
-            var wide = w > 820 && w > h * 1.35, b = mapBounds();
+            const wide = w > 820 && w > h * 1.35, b = mapBounds();
             /* A mark south of the island and its name keep clear of the line of help below. */
-            var low = b.z1 > paperMap.bounds.z1 ? 40 : 0;
+            const low = b.z1 > paperMap.bounds.z1 ? 40 : 0;
             return InselAdventure.MapView.fit(w, h, b, wide ? [w * 0.27, 14, w * 0.13, 14 + low] : w > h ? [w * 0.24, 22, w * 0.16, 22 + low] : [22, 84, 22, 84]);
         }
         function drawMinimap() {
-            var size = fitMapCanvas(), cx = /** @type {CanvasRenderingContext2D} */ (size.cv.getContext("2d")), expanded = mapExpanded(), marks = mapMarks(), rivers = mapRivers(), view, sheet, style;
+            const size = fitMapCanvas(), cx = /** @type {CanvasRenderingContext2D} */ (size.cv.getContext("2d")), expanded = mapExpanded(), marks = mapMarks(), rivers = mapRivers();
+            let view, sheet, style;
             if (expanded) {
-                var fit = wholeIsland(size.w, size.h);
+                const fit = wholeIsland(size.w, size.h);
                 if (!fit.same(mapFit)) {
                     mapFit = fit; mapView = fit;
                 }
@@ -216,15 +217,15 @@
                 });
             }
             lastView = view;
-            var key = marks.map(function (m) {
+            const key = marks.map(function (m) {
                 return m.symbol + Math.round(m.x) + "," + Math.round(m.z) + m.text;
             }).join() + rivers.map(function (r) {
                 return r.dry + "" + r.path.length;
             }).join();
             /* A sheet wider than the section, so that walking and moving it need no new one at once. */
-            var on = sheet.job ? sheet.job.view : sheet.view, whole = view === mapFit, much = whole ? 1 : expanded ? 1.5 : 2;
-            var w = Math.round(size.w * much), h = Math.round(size.h * much), spare = (much - 1) / 2 * 0.8;
-            var stays = on && on.w === w && on.h === h && on.s === view.s && Math.abs(on.x - view.x) * view.s < size.w * spare && Math.abs(on.z - view.z) * view.s < size.h * spare;
+            const on = sheet.job ? sheet.job.view : sheet.view, whole = view === mapFit, much = whole ? 1 : expanded ? 1.5 : 2;
+            const w = Math.round(size.w * much), h = Math.round(size.h * much), spare = (much - 1) / 2 * 0.8;
+            const stays = on && on.w === w && on.h === h && on.s === view.s && Math.abs(on.x - view.x) * view.s < size.w * spare && Math.abs(on.z - view.z) * view.s < size.h * spare;
             if (stays || !expanded || performance.now() >= mapSettled) {
                 sheet.want(stays && !whole ? on : whole ? view : new InselAdventure.MapView(w, h, view.x, view.z, view.s), marks, style, size.dpr, key);
             }
@@ -244,7 +245,7 @@
         }
         /** The bar with its metres, bottom left. */
         function drawMapScale(cx, view) {
-            var metres = [1000, 500, 200, 100, 50].find(function (m) {
+            const metres = [1000, 500, 200, 100, 50].find(function (m) {
                     return m * view.s < 190;
                 }) || 50, long = metres * view.s, x = view.w > 820 ? 34 : 16, y = view.h - 44;
             cx.strokeStyle = cx.fillStyle = "#2a1b0f"; cx.lineCap = "butt"; cx.lineWidth = 2;
@@ -254,7 +255,7 @@
             cx.fillText("0", x + 4, y + 12); cx.fillText(metres + " m", x + long, y + 12);
         }
         /** Goes on painting the sheets between the pictures of the game. */
-        var mapsPainting = false;
+        let mapsPainting = false;
         function paintMaps() {
             if (mapsPainting) {
                 return;
@@ -262,7 +263,7 @@
             mapsPainting = true;
             requestAnimationFrame(function () {
                 mapsPainting = false;
-                var waiting = mapExpanded() && performance.now() < mapSettled, sheet = mapExpanded() ? largeSheet : smallSheet;
+                const waiting = mapExpanded() && performance.now() < mapSettled, sheet = mapExpanded() ? largeSheet : smallSheet;
                 if (sheet.step(mapExpanded() ? 24 : 7) || !waiting && !sheet.job) {
                     drawMinimap();
                 } else if (sheet.job || waiting) {
@@ -283,7 +284,7 @@
         }
         /** Legend and the note about the waypoint beside the island. */
         function refreshMapNotes() {
-            var used = {}, legend = $("mapLegend");
+            const used = {}, legend = $("mapLegend");
             mapMarks().forEach(function (m) {
                 if (OWN_SIGNS[m.symbol]) {
                     used[m.symbol] = true;
@@ -294,7 +295,7 @@
                 if (!used[symbol]) {
                     return;
                 }
-                var row = document.createElement("li"), cv = document.createElement("canvas"), cx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d"));
+                const row = document.createElement("li"), cv = document.createElement("canvas"), cx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d"));
                 cv.width = cv.height = 60; cx.scale(2, 2);
                 InselAdventure.PaperMap.symbol(cx, symbol, 15, 16, 1.2);
                 row.appendChild(cv); row.appendChild(document.createTextNode(OWN_SIGNS[symbol]));
@@ -313,8 +314,8 @@
         }
         function toggleMap(force) {
             InselAdventure.Tips.hide();
-            var el = $("minimap");
-            var open = force != null ? force : !el.classList.contains("expanded");
+            const el = $("minimap");
+            const open = force != null ? force : !el.classList.contains("expanded");
             if (open) {
                 closeOtherDialogs("map");
             }
@@ -367,19 +368,19 @@
             if (!lastView) {
                 return null;
             }
-            var rect = $("mapCanvas").getBoundingClientRect(), x = clientX - rect.left, y = clientY - rect.top;
-            var points = mapMarks().map(function (m) {
+            const rect = $("mapCanvas").getBoundingClientRect(), x = clientX - rect.left, y = clientY - rect.top;
+            const points = mapMarks().map(function (m) {
                 return Object.assign(m, { px: lastView.px(m.x), py: lastView.py(m.z) });
             });
             return InselAdventure.Tips.pick(points, x, y, mapExpanded() ? 30 : 22);
         }
         /** Show the tooltip slip for the mark under the point; true if one was there. */
         function showMarkTip(clientX, clientY) {
-            var mark = markAt(clientX, clientY);
+            const mark = markAt(clientX, clientY);
             if (!mark) {
                 InselAdventure.Tips.hide(); return false;
             }
-            var away = Math.round(InselAdventure.MapRules.distance({ x: S.px, z: S.pz }, mark));
+            const away = Math.round(InselAdventure.MapRules.distance({ x: S.px, z: S.pz }, mark));
             InselAdventure.Tips.show(mark.tip.title, InselAdventure.sentences(mark.tip.text, away > 25 && phrase("minimap.awayAway", { away })), clientX, clientY);
             return true;
         }
@@ -393,7 +394,7 @@
             if (!mapExpanded()) {
                 toggleMap(true); return;
             }
-            var rect = $("mapCanvas").getBoundingClientRect(), x = e.clientX - rect.left, y = e.clientY - rect.top;
+            const rect = $("mapCanvas").getBoundingClientRect(), x = e.clientX - rect.left, y = e.clientY - rect.top;
             if (x < 0 || y < 0 || x > rect.width || y > rect.height) {
                 return;
             }
@@ -409,11 +410,12 @@
                 return;
             }
             setWaypoint(mapView.worldAt(x, y));
-            var dist = Math.round(InselAdventure.MapRules.distance({ x: S.px, z: S.pz }, S.waypoint));
+            const dist = Math.round(InselAdventure.MapRules.distance({ x: S.px, z: S.pz }, S.waypoint));
             toast(phrase("minimap.waypointSetDistAway", { dist }));
         }
         /* Moving and zooming the large map: drag, wheel or two fingers. A drag is no click. */
-        var mapFingers = new Map(), mapDragged = false;
+        const mapFingers = new Map();
+        let mapDragged = false;
         $("mapCanvas").addEventListener("pointerdown", /** @this {any} */ function (e) {
             if (!mapExpanded()) {
                 return;
@@ -425,11 +427,13 @@
             this.setPointerCapture(e.pointerId);
         });
         $("mapCanvas").addEventListener("pointermove", /** @this {any} */ function (e) {
-            var finger = mapFingers.get(e.pointerId);
+            const finger = mapFingers.get(e.pointerId);
             if (!finger || !mapExpanded()) {
                 return;
             }
-            var dx = e.clientX - finger.x, dy = e.clientY - finger.y, /** @type {any} */ other = null;
+            const dx = e.clientX - finger.x, dy = e.clientY - finger.y;
+            /** @type {any} */
+            let other = null;
             mapFingers.forEach(function (f, id) {
                 if (id !== e.pointerId) {
                     other = f;
@@ -441,7 +445,7 @@
             }
             mapDragged = true;
             if (other) {
-                var rect = this.getBoundingClientRect(), was = Math.hypot(finger.x - other.x, finger.y - other.y) || 1, is = Math.hypot(e.clientX - other.x, e.clientY - other.y) || 1;
+                const rect = this.getBoundingClientRect(), was = Math.hypot(finger.x - other.x, finger.y - other.y) || 1, is = Math.hypot(e.clientX - other.x, e.clientY - other.y) || 1;
                 zoomMap(is / was, (e.clientX + other.x) / 2 - rect.left, (e.clientY + other.y) / 2 - rect.top);
             } else if (mapView !== mapFit) {
                 showMapSection(mapView.moved(dx, dy)); mapSettled = performance.now() + 60; drawMinimap();
@@ -459,7 +463,7 @@
             }
             e.preventDefault();
             InselAdventure.Tips.hide();
-            var rect = this.getBoundingClientRect();
+            const rect = this.getBoundingClientRect();
             zoomMap(Math.exp(-clamp(e.deltaY, -120, 120) * 0.0022), e.clientX - rect.left, e.clientY - rect.top);
         }, { passive: false });
         /* Tooltips on the marks: hover with the mouse, long-press with a finger
@@ -482,18 +486,18 @@
            along beside the pointer, in the same writing the "Ort" field
            takes, so a spot can be read off and typed back in. */
         $("mapCanvas").addEventListener("pointermove", /** @this {any} */ function (e) {
-            var el = $("mapCoords");
+            const el = $("mapCoords");
             if (!el || e.pointerType === "touch" || e.buttons || !debugOn() || !mapExpanded() || !mapView) {
                 hideMapCoords(); return;
             }
-            var rect = this.getBoundingClientRect(), box = $("minimap").getBoundingClientRect();
-            var x = e.clientX - rect.left, y = e.clientY - rect.top;
+            const rect = this.getBoundingClientRect(), box = $("minimap").getBoundingClientRect();
+            const x = e.clientX - rect.left, y = e.clientY - rect.top;
             if (x < 0 || y < 0 || x > rect.width || y > rect.height) {
                 hideMapCoords(); return;
             }
             el.textContent = InselAdventure.MapRules.placeText(mapView.worldAt(x, y));
             el.hidden = false;
-            var mx = e.clientX - box.left, my = e.clientY - box.top;
+            const mx = e.clientX - box.left, my = e.clientY - box.top;
             el.style.left = mx + "px";
             el.style.top = my + "px";
             el.style.transform = "translate(" + (mx > box.width - 170 ? "calc(-100% - 14px)" : "14px") + ", " +
@@ -507,7 +511,7 @@
         /** Direction arrow + distance to the waypoint, relative to the camera. */
         /** Write to the page only what changed: even equal values cost work there. */
         function putStyle(el, name, value) {
-            var had = el._put || (el._put = {});
+            const had = el._put || (el._put = {});
             if (had[name] !== value) {
                 el.style[name] = had[name] = value;
             }
@@ -518,7 +522,7 @@
             }
         }
         function updateWaypointHud() {
-            var hud = $("waypointHud");
+            const hud = $("waypointHud");
             if (!hud) {
                 return;
             }
@@ -526,11 +530,11 @@
                 hud.classList.remove("show");
                 return;
             }
-            var dist = InselAdventure.MapRules.distance({ x: S.px, z: S.pz }, S.waypoint);
-            var arrived = dist <= InselAdventure.MapRules.ARRIVED_METRES;
+            const dist = InselAdventure.MapRules.distance({ x: S.px, z: S.pz }, S.waypoint);
+            const arrived = dist <= InselAdventure.MapRules.ARRIVED_METRES;
             hud.classList.add("show");
             hud.classList.toggle("arrived", arrived);
-            var rel = InselAdventure.MapRules.relativeBearing(
+            const rel = InselAdventure.MapRules.relativeBearing(
                 InselAdventure.MapRules.bearing({ x: S.px, z: S.pz }, S.waypoint), S.yaw);
             putStyle($("waypointArrow"), "transform",
                 "rotate(" + (arrived ? 0 : rel).toFixed(3) + "rad)");

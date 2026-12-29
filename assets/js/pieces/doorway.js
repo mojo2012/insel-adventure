@@ -3,13 +3,13 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Pieces) {
         require("../piece.js");
     }
-    var { PartPlan, OnEdge, Bears, Frame, Blocks, Posts, EitherWay } = InselAdventure.PieceAbilities;
-    var { CELL, STOREY, SLAB, WALL, DOOR_W, DOOR_H } = InselAdventure.PieceGrid;
-    var SIDE = (CELL - DOOR_W) / 4;   // half of what is left on each side of the way through
+    const { PartPlan, OnEdge, Bears, Frame, Blocks, Posts, EitherWay } = InselAdventure.PieceAbilities;
+    const { CELL, STOREY, SLAB, WALL, DOOR_W, DOOR_H } = InselAdventure.PieceGrid;
+    const SIDE = (CELL - DOOR_W) / 4;   // half of what is left on each side of the way through
 
     class Doorway extends InselAdventure.Piece {
         static id = "doorway";

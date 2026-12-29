@@ -21,8 +21,8 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var data = InselAdventure.GameData || (InselAdventure.GameData = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.meadow = [
         { kind: "straw", count: 920, radius: 70, tall: 1.15, wind: 0.13, size: [0.8, 1.3], height: [2.6, 72], moist: [-9, 0.05], patch: [0.02, 0.05, 11.7], slope: 0.9, river: 7, tinted: true },

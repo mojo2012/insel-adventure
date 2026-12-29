@@ -14,36 +14,36 @@
 (function (global) {
     "use strict";
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
 
     function create(THREE, opts) {
-        var scene = opts.scene;
-        var groundH = opts.groundH, waterLevelAt = opts.waterLevelAt;
-        var waterDepthAt = opts.waterDepthAt, coastDist = opts.coastDist;
-        var riverInfo = opts.riverInfo, inLake = opts.inLake, slopeAt = opts.slopeAt;
-        var spawn = opts.spawn;
-        var quality = opts.software ? "low" : (opts.quality || "medium");
-        var rnd = InselAdventure.SeededRandom.source(987654321);
+        const scene = opts.scene;
+        const groundH = opts.groundH, waterLevelAt = opts.waterLevelAt;
+        const waterDepthAt = opts.waterDepthAt, coastDist = opts.coastDist;
+        const riverInfo = opts.riverInfo, inLake = opts.inLake, slopeAt = opts.slopeAt;
+        const spawn = opts.spawn;
+        let quality = opts.software ? "low" : (opts.quality || "medium");
+        const rnd = InselAdventure.SeededRandom.source(987654321);
         function range(a, b) {
             return a + rnd() * (b - a);
         }
 
-        var Animals = InselAdventure.Animals, { Grabbed, Schools, Scuttles } = InselAdventure.AnimalAbilities;
-        var Wilds = InselAdventure.Wilds, { LiesAtShore, Gives, between } = InselAdventure.WildAbilities, SHORE = InselAdventure.GameData.finds.shore;
+        const Animals = InselAdventure.Animals, { Grabbed, Schools, Scuttles } = InselAdventure.AnimalAbilities;
+        const Wilds = InselAdventure.Wilds, { LiesAtShore, Gives, between } = InselAdventure.WildAbilities, SHORE = InselAdventure.GameData.finds.shore;
         /** A random number out of [from, to] of the data. */
         function within(pair) {
             return range(pair[0], pair[1]);
         }
-        var root = new THREE.Group();
+        const root = new THREE.Group();
         scene.add(root);
-        var nowHours = 0;
-        var collected = {};        // static find id -> respawn time (abs. game hours)
+        let nowHours = 0;
+        let collected = {};        // static find id -> respawn time (abs. game hours)
 
         /* ----- fish: one InstancedMesh for each kind, tail bend in the vertex shader ----- */
-        var MAX_FISH = 110;
-        var fishUniforms = { uTime: { value: 0 } };
-        var fishMat = new THREE.MeshStandardMaterial({
+        const MAX_FISH = 110;
+        const fishUniforms = { uTime: { value: 0 } };
+        const fishMat = new THREE.MeshStandardMaterial({
             vertexColors: true, roughness: 0.38, metalness: 0.35, side: THREE.DoubleSide
         });
         fishMat.onBeforeCompile = function (shader) {
@@ -56,25 +56,25 @@
           "transformed.x += sin(uTime * 8.5 + aPhase) * 0.012;");
         };
         /** Every kind that swims in schools: { kind, set, grab, mesh, phase, used }. */
-        var shoals = Animals.able(Schools).map(function (/** @type {any} */ one) {
-            var shape = opts.models.shape(Animals.get(one.kind).model), phase = new THREE.InstancedBufferAttribute(new Float32Array(MAX_FISH), 1);
+        const shoals = Animals.able(Schools).map(function (/** @type {any} */ one) {
+            const shape = opts.models.shape(Animals.get(one.kind).model), phase = new THREE.InstancedBufferAttribute(new Float32Array(MAX_FISH), 1);
             shape.setAttribute("aPhase", phase);
-            var mesh = new THREE.InstancedMesh(shape, fishMat, MAX_FISH);
+            const mesh = new THREE.InstancedMesh(shape, fishMat, MAX_FISH);
             mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
             mesh.frustumCulled = false;
             root.add(mesh);
             return { kind: one.kind, set: one.ability.settings, grab: Animals.settings(one.kind, Grabbed), mesh: mesh, phase: phase, used: 0 };
         });
-        var schools = [];
+        let schools = [];
         /** So many are around the player. @param {any} set of a kind */
         function many(set) {
             return set.around[quality] || set.around.medium;
         }
         /** Random point in a ring, evenly spread; test(x, z) returns the result or nothing. */
         function pointNear(cx, cz, minR, maxR, tries, test) {
-            for (var i = 0; i < tries; i++) {
-                var a = rnd() * Math.PI * 2, r = minR + Math.sqrt(rnd()) * (maxR - minR);
-                var found = test(cx + Math.cos(a) * r, cz + Math.sin(a) * r);
+            for (let i = 0; i < tries; i++) {
+                const a = rnd() * Math.PI * 2, r = minR + Math.sqrt(rnd()) * (maxR - minR);
+                const found = test(cx + Math.cos(a) * r, cz + Math.sin(a) * r);
                 if (found) {
                     return found;
                 }
@@ -83,24 +83,24 @@
         }
         function waterPointNear(cx, cz, minR, maxR, minDepth, maxDepth) {
             return pointNear(cx, cz, minR, maxR, 42, function (x, z) {
-                var depth = waterDepthAt(x, z);
+                const depth = waterDepthAt(x, z);
                 return depth >= minDepth && depth <= maxDepth ? { x: x, z: z, depth: depth } : null;
             });
         }
         /** @param {any} shoal */
         function makeSchool(shoal, cx, cz, single) {
-            var FISH = shoal.set;
+            const FISH = shoal.set;
             /* Schools need water under the whole orbit, not just the centre:
                a centre in a lake with dry bank inside the orbit radius put
                fish over the shore. */
-            var spot = pointNear(cx, cz, FISH.away[0], FISH.away[1], 42, function (x, z) {
-                var depth = waterDepthAt(x, z);
+            const spot = pointNear(cx, cz, FISH.away[0], FISH.away[1], 42, function (x, z) {
+                const depth = waterDepthAt(x, z);
                 if (depth < (single ? FISH.single : FISH.depth[0]) || depth > FISH.depth[1]) {
                     return null;
                 }
                 if (!single) {
-                    for (var k = 0; k < 4; k++) {
-                        var a = k * Math.PI / 2;
+                    for (let k = 0; k < 4; k++) {
+                        const a = k * Math.PI / 2;
                         if (waterDepthAt(x + Math.cos(a) * 2.6, z + Math.sin(a) * 2.6) < 0.32) {
                             return null;
                         }
@@ -111,9 +111,9 @@
             if (!spot) {
                 return null;
             }
-            var n = single ? 1 : FISH.count[0] + Math.floor(rnd() * (FISH.count[1] - FISH.count[0] + 1));
-            var fish = [];
-            for (var i = 0; i < n; i++) {
+            const n = single ? 1 : FISH.count[0] + Math.floor(rnd() * (FISH.count[1] - FISH.count[0] + 1));
+            const fish = [];
+            for (let i = 0; i < n; i++) {
                 fish.push({
                     angle: rnd() * Math.PI * 2,
                     radius: single ? 0 : range(0.5, 2.6),
@@ -133,7 +133,8 @@
         function rebuildSchools(cx, cz) {
             schools = [];
             shoals.forEach(function (/** @type {any} */ shoal) {
-                var counts = many(shoal.set), i, s;
+                const counts = many(shoal.set);
+                let i, s;
                 for (i = 0; i < counts.schools; i++) {
                     s = makeSchool(shoal, cx, cz, false); if (s) {
                         schools.push(s);
@@ -149,11 +150,11 @@
         rebuildSchools(spawn.x, spawn.z);
 
         /* ----- crabs: pooled groups with animated legs and claws ----- */
-        var crabs = [];
+        let crabs = [];
         /** @param {any} CRABS numbers of its kind */
         function shorePointNear(CRABS, cx, cz, minR, maxR) {
             return pointNear(cx, cz, minR, maxR, 46, function (x, z) {
-                var h = groundH(x, z), coast = coastDist(x, z);
+                const h = groundH(x, z), coast = coastDist(x, z);
                 if (!(coast > CRABS.coast[0] && coast < CRABS.coast[1]) && !inLake(x, z, CRABS.lake)) {
                     return null;
                 }
@@ -162,17 +163,17 @@
         }
         /** @param {string} kind @param {any} CRABS its numbers */
         function makeCrab(kind, CRABS, cx, cz) {
-            var spot = shorePointNear(CRABS, cx, cz, CRABS.away[0], CRABS.away[1]);
-            var group = opts.models.file(Animals.get(kind).model).clone(true), clawL = group.getObjectByName("claw-left"), clawR = group.getObjectByName("claw-right");
+            const spot = shorePointNear(CRABS, cx, cz, CRABS.away[0], CRABS.away[1]);
+            const group = opts.models.file(Animals.get(kind).model).clone(true), clawL = group.getObjectByName("claw-left"), clawR = group.getObjectByName("claw-right");
             group.getObjectByName("body").castShadow = true;
-            var legs = [];
+            const legs = [];
             [-1, 1].forEach(function (side) {
-                for (var i = 0; i < 4; i++) {
-                    var leg = group.getObjectByName("leg-" + (side < 0 ? "left-" : "right-") + (i + 1));
+                for (let i = 0; i < 4; i++) {
+                    const leg = group.getObjectByName("leg-" + (side < 0 ? "left-" : "right-") + (i + 1));
                     legs.push({ mesh: leg, side: side, index: i, baseYaw: leg.rotation.y });
                 }
             });
-            var width = within(CRABS.size);
+            const width = within(CRABS.size);
             group.scale.setScalar(width);
             root.add(group);
             return {
@@ -189,8 +190,8 @@
             });
             crabs = [];
             Animals.able(Scuttles).forEach(function (/** @type {any} */ one) {
-                var set = one.ability.settings, n = many(set);
-                for (var i = 0; i < n; i++) {
+                const set = one.ability.settings, n = many(set);
+                for (let i = 0; i < n; i++) {
                     crabs.push(makeCrab(one.kind, set, cx, cz));
                 }
             });
@@ -198,30 +199,30 @@
         rebuildCrabs(spawn.x, spawn.z);
 
         /* ----- static finds: starfish and shells, instanced ----- */
-        var MOST = 110;           // of one model around the player
-        var ashore = Wilds.able(LiesAtShore), backwards = ashore.slice().reverse();
-        var /** @type {Record<string, any>} */ findMeshes = {};
+        const MOST = 110;           // of one model around the player
+        const ashore = Wilds.able(LiesAtShore), backwards = ashore.slice().reverse();
+        const /** @type {Record<string, any>} */ findMeshes = {};
         ashore.forEach(function (/** @type {any} */ one) {
-            var set = one.ability.settings, material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: set.rough, metalness: set.metal });
+            const set = one.ability.settings, material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: set.rough, metalness: set.metal });
             Wilds.get(one.kind).models.forEach(function (/** @type {string} */ model) {
-                var mesh = findMeshes[model] = new THREE.InstancedMesh(opts.models.shape(model), material, MOST);
+                const mesh = findMeshes[model] = new THREE.InstancedMesh(opts.models.shape(model), material, MOST);
                 mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
                 mesh.count = 0;
                 root.add(mesh);
             });
         });
-        var CELL = SHORE.square;
-        var cellCache = {};
-        var activeFinds = [];
-        var findsDirty = true;
-        var lastCellKey = "";
+        const CELL = SHORE.square;
+        const cellCache = {};
+        let activeFinds = [];
+        let findsDirty = true;
+        let lastCellKey = "";
 
         function classifyFind(x, z) {
-            var h = groundH(x, z);
-            var depth = waterDepthAt(x, z);
-            var cd = coastDist(x, z);
-            var lake = inLake(x, z, 30);
-            var slope = slopeAt(x, z);
+            const h = groundH(x, z);
+            const depth = waterDepthAt(x, z);
+            const cd = coastDist(x, z);
+            const lake = inLake(x, z, 30);
+            const slope = slopeAt(x, z);
             if (depth > 0.25 && depth < 7.5 && (cd > 0.90 || lake)) {
                 return slope > 0.4 ? "rocky" : "shallow";
             }
@@ -241,25 +242,25 @@
         }
         /** @param {number} cx @param {number} cz @returns {any[]} */
         function generateCell(cx, cz) {
-            var key = cx + "," + cz;
+            const key = cx + "," + cz;
             if (cellCache[key]) {
                 return cellCache[key];
             }
-            var items = [];
-            var centreX = (cx + 0.5) * CELL, centreZ = (cz + 0.5) * CELL;
-            var cd = coastDist(centreX, centreZ);
-            var nearWater = (cd > SHORE.coast[0] && cd < SHORE.coast[1]) || inLake(centreX, centreZ, SHORE.lake);
+            const items = [];
+            const centreX = (cx + 0.5) * CELL, centreZ = (cz + 0.5) * CELL;
+            const cd = coastDist(centreX, centreZ);
+            let nearWater = (cd > SHORE.coast[0] && cd < SHORE.coast[1]) || inLake(centreX, centreZ, SHORE.lake);
             if (!nearWater) {
-                var ri = riverInfo(centreX, centreZ);
+                const ri = riverInfo(centreX, centreZ);
                 nearWater = !!(ri && !ri.dry && ri.dist < SHORE.river);
             }
             if (nearWater) {
-                var seed = (cx * 73856093) ^ (cz * 19349663) ^ 0x51ab;
-                var lrnd = InselAdventure.SeededRandom.source(seed);
-                for (var i = 0; i < 16 && items.length < SHORE.most; i++) {
-                    var x = cx * CELL + lrnd() * CELL;
-                    var z = cz * CELL + lrnd() * CELL;
-                    var habitat = classifyFind(x, z);
+                const seed = (cx * 73856093) ^ (cz * 19349663) ^ 0x51ab;
+                const lrnd = InselAdventure.SeededRandom.source(seed);
+                for (let i = 0; i < 16 && items.length < SHORE.most; i++) {
+                    const x = cx * CELL + lrnd() * CELL;
+                    const z = cz * CELL + lrnd() * CELL;
+                    const habitat = classifyFind(x, z);
                     if (!habitat) {
                         continue;
                     }
@@ -267,8 +268,8 @@
                         continue;
                     }
                     /* On the beach the low numbers are the last kinds. */
-                    var one = Wilds.pick(habitat === "beach" ? backwards : ashore, shareIn(habitat), lrnd());
-                    var set = one.ability.settings, looks = Wilds.get(one.kind).models;
+                    const one = Wilds.pick(habitat === "beach" ? backwards : ashore, shareIn(habitat), lrnd());
+                    const set = one.ability.settings, looks = Wilds.get(one.kind).models;
                     items.push({
                         id: "c" + cx + "," + cz + "," + i, kind: one.kind,
                         model: looks[Math.floor(lrnd() * looks.length)],
@@ -284,29 +285,29 @@
         }
         /* Guaranteed finds on the starting beach so the first shore walk
            already shows shells, a starfish and shallow-water life. */
-        var spawnFinds = [];
+        const spawnFinds = [];
         (function seedSpawnFinds() {
-            var wanted = SHORE.start.map(function (o) {
+            const wanted = SHORE.start.map(function (o) {
                 return { kind: o[0], habitat: o[1] };
             });
-            var placed = [];
+            const placed = [];
             wanted.forEach(function (want, idx) {
-                for (var i = 0; i < 260; i++) {
-                    var a = range(-0.9, 0.9) + Math.PI / 2;      // toward the sea (+Z)
-                    var r = range(5, want.habitat === "beach" ? 34 : 52);
-                    var x = spawn.x + Math.cos(a) * r + range(-9, 9);
-                    var z = spawn.z + Math.sin(a) * r;
+                for (let i = 0; i < 260; i++) {
+                    const a = range(-0.9, 0.9) + Math.PI / 2;      // toward the sea (+Z)
+                    const r = range(5, want.habitat === "beach" ? 34 : 52);
+                    const x = spawn.x + Math.cos(a) * r + range(-9, 9);
+                    const z = spawn.z + Math.sin(a) * r;
                     if (classifyFind(x, z) !== want.habitat) {
                         continue;
                     }
-                    var tooClose = placed.some(function (p) {
+                    const tooClose = placed.some(function (p) {
                         return Math.hypot(p.x - x, p.z - z) < 3.2;
                     });
                     if (tooClose) {
                         continue;
                     }
-                    var set = Wilds.settings(want.kind, LiesAtShore), looks = Wilds.get(want.kind).models;
-                    var item = {
+                    const set = Wilds.settings(want.kind, LiesAtShore), looks = Wilds.get(want.kind).models;
+                    const item = {
                         id: "spawn" + idx, kind: want.kind, model: looks[idx % looks.length],
                         x: x, z: z, y: groundH(x, z), rot: rnd() * Math.PI * 2,
                         size: within(set.first), tint: set.colours[idx % set.colours.length].colour
@@ -318,20 +319,20 @@
             });
         })();
 
-        var _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
-        var _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
-        var _col = new THREE.Color();
+        const _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
+        const _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
+        const _col = new THREE.Color();
         function refreshFinds(px, pz) {
-            var cellX = Math.floor(px / CELL), cellZ = Math.floor(pz / CELL);
-            var key = cellX + "," + cellZ;
+            const cellX = Math.floor(px / CELL), cellZ = Math.floor(pz / CELL);
+            const key = cellX + "," + cellZ;
             if (!findsDirty && key === lastCellKey) {
                 return;
             }
             lastCellKey = key;
             findsDirty = false;
             activeFinds = [];
-            for (var gx = cellX - 2; gx <= cellX + 2; gx++) {
-                for (var gz = cellZ - 2; gz <= cellZ + 2; gz++) {
+            for (let gx = cellX - 2; gx <= cellX + 2; gx++) {
+                for (let gz = cellZ - 2; gz <= cellZ + 2; gz++) {
                     generateCell(gx, gz).forEach(function (item) {
                         activeFinds.push(item);
                     });
@@ -350,7 +351,7 @@
                 if (!item.available) {
                     return;
                 }
-                var mesh = findMeshes[item.model], slot = mesh.count;
+                const mesh = findMeshes[item.model], slot = mesh.count;
                 if (slot >= MOST) {
                     return;
                 }
@@ -373,29 +374,29 @@
         }
 
         /* ----- bubbles and light rays while diving ----- */
-        var BUBBLES = 90;
-        var bubblePos = new Float32Array(BUBBLES * 3);
-        var bubbleVel = new Float32Array(BUBBLES);
-        for (var bi = 0; bi < BUBBLES; bi++) {
+        const BUBBLES = 90;
+        const bubblePos = new Float32Array(BUBBLES * 3);
+        const bubbleVel = new Float32Array(BUBBLES);
+        for (let bi = 0; bi < BUBBLES; bi++) {
             bubblePos[bi * 3 + 1] = -50;
             bubbleVel[bi] = range(0.5, 1.1);
         }
-        var bubbleGeo = new THREE.BufferGeometry();
+        const bubbleGeo = new THREE.BufferGeometry();
         bubbleGeo.setAttribute("position", new THREE.BufferAttribute(bubblePos, 3));
-        var bubbles = new THREE.Points(bubbleGeo, new THREE.PointsMaterial({
+        const bubbles = new THREE.Points(bubbleGeo, new THREE.PointsMaterial({
             color: 0xdff4ff, size: 0.055, transparent: true, opacity: 0.75,
             depthWrite: false
         }));
         bubbles.frustumCulled = false;
         bubbles.visible = false;
         root.add(bubbles);
-        var rays = new THREE.Group();
-        var rayMat = new THREE.MeshBasicMaterial({
+        const rays = new THREE.Group();
+        const rayMat = new THREE.MeshBasicMaterial({
             color: 0xbfe8d8, transparent: true, opacity: 0.10,
             blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
         });
-        for (var ri2 = 0; ri2 < 6; ri2++) {
-            var ray = new THREE.Mesh(new THREE.PlaneGeometry(range(0.8, 1.8), 14), rayMat);
+        for (let ri2 = 0; ri2 < 6; ri2++) {
+            const ray = new THREE.Mesh(new THREE.PlaneGeometry(range(0.8, 1.8), 14), rayMat);
             ray.position.set(range(-9, 9), 3, range(-9, 9));
             ray.rotation.set(0.32, rnd() * Math.PI, 0.18);
             rays.add(ray);
@@ -404,20 +405,20 @@
         root.add(rays);
 
         /* ---------- behaviour ---------- */
-        var streamTimer = 0;
-        var lastPlayer = { x: spawn.x, z: spawn.z };
+        let streamTimer = 0;
+        let lastPlayer = { x: spawn.x, z: spawn.z };
 
         function steerSchool(school, dt, t, player) {
-            var fleeing = t < school.fleeUntil;
-            var dx = school.x - school.fleeX, dz = school.z - school.fleeZ;
-            var playerDist = Math.hypot(school.x - player.x, school.z - player.z);
+            let fleeing = t < school.fleeUntil;
+            let dx = school.x - school.fleeX, dz = school.z - school.fleeZ;
+            const playerDist = Math.hypot(school.x - player.x, school.z - player.z);
             if (!fleeing && player.swimming && playerDist < school.shoal.set.shy) {
                 school.fleeX = player.x; school.fleeZ = player.z;
                 school.fleeUntil = t + 1.6;
                 fleeing = true;
                 dx = school.x - player.x; dz = school.z - player.z;
             }
-            var desired = school.heading + Math.sin(t * 0.35 + school.turnSeed) * 0.35 * dt * 3;
+            let desired = school.heading + Math.sin(t * 0.35 + school.turnSeed) * 0.35 * dt * 3;
             if (fleeing) {
                 desired = Math.atan2(dx, dz);
             }
@@ -428,18 +429,18 @@
                lake disc turns straight back to deep water, and a step that
                would beach the centre is never taken, fleeing or not. */
             school.depth = waterDepthAt(school.x, school.z);
-            var aheadX = school.x + Math.sin(desired) * 4.5;
-            var aheadZ = school.z + Math.cos(desired) * 4.5;
-            var aheadDepth = waterDepthAt(aheadX, aheadZ);
-            var beached = school.depth < 0.55;
+            const aheadX = school.x + Math.sin(desired) * 4.5;
+            const aheadZ = school.z + Math.cos(desired) * 4.5;
+            const aheadDepth = waterDepthAt(aheadX, aheadZ);
+            const beached = school.depth < 0.55;
             if (beached || aheadDepth < 0.7 || aheadDepth > 13) {
-                var best = null, bestScore = -1e9;
-                for (var k = 0; k < 12; k++) {
-                    var h = k / 12 * Math.PI * 2;
-                    var px = school.x + Math.sin(h) * (beached ? 4 : 5);
-                    var pz = school.z + Math.cos(h) * (beached ? 4 : 5);
-                    var d = waterDepthAt(px, pz);
-                    var score = beached ? d : -Math.abs(d - 2.6) -
+                let best = null, bestScore = -1e9;
+                for (let k = 0; k < 12; k++) {
+                    const h = k / 12 * Math.PI * 2;
+                    const px = school.x + Math.sin(h) * (beached ? 4 : 5);
+                    const pz = school.z + Math.cos(h) * (beached ? 4 : 5);
+                    const d = waterDepthAt(px, pz);
+                    const score = beached ? d : -Math.abs(d - 2.6) -
             Math.abs(((h - desired + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * 0.4;
                     if (d > 0.45 && score > bestScore) {
                         bestScore = score; best = h;
@@ -449,13 +450,13 @@
                     desired = best;
                 }
             }
-            var diff = ((desired - school.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-            var turnRate = beached ? 3.4 : 1.6;
+            const diff = ((desired - school.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+            const turnRate = beached ? 3.4 : 1.6;
             school.heading += clamp(diff, -turnRate * dt, turnRate * dt);
             school.turnRate = diff;
-            var speed = fleeing ? school.shoal.set.fast : school.speed;
-            var nx = school.x + Math.sin(school.heading) * speed * dt;
-            var nz = school.z + Math.cos(school.heading) * speed * dt;
+            let speed = fleeing ? school.shoal.set.fast : school.speed;
+            const nx = school.x + Math.sin(school.heading) * speed * dt;
+            const nz = school.z + Math.cos(school.heading) * speed * dt;
             if (school.depth >= 0.34 && waterDepthAt(nx, nz) < 0.34) {
                 /* The shore is right here: hold position and turn away. */
                 speed = 0;
@@ -471,33 +472,33 @@
                 shoal.used = 0;
             });
             schools.forEach(function (school) {
-                var distToPlayer = Math.hypot(school.x - player.x, school.z - player.z);
+                const distToPlayer = Math.hypot(school.x - player.x, school.z - player.z);
                 if (distToPlayer > 95) {
                     return;
                 }
                 steerSchool(school, dt, t, player);
-                var shoal = school.shoal, fishMesh = shoal.mesh;
+                const shoal = school.shoal, fishMesh = shoal.mesh;
                 school.fish.forEach(function (fish) {
-                    var slot = shoal.used;
+                    const slot = shoal.used;
                     if (slot >= MAX_FISH) {
                         return;
                     }
                     fish.angle += dt * 0.22;
                     /* The orbit tightens in shallow water so the school stays
                        over the wet part of the shore. */
-                    var orbit = fish.radius * clamp((school.depth || 1) / 1.3, 0.3, 1);
-                    var ox = Math.cos(fish.angle) * orbit;
-                    var oz = Math.sin(fish.angle) * orbit;
-                    var fx = school.x + ox, fz = school.z + oz;
-                    var ground = groundH(fx, fz);
-                    var surface = waterLevelAt(fx, fz);
-                    var depth = surface - ground;
+                    const orbit = fish.radius * clamp((school.depth || 1) / 1.3, 0.3, 1);
+                    const ox = Math.cos(fish.angle) * orbit;
+                    const oz = Math.sin(fish.angle) * orbit;
+                    const fx = school.x + ox, fz = school.z + oz;
+                    const ground = groundH(fx, fz);
+                    const surface = waterLevelAt(fx, fz);
+                    const depth = surface - ground;
                     /* A fish is only drawn where real water covers it: fully
                        below the surface and above the bed. Over dry bank it
                        stays hidden instead of floating in the air (the old
                        clamp inverted its bounds there). */
-                    var wet = depth >= 0.34;
-                    var fy = surface - 0.38 + fish.yOff +
+                    const wet = depth >= 0.34;
+                    let fy = surface - 0.38 + fish.yOff +
             Math.sin(t * 1.7 + fish.phase) * 0.08;
                     if (wet) {
                         fy = clamp(fy, ground + 0.15, surface - 0.13);
@@ -505,7 +506,7 @@
                     fish.x = fx; fish.y = fy; fish.z = fz;
                     fish.heading = school.heading +
             Math.atan2(Math.cos(fish.angle), -Math.sin(fish.angle)) * 0.18;
-                    var hidden = t < fish.hiddenUntil || !wet;
+                    const hidden = t < fish.hiddenUntil || !wet;
                     _e.set(clamp((school.speedNow - 0.5) * 0.05, -0.1, 0.22),
                         fish.heading, clamp(-(school.turnRate || 0) * 0.35, -0.5, 0.5), "YXZ");
                     _q.setFromEuler(_e);
@@ -534,7 +535,7 @@
                 if (!crab.active) {
                     crab.group.visible = false;
                     if (t > crab.respawnAt) {
-                        var spot = shorePointNear(crab.set, player.x, player.z, 14, 60);
+                        const spot = shorePointNear(crab.set, player.x, player.z, 14, 60);
                         if (spot) {
                             crab.x = spot.x; crab.z = spot.z; crab.active = true;
                             crab.state = "pause"; crab.stateUntil = t + range(0.5, 2.5);
@@ -544,9 +545,9 @@
                     }
                     return;
                 }
-                var dist = Math.hypot(crab.x - player.x, crab.z - player.z);
+                let dist = Math.hypot(crab.x - player.x, crab.z - player.z);
                 if (dist > 92) {
-                    var near = shorePointNear(crab.set, player.x, player.z, 18, 62);
+                    const near = shorePointNear(crab.set, player.x, player.z, 18, 62);
                     if (near) {
                         crab.x = near.x; crab.z = near.z;
                     } else {
@@ -554,7 +555,7 @@
                     }
                     dist = Math.hypot(crab.x - player.x, crab.z - player.z);
                 }
-                var fleeing = dist < crab.set.shy;
+                const fleeing = dist < crab.set.shy;
                 if (fleeing) {
                     crab.state = "flee";
                     crab.stateUntil = t + 0.9;
@@ -565,25 +566,25 @@
                         crab.heading += range(-1.1, 1.1);
                     }
                 }
-                var speed = crab.state === "flee" ? crab.set.run : crab.state === "walk" ? crab.set.walk : 0;
+                const speed = crab.state === "flee" ? crab.set.run : crab.state === "walk" ? crab.set.walk : 0;
                 crab.speedNow = speed;
                 if (speed > 0) {
                     /* Crabs scuttle sideways: movement is perpendicular to the
                        way the carapace and claws face. */
-                    var moveHeading = crab.heading + Math.PI / 2;
+                    let moveHeading = crab.heading + Math.PI / 2;
                     if (fleeing) {
-                        var away = Math.atan2(crab.x - player.x, crab.z - player.z);
-                        var sideA = crab.heading + Math.PI / 2;
-                        var sideB = crab.heading - Math.PI / 2;
-                        var diffA = Math.abs(((sideA - away + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-                        var diffB = Math.abs(((sideB - away + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+                        const away = Math.atan2(crab.x - player.x, crab.z - player.z);
+                        const sideA = crab.heading + Math.PI / 2;
+                        const sideB = crab.heading - Math.PI / 2;
+                        const diffA = Math.abs(((sideA - away + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+                        const diffB = Math.abs(((sideB - away + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
                         moveHeading = diffA < diffB ? sideA : sideB;
                         crab.heading += clamp(((away - crab.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI,
                             -2.2 * dt, 2.2 * dt) * 0.6;
                     }
-                    var nx = crab.x + Math.sin(moveHeading) * speed * dt;
-                    var nz = crab.z + Math.cos(moveHeading) * speed * dt;
-                    var nh = groundH(nx, nz), nd = waterDepthAt(nx, nz);
+                    const nx = crab.x + Math.sin(moveHeading) * speed * dt;
+                    const nz = crab.z + Math.cos(moveHeading) * speed * dt;
+                    const nh = groundH(nx, nz), nd = waterDepthAt(nx, nz);
                     if (nh < 2.0 && nd < 3.0 && slopeAt(nx, nz) < 0.85) {
                         crab.x = nx; crab.z = nz;
                     } else {
@@ -591,33 +592,33 @@
                         crab.state = "pause"; crab.stateUntil = t + range(0.4, 1.2);
                     }
                 }
-                var ground = groundH(crab.x, crab.z);
-                var bob = speed > 0 ? Math.abs(Math.sin(t * 13 + crab.phase)) * 0.012 : 0;
+                const ground = groundH(crab.x, crab.z);
+                const bob = speed > 0 ? Math.abs(Math.sin(t * 13 + crab.phase)) * 0.012 : 0;
                 crab.group.position.set(crab.x, ground + 0.012 + bob, crab.z);
                 crab.group.rotation.set(0, crab.heading,
                     speed > 0 ? Math.sin(t * 13 + crab.phase) * 0.05 : 0);
                 crab.group.visible = true;
                 /* Legs step in alternating tetrapods; claws rise when fleeing. */
-                var legAmp = clamp(speed * 2.4, 0, 1);
-                var detailed = dist < 40;
+                const legAmp = clamp(speed * 2.4, 0, 1);
+                const detailed = dist < 40;
                 crab.legs.forEach(function (leg) {
                     leg.mesh.visible = detailed;
                     if (!detailed) {
                         return;
                     }
-                    var phase = t * (6 + speed * 16) + crab.phase +
+                    const phase = t * (6 + speed * 16) + crab.phase +
             (leg.index % 2 ? Math.PI : 0) + (leg.side > 0 ? Math.PI * 0.5 : 0);
                     leg.mesh.rotation.y = leg.baseYaw + Math.sin(phase) * 0.34 * legAmp;
                     leg.mesh.rotation.z = Math.max(0, Math.cos(phase)) * 0.20 * legAmp * leg.side;
                 });
-                var clawRaise = fleeing ? -0.85 : Math.sin(t * 1.4 + crab.phase) * 0.08;
+                const clawRaise = fleeing ? -0.85 : Math.sin(t * 1.4 + crab.phase) * 0.08;
                 crab.clawL.rotation.x += (clawRaise - crab.clawL.rotation.x) * Math.min(1, dt * 8);
                 crab.clawR.rotation.x = crab.clawL.rotation.x;
             });
         }
 
         function updateBubbles(dt, t, player) {
-            var diving = !!player.diving;
+            const diving = !!player.diving;
             bubbles.visible = diving;
             rays.visible = diving;
             if (!diving) {
@@ -625,8 +626,8 @@
             }
             rays.position.set(player.x, waterLevelAt(player.x, player.z) - 5, player.z);
             rayMat.opacity = 0.07 + 0.04 * Math.sin(t * 0.8);
-            for (var i = 0; i < BUBBLES; i++) {
-                var y = bubblePos[i * 3 + 1];
+            for (let i = 0; i < BUBBLES; i++) {
+                const y = bubblePos[i * 3 + 1];
                 if (y < -40 || y > waterLevelAt(player.x, player.z) - 0.1) {
                     bubblePos[i * 3] = player.x + range(-0.35, 0.35);
                     bubblePos[i * 3 + 1] = player.y + range(0.9, 1.5);
@@ -642,7 +643,7 @@
         function update(dt, t, player) {
             lastPlayer = player;
             /* Respawned static finds reappear without a cell change. */
-            var anyExpired = false;
+            let anyExpired = false;
             Object.keys(collected).forEach(function (id) {
                 if (collected[id] <= nowHours) {
                     delete collected[id]; anyExpired = true;
@@ -659,7 +660,7 @@
                    near the player when there is any, drop them otherwise. */
                 schools.forEach(function (school) {
                     if (Math.hypot(school.x - player.x, school.z - player.z) > 95) {
-                        var spot = waterPointNear(player.x, player.z, 10, 72, 0.5, 11);
+                        const spot = waterPointNear(player.x, player.z, 10, 72, 0.5, 11);
                         if (spot) {
                             school.x = spot.x; school.z = spot.z;
                         }
@@ -677,17 +678,17 @@
         /* ---------- interaction API used by game-app.js ---------- */
         /** kind: of the nearest one, or null. */
         function visibleFishNear(x, z, radius) {
-            var count = 0, score = 0, nearest = Infinity, /** @type {string | null} */ kind = null;
+            let count = 0, score = 0, nearest = Infinity, /** @type {string | null} */ kind = null;
             schools.forEach(function (school) {
                 school.fish.forEach(function (fish) {
                     if (fish.y == null || fish.y < -20) {
                         return;
                     }
-                    var d = Math.hypot(fish.x - x, fish.z - z);
+                    const d = Math.hypot(fish.x - x, fish.z - z);
                     if (d > radius) {
                         return;
                     }
-                    var surface = waterLevelAt(fish.x, fish.z);
+                    const surface = waterLevelAt(fish.x, fish.z);
                     if (surface - fish.y > 2.4) {
                         return;
                     }   // too deep to see
@@ -702,20 +703,20 @@
         }
         /** What bites there: an item, that of the nearest fish one sees or else of the first kind. @param {number} x @param {number} z @param {number} radius @returns {string} */
         function onHook(x, z, radius) {
-            var kind = visibleFishNear(x, z, radius).kind, shoal = shoals.find(function (/** @type {any} */ one) {
+            const kind = visibleFishNear(x, z, radius).kind, shoal = shoals.find(function (/** @type {any} */ one) {
                 return one.kind === kind;
             }) || shoals[0];
             return shoal.grab.item;
         }
         function scatterFish(x, z, radius, deplete, t) {
-            var affected = 0;
+            let affected = 0;
             schools.forEach(function (school) {
                 if (Math.hypot(school.x - x, school.z - z) < radius + 3) {
                     school.fleeX = x; school.fleeZ = z;
                     school.fleeUntil = (t || 0) + 2.2;
                     affected++;
                     if (deplete) {
-                        var hidden = 0;
+                        let hidden = 0;
                         school.fish.forEach(function (fish) {
                             if (hidden < 2 && Math.hypot(fish.x - x, fish.z - z) < radius) {
                                 fish.hiddenUntil = (t || 0) + 50;
@@ -734,23 +735,23 @@
          * underwater finds also need the diver near their depth.
          */
         function nearestPickup(px, py, pz, rangeM, diving) {
-            var best = null, bestD = rangeM;
+            let best = null, bestD = rangeM;
             activeFinds.forEach(function (item) {
                 if (!item.available) {
                     return;
                 }
-                var d = Math.hypot(item.x - px, item.z - pz);
+                const d = Math.hypot(item.x - px, item.z - pz);
                 if (d >= bestD) {
                     return;
                 }
-                var depth = waterDepthAt(item.x, item.z);
+                const depth = waterDepthAt(item.x, item.z);
                 if (depth > 0.45 && !diving) {
                     return;
                 }      // must dive for it
                 if (diving && Math.abs((py + 0.8) - item.y) > 2.6) {
                     return;
                 }
-                var gives = Wilds.settings(item.kind, Gives);
+                const gives = Wilds.settings(item.kind, Gives);
                 if (!gives) {
                     return;
                 }
@@ -761,11 +762,11 @@
                 if (!crab.active || !crab.grab) {
                     return;
                 }
-                var d = Math.hypot(crab.x - px, crab.z - pz);
+                const d = Math.hypot(crab.x - px, crab.z - pz);
                 if (d >= Math.min(bestD, crab.grab.reach)) {
                     return;
                 }
-                var depth = waterDepthAt(crab.x, crab.z);
+                const depth = waterDepthAt(crab.x, crab.z);
                 if (!(depth <= crab.grab.depth) && !diving) {
                     return;
                 }
@@ -774,12 +775,12 @@
             });
             if (diving) {
                 schools.forEach(function (school) {
-                    var grab = school.shoal.grab;
+                    const grab = school.shoal.grab;
                     if (!grab) {
                         return;
                     }
                     school.fish.forEach(function (fish) {
-                        var d = Math.hypot(fish.x - px, fish.z - pz);
+                        const d = Math.hypot(fish.x - px, fish.z - pz);
                         if (d >= Math.min(bestD, grab.reach)) {
                             return;
                         }
@@ -817,8 +818,8 @@
         }
         /** Hidden seabed find type for a successful blind search. */
         function hiddenFindType(x, z) {
-            var where = classifyFind(x, z) === "rocky" ? "rocky" : "elsewhere";
-            var one = Wilds.pick(ashore, function (/** @type {any} */ o) {
+            const where = classifyFind(x, z) === "rocky" ? "rocky" : "elsewhere";
+            const one = Wilds.pick(ashore, function (/** @type {any} */ o) {
                 return o.ability.settings.hidden[where];
             }, rnd());
             return Wilds.settings(one.kind, Gives).item;
@@ -853,7 +854,7 @@
             rebuildCrabs(spawn.x, spawn.z);
         }
         function setQuality(next) {
-            var q = opts.software ? "low" : next;
+            const q = opts.software ? "low" : next;
             if (q === quality) {
                 return;
             }
@@ -862,7 +863,7 @@
             rebuildCrabs(lastPlayer.x, lastPlayer.z);
         }
         function counts() {
-            var fish = 0;
+            let fish = 0;
             schools.forEach(function (s) {
                 fish += s.fish.length;
             });

@@ -12,11 +12,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Wilds) {
         require("../wild.js");
     }
-    var { Ability, Wilds, fields: f } = InselAdventure, colour = f.whole(0, 0xffffff);
+    const { Ability, Wilds, fields: f } = InselAdventure, colour = f.whole(0, 0xffffff);
 
     /* ---------- How it stands there ---------- */
     /** Each looks like one of the models of its kind, in one of its colours, both in turn. */
@@ -24,7 +24,7 @@
         static fields = { share: f.number(0, 1000), colours: f.list({ colour: colour }) };
         /** The kind of the boulder with this number: always the same, and without a random number of the island. @param {number} id @returns {string} */
         static kindOf(id) {
-            var roll = Math.abs(Math.sin((id + 1) * 12.9898) * 43758.5453) % 1;
+            const roll = Math.abs(Math.sin((id + 1) * 12.9898) * 43758.5453) % 1;
             return Wilds.pick(Wilds.able(Boulder), function (/** @type {any} */ one) {
                 return one.ability.settings.share;
             }, roll).kind;
@@ -48,7 +48,7 @@
         static texts = ["name", "smash", "needsTool", "got", "gotAll", "gotToo"];
         /** So many blows one of this size takes. @param {number} size */
         blowsFor(size) {
-            var set = this.settings;
+            const set = this.settings;
             return Math.min(set.range[1], Math.max(set.range[0], Math.round(size * size * set.blows)));
         }
         /** Pieces of one blow, each number as likely as the others. @param {number} roll 0 to 1 */
@@ -70,8 +70,8 @@
         };
         /** The kind of the veins of an item, as the scenes of the mines call it. @param {string} item @returns {string} */
         static of(item) {
-            var found = Wilds.able(Vein).find(function (/** @type {any} */ one) {
-                var gives = Wilds.settings(one.kind, InselAdventure.WildAbilities.Gives);
+            const found = Wilds.able(Vein).find(function (/** @type {any} */ one) {
+                const gives = Wilds.settings(one.kind, InselAdventure.WildAbilities.Gives);
                 return gives && gives.item === item;
             });
             if (!found) {
@@ -81,7 +81,7 @@
         }
         /** What one blow brings. @param {boolean} tired @param {number} oreRoll @param {number} stoneRoll both 0 to 1 */
         blow(tired, oreRoll, stoneRoll) {
-            var set = this.settings;
+            const set = this.settings;
             return { ore: oreRoll < set.chance * (tired ? set.tired : 1) ? 1 : 0, stone: stoneRoll < set.stone ? 1 : 0 };
         }
     }

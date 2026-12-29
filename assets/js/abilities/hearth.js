@@ -7,12 +7,12 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Abilities) {
         require("../abilities.js");
     }
-    var Ability = InselAdventure.Ability, f = InselAdventure.fields;
-    var LONGEST = 600;   // seconds of heat a save game may hold
+    const Ability = InselAdventure.Ability, f = InselAdventure.fields;
+    const LONGEST = 600;   // seconds of heat a save game may hold
 
     /**
      * Parts of the model it knows, all may be missing: flames burn at "fire" and smoke rises at
@@ -63,7 +63,7 @@
             this.update();
         }
         placed() {
-            var self = this;
+            const self = this;
             this.entity.on("worked", function () {
                 self.heat(self.settings.lasts);
             });
@@ -74,8 +74,8 @@
             });
         }
         update() {
-            var e = this.entity, S = this.game.S, light = this.settings.light;
-            var seen = this.hot && Math.hypot(e.x - S.px, e.z - S.pz) <= this.settings.seen;
+            const e = this.entity, S = this.game.S, light = this.settings.light;
+            const seen = this.hot && Math.hypot(e.x - S.px, e.z - S.pz) <= this.settings.seen;
             this.look.update(S.playTime, this.hot, seen, seen ? (this.game.dark() ? light.night : light.day) : 0);
         }
         /** Does a hot one warm the player? @param {any} world @returns {boolean} */

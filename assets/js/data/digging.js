@@ -9,8 +9,8 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var data = InselAdventure.GameData || (InselAdventure.GameData = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.digging = {
     /* deepest: stages; room: metres it needs with its heap of soil; fill: stamina for filling in, and more per stage. */

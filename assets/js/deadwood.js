@@ -10,14 +10,14 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp;
-    var TAU = Math.PI * 2;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp;
+    const TAU = Math.PI * 2;
 
     if (typeof require === "function" && !(InselAdventure.WildAbilities && InselAdventure.WildAbilities.OldTrunk)) {
         require("./wilds/trunks.js");
     }
-    var RULE = InselAdventure.GameData.finds.deadwood, Wilds = InselAdventure.Wilds, { LiesInWoods, LiesUnderPalms, OldTrunk, WitheredCrown } = InselAdventure.WildAbilities;
+    const RULE = InselAdventure.GameData.finds.deadwood, Wilds = InselAdventure.Wilds, { LiesInWoods, LiesUnderPalms, OldTrunk, WitheredCrown } = InselAdventure.WildAbilities;
 
     class DeadwoodRules {
         /**
@@ -27,19 +27,19 @@
          * Returns [{ kind, x, z (root end), y, dir, pitch, scale, length, radius }].
          */
         static plan(square, site) {
-            var random = InselAdventure.SeededRandom.source(
+            const random = InselAdventure.SeededRandom.source(
                 Math.imul(Math.round(square.x) + 7919, 73856093) ^ Math.imul(Math.round(square.z) + 104729, 19349663));
-            var wanted = Math.floor(random() * RULE.most), found = [];
-            for (var i = 0; i < DeadwoodRules.TRIES && found.length < wanted; i++) {
-                var x = square.x + random() * square.size, z = square.z + random() * square.size;
-                var dir = random() * TAU, roll = random(), scale = RULE.size[0] + random() * (RULE.size[1] - RULE.size[0]);
+            const wanted = Math.floor(random() * RULE.most), found = [];
+            for (let i = 0; i < DeadwoodRules.TRIES && found.length < wanted; i++) {
+                const x = square.x + random() * square.size, z = square.z + random() * square.size;
+                const dir = random() * TAU, roll = random(), scale = RULE.size[0] + random() * (RULE.size[1] - RULE.size[0]);
                 /* Palms fall more rarely than old forest trees. */
-                var kind = site.palms(x, z) ? roll > RULE.palms ? null : LiesUnderPalms.kindFor(roll / RULE.palms)
+                const kind = site.palms(x, z) ? roll > RULE.palms ? null : LiesUnderPalms.kindFor(roll / RULE.palms)
                     : site.forest(x, z) > RULE.forest ? LiesInWoods.kindFor(roll) : null;
                 if (!kind) {
                     continue;
                 }
-                var /** @type {any} */ log = DeadwoodRules.lay(kind, x, z, dir, scale, square, site);
+                const /** @type {any} */ log = DeadwoodRules.lay(kind, x, z, dir, scale, square, site);
                 if (log && found.every(function (other) {
                     return Math.hypot(other.x - log.x, other.z - log.z) > RULE.apart;
                 })) {
@@ -50,20 +50,20 @@
         }
         /** Lay one trunk down, or null if it does not fit. */
         static lay(kind, x, z, dir, scale, square, site) {
-            var trunk = Wilds.settings(kind, OldTrunk), length = trunk.length * scale, radius = trunk.radius * scale;
-            var dx = Math.sin(dir), dz = Math.cos(dir), ex = x + dx * length, ez = z + dz * length;
+            const trunk = Wilds.settings(kind, OldTrunk), length = trunk.length * scale, radius = trunk.radius * scale;
+            const dx = Math.sin(dir), dz = Math.cos(dir), ex = x + dx * length, ez = z + dz * length;
             function inside(a, from) {
                 return a > from + 2 && a < from + square.size - 2;
             }
             if (!inside(ex, square.x) || !inside(ez, square.z) || !inside(x, square.x) || !inside(z, square.z)) {
                 return null;
             }
-            var y0 = site.height(x, z), y1 = site.height(ex, ez), steps = Math.ceil(length / 1.2);
+            const y0 = site.height(x, z), y1 = site.height(ex, ez), steps = Math.ceil(length / 1.2);
             if (Math.abs(y1 - y0) > length * RULE.steep) {
                 return null;
             }
-            for (var i = 0; i <= steps; i++) {
-                var f = i / steps, px = x + dx * length * f, pz = z + dz * length * f;
+            for (let i = 0; i <= steps; i++) {
+                const f = i / steps, px = x + dx * length * f, pz = z + dz * length * f;
                 /* Neither buried in a hump nor spanning a hollow. */
                 if (Math.abs(site.height(px, pz) - mix(y0, y1, f)) > radius * 0.75) {
                     return null;
@@ -73,7 +73,7 @@
                 }
             }
             /* Old trunks have sunk in a little. */
-            var sunk = radius * trunk.sunk;
+            const sunk = radius * trunk.sunk;
             return { kind: kind, x: x, z: z, y: y0 + sunk, dir: dir, pitch: Math.atan2(y1 - y0, length),
                 scale: scale, length: length, radius: radius, ex: ex, ez: ez };
         }
@@ -105,9 +105,9 @@
             if (!(tree.height > 4)) {
                 return false;
             }
-            var dx = Math.sin(dir), dz = Math.cos(dir), length = tree.height * 1.1;
+            const dx = Math.sin(dir), dz = Math.cos(dir), length = tree.height * 1.1;
             return keep.every(function (k) {
-                var along = clamp((k.x - tree.x) * dx + (k.z - tree.z) * dz, 0, length);
+                const along = clamp((k.x - tree.x) * dx + (k.z - tree.z) * dz, 0, length);
                 return Math.hypot(tree.x + dx * along - k.x, tree.z + dz * along - k.z) > k.r;
             });
         }
@@ -122,37 +122,40 @@
      * site (see DeadwoodRules.plan), grid (collisions), distance.
      */
     function create(THREE, options) {
-        var MOST = 48, group = new THREE.Group(), squares = {}, dirty = true, seen = { x: 1e9, z: 1e9 };
-        var sets = {}, crowns = {}, up = new THREE.Euler(0, 0, 0, "YXZ");
-        var matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), place = new THREE.Vector3(), size = new THREE.Vector3();
-        var kinds = Wilds.able(OldTrunk).map(function (/** @type {any} */ one) {
+        const MOST = 48, group = new THREE.Group(), squares = {};
+        let dirty = true;
+        const seen = { x: 1e9, z: 1e9 };
+        const sets = {}, crowns = {}, up = new THREE.Euler(0, 0, 0, "YXZ");
+        const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), place = new THREE.Vector3(), size = new THREE.Vector3();
+        const kinds = Wilds.able(OldTrunk).map(function (/** @type {any} */ one) {
             return one.kind;
         });
         function crownOf(/** @type {string} */ kind) {
             return Wilds.ability(kind, WitheredCrown);
         }
         kinds.forEach(function (/** @type {string} */ kind) {
-            var skin = Wilds.settings(kind, OldTrunk).bark === "palm" ? options.palmBark : options.bark, crown = crownOf(kind);
+            const skin = Wilds.settings(kind, OldTrunk).bark === "palm" ? options.palmBark : options.bark, crown = crownOf(kind);
             sets[kind] = instanced(options.models.shape(Wilds.get(kind).models[0]), new THREE.MeshLambertMaterial({ map: skin.map, bumpMap: skin.bump, bumpScale: 3, vertexColors: true }), MOST);
             if (!crown) {
                 return;
             }
-            var from = crown.settings.of === "fronds" ? options.frond : options.leaf;
+            const from = crown.settings.of === "fronds" ? options.frond : options.leaf;
             crowns[kind] = { parts: crownParts(kind), mesh: null };
             crowns[kind].mesh = instanced(from.geometry, from.material, MOST * crowns[kind].parts.length);
         });
         function instanced(geometry, material, count) {
-            var mesh = new THREE.InstancedMesh(geometry, material, count);
+            const mesh = new THREE.InstancedMesh(geometry, material, count);
             mesh.count = 0; mesh.castShadow = mesh.receiveShadow = true;
             group.add(mesh);
             return mesh;
         }
         /** Withering leaves at the tip, in the space of the trunk. */
         function crownParts(kind) {
-            var long = Wilds.settings(kind, OldTrunk).length, random = InselAdventure.SeededRandom.source(97), parts = [], i, m;
+            const long = Wilds.settings(kind, OldTrunk).length, random = InselAdventure.SeededRandom.source(97), parts = [];
+            let i, m;
             if (crownOf(kind).settings.of === "fronds") {
                 for (i = 0; i < 13; i++) {
-                    var yaw = (i / 12 - 0.5) * 4.4, l = 2.3 + random() * 1.1;
+                    const yaw = (i / 12 - 0.5) * 4.4, l = 2.3 + random() * 1.1;
                     m = new THREE.Matrix4().compose(new THREE.Vector3(0, 0.02 + random() * 0.12, long - 0.1),
                         new THREE.Quaternion().setFromEuler(new THREE.Euler(0.75 + random() * 0.4, yaw, 0, "YXZ")), new THREE.Vector3(l * 0.42, l, l));
                     parts.push({ matrix: m, color: new THREE.Color([0xe0b48c, 0xe8c48e, 0xcfa878][i % 3]) });
@@ -181,12 +184,12 @@
             dirty = true;
         }
         function add(key, chunk) {
-            var logs = DeadwoodRules.plan({ x: chunk.cx * options.size, z: chunk.cz * options.size, size: options.size }, options.site), colliders = [];
+            const logs = DeadwoodRules.plan({ x: chunk.cx * options.size, z: chunk.cz * options.size, size: options.size }, options.site), colliders = [];
             logs.forEach(function (log) {
                 /* A trunk being cut up keeps only its remaining fraction:
                    collider, crown and drawing all follow options.frac. */
-                var frac = options.frac ? options.frac(log) : 1;
-                var crown = crownOf(log.kind);
+                const frac = options.frac ? options.frac(log) : 1;
+                const crown = crownOf(log.kind);
                 if (frac < 1 && crown) {
                     options.litter(log, crown);
                 }
@@ -204,14 +207,14 @@
             dirty = true;
         }
         function redraw(x, z) {
-            var count = {}, crownCount = {}, own = new THREE.Matrix4();
+            const count = {}, crownCount = {}, own = new THREE.Matrix4();
             kinds.forEach(function (/** @type {string} */ kind) {
                 count[kind] = 0; crownCount[kind] = 0;
             });
             Object.keys(squares).forEach(function (key) {
                 squares[key].logs.forEach(function (log) {
-                    var n = count[log.kind];
-                    var frac = options.frac ? options.frac(log) : 1;
+                    const n = count[log.kind];
+                    const frac = options.frac ? options.frac(log) : 1;
                     if (frac <= 0 || n >= MOST || Math.hypot(log.x - x, log.z - z) > options.distance) {
                         return;
                     }
@@ -222,10 +225,10 @@
                     matrix.compose(place.set(log.x, log.y, log.z), turn.setFromEuler(up),
                         size.set(log.scale, log.scale, log.scale * frac));
                     sets[log.kind].setMatrixAt(n, matrix);
-                    var crown = frac === 1 ? crowns[log.kind] : null;
+                    const crown = frac === 1 ? crowns[log.kind] : null;
                     if (crown) {
                         crown.parts.forEach(function (part, i) {
-                            var at = crownCount[log.kind] * crown.parts.length + i;
+                            const at = crownCount[log.kind] * crown.parts.length + i;
                             crown.mesh.setMatrixAt(at, own.multiplyMatrices(matrix, part.matrix));
                             crown.mesh.setColorAt(at, part.color);
                         });
@@ -270,14 +273,15 @@
             },
             /** Follow the loaded squares, a new one per call unless `all`. */
             update: function (x, z, all) {
-                var chunks = options.chunks(), size = options.size, near = options.distance + size, done = false;
+                const chunks = options.chunks(), size = options.size, near = options.distance + size;
+                let done = false;
                 Object.keys(squares).forEach(function (key) {
                     if (chunks[key] !== squares[key].chunk) {
                         drop(key);
                     }
                 });
                 Object.keys(chunks).forEach(function (key) {
-                    var chunk = chunks[key];
+                    const chunk = chunks[key];
                     if (squares[key] || done && !all || Math.hypot((chunk.cx + 0.5) * size - x, (chunk.cz + 0.5) * size - z) > near) {
                         return;
                     }

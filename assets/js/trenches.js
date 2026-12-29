@@ -14,14 +14,14 @@
 (function (global) {
     "use strict";
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var N = 16, SIZE = N * N;
-    var MAX_DEPTH = 1.8, BITE = 0.75, BLADE = 1.3;   // metres: deepest trench, one stroke, its radius
-    var HIGHEST = 2.5, HEAP = 1.9;                  // metres: highest dam, radius of one stroke for it
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const N = 16, SIZE = N * N;
+    const MAX_DEPTH = 1.8, BITE = 0.75, BLADE = 1.3;   // metres: deepest trench, one stroke, its radius
+    const HIGHEST = 2.5, HEAP = 1.9;                  // metres: highest dam, radius of one stroke for it
     /* The wall beside a trench: metres from the middle of a stroke, its radius, what one stroke lays on it and takes back, its height. */
-    var ASIDE = 2.2, WALL = 1.05, LAID = 0.24, TAKEN = 0.4, WALL_MOST = 0.42, SCOOP = 3.6;
-    var MOST = 300;                                 // cells of the height grid that may be dug up
-    var DRY = -1e4, FILM = 0.02, FREEBOARD = 0.06, RISE = 0.5, RIM = 4;
+    const ASIDE = 2.2, WALL = 1.05, LAID = 0.24, TAKEN = 0.4, WALL_MOST = 0.42, SCOOP = 3.6;
+    const MOST = 300;                                 // cells of the height grid that may be dug up
+    const DRY = -1e4, FILM = 0.02, FREEBOARD = 0.06, RISE = 0.5, RIM = 4;
 
     function smooth(a, b, x) {
         x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x);
@@ -63,33 +63,33 @@
             return (gz & 15) * N + (gx & 15);
         }
         depth(gx, gz) {
-            var cell = this.cells.get(this.cellOf(gx, gz));
+            const cell = this.cells.get(this.cellOf(gx, gz));
             if (!cell) {
                 return 0;
             }
-            var slot = this.slot(gx, gz);
-            var bed = cell.bed ? cell.bed[slot] : 0, wall = cell.wall ? cell.wall[slot] : 0;
+            const slot = this.slot(gx, gz);
+            const bed = cell.bed ? cell.bed[slot] : 0, wall = cell.wall ? cell.wall[slot] : 0;
             /* Running water carries off the loose earth where it digs its bed. */
             return (Math.max(cell.depth[slot], bed) - (cell.heap ? cell.heap[slot] : 0) - (wall && bed ? wall * (1 - smooth(0, 30, bed)) : wall)) / 100;
         }
         /** Only what the shovel took away, and what it heaped up. */
         dugAt(gx, gz) {
-            var cell = this.cells.get(this.cellOf(gx, gz)); return cell ? cell.depth[this.slot(gx, gz)] / 100 : 0;
+            const cell = this.cells.get(this.cellOf(gx, gz)); return cell ? cell.depth[this.slot(gx, gz)] / 100 : 0;
         }
         heapAt(gx, gz) {
-            var cell = this.cells.get(this.cellOf(gx, gz)); return cell && cell.heap ? cell.heap[this.slot(gx, gz)] / 100 : 0;
+            const cell = this.cells.get(this.cellOf(gx, gz)); return cell && cell.heap ? cell.heap[this.slot(gx, gz)] / 100 : 0;
         }
         /** Height of the loose earth that was thrown out of a trench. @param {number} gx @param {number} gz */
         wallAt(gx, gz) {
-            var cell = this.cells.get(this.cellOf(gx, gz)); return cell && cell.wall ? cell.wall[this.slot(gx, gz)] / 100 : 0;
+            const cell = this.cells.get(this.cellOf(gx, gz)); return cell && cell.wall ? cell.wall[this.slot(gx, gz)] / 100 : 0;
         }
         x(gx) {
             return gx * this.fine - this.land.size / 2;
         }
         /** Ground before anybody dug, on the triangles of the coarse grid. */
         plain(gx, gz) {
-            var s = this.land.segments, ix = Math.min(gx >> 4, s - 1), iz = Math.min(gz >> 4, s - 1), fx = gx / N - ix, fz = gz / N - iz;
-            var h = this.land.heights, a = iz * (s + 1) + ix, b = h[a + 1], c = h[a + s + 1];
+            const s = this.land.segments, ix = Math.min(gx >> 4, s - 1), iz = Math.min(gz >> 4, s - 1), fx = gx / N - ix, fz = gz / N - iz;
+            const h = this.land.heights, a = iz * (s + 1) + ix, b = h[a + 1], c = h[a + s + 1];
             return fx + fz <= 1 ? h[a] + (b - h[a]) * fx + (c - h[a]) * fz : h[a + s + 2] + (c - h[a + s + 2]) * (1 - fx) + (b - h[a + s + 2]) * (1 - fz);
         }
         floor(gx, gz, own) {
@@ -97,7 +97,8 @@
         }
         /** Level of the river or lake that covers a small point, or null. */
         natural(gx, gz) {
-            var key = gz * this.row + gx, level = this.rivers.get(key);
+            const key = gz * this.row + gx;
+            let level = this.rivers.get(key);
             if (level === undefined) {
                 level = this.land.water(this.x(gx), this.x(gz)); this.rivers.set(key, level);
             }
@@ -105,19 +106,21 @@
         }
         /** Height of the water on a small point, or DRY. */
         level(gx, gz) {
-            var cell = this.cells.get(this.cellOf(gx, gz));
+            const cell = this.cells.get(this.cellOf(gx, gz));
             return cell ? cell.level[this.slot(gx, gz)] : DRY;
         }
 
         /* ---------- Anywhere ---------- */
         /** How much lower the ground is than it was, metres. */
         depthAt(x, z) {
-            var fx = (x + this.land.size / 2) / this.fine, fz = (z + this.land.size / 2) / this.fine, gx = Math.floor(fx), gz = Math.floor(fz);
+            let fx = (x + this.land.size / 2) / this.fine, fz = (z + this.land.size / 2) / this.fine;
+            const gx = Math.floor(fx), gz = Math.floor(fz);
             if (!this.open.has(this.cellOf(gx, gz))) {
                 return 0;
             }
             fx -= gx; fz -= gz;
-            var b = this.depth(gx + 1, gz), c = this.depth(gx, gz + 1), a;
+            const b = this.depth(gx + 1, gz), c = this.depth(gx, gz + 1);
+            let a;
             if (fx + fz <= 1) {
                 a = this.depth(gx, gz); return a + (b - a) * fx + (c - a) * fz;
             }
@@ -126,11 +129,12 @@
         }
         /** Water level in a trench here, or null. */
         levelAt(x, z) {
-            var gx = Math.floor((x + this.land.size / 2) / this.fine), gz = Math.floor((z + this.land.size / 2) / this.fine), best = DRY;
+            const gx = Math.floor((x + this.land.size / 2) / this.fine), gz = Math.floor((z + this.land.size / 2) / this.fine);
+            let best = DRY;
             if (!this.open.has(this.cellOf(gx, gz))) {
                 return null;
             }
-            for (var k = 0; k < 4; k++) {
+            for (let k = 0; k < 4; k++) {
                 best = Math.max(best, this.level(gx + (k & 1), gz + (k >> 1)));
             }
             return best > DRY ? best : null;
@@ -140,14 +144,14 @@
             if (!this.open.size) {
                 return false;
             }
-            var self = this;
+            const self = this;
             return this.inReach(x, z, r, function (gx, gz) {
                 return self.depth(gx, gz) > 0.04;
             });
         }
         /** Does loose earth from a trench lie within r metres? @param {number} x @param {number} z @param {number} r */
         walled(x, z, r) {
-            var self = this;
+            const self = this;
             return this.open.size > 0 && this.inReach(x, z, r, function (/** @type {number} */ gx, /** @type {number} */ gz) {
                 return self.wallAt(gx, gz) > 0.15;
             });
@@ -157,16 +161,16 @@
             if (!this.open.size) {
                 return false;
             }
-            var self = this;
+            const self = this;
             return this.inReach(x, z, r, function (gx, gz) {
                 return self.level(gx, gz) - self.floor(gx, gz) > 0.1;
             });
         }
         inReach(x, z, r, visit) {
-            var cx = (x + this.land.size / 2) / this.fine, cz = (z + this.land.size / 2) / this.fine, k = r / this.fine;
-            for (var gz = Math.max(0, Math.ceil(cz - k)); gz <= Math.min(this.row - 2, cz + k); gz++) {
-                for (var gx = Math.max(0, Math.ceil(cx - k)); gx <= Math.min(this.row - 2, cx + k); gx++) {
-                    var d = Math.hypot(gx - cx, gz - cz) / k;
+            const cx = (x + this.land.size / 2) / this.fine, cz = (z + this.land.size / 2) / this.fine, k = r / this.fine;
+            for (let gz = Math.max(0, Math.ceil(cz - k)); gz <= Math.min(this.row - 2, cz + k); gz++) {
+                for (let gx = Math.max(0, Math.ceil(cx - k)); gx <= Math.min(this.row - 2, cx + k); gx++) {
+                    const d = Math.hypot(gx - cx, gz - cz) / k;
                     if (d <= 1 && visit(gx, gz, d)) {
                         return true;
                     }
@@ -183,20 +187,20 @@
          * @param {number} x @param {number} z @param {{ x: number, z: number } | null} [aside]
          */
         dig(x, z, aside) {
-            var heap = this.heapAt(Math.round((x + this.land.size / 2) / this.fine), Math.round((z + this.land.size / 2) / this.fine));
+            const heap = this.heapAt(Math.round((x + this.land.size / 2) / this.fine), Math.round((z + this.land.size / 2) / this.fine));
             if (heap > 0.05) {
                 return this.shape(x, z, HEAP, function (high, d) {
-                    var left = high - BITE * 1.2 * (1 - smooth(0.6, 1, d)); return left < 0.05 ? 0 : left;
+                    const left = high - BITE * 1.2 * (1 - smooth(0.6, 1, d)); return left < 0.05 ? 0 : left;
                 }, "heap");
             }
-            var onWall = this.depthAt(x, z) < -0.05, loose = this.mould(x, z, BLADE, function (high, d) {
-                var left = high - BITE * (1 - smooth(0.5, 1, d)); return left < 0.03 ? 0 : left;
+            const onWall = this.depthAt(x, z) < -0.05, loose = this.mould(x, z, BLADE, function (high, d) {
+                const left = high - BITE * (1 - smooth(0.5, 1, d)); return left < 0.03 ? 0 : left;
             }, "wall");
             if (onWall) {
                 return this.finish(loose);
             }
-            var dug = this.mould(x, z, BLADE, function (depth, d, plain) {
-                var share = 1 - smooth(0.35, 1, d);
+            const dug = this.mould(x, z, BLADE, function (depth, d, plain) {
+                const share = 1 - smooth(0.35, 1, d);
                 /* Never below the sea: there every hole would be part of it. */
                 return Math.max(depth, Math.min(depth + BITE * share, MAX_DEPTH * share, plain - 0.05));
             }, "depth");
@@ -204,29 +208,30 @@
         }
         /** Loose earth lands here; what falls into a trench or into water is gone. @param {number} x @param {number} z */
         throwAside(x, z) {
-            var self = this;
+            const self = this;
             return this.mould(x, z, WALL, function (high, d, _plain, gx, gz) {
-                var share = 1 - smooth(0.15, 1, d);
+                const share = 1 - smooth(0.15, 1, d);
                 return self.dugAt(gx, gz) > 0.02 || self.natural(gx, gz) !== null ? high : Math.max(high, Math.min(high + LAID * share, WALL_MOST * share));
             }, "wall");
         }
         /** A shovel of loose earth from the wall next to this place. @param {number} x @param {number} z */
         takeFromWall(x, z) {
-            var self = this, best = 0, from = /** @type {{ x: number, z: number } | null} */ (null);
+            const self = this;
+            let best = 0, from = /** @type {{ x: number, z: number } | null} */ (null);
             this.inReach(x, z, SCOOP, function (/** @type {number} */ gx, /** @type {number} */ gz, /** @type {number} */ d) {
-                var worth = self.wallAt(gx, gz) - 0.2 * d;
+                const worth = self.wallAt(gx, gz) - 0.2 * d;
                 if (self.wallAt(gx, gz) && (!from || worth > best)) {
                     best = worth; from = { x: self.x(gx), z: self.x(gz) };
                 }
             });
             return from && this.mould(from.x, from.z, WALL * 1.2, function (high, d) {
-                var left = high - TAKEN * (1 - smooth(0.5, 1, d)); return left < 0.05 ? 0 : left;
+                const left = high - TAKEN * (1 - smooth(0.5, 1, d)); return left < 0.05 ? 0 : left;
             }, "wall");
         }
         /** Throw earth back in, from the wall beside it as long as there is one. */
         fill(x, z) {
-            var filled = this.mould(x, z, BLADE * 1.2, function (depth, d) {
-                var left = depth - BITE * (1 - smooth(0.5, 1, d));
+            const filled = this.mould(x, z, BLADE * 1.2, function (depth, d) {
+                const left = depth - BITE * (1 - smooth(0.5, 1, d));
                 return left < 0.05 ? 0 : left;
             }, "depth");
             return this.finish(filled, filled.size ? this.takeFromWall(x, z) : null);
@@ -234,7 +239,7 @@
         /** Heap earth up to a height above sea level: a dam. */
         heap(x, z, top) {
             return this.shape(x, z, HEAP, function (high, d, plain) {
-                var share = 1 - smooth(0.5, 1, d);
+                const share = 1 - smooth(0.5, 1, d);
                 return Math.max(high, Math.min(high + BITE * 1.2 * share, HIGHEST * share, (top - plain) * Math.min(1, share * 1.6)));
             }, "heap");
         }
@@ -245,7 +250,7 @@
         }
         /** After a change: where water stands now; returns all grid cells that look different. @param {(Set<number> | null)[]} changes */
         finish(...changes) {
-            var touched = /** @type {Set<number>} */ (new Set());
+            const touched = /** @type {Set<number>} */ (new Set());
             changes.forEach(function (keys) {
                 if (keys) {
                     keys.forEach(function (key) {
@@ -264,10 +269,12 @@
          * @param {number} x @param {number} z @param {number} r @param {Rule} rule @param {"depth" | "heap" | "wall"} what
          */
         mould(x, z, r, rule, what) {
-            var self = this, touched = /** @type {Set<number>} */ (new Set());
+            const self = this, touched = /** @type {Set<number>} */ (new Set());
             this.inReach(x, z, r, function (gx, gz, d) {
-                var key = self.cellOf(gx, gz), cell = self.cells.get(key), slot = self.slot(gx, gz), old = cell && cell[what] ? cell[what][slot] : 0;
-                var now = Math.round(Math.max(0, rule(old / 100, d, self.plain(gx, gz), gx, gz)) * 100);
+                const key = self.cellOf(gx, gz);
+                let cell = self.cells.get(key);
+                const slot = self.slot(gx, gz), old = cell && cell[what] ? cell[what][slot] : 0;
+                const now = Math.round(Math.max(0, rule(old / 100, d, self.plain(gx, gz), gx, gz)) * 100);
                 if (now === old) {
                     return;
                 }
@@ -288,13 +295,13 @@
             return touched;
         }
         make(key) {
-            var cell = { depth: new Uint8Array(SIZE), level: new Float32Array(SIZE).fill(DRY), goal: new Float32Array(SIZE).fill(DRY), rev: 0, mine: false, heap: null, wall: null, bed: null };
+            const cell = { depth: new Uint8Array(SIZE), level: new Float32Array(SIZE).fill(DRY), goal: new Float32Array(SIZE).fill(DRY), rev: 0, mine: false, heap: null, wall: null, bed: null };
             this.cells.set(key, cell);
             return cell;
         }
         /** The grid cells around a point are no longer plain ground. */
         expose(key, gx, gz) {
-            var s = this.land.segments, left = !(gx & 15) && gx, up = !(gz & 15) && gz;
+            const s = this.land.segments, left = !(gx & 15) && gx, up = !(gz & 15) && gz;
             this.open.add(key);
             if (left) {
                 this.open.add(key - 1);
@@ -308,7 +315,7 @@
         }
         /** Running water deepens a point of its bed. */
         wash(gx, gz, depth, touched) {
-            var key = this.cellOf(gx, gz), cell = this.cells.get(key) || this.make(key), slot = this.slot(gx, gz), now = Math.min(250, Math.round(depth * 100));
+            const key = this.cellOf(gx, gz), cell = this.cells.get(key) || this.make(key), slot = this.slot(gx, gz), now = Math.min(250, Math.round(depth * 100));
             cell.bed = cell.bed || new Uint8Array(SIZE);
             if (now <= cell.bed[slot]) {
                 return;
@@ -319,7 +326,7 @@
         }
         /** All washed out beds are gone; returns their cells. */
         clearBeds() {
-            var self = this, touched = new Set();
+            const self = this, touched = new Set();
             this.cells.forEach(function (cell, key) {
                 if (!cell.bed) {
                     return;
@@ -334,9 +341,9 @@
         }
         /** Small points with earth heaped on them. */
         heaped() {
-            var out = [], s = this.land.segments;
+            const out = [], s = this.land.segments;
             this.cells.forEach(function (cell, key) {
-                for (var i = 0; cell.heap && i < SIZE; i++) {
+                for (let i = 0; cell.heap && i < SIZE; i++) {
                     if (cell.heap[i] > 10) {
                         out.push({ gx: key % s * N + (i & 15), gz: Math.floor(key / s) * N + (i >> 4) });
                     }
@@ -346,7 +353,7 @@
         }
         /** A cell shares its borders: whatever changes in one is seen in its neighbours too. */
         around(keys) {
-            var out = new Set(), s = this.land.segments;
+            const out = new Set(), s = this.land.segments;
             keys.forEach(function (key) {
                 [0, -1, -s, -s - 1].forEach(function (by) {
                     if (key + by >= 0) {
@@ -360,11 +367,11 @@
         /* ---------- Water ---------- */
         /** Find everything that is dug and how high water will stand in it. */
         survey() {
-            var self = this, s = this.land.segments, dug = [], at = new Map();
+            const self = this, s = this.land.segments, dug = [], at = new Map();
             this.open.clear();
             this.cells.forEach(function (cell, key) {
-                var x0 = key % s * N, z0 = Math.floor(key / s) * N;
-                for (var i = 0; i < SIZE; i++) {
+                const x0 = key % s * N, z0 = Math.floor(key / s) * N;
+                for (let i = 0; i < SIZE; i++) {
                     cell.goal[i] = DRY;
                     if (!cell.depth[i]) {
                         cell.level[i] = DRY;
@@ -372,13 +379,13 @@
                     if (!cell.depth[i] && !(cell.heap && cell.heap[i]) && !(cell.wall && cell.wall[i]) && !(cell.bed && cell.bed[i])) {
                         continue;
                     }
-                    var dx = i & 15, dz = i >> 4, gx = x0 + dx, gz = z0 + dz, plain = self.plain(gx, gz);
+                    const dx = i & 15, dz = i >> 4, gx = x0 + dx, gz = z0 + dz, plain = self.plain(gx, gz);
                     self.expose(key, gx, gz);
                     /* Where a river runs through, the water is its own. */
                     if (!cell.depth[i] || cell.bed && cell.bed[i] > 5) {
                         cell.level[i] = DRY; continue;
                     }
-                    var point = { cell: cell, slot: i, gx: gx, gz: gz, plain: plain, floor: self.floor(gx, gz), spring: false, found: DRY };
+                    const point = { cell: cell, slot: i, gx: gx, gz: gz, plain: plain, floor: self.floor(gx, gz), spring: false, found: DRY };
                     at.set(gz * self.row + gx, point);
                     dug.push(point);
                 }
@@ -389,24 +396,26 @@
                 return self.natural(gx, gz);
             }
             function push(point, level) {
-                var i = heap.length;
+                let i = heap.length;
                 heap.push({ point: point, level: level });
                 while (i) {
-                    var up = (i - 1) >> 1;
+                    const up = (i - 1) >> 1;
                     if (heap[up].level >= heap[i].level) {
                         break;
                     }
-                    var t = heap[up]; heap[up] = heap[i]; heap[i] = t; i = up;
+                    const t = heap[up]; heap[up] = heap[i]; heap[i] = t; i = up;
                 }
             }
             function pop() {
-                var top = heap[0], last = heap.pop(), i = 0;
+                const top = heap[0], last = heap.pop();
+                let i = 0;
                 if (!heap.length) {
                     return top;
                 }
                 heap[0] = last;
                 for (;;) {
-                    var a = i * 2 + 1, most = i;
+                    const a = i * 2 + 1;
+                    let most = i;
                     if (a < heap.length && heap[a].level > heap[most].level) {
                         most = a;
                     }
@@ -416,14 +425,14 @@
                     if (most === i) {
                         return top;
                     }
-                    var t = heap[most]; heap[most] = heap[i]; heap[i] = t; i = most;
+                    const t = heap[most]; heap[most] = heap[i]; heap[i] = t; i = most;
                 }
             }
-            var heap = [], sides = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+            const heap = [], sides = [[1, 0], [-1, 0], [0, 1], [0, -1]];
             dug.forEach(function (p) {
                 p.own = natural(p.gx, p.gz);
-                var level = p.own;
-                for (var k = 0; k < 4 && level === null; k++) {
+                let level = p.own;
+                for (let k = 0; k < 4 && level === null; k++) {
                     level = natural(p.gx + sides[k][0], p.gz + sides[k][1]);
                 }
                 if (level === null || level < p.floor + FILM) {
@@ -434,14 +443,14 @@
             });
             /* The highest water runs on first, so every point gets the best it can. */
             while (heap.length) {
-                var next = pop(), p = next.point;
-                var level = Math.fround(p.own !== null ? next.level : Math.min(next.level, this.bank(p, at, natural)));   // as the cells keep it
+                const next = pop(), p = next.point;
+                const level = Math.fround(p.own !== null ? next.level : Math.min(next.level, this.bank(p, at, natural)));   // as the cells keep it
                 if (level < p.floor + FILM || level <= p.found) {
                     continue;
                 }
                 p.found = level;
-                for (var k = 0; k < 4; k++) {
-                    var q = at.get((p.gz + sides[k][1]) * this.row + p.gx + sides[k][0]);
+                for (let k = 0; k < 4; k++) {
+                    const q = at.get((p.gz + sides[k][1]) * this.row + p.gx + sides[k][0]);
                     if (q && q.found < level && q.floor + FILM < level) {
                         push(q, level);
                     }
@@ -457,14 +466,14 @@
             if (p.bank !== undefined) {
                 return p.bank;
             }
-            var low = 1e9;
-            for (var dz = -RIM; dz <= RIM; dz += 2) {
-                for (var dx = -RIM; dx <= RIM; dx += 2) {
-                    var gx = p.gx + dx, gz = p.gz + dz, q = at.get(gz * this.row + gx);
+            let low = 1e9;
+            for (let dz = -RIM; dz <= RIM; dz += 2) {
+                for (let dx = -RIM; dx <= RIM; dx += 2) {
+                    const gx = p.gx + dx, gz = p.gz + dz, q = at.get(gz * this.row + gx);
                     if (q && q.cell.depth[q.slot] > 10 || dx * dx + dz * dz > RIM * RIM + 4) {
                         continue;
                     }
-                    var h = q ? q.floor : this.plain(gx, gz);
+                    const h = q ? q.floor : this.plain(gx, gz);
                     if (h < low && natural(gx, gz) === null) {
                         low = h;
                     }
@@ -477,20 +486,23 @@
             if (!this.moving) {
                 return false;
             }
-            var self = this, moved = false;
+            const self = this;
+            let moved = false;
             this.dug.forEach(function (p) {
-                var cell = p.cell, now = cell.level[p.slot], goal = p.found;
+                const cell = p.cell;
+                let now = cell.level[p.slot];
+                const goal = p.found;
                 if (now === goal) {
                     return;
                 }
                 if (goal > now) {
-                    var fed = p.spring || now > DRY;
-                    for (var k = 0; k < 4 && !fed; k++) {
-                        var gx = p.gx + +(k === 0) - +(k === 1), gz = p.gz + +(k === 2) - +(k === 3), other = self.cells.get(self.cellOf(gx, gz)), slot = self.slot(gx, gz);
+                    let fed = p.spring || now > DRY;
+                    for (let k = 0; k < 4 && !fed; k++) {
+                        const gx = p.gx + +(k === 0) - +(k === 1), gz = p.gz + +(k === 2) - +(k === 3), other = self.cells.get(self.cellOf(gx, gz)), slot = self.slot(gx, gz);
                         if (!other || other.level[slot] === DRY) {
                             continue;
                         }
-                        var ground = self.floor(gx, gz);
+                        const ground = self.floor(gx, gz);
                         fed = other.level[slot] - ground > 0.25 * (other.goal[slot] - ground);
                     }
                     moved = true;
@@ -524,18 +536,18 @@
             return Array.from(this.cells).filter(function (entry) {
                 return entry[1].mine;
             }).map(function (entry) {
-                var heap = text(entry[1].heap), wall = text(entry[1].wall), out = [entry[0], entry[1].rev, text(entry[1].depth)];
+                const heap = text(entry[1].heap), wall = text(entry[1].wall), out = [entry[0], entry[1].rev, text(entry[1].depth)];
                 return wall ? out.concat(heap, wall) : heap ? out.concat(heap) : out;
             });
         }
         /** Takes over what is newer than the own state; returns the changed cells. */
         restore(list) {
-            var self = this, touched = new Set(), last = this.land.segments * this.land.segments;
+            const self = this, touched = new Set(), last = this.land.segments * this.land.segments;
             (Array.isArray(list) ? list : []).slice(0, MOST).forEach(function (entry) {
                 if (!Array.isArray(entry) || !Number.isInteger(entry[0]) || entry[0] < 0 || entry[0] >= last || !Number.isInteger(entry[1]) || typeof entry[2] !== "string") {
                     return;
                 }
-                var cell = self.cells.get(entry[0]), text = "", high = "", loose = "";
+                let cell = self.cells.get(entry[0]), text = "", high = "", loose = "";
                 if (cell && cell.mine && cell.rev > entry[1] || !(cell && cell.mine) && self.full) {
                     return;
                 }
@@ -547,7 +559,8 @@
                 if (text && text.length !== SIZE || high && high.length !== SIZE || loose && loose.length !== SIZE) {
                     return;
                 }
-                var both = !!cell && cell.mine && cell.rev === entry[1], changed = false;
+                const both = !!cell && cell.mine && cell.rev === entry[1];
+                let changed = false;
                 cell = cell || self.make(entry[0]);
                 if (!cell.mine) {
                     cell.mine = true; self.mine++;
@@ -559,8 +572,8 @@
                     cell.wall = new Uint8Array(SIZE);
                 }
                 cell.rev = entry[1];
-                for (var i = 0; i < SIZE; i++) {
-                    var depth = text ? Math.min(MAX_DEPTH * 100, text.charCodeAt(i)) : 0;
+                for (let i = 0; i < SIZE; i++) {
+                    let depth = text ? Math.min(MAX_DEPTH * 100, text.charCodeAt(i)) : 0;
                     /* Two players at the same time: both have dug. */
                     if (both) {
                         depth = Math.max(depth, cell.depth[i]);
@@ -569,7 +582,7 @@
                         cell.depth[i] = depth; changed = true;
                     }
                     if (cell.wall) {
-                        var wall = loose ? Math.min(WALL_MOST * 100, loose.charCodeAt(i)) : 0;
+                        let wall = loose ? Math.min(WALL_MOST * 100, loose.charCodeAt(i)) : 0;
                         if (both) {
                             wall = Math.max(wall, cell.wall[i]);
                         }
@@ -580,7 +593,7 @@
                     if (!cell.heap) {
                         continue;
                     }
-                    var heap = high ? Math.min(HIGHEST * 100, high.charCodeAt(i)) : 0;
+                    let heap = high ? Math.min(HIGHEST * 100, high.charCodeAt(i)) : 0;
                     if (both) {
                         heap = Math.max(heap, cell.heap[i]);
                     }
@@ -602,12 +615,12 @@
 
     /* ---------- Presentation ---------- */
 
-    var TILE = 11, GROUND = 88;          // grid cells drawn together here, and in the ground mesh
-    var GIVES = 0.35;                    // seconds until the ground has given way to a stroke
-    var EARTH = [0.098, 0.068, 0.041];   // freshly dug, linear
-    var DRY_EARTH = [0.150, 0.105, 0.064]; // thrown out, in the sun
+    const TILE = 11, GROUND = 88;          // grid cells drawn together here, and in the ground mesh
+    const GIVES = 0.35;                    // seconds until the ground has given way to a stroke
+    const EARTH = [0.098, 0.068, 0.041];   // freshly dug, linear
+    const DRY_EARTH = [0.150, 0.105, 0.064]; // thrown out, in the sun
     /** Sand and gravel stay what they are when dug, only damp: their colour becomes this share of itself. */
-    var DAMP = [1, 0.965, 0.92];
+    const DAMP = [1, 0.965, 0.92];
 
     /** Share of the ground that is sand or gravel, not turf over earth: 0 to 1, as for pits (pit-work.js). @param {number} meadow @param {number} mud */
     function looseShare(meadow, mud) {
@@ -624,14 +637,15 @@
      *   cut(cell, open): leave a cell out of the coarse ground, or put it back.
      */
     function view(THREE, options) {
-        var t = options.trenches, ground = options.ground, s = t.land.segments, row = s + 1, W = N + 1;
-        var tiles = new Map(), shown = new Set(), waterMesh = null, wait = 0;
+        const t = options.trenches, ground = options.ground, s = t.land.segments, row = s + 1, W = N + 1;
+        const tiles = new Map(), shown = new Set();
+        let waterMesh = null, wait = 0;
         /** Ground that still moves: { mesh, time, points, from, to: values by attribute }. @type {Map<number, any>} */
-        var moving = new Map();
-        var indices = [];
-        for (var z = 0; z < N; z++) {
-            for (var x = 0; x < N; x++) {
-                var a = z * W + x;
+        const moving = new Map();
+        const indices = [];
+        for (let z = 0; z < N; z++) {
+            for (let x = 0; x < N; x++) {
+                const a = z * W + x;
                 indices.push(a, a + W, a + 1, a + 1, a + W, a + W + 1);
             }
         }
@@ -639,7 +653,7 @@
             return Math.floor(Math.floor(key / s) / TILE) * 10000 + Math.floor(key % s / TILE);
         }
         function mesh(geometry, material, order) {
-            var made = new THREE.Mesh(geometry, material);
+            const made = new THREE.Mesh(geometry, material);
             made.renderOrder = order;
             made.matrixAutoUpdate = false;
             options.scene.add(made);
@@ -651,7 +665,7 @@
 
         /** gently: the ground sinks from where it is now, otherwise it is there at once. @param {number} id @param {boolean} [gently] */
         function buildTile(id, gently) {
-            var old = tiles.get(id), keys = /** @type {number[]} */ ([]);
+            const old = tiles.get(id), keys = /** @type {number[]} */ ([]);
             if (old) {
                 drop(old); tiles.delete(id);
             }
@@ -664,39 +678,41 @@
             if (!keys.length) {
                 return;
             }
-            var count = keys.length * W * W, v = 0, index = new Uint32Array(keys.length * indices.length);
-            var position = new Float32Array(count * 3), normal = new Float32Array(count * 3), color = new Float32Array(count * 3);
-            var cover = new Float32Array(count * 3), soft = new Uint8Array(count * 4);
-            var from = gently ? { position: new Float32Array(count * 3), normal: new Float32Array(count * 3), color: new Float32Array(count * 3), aGround: new Float32Array(count * 3), aSoft: new Uint8Array(count * 4) } : null;
+            const count = keys.length * W * W;
+            let v = 0;
+            const index = new Uint32Array(keys.length * indices.length);
+            const position = new Float32Array(count * 3), normal = new Float32Array(count * 3), color = new Float32Array(count * 3);
+            const cover = new Float32Array(count * 3), soft = new Uint8Array(count * 4);
+            const from = gently ? { position: new Float32Array(count * 3), normal: new Float32Array(count * 3), color: new Float32Array(count * 3), aGround: new Float32Array(count * 3), aSoft: new Uint8Array(count * 4) } : null;
             keys.forEach(function (key, n) {
-                var cx = key % s, cz = Math.floor(key / s), a = cz * row + cx, corners = [a, a + 1, a + row, a + row + 1];
-                for (var m = 0; m < indices.length; m++) {
+                const cx = key % s, cz = Math.floor(key / s), a = cz * row + cx, corners = [a, a + 1, a + row, a + row + 1];
+                for (let m = 0; m < indices.length; m++) {
                     index[n * indices.length + m] = indices[m] + v;
                 }
-                for (var z = 0; z < W; z++) {
-                    for (var x = 0; x < W; x++, v++) {
-                        var gx = cx * N + x, gz = cz * N + z, fx = x / N, fz = z / N, depth = t.depth(gx, gz), dug = smooth(0.02, 0.22, Math.abs(depth));
+                for (let z = 0; z < W; z++) {
+                    for (let x = 0; x < W; x++, v++) {
+                        const gx = cx * N + x, gz = cz * N + z, fx = x / N, fz = z / N, depth = t.depth(gx, gz), dug = smooth(0.02, 0.22, Math.abs(depth));
                         /* The same triangles as the coarse ground, so nothing shows where they meet. */
-                        var w = fx + fz <= 1 ? [1 - fx - fz, fx, fz, 0] : [0, 1 - fz, 1 - fx, fx + fz - 1];
+                        const w = fx + fz <= 1 ? [1 - fx - fz, fx, fz, 0] : [0, 1 - fz, 1 - fx, fx + fz - 1];
                         position[v * 3] = t.x(gx); position[v * 3 + 1] = t.plain(gx, gz) - depth; position[v * 3 + 2] = t.x(gz);
-                        var mixed = function (values, size, channel) {
+                        const mixed = function (values, size, channel) {
                             return values[corners[0] * size + channel] * w[0] + values[corners[1] * size + channel] * w[1] +
               values[corners[2] * size + channel] * w[2] + values[corners[3] * size + channel] * w[3];
                         };
-                        var up = mixed(ground.normals, 3, 1) || 1, e = 2 * t.fine;
-                        var nx = mixed(ground.normals, 3, 0) / up + (gx ? (t.depth(gx + 1, gz) - t.depth(gx - 1, gz)) / e : 0);
-                        var nz = mixed(ground.normals, 3, 2) / up + (gz ? (t.depth(gx, gz + 1) - t.depth(gx, gz - 1)) / e : 0);
-                        var length = Math.hypot(nx, 1, nz);
+                        const up = mixed(ground.normals, 3, 1) || 1, e = 2 * t.fine;
+                        const nx = mixed(ground.normals, 3, 0) / up + (gx ? (t.depth(gx + 1, gz) - t.depth(gx - 1, gz)) / e : 0);
+                        const nz = mixed(ground.normals, 3, 2) / up + (gz ? (t.depth(gx, gz + 1) - t.depth(gx, gz - 1)) / e : 0);
+                        const length = Math.hypot(nx, 1, nz);
                         normal[v * 3] = nx / length; normal[v * 3 + 1] = 1 / length; normal[v * 3 + 2] = nz / length;
-                        var loose = looseShare(mixed(ground.cover, 3, 0), mixed(ground.soft, 4, 0) / 255), damp = dampLight(depth), earth = depth < 0 ? DRY_EARTH : EARTH;
-                        for (var k = 0; k < 3; k++) {
-                            var c = mixed(ground.colors, 3, k), covered = mixed(ground.cover, 3, k);
+                        const loose = looseShare(mixed(ground.cover, 3, 0), mixed(ground.soft, 4, 0) / 255), damp = dampLight(depth), earth = depth < 0 ? DRY_EARTH : EARTH;
+                        for (let k = 0; k < 3; k++) {
+                            const c = mixed(ground.colors, 3, k), covered = mixed(ground.cover, 3, k);
                             color[v * 3 + k] = c + (earth[k] + (c * damp * DAMP[k] - earth[k]) * loose - c) * dug;
                             /* Meadow below 0 tells the shader: dug in sand or gravel, on steep walls too (GroundCover.surface). */
                             cover[v * 3 + k] = covered + ([-1, 1, 0][k] * loose - covered) * dug;
                         }
-                        for (k = 0; k < 4; k++) {
-                            var amount = mixed(ground.soft, 4, k), earthy = k === 0 || k === 3 ? 255 : 0, goal = earthy + ((k === 3 ? amount : 0) - earthy) * loose;
+                        for (let k = 0; k < 4; k++) {
+                            const amount = mixed(ground.soft, 4, k), earthy = k === 0 || k === 3 ? 255 : 0, goal = earthy + ((k === 3 ? amount : 0) - earthy) * loose;
                             soft[v * 4 + k] = Math.round(amount + (goal - amount) * dug);
                             if (from) {
                                 from.aSoft[v * 4 + k] = Math.round(amount);
@@ -706,23 +722,23 @@
                             continue;
                         }
                         /* A cell that was plain ground so far. */
-                        var flat = Math.hypot(mixed(ground.normals, 3, 0) / up, 1, mixed(ground.normals, 3, 2) / up);
+                        const flat = Math.hypot(mixed(ground.normals, 3, 0) / up, 1, mixed(ground.normals, 3, 2) / up);
                         from.position.set([t.x(gx), t.plain(gx, gz), t.x(gz)], v * 3);
                         from.normal.set([mixed(ground.normals, 3, 0) / up / flat, 1 / flat, mixed(ground.normals, 3, 2) / up / flat], v * 3);
-                        for (k = 0; k < 3; k++) {
+                        for (let k = 0; k < 3; k++) {
                             from.color[v * 3 + k] = mixed(ground.colors, 3, k); from.aGround[v * 3 + k] = mixed(ground.cover, 3, k);
                         }
                     }
                 }
-                var before = from && old ? old.userData.keys.indexOf(key) : -1;
+                const before = from && old ? old.userData.keys.indexOf(key) : -1;
                 if (from && old && before >= 0) {
-                    for (var name in from) {
-                        var size = name === "aSoft" ? 4 : 3, had = old.geometry.attributes[name].array, part = W * W * size;
+                    for (const name in from) {
+                        const size = name === "aSoft" ? 4 : 3, had = old.geometry.attributes[name].array, part = W * W * size;
                         /** @type {any} */ (from)[name].set(had.subarray(before * part, (before + 1) * part), n * part);
                     }
                 }
             });
-            var geometry = new THREE.BufferGeometry();
+            const geometry = new THREE.BufferGeometry();
             geometry.setAttribute("position", new THREE.BufferAttribute(position, 3));
             geometry.setAttribute("normal", new THREE.BufferAttribute(normal, 3));
             geometry.setAttribute("color", new THREE.BufferAttribute(color, 3));
@@ -730,19 +746,19 @@
             geometry.setAttribute("aSoft", new THREE.BufferAttribute(soft, 4, true));
             geometry.setIndex(new THREE.BufferAttribute(index, 1));
             geometry.computeBoundingSphere();
-            var made = mesh(geometry, options.material, 2);
+            const made = mesh(geometry, options.material, 2);
             made.receiveShadow = true;
             made.userData.keys = keys;
             tiles.set(id, made);
             if (!from) {
                 return;
             }
-            var points = /** @type {number[]} */ ([]), to = /** @type {any} */ ({}), /** @type {any} */ was = from, /** @type {any} */ is = { position: position, normal: normal, color: color };
+            const points = /** @type {number[]} */ ([]), to = /** @type {any} */ ({}), /** @type {any} */ was = from, /** @type {any} */ is = { position: position, normal: normal, color: color };
             /** @param {string} name @param {number} at */
             function differs(name, at) {
                 return Math.abs(was[name][at] - is[name][at]) > 0.001;
             }
-            for (var i = 0; i < count; i++) {
+            for (let i = 0; i < count; i++) {
                 if (differs("position", i * 3 + 1) || differs("normal", i * 3) || differs("normal", i * 3 + 2) || differs("color", i * 3)) {
                     points.push(i);
                 }
@@ -758,11 +774,11 @@
         }
         /** Moves the ground of a tile on by some seconds. @param {number} id @param {number} dt */
         function sink(id, dt) {
-            var m = moving.get(id), share = smooth(0, GIVES, m.time += dt);
+            const m = moving.get(id), share = smooth(0, GIVES, m.time += dt);
             Object.keys(m.to).forEach(function (name) {
-                var size = name === "aSoft" ? 4 : 3, attribute = m.mesh.geometry.attributes[name], out = attribute.array, a = m.from[name], b = m.to[name];
+                const size = name === "aSoft" ? 4 : 3, attribute = m.mesh.geometry.attributes[name], out = attribute.array, a = m.from[name], b = m.to[name];
                 m.points.forEach(function (/** @type {number} */ p) {
-                    for (var k = p * size; k < (p + 1) * size; k++) {
+                    for (let k = p * size; k < (p + 1) * size; k++) {
                         out[k] = a[k] + (b[k] - a[k]) * share;
                     }
                 });
@@ -783,24 +799,25 @@
             if (waterMesh) {
                 drop(waterMesh); waterMesh = null;
             }
-            var at = new Map(), position = [], depths = [], index = [], quads = new Set();
+            const at = new Map(), position = [], depths = [], index = [], quads = new Set();
             function height(gx, gz) {
-                var best = t.level(gx, gz);
+                let best = t.level(gx, gz);
                 if (best > DRY) {
                     return best;
                 }
                 /* One point further than the wet ones: the bank hides the edge. */
-                for (var k = 0; k < 9; k++) {
+                for (let k = 0; k < 9; k++) {
                     best = Math.max(best, t.level(gx - 1 + k % 3, gz - 1 + Math.floor(k / 3)));
                 }
                 return best;
             }
             function corner(gx, gz) {
-                var key = gz * t.row + gx, found = at.get(key);
+                const key = gz * t.row + gx;
+                let found = at.get(key);
                 if (found !== undefined) {
                     return found;
                 }
-                var own = t.natural(gx, gz), y = own === null ? height(gx, gz) : own, above = own === null ? 0 : Math.max(0, own - t.plain(gx, gz));
+                const own = t.natural(gx, gz), y = own === null ? height(gx, gz) : own, above = own === null ? 0 : Math.max(0, own - t.plain(gx, gz));
                 found = position.length / 3;
                 position.push(t.x(gx), y - 0.004, t.x(gz));
                 depths.push(y - t.floor(gx, gz) - above, smooth(0, 0.1, above));
@@ -811,7 +828,7 @@
                 if (p.cell.level[p.slot] === DRY) {
                     return;
                 }
-                for (var k = 0; k < 4; k++) {
+                for (let k = 0; k < 4; k++) {
                     quads.add((p.gz - (k >> 1)) * t.row + p.gx - (k & 1));
                 }
             });
@@ -819,11 +836,11 @@
                 return;
             }
             quads.forEach(function (key) {
-                var gx = key % t.row, gz = Math.floor(key / t.row);
-                var a = corner(gx, gz), b = corner(gx + 1, gz), c = corner(gx, gz + 1), d = corner(gx + 1, gz + 1);
+                const gx = key % t.row, gz = Math.floor(key / t.row);
+                const a = corner(gx, gz), b = corner(gx + 1, gz), c = corner(gx, gz + 1), d = corner(gx + 1, gz + 1);
                 index.push(a, c, b, b, c, d);
             });
-            var geometry = new THREE.BufferGeometry();
+            const geometry = new THREE.BufferGeometry();
             geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
             geometry.setAttribute("aDepth", new THREE.Float32BufferAttribute(depths, 2));
             geometry.setIndex(index);
@@ -838,9 +855,9 @@
             },
             /** Redraw changed grid cells, as dig(), fill() and restore() return them; gently: the ground moves there. @param {any} keys @param {boolean} [gently] */
             refresh: function (keys, gently) {
-                var ids = new Set();
+                const ids = new Set();
                 keys.forEach(function (key) {
-                    var open = t.open.has(key);
+                    const open = t.open.has(key);
                     ids.add(tileOf(key));
                     if (open === shown.has(key)) {
                         return;
@@ -879,7 +896,7 @@
             },
             reset: function () {
                 t.reset();
-                var all = new Set(shown);
+                const all = new Set(shown);
                 this.refresh(all);
             }
         };

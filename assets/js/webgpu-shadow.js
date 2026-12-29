@@ -11,13 +11,13 @@
 (function (global) {
     "use strict";
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     /* Texels and half the width (metres) of the player's own map. */
-    var CLOSE_SIZE = 512, CLOSE_HALF = 2.4;
-    var MAX_SHIFT = 12, MAX_TURN = 0.02;   // as in sun-shadow.js
+    const CLOSE_SIZE = 512, CLOSE_HALF = 2.4;
+    const MAX_SHIFT = 12, MAX_TURN = 0.02;   // as in sun-shadow.js
 
-    var FRAGMENT = [
+    const FRAGMENT = [
         "uniform sampler2DShadow shadowMap, closeMap; uniform mat4 uSunMatrix; uniform vec4 uSunLook;",
         "HELPERS",
         "void main() {",
@@ -35,7 +35,7 @@
     class WebGpuShadow {
     /** glsl: { helpers, shadow } from atmosphere.js; close: where the player's window lies in the map. */
         constructor(THREE, renderer, scene, sun, close, glsl) {
-            var size = sun.shadow.mapSize.x;
+            const size = sun.shadow.mapSize.x;
             this.THREE = THREE; this.renderer = renderer; this.scene = scene; this.sun = sun; this.close = close;
             this.plan = new InselAdventure.SunShadow.Plan();
             this.due = true; this.figure = null; this.mode = "shared";
@@ -62,7 +62,7 @@
             sun.shadow.shadowNode = this.node(FRAGMENT.replace("HELPERS", glsl.helpers).replace("SHADOW\n", glsl.shadow + "\n"));
         }
         target(size) {
-            var THREE = this.THREE, depth = new THREE.DepthTexture(size, size);
+            const THREE = this.THREE, depth = new THREE.DepthTexture(size, size);
             depth.compareFunction = THREE.LessEqualCompare;
             depth.minFilter = depth.magFilter = THREE.LinearFilter;
             /* Nobody reads the colours, but there has to be a picture: the smallest kind. */
@@ -70,10 +70,10 @@
         }
         /** Share of the sun that reaches the point being drawn. */
         node(text) {
-            var THREE = this.THREE, T = THREE.TSL, G = InselAdventure.GlslNodes, tree = G.parse(text, { WEBGPU: "1" });
-            var uniforms = { shadowMap: { value: this.map.depthTexture }, closeMap: { value: this.closeMap.depthTexture }, uSunMatrix: this.matrix, uSunLook: this.look, uClose: { value: this.close } };
+            const THREE = this.THREE, T = THREE.TSL, G = InselAdventure.GlslNodes, tree = G.parse(text, { WEBGPU: "1" });
+            const uniforms = { shadowMap: { value: this.map.depthTexture }, closeMap: { value: this.closeMap.depthTexture }, uSunMatrix: this.matrix, uSunLook: this.look, uClose: { value: this.close } };
             return T.Fn(function () {
-                var lit = T.property("float", "sunLit");
+                const lit = T.property("float", "sunLit");
                 new G.Program(THREE, tree, { uniforms: uniforms, topDown: true, tag: "s", names: {
                     lit: lit, viewMatrix: T.cameraViewMatrix, vNormal: T.normalViewGeometry, worldAt: T.positionWorld,
                     gl_FragCoord: T.vec4(T.screenCoordinate.xy, 0, T.float(1).div(T.positionView.z.negate()))
@@ -83,7 +83,8 @@
         }
         /** What draws a thing into the map. The renderer hands on where it is cut out. */
         materialFor(object, source) {
-            var own = object.customDepthMaterial || source, known = this.materials.get(own);
+            const own = object.customDepthMaterial || source;
+            let known = this.materials.get(own);
             if (!known) {
                 this.materials.set(own, known = InselAdventure.WebGpuMaterials.shadowMaterial(this.THREE));
                 known.polygonOffset = own.polygonOffset; known.polygonOffsetFactor = own.polygonOffsetFactor; known.polygonOffsetUnits = own.polygonOffsetUnits;
@@ -91,7 +92,7 @@
             return known;
         }
         paint(list, camera, target, clear) {
-            var self = this, renderer = this.renderer, root = this.root, before = renderer.getRenderTarget(), autoClear = renderer.autoClear, draw = renderer.getRenderObjectFunction();
+            const self = this, renderer = this.renderer, root = this.root, before = renderer.getRenderTarget(), autoClear = renderer.autoClear, draw = renderer.getRenderObjectFunction();
             root.children = list;
             renderer.autoClear = clear;
             renderer.setRenderTarget(target);
@@ -123,7 +124,7 @@
             return camera;
         }
         fits() {
-            var still = this.lights.still, wanted = this.wanted;
+            const still = this.lights.still, wanted = this.wanted;
             if (still.target.distanceTo(wanted.target) > MAX_SHIFT) {
                 return false;
             }
@@ -146,16 +147,16 @@
             if (!this.due) {
                 return;
             }
-            var sun = this.sun, self = this, renderer = this.renderer, children = this.scene.children;
+            const sun = this.sun, self = this, renderer = this.renderer, children = this.scene.children;
             if (this.mode !== "shared") {
                 this.plan.reset(); this.set("now", this.wanted); this.close[3] = 0;
                 this.paint(this.mode === "none" ? [] : children.filter(function (o) {
                     return !o.isLight;
                 }), this.aim(this.camera, this.lights.now), this.map, true);
             } else {
-                var figure = this.figure && this.figure.visible ? this.figure : null;
+                const figure = this.figure && this.figure.visible ? this.figure : null;
                 InselAdventure.SunShadow.sortCasters(children, this.shares, this.moving, figure);
-                var step = this.plan.step(!this.fits());
+                const step = this.plan.step(!this.fits());
                 if (step.start) {
                     this.set("building", this.wanted);
                 }
@@ -183,10 +184,10 @@
         }
         /** The player through a narrow window of the same light. */
         paintClose(figure) {
-            var from = this.aim(this.camera, this.lights.now), wide = from.right - from.left, texel = 2 * CLOSE_HALF / CLOSE_SIZE, camera = this.closeCamera;
+            const from = this.aim(this.camera, this.lights.now), wide = from.right - from.left, texel = 2 * CLOSE_HALF / CLOSE_SIZE, camera = this.closeCamera;
             this.middle.copy(figure.position); this.middle.y += 0.95;
             this.middle.applyMatrix4(from.matrixWorldInverse);
-            var x = Math.round(this.middle.x / texel) * texel, y = Math.round(this.middle.y / texel) * texel;
+            const x = Math.round(this.middle.x / texel) * texel, y = Math.round(this.middle.y / texel) * texel;
             camera.left = x - CLOSE_HALF; camera.right = x + CLOSE_HALF;
             camera.bottom = y - CLOSE_HALF; camera.top = y + CLOSE_HALF;
             this.paint([figure], this.aim(camera, this.lights.now), this.closeMap, true);

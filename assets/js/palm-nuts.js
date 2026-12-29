@@ -8,7 +8,7 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     class PalmNuts {
         constructor() {
@@ -20,7 +20,7 @@
         }
         /** Nuts that were picked and have not grown back. */
         missing(id, now) {
-            var times = (this.picked.get(id) || []).filter(function (at) {
+            const times = (this.picked.get(id) || []).filter(function (at) {
                 return at > now;
             });
             if (times.length) {
@@ -58,7 +58,7 @@
                 if (!Array.isArray(entry) || !Number.isInteger(entry[0]) || entry[0] < 0) {
                     return;
                 }
-                var times = entry.slice(1, 1 + PalmNuts.MOST).filter(function (at) {
+                const times = entry.slice(1, 1 + PalmNuts.MOST).filter(function (at) {
                     return typeof at === "number" && at > now && at <= now + PalmNuts.REGROW_HOURS + 1;
                 });
                 if (times.length) {

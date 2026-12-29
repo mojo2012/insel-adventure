@@ -11,7 +11,7 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     /**
      * game: { places, treeRegistry, treeGrid, nodes, boulders, crags,
@@ -20,7 +20,7 @@
      * have a new height.
      */
     function clear(game) {
-        var places = game.places, count = { trees: 0, nodes: 0, things: 0, crags: 0, boulders: 0 };
+        const places = game.places, count = { trees: 0, nodes: 0, things: 0, crags: 0, boulders: 0 };
         function taken(x, z, margin) {
             return places.late(x, z, margin);
         }
@@ -91,15 +91,15 @@
             });
         });
         /* What still stands around the sites moves with the ground. */
-        var kept = game.batcher.pending(game.parts).filter(function (entry) {
+        const kept = game.batcher.pending(game.parts).filter(function (entry) {
             return !entry.dropped && places.nearLate(entry.x, entry.z);
         });
-        var before = kept.map(function (entry) {
+        const before = kept.map(function (entry) {
             return game.ground(entry.x, entry.z);
         });
         count.points = places.open();
         kept.forEach(function (entry, i) {
-            var by = game.ground(entry.x, entry.z) - before[i];
+            const by = game.ground(entry.x, entry.z) - before[i];
             if (Math.abs(by) < 0.01) {
                 return;
             }

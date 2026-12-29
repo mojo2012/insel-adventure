@@ -7,11 +7,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Abilities) {
         require("../abilities.js");
     }
-    var Ability = InselAdventure.Ability, f = InselAdventure.fields;
+    const Ability = InselAdventure.Ability, f = InselAdventure.fields;
 
     /** It says "planted" when something is put in, also when a saved game is loaded. */
     class Growth extends Ability {
@@ -63,7 +63,7 @@
                 return false;
             }
             /* Apples hang one by one: ripe while any are left. */
-            var hanging = this.game.pits.hanging(this.entity);
+            const hanging = this.game.pits.hanging(this.entity);
             return hanging !== null ? hanging > 0 : this.game.absHours() - this.lastHarvest >= this.info.regrowHours;
         }
         save() {
@@ -79,7 +79,7 @@
             this.lastHarvest = Number.isFinite(saved[2]) ? Math.max(0, saved[2]) : 0;
         }
         shaped() {
-            var self = this; this.entity.on("later", function () {
+            const self = this; this.entity.on("later", function () {
                 self.look();
             });
         }
@@ -107,14 +107,14 @@
         }
         /** Makes its model anew when it has grown or its fruit is ripe or gone. */
         look() {
-            var stage = this.stage, group = this.entity.group, pits = this.game.pits;
+            const stage = this.stage, group = this.entity.group, pits = this.game.pits;
             if (stage === null) {
                 return;
             }
             this.scale = stage === "shoot" ? 0 : 0.15 + 0.85 * Math.pow(Math.min(1, this.age / this.info.matureDays), 1.3);
             /* Apples are there from the start; which of them hang is up to the tree. */
-            var bears = stage === "plant" && (pits.hanging(this.entity) !== null ? this.mature : this.ripe);
-            var now = [stage, this.fruit, Math.round(this.scale * 12), bears].join("|");
+            const bears = stage === "plant" && (pits.hanging(this.entity) !== null ? this.mature : this.ripe);
+            const now = [stage, this.fruit, Math.round(this.scale * 12), bears].join("|");
             if (now !== this.made) {
                 this.made = now;
                 if (this.model) {

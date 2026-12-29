@@ -9,12 +9,12 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.hunting)) {
         require("./data/hunting.js");
     }
-    var HUNTING = InselAdventure.GameData.hunting;
+    const HUNTING = InselAdventure.GameData.hunting;
 
     class Hunt {
         constructor() {
@@ -27,20 +27,20 @@
         }
         /** The animal somebody looks at: inside the cone and in reach, or null. */
         static pick(from, face, /** @type {number} */ reach, animals) {
-            var best = null, least = Infinity;
+            let best = null, least = Infinity;
             animals.forEach(function (a) {
                 if (a.dead) {
                     return;
                 }
-                var dx = a.x - from.x, dz = a.z - from.z, d = Math.hypot(dx, dz);
+                const dx = a.x - from.x, dz = a.z - from.z, d = Math.hypot(dx, dz);
                 if (d > reach || d < 0.6 || Math.abs((a.y || 0) - from.y) > 9) {
                     return;
                 }
-                var off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - face), Math.cos(Math.atan2(dx, dz) - face)));
+                const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - face), Math.cos(Math.atan2(dx, dz) - face)));
                 if (off > 0.45) {
                     return;
                 }
-                var score = d + off * 22;
+                const score = d + off * 22;
                 if (score < least) {
                     least = score; best = a;
                 }
@@ -56,12 +56,12 @@
 
         take(key, now) {
             this.prune(now);
-            var t = this.taken[key] || (this.taken[key] = { count: 0, until: 0 });
+            const t = this.taken[key] || (this.taken[key] = { count: 0, until: 0 });
             t.count++; t.until = now + HUNTING.backHours;
         }
         /** Animals missing from a herd. */
         missing(key, now) {
-            var t = this.taken[key]; return t && t.until > now ? t.count : 0;
+            const t = this.taken[key]; return t && t.until > now ? t.count : 0;
         }
         prune(now) {
             Object.keys(this.taken).forEach((k) => {

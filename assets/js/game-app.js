@@ -28,7 +28,7 @@
     // moves, and the menu (name, island size, start) only appears once the
     // island is fully built and the first picture is drawn.
     async function boot() {
-        var errBox = document.getElementById("errBox");
+        const errBox = document.getElementById("errBox");
         function showErr(msg) {
             errBox.style.display = "block"; errBox.textContent = phrase("game.errorMsg", { msg });
         }
@@ -39,48 +39,48 @@
             showErr(String(e.reason));
         });
 
-        var IA = window.InselAdventure;
-        var phrase = IA.phrase;
-        var $ = function (id) {
+        const IA = window.InselAdventure;
+        const phrase = IA.phrase;
+        const $ = function (id) {
             return document.getElementById(id);
         };
-        var { showLoading, hideLoading, loadStep, papersReady } = IA.LoadingScreen;
-        var islandReady = false;   // before that the menu cannot start a game
-        var clamp = IA.MathUtils.clamp;
-        var lerp = IA.MathUtils.lerp;
-        var smooth = IA.MathUtils.smooth;
+        const { showLoading, hideLoading, loadStep, papersReady } = IA.LoadingScreen;
+        let islandReady = false;   // before that the menu cannot start a game
+        const clamp = IA.MathUtils.clamp;
+        const lerp = IA.MathUtils.lerp;
+        const smooth = IA.MathUtils.smooth;
         // The deterministic random source as a plain function.
-        var mulberry = IA.SeededRandom.source;
-        var rng = mulberry(20261212);
-        var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const mulberry = IA.SeededRandom.source;
+        let rng = mulberry(20261212);
+        const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
         /* ================= Configuration and terrain (domain model) =================
            There is one island, the same for everybody (GameConfig.ISLAND). */
-        var saveRepository = new IA.SaveGameRepository();
-        var existingSave = saveRepository.load();
-        var config = new IA.GameConfig(IA.GameConfig.ISLAND);
+        const saveRepository = new IA.SaveGameRepository();
+        let existingSave = saveRepository.load();
+        const config = new IA.GameConfig(IA.GameConfig.ISLAND);
         await loadStep(6, phrase("game.shapingLand"));
-        var terrain = new IA.TerrainModel(config);
+        const terrain = new IA.TerrainModel(config);
         function D(value) {
             return config.distance(value);
         }  // authored distance
         function H(value) {
             return config.height(value);
         }    // authored height
-        var WALK_SPEED = config.walkSpeed;
-        var SPRINT_SPEED = config.sprintSpeed;
-        var PEAKS = terrain.peaks;
-        var LAKES = terrain.lakes;
-        var VOLCANO = terrain.volcano;
-        var RIVERS = terrain.rivers;
-        var SPAWN = terrain.spawn;
-        var LIGHTHOUSE = terrain.lighthouse;
-        var NW_WRECK = terrain.northWestWreck;
-        var LANDMARKS = terrain.landmarks;
-        var TERRAIN_SIZE = terrain.terrainSize;
-        var TERRAIN_SEG = terrain.terrainSegments;
-        var TERRAIN_STEP = terrain.terrainStep;
-        var terrainHeights = terrain.heights;
+        const WALK_SPEED = config.walkSpeed;
+        const SPRINT_SPEED = config.sprintSpeed;
+        const PEAKS = terrain.peaks;
+        const LAKES = terrain.lakes;
+        const VOLCANO = terrain.volcano;
+        const RIVERS = terrain.rivers;
+        const SPAWN = terrain.spawn;
+        const LIGHTHOUSE = terrain.lighthouse;
+        const NW_WRECK = terrain.northWestWreck;
+        const LANDMARKS = terrain.landmarks;
+        const TERRAIN_SIZE = terrain.terrainSize;
+        const TERRAIN_SEG = terrain.terrainSegments;
+        const TERRAIN_STEP = terrain.terrainStep;
+        const terrainHeights = terrain.heights;
         function coastRadius(theta) {
             return terrain.coastRadius(theta);
         }
@@ -89,7 +89,7 @@
         }
         /** Random point on the island; d runs from the centre (0) to the coast (1). */
         function islandPoint(min, span) {
-            var a = rng() * Math.PI * 2, d = min + Math.sqrt(rng()) * span;
+            const a = rng() * Math.PI * 2, d = min + Math.sqrt(rng()) * span;
             return { x: Math.cos(a) * coastRadius(a) * d, z: Math.sin(a) * coastRadius(a) * d, d: d };
         }
         function moisture(x, z) {
@@ -97,8 +97,8 @@
         }
         /** Unit direction of a river path at point i. */
         function pathDirection(path, i) {
-            var next = path[Math.min(i + 1, path.length - 1)], last = path[Math.max(i - 1, 0)];
-            var x = next.x - last.x, z = next.z - last.z, l = Math.hypot(x, z) || 1;
+            const next = path[Math.min(i + 1, path.length - 1)], last = path[Math.max(i - 1, 0)];
+            const x = next.x - last.x, z = next.z - last.z, l = Math.hypot(x, z) || 1;
             return { x: x / l, z: z / l };
         }
         function riverInfo(x, z) {
@@ -123,12 +123,12 @@
         function groundSlope(x, z) {
             return terrain.slopeAt(x, z);
         }
-        var _gn = null;
+        let _gn = null;
         function groundNormal(x, z) {
             if (!_gn) {
                 _gn = new THREE.Vector3();
             }
-            var v = terrain.slopeVectorAt(x, z);
+            const v = terrain.slopeVectorAt(x, z);
             return _gn.set(-v.x, 1, -v.z).normalize();
         }
         function groundBaseY(x, z, r) {
@@ -144,7 +144,7 @@
          * other trees, never on lake or river shores deep inland.
          */
         function palmHabitatAt(x, z) {
-            var ri = riverInfo(x, z);
+            const ri = riverInfo(x, z);
             return IA.PalmHabitatRules.isHabitat({
                 shoreDistance: shoreDistance(x, z), height: groundH(x, z),
                 slope: groundSlope(x, z), inLake: inLake(x, z),
@@ -158,26 +158,26 @@
 
         IA.ViewCulling.install(THREE);
         IA.Atmosphere.install(THREE);   // before any material exists
-        var scene = new THREE.Scene();
-        var camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.5, Math.max(9000, D(6200)));
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.5, Math.max(9000, D(6200)));
         /* From medium quality on the scene is smoothed in its own target (atmosphere.js). */
         /* A canvas without alpha: soft leaf edges must not let the page shine through.
            Three.js always asks for one with alpha, so the context is made here. */
-        var renderer = IA.WebGpu.renderer || (function () {
-            var canvas = document.createElement("canvas"), antialias = /[?&]graphics=low\b/.test(window.location.search);
+        const renderer = IA.WebGpu.renderer || (function () {
+            const canvas = document.createElement("canvas"), antialias = /[?&]graphics=low\b/.test(window.location.search);
             return new THREE.WebGLRenderer({ canvas: canvas, antialias: antialias, context: canvas.getContext("webgl2", { alpha: false, antialias: antialias, stencil: false }) || undefined });
         })();
         renderer.setSize(window.innerWidth, window.innerHeight);
         /* A small screen, not merely a narrow window. */
-        var phone = Math.min(screen.width, screen.height) < 700;
+        const phone = Math.min(screen.width, screen.height) < 700;
         renderer.setPixelRatio(IA.FrameGovernor.pixelRatio(devicePixelRatio, window.innerWidth, window.innerHeight));
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFShadowMap;
         /* Software rendering (preview environments without a GPU) is extremely slow: fewer pixels, no shadows, coarser terrain mesh, shorter part view distances and thinner meadow cards there. Tree completeness, density and crowns are unchanged; real GPU devices keep full quality. */
-        var softwareRenderer = false, rendererName = "";
+        let softwareRenderer = false, rendererName = "";
         try {
-            var glCtx = renderer.getContext();
-            var dbgExt = glCtx.getExtension("WEBGL_debug_renderer_info");
+            const glCtx = renderer.getContext();
+            const dbgExt = glCtx.getExtension("WEBGL_debug_renderer_info");
             if (dbgExt) {
                 rendererName = String(glCtx.getParameter(dbgExt.UNMASKED_RENDERER_WEBGL));
             }
@@ -195,14 +195,14 @@
         /* Light, sky, haze, grading and post-processing live in atmosphere.js.
            ?graphics=low|medium|high pins the quality; otherwise it starts by
            device and steps down when frames stay slow. */
-        var /** @type {any} */ requestedQuality = new URLSearchParams(window.location.search).get("graphics");
+        let /** @type {any} */ requestedQuality = new URLSearchParams(window.location.search).get("graphics");
         if (["low", "medium", "high"].indexOf(requestedQuality) < 0) {
             requestedQuality = null;
         }
         /* Player settings (gear button): graphics quality and key bindings,
            kept in their own storage key so a restart never loses them. The
            ?graphics= parameter still wins for one visit. */
-        var gameSettings = IA.GameSettings.load();
+        const gameSettings = IA.GameSettings.load();
         if (gameSettings.debug) {
             IA.ClaudeLink.watchScene(scene);
         }
@@ -216,18 +216,18 @@
             return !!code && boundCode(id) === code;
         }
         function held(id) {
-            var code = boundCode(id); return !!(code && input.keys[code]);
+            const code = boundCode(id); return !!(code && input.keys[code]);
         }
         function sprintHeld() {
-            var code = boundCode("sprint");
+            const code = boundCode("sprint");
             if (code === "ShiftLeft" || code === "ShiftRight") {
                 return !!(input.keys.ShiftLeft || input.keys.ShiftRight);
             }
             return !!(code && input.keys[code]);
         }
-        var pinnedQuality = requestedQuality ||
+        const pinnedQuality = requestedQuality ||
   (gameSettings.quality !== "auto" ? gameSettings.quality : null);
-        var atmosphere = new IA.Atmosphere(THREE, renderer, scene, {
+        const atmosphere = new IA.Atmosphere(THREE, renderer, scene, {
             quality: pinnedQuality || (softwareRenderer ? "low" : phone ? "medium" : "high"),
             phone: phone, fixedQuality: !!pinnedQuality, softDistance: gameSettings.softDistance,
             radius: Math.max(4300, D(4300))
@@ -250,17 +250,17 @@
         }
 
         /* Stars */
-        var starMat, starPoints;
+        let starMat, starPoints;
         (function stars() {
-            var n = 900, pos = new Float32Array(n * 3);
-            for (var i = 0; i < n; i++) {
-                var th = rng() * Math.PI * 2, ph = Math.acos(rng() * 0.95);
-                var r = Math.max(4100, D(4100));
+            const n = 900, pos = new Float32Array(n * 3);
+            for (let i = 0; i < n; i++) {
+                const th = rng() * Math.PI * 2, ph = Math.acos(rng() * 0.95);
+                const r = Math.max(4100, D(4100));
                 pos[i * 3] = r * Math.sin(ph) * Math.cos(th);
                 pos[i * 3 + 1] = r * Math.cos(ph) + 40;
                 pos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
             }
-            var g = new THREE.BufferGeometry();
+            const g = new THREE.BufferGeometry();
             g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
             starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.7, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false });
             /* At the very back, however near the far plane is in haze. */
@@ -272,11 +272,31 @@
             scene.add(starPoints);
         })();
 
+        /* Parts that others already ask for while the island is still being built: they are
+           there from the start, empty, so that the answer is "not yet" and not an error. */
+        /** @type {ReturnType<typeof IA.GameState.create>} */ let S;
+        /** @type {ReturnType<typeof IA.ForestStreaming.create>} */ let forest;
+        /** @type {ReturnType<typeof IA.Landmarks.create>} */ let sights;
+        /** @type {ReturnType<typeof IA.VineRocks.create>} */ let vineRocks;
+        /** @type {ReturnType<typeof IA.RockArches.create>} */ let rockArches;
+        /** @type {ReturnType<typeof IA.CragScenery.create>} */ let cliffs;
+        /** @type {ReturnType<typeof IA.Places.create>} */ let places;
+        /** @type {ReturnType<typeof IA.OldPaths.onIsland>} */ let oldPaths;
+        /** @type {InstanceType<typeof IA.EntityWorld>} */ let entities;
+        /** @type {ReturnType<typeof IA.BuildingMode.create>} */ let parts;
+        /** @type {ReturnType<typeof IA.Minimap.create>} */ let minimap;
+        /** @type {ReturnType<typeof IA.HuntingActions.create>} */ let hunting;
+        /** @type {ReturnType<typeof IA.Fishing.create>} */ let angling;
+        /** @type {ReturnType<typeof IA.PlayerInput.create>} */ let input;
+        /** @type {ReturnType<typeof IA.Resting.create>} */ let resting;
+        /** @type {ReturnType<typeof IA.MineCart.create>} */ let mineCart;
+        /** @type {ReturnType<typeof IA.MultiplayerSession.create>} */ let session;
+
         /* Shared tree and rock parts with their textures (nature-models.js). */
-        var photoScans = await IA.PhotoScans.load(softwareRenderer || atmosphere.quality === "low" ? 512 : 1024);
-        var [models, scenes] = await Promise.all([IA.ModelStore.load(THREE), IA.ModelStore.loadScenes()]);
+        const photoScans = await IA.PhotoScans.load(softwareRenderer || atmosphere.quality === "low" ? 512 : 1024);
+        const [models, scenes] = await Promise.all([IA.ModelStore.load(THREE), IA.ModelStore.loadScenes()]);
         IA.NatureModels.setRockDetail(gameSettings.rockDetail * 2);   // 50 % on the slider is the old 100 %
-        var nature = IA.NatureModels.create(THREE, renderer, {
+        const nature = IA.NatureModels.create(THREE, renderer, {
             scans: photoScans, models: models,
             quality: atmosphere.quality,
             rockEnvironment: IA.RockEnvironment.texture(THREE, terrain, softwareRenderer ? 128 : 256),
@@ -284,7 +304,7 @@
         });
 
         await loadStep(20, phrase("game.coastMountainsRivers"));
-        var ground = IA.IslandGround.create(THREE, {
+        const ground = IA.IslandGround.create(THREE, {
             clamp, lerp, smooth, terrain, H, VOLCANO, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, terrainHeights, vnoise, moisture, riverInfo, scene,
             get softwareRenderer() {
                 return softwareRenderer;
@@ -292,37 +312,37 @@
         });
 
         await loadStep(32, phrase("game.seaLakesWaterfalls"));
-        var waters = IA.IslandWater.create(THREE, {
+        const waters = IA.IslandWater.create(THREE, {
             clamp, smooth, D, LAKES, RIVERS, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, pathDirection, groundH, scene
         });
 
         await loadStep(38, phrase("game.treesGrowing"));
-        var shapes = IA.TreeShapes.create(THREE, {
+        const shapes = IA.TreeShapes.create(THREE, {
             lerp, nature, models
         });
 
         /* The islands on the horizon (distant-islands.js). */
-        var distantIslands = IA.DistantIslands.create(THREE, { places: IA.GameData.world.horizon, models });
+        const distantIslands = IA.DistantIslands.create(THREE, { places: IA.GameData.world.horizon, models });
         scene.add(distantIslands);
 
         /* Clouds are part of the sky shader now. World generation shares one random
            sequence, so the draws of the former cloud meshes must still happen:
            otherwise every tree would move and old save games would break. */
         (function skipCloudDraws() {
-            for (var i = 0; i < 34; i++) {
-                var puffs = 3 + Math.floor(rng() * 3);
-                for (var j = 0; j < puffs * 3 + 3; j++) {
+            for (let i = 0; i < 34; i++) {
+                const puffs = 3 + Math.floor(rng() * 3);
+                for (let j = 0; j < puffs * 3 + 3; j++) {
                     rng();
                 }
             }
         })();
 
-        var songbirds = IA.Songbirds.create({ scene, models, random: rng, isNight: () => isNight(), chirp: () => {
+        const songbirds = IA.Songbirds.create({ scene, models, random: rng, isNight: () => isNight(), chirp: () => {
             if (sound.AC) {
                 sound.sfx.chirp();
             }
         } });
-        var instancing = IA.Instancing.create(THREE, {
+        const instancing = IA.Instancing.create(THREE, {
             clamp, smooth, D, H, LAKES, vnoise, moisture, riverInfo, groundH, groundSlope, scene, phone, get softwareRenderer() {
                 return softwareRenderer;
             },
@@ -333,7 +353,7 @@
                 return fading;
             }
         });
-        var forest = IA.ForestStreaming.create(THREE, {
+        forest = IA.ForestStreaming.create(THREE, {
             limbWidth: shapes.limbWidth, moundAt: shapes.moundAt, config, terrain, D, H, scene, phone, get softwareRenderer() {
                 return softwareRenderer;
             }, TREE_LOD: instancing.TREE_LOD, LARGEST: instancing.LARGEST,
@@ -360,7 +380,7 @@
         });
 
         await loadStep(46, phrase("game.plantingForest"));
-        var planting = IA.TreePlanting.create(THREE, {
+        const planting = IA.TreePlanting.create(THREE, {
             smooth, mulberry, get rng() {
                 return rng;
             }, config, D, H, LAKES, VOLCANO, RIVERS, SPAWN, LANDMARKS, coastRadius, vnoise, islandPoint, moisture,
@@ -374,7 +394,7 @@
         });
 
         await loadStep(58, phrase("game.rocksStones"));
-        var stones = IA.StonePlanting.create(THREE, {
+        const stones = IA.StonePlanting.create(THREE, {
             smooth, mulberry, get rng() {
                 return rng;
             }, set rng(value) {
@@ -396,7 +416,7 @@
                 return rockArches;
             }
         });
-        var fading = IA.TreeFading.create(THREE, {
+        const fading = IA.TreeFading.create(THREE, {
             clamp, smooth, mulberry, reducedMotion, groundH, camera, TREE_LOD: instancing.TREE_LOD, LARGEST: instancing.LARGEST, get PARTS() {
                 return instancing.PARTS;
             },
@@ -409,7 +429,7 @@
         });
         await loadStep(66, phrase("game.meadowsFlowersTallGrass"));
         atmosphere.groundDetail = ground.groundDetail;   // AO and grade follow the ground-detail slider
-        var meadow = IA.Meadow.create(THREE, {
+        const meadow = IA.Meadow.create(THREE, {
             clamp, lerp, smooth, reducedMotion, D, H, LAKES, VOLCANO, SPAWN, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, vnoise, moisture, riverInfo,
             waterLevelAt, waterDepthAt, groundH, groundSlope, scene, get softwareRenderer() {
                 return softwareRenderer;
@@ -453,7 +473,7 @@
                 return fields;
             }
         });
-        var butterflyLife = IA.ButterflyMeadows.create(THREE, {
+        const butterflyLife = IA.ButterflyMeadows.create(THREE, {
             clamp, mulberry, reducedMotion, terrain, D, H, VOLCANO, vnoise, moisture, riverInfo, inLake, groundH, groundSlope, scene, models,
             meadowRng: fading.meadowRng, plantCanvas: meadow.plantCanvas, finishPlantTex: meadow.finishPlantTex, get S() {
                 return S;
@@ -461,7 +481,7 @@
         });
 
         await loadStep(74, phrase("game.wrecksSpecialPlaces"));
-        var sights = IA.Landmarks.create(THREE, {
+        sights = IA.Landmarks.create(THREE, {
             get rng() {
                 return rng;
             }, PEAKS, VOLCANO, SPAWN, LIGHTHOUSE, NW_WRECK, LANDMARKS, groundH, groundBaseY, scene, models, scenes, nature,
@@ -473,23 +493,23 @@
         /* ================= Player character =================
            The figure is a file, see player-model.js; this file only poses the joints.
            Feet stand exactly on the rendered ground, including on slopes. */
-        var playerModel = IA.PlayerModel.create(THREE, {
+        const playerModel = IA.PlayerModel.create(THREE, {
             models,
             coarse: softwareRenderer
         });
-        var player = playerModel.root;
-        var pParts = playerModel.parts;
+        const player = playerModel.root;
+        const pParts = playerModel.parts;
         scene.add(player);
         atmosphere.shadow.figure = player;
         /* Show hand/belt tools by ownership and selection. Climbing takes both hands. */
-        var handsOnWall = false;
+        let handsOnWall = false;
         function refreshToolVisibility() {
             if (typeof S === "undefined" || !S) {
                 return;
             }
             TOOL_ORDER.forEach(function (type) {
-                var owned = !!S.tools[type];
-                var equipped = owned && S.tools.equipped === type && !handsOnWall &&
+                const owned = !!S.tools[type];
+                const equipped = owned && S.tools.equipped === type && !handsOnWall &&
       !(hunting && hunting.thrownSpear && hunting.thrownSpear.kind === type);
                 if (pParts.handTools[type]) {
                     pParts.handTools[type].visible = equipped;
@@ -499,19 +519,19 @@
                 }
             });
             /* A hand closes only around a tool or the torch. */
-            var holding = !handsOnWall && S.tools.equipped !== "hand" && !!S.tools[S.tools.equipped];
+            const holding = !handsOnWall && S.tools.equipped !== "hand" && !!S.tools[S.tools.equipped];
             pParts.rightFistMesh.visible = holding;
             pParts.rightOpenMesh.visible = !holding;
         }
 
-        var puffs = IA.ParticleBursts.create(THREE, {
+        const puffs = IA.ParticleBursts.create(THREE, {
             clamp, scene, groundH
         });
 
         /* ================= Sea life =================
            Fish schools, crabs, starfish and shells at life size (sea-life.js).
            Created before the resource nodes; it streams around the player. */
-        var seaLife = IA.SeaLife.create(THREE, {
+        const seaLife = IA.SeaLife.create(THREE, {
             scene: scene,
             models: models,
             groundH: groundH,
@@ -531,7 +551,7 @@
             software: softwareRenderer
         });
         /* Water lilies and frogs on calm fresh water (pond-life.js). */
-        var pondLife = IA.PondLife.create(THREE, {
+        const pondLife = IA.PondLife.create(THREE, {
             scene: scene, models: models, leafSheet: instancing.leafSheet,
             software: softwareRenderer,
             world: {
@@ -540,7 +560,7 @@
                     if (inLake(x, z)) {
                         return 0;
                     }
-                    var river = riverInfo(x, z);
+                    const river = riverInfo(x, z);
                     return river ? river.grad + river.ford * 0.02 : 0;
                 },
                 blocked: function (x, z) {
@@ -561,7 +581,7 @@
             }
         });
         /* Pickable mushrooms (dense forest only) and flower clumps. */
-        var forage = IA.Forage.create(THREE, {
+        const forage = IA.Forage.create(THREE, {
             scene: scene,
             models: models,
             groundH: groundH,
@@ -583,7 +603,7 @@
         });
 
         await loadStep(80, phrase("game.handingOutSupplies"));
-        var resources = IA.ResourceNodes.create({
+        const resources = IA.ResourceNodes.create({
             mulberry, get rng() {
                 return rng;
             }, config, terrain, D, H, LAKES, VOLCANO, SPAWN, LANDMARKS, coastRadius, islandPoint, moisture, riverInfo,
@@ -595,7 +615,7 @@
         });
 
         /* Stacks, arches and reefs in the sea, big rocks on the beaches. */
-        var seaRocks = IA.SeaRocks.create(THREE, {
+        const seaRocks = IA.SeaRocks.create(THREE, {
             world: { terrain: terrain, clearOf: function (x, z, r) {
                 return Math.hypot(x - SPAWN.x, z - SPAWN.z) > 52 + r &&
       Math.hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) > 14 + r && !ground.siteTaken(x, z, r) && terrain.places.seaFree(x, z, r) &&
@@ -620,7 +640,7 @@
         });
         scene.add(seaRocks);
         /* Tall rocks overgrown with vines, to be climbed (vine-rocks.js). */
-        var vineRocks = IA.VineRocks.create(THREE, {
+        vineRocks = IA.VineRocks.create(THREE, {
             places: IA.GameData.world.rocks, models, ground: groundH,
             rockMaterial: nature.rockMaterial(0x958f84, H(118), { mossScale: 0.8 })
         });
@@ -629,17 +649,17 @@
             forest.forestStreamer.exclusions.push({ x: rock.x, z: rock.z, r: rock.room + 3.5 });
         });
         /* Natural arches in the mountains to walk through (rock-arches.js). */
-        var rockArches = IA.RockArches.create(THREE, {
+        rockArches = IA.RockArches.create(THREE, {
             places: IA.GameData.world.arches, models, ground: groundH,
             rockMaterial: nature.rockMaterial(0x9a9184, H(118), { mossScale: 0.8 })
         });
         scene.add(rockArches.group);
         rockArches.arches.forEach(function (a) {
             /* No tree in the feet, in the way through or in front of it. */
-            for (var u = -1; u <= 1; u += 0.5) {
+            for (let u = -1; u <= 1; u += 0.5) {
                 forest.forestStreamer.exclusions.push({ x: a.x + a.c * a.reach * u, z: a.z + a.s * a.reach * u, r: 5 });
             }
-            for (var v = -9; v <= 9; v += 6) {
+            for (let v = -9; v <= 9; v += 6) {
                 forest.forestStreamer.exclusions.push({ x: a.x - a.s * v, z: a.z + a.c * v, r: 4.5 });
             }
         });
@@ -647,7 +667,7 @@
         function rockNear(x, z, margin) {
             return !!vineRocks && !!(vineRocks.near(x, z, margin) || rockArches && rockArches.near(x, z, margin));
         }
-        var riverside = IA.RiverScenery.create(THREE, {
+        const riverside = IA.RiverScenery.create(THREE, {
             models, smooth, mulberry, reducedMotion, terrain, H, LAKES, RIVERS, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, pathDirection, riverInfo, waterLevelAt,
             waterDepthAt, groundH, groundSlope, scene, get softwareRenderer() {
                 return softwareRenderer;
@@ -663,7 +683,7 @@
         });
 
         await loadStep(86, phrase("game.shoresReedsRockArches"));
-        var shore = IA.ShorePlanting.create({
+        const shore = IA.ShorePlanting.create({
             clamp, smooth, mulberry, get rng() {
                 return rng;
             }, set rng(value) {
@@ -680,7 +700,7 @@
             addBoulder: stones.addBoulder, trailDist: stones.trailDist, landmarkDist: stones.landmarkDist, nodes: resources.nodes, addNode: resources.addNode,
             nodeCovers: resources.nodeCovers, rockNear, bridgeNear: riverside.bridgeNear
         });
-        var cliffs = IA.CragScenery.create(THREE, {
+        cliffs = IA.CragScenery.create(THREE, {
             lava: sights.lava, lerp, smooth, mulberry, get rng() {
                 return rng;
             }, set rng(value) {
@@ -714,7 +734,7 @@
         forest.forestStreamer.update(SPAWN.x, SPAWN.z, true);
         instancing.updateChunkVisibility(SPAWN.x, SPAWN.z);
         meadow.refreshLocalGround(SPAWN.x, SPAWN.z);
-        var aiming = IA.AimView.create(THREE, {
+        const aiming = IA.AimView.create(THREE, {
             waterLevelAt, groundH, groundNormal, scene, get S() {
                 return S;
             }, get parts() {
@@ -738,10 +758,10 @@
 
         /* ================= Buildings ================= */
         atmosphere.setSurfaces(Object.values(ground.groundTex).concat(nature.rockTextures.surface, nature.rockTextures.mask));
-        var softSprite = waters.glowTexture(0.5, 0.55);
+        const softSprite = waters.glowTexture(0.5, 0.55);
 
         /* Caves, mine, old buildings and what there is to find in them. */
-        var places = IA.Places.create(THREE, {
+        places = IA.Places.create(THREE, {
             terrain: terrain, scenes: scenes, models: models, nature: nature, sandMap: ground.groundTex.sand, mossTop: H(118), quality: softwareRenderer ? "low" : atmosphere.quality,
             ground: groundH, doors: ground.doorUniform, reducedMotion: reducedMotion,
             tree: { geo: shapes.treeGeo, bark: shapes.treeTex.bark, leaves: nature.leafMaterial, wind: fading.addWind },
@@ -751,8 +771,8 @@
         });
         scene.add(places.group);
         /* What is left of the stone paths that once led to the ruins. */
-        var oldPaths = IA.OldPaths.onIsland(terrain, function (x, z, r) {
-            var free = true;
+        oldPaths = IA.OldPaths.onIsland(terrain, function (x, z, r) {
+            let free = true;
             instancing.collisionGrid.near(x, z, function (c) {
                 if (!c.soft && IA.CollisionGrid.distance(c, x, z) < r) {
                     free = false;
@@ -760,9 +780,9 @@
             });
             return free && !cliffs.crags.near(x, z, r);
         }, function (x, z) {
-            var c = meadow.groundSkin(x, z); return smooth(0.45, 0.75, Math.min(c[0], c[1], c[2]));
+            const c = meadow.groundSkin(x, z); return smooth(0.45, 0.75, Math.min(c[0], c[1], c[2]));
         });
-        var oldPathsView = IA.OldPathsModel.create(THREE, {
+        const oldPathsView = IA.OldPathsModel.create(THREE, {
             shapes: models.shapes("parts/path-stones"),
             paths: oldPaths, materials: IA.PlaceParts.materials(THREE, nature, H(118), ground.groundTex.sand), boxes: places.boxes,
             soil: ground.groundMaterial, skin: meadow.groundSkin, shrub: nature.geo.shrub, bareAbove: H(95), low: softwareRenderer || atmosphere.quality === "low"
@@ -771,7 +791,7 @@
         IA.GroundFinish.finish(THREE, { terrain, scene, ground, riverside, cliffs, shore, meadow, waters });
         places.buildAll();
         /* Everything that can be discovered and is then shown on the map. */
-        var SIGHTS = LANDMARKS.concat(places.sights, vineRocks.rocks.slice(0, 3).map(function (rock, i) {
+        const SIGHTS = LANDMARKS.concat(places.sights, vineRocks.rocks.slice(0, 3).map(function (rock, i) {
             /* Only counts for those who stand on top. */
             return { id: "rock" + (i + 1), name: phrase("sights.names.rock" + (i + 1)), x: rock.x, z: rock.z, y: rock.y + rock.h + 13, r: rock.room + 1, found: false };
         }), rockArches.arches.map(function (a, i) {
@@ -782,8 +802,8 @@
             return IA.GameState.create(SPAWN, groundH(SPAWN.x, SPAWN.z));
         }
         /* The state of the running game; one object for good, resetGame() only refills it. */
-        var S = freshState();
-        var inventory = new IA.Inventory(S), toolBelt = new IA.ToolBelt(S);
+        S = freshState();
+        const inventory = new IA.Inventory(S), toolBelt = new IA.ToolBelt(S);
 
         /* On an island this large you may build repeatedly, e.g. a waystation at the lake. */
         /* What stone and water are called in the files of assets/models. */
@@ -796,9 +816,9 @@
             mesh.castShadow = mesh.receiveShadow = false;
         });
         /** Coals and bed of embers, the same for all fires. */
-        var emberShapes = null;
+        let emberShapes = null;
         /* The things of assets/js/entities/ that stand in the world, and what their abilities need of the game. */
-        var entities = new IA.EntityWorld({
+        entities = new IA.EntityWorld({
             S, groundH, collisionGrid: instancing.collisionGrid, boxes: places.boxes, get sfx() {
                 return sound.sfx;
             }, get ICONS() {
@@ -819,14 +839,14 @@
             },
             /** What the flames need to know of wind, rain and night. */
             air() {
-                var weather = sky.weatherNow || { wind: 0.2, rain: 0 };
+                const weather = sky.weatherNow || { wind: 0.2, rain: 0 };
                 return { wind: weather.wind, windDir: { x: 0.87, z: 0.49 }, night: atmosphere.night || 0, rain: weather.rain, dark: isNight(), pixelScale: atmosphere.drawnHeight / (2 * Math.tan(camera.fov * Math.PI / 360)) };
             },
             /** Flames, coals and light on a thing (campfire-model.js). */
             kindle(entity, seed) {
-                var flames = IA.CampfireModel.create(THREE, { shapes: emberShapes = emberShapes || models.shapes("parts/embers"), quality: atmosphere.quality, software: softwareRenderer,
+                const flames = IA.CampfireModel.create(THREE, { shapes: emberShapes = emberShapes || models.shapes("parts/embers"), quality: atmosphere.quality, software: softwareRenderer,
                     seed: seed, softTexture: softSprite, reducedMotion: reducedMotion, embers: entity.part("embers") });
-                var lamp = new THREE.PointLight(0xff8c3a, 0, 26, 1.6);
+                const lamp = new THREE.PointLight(0xff8c3a, 0, 26, 1.6);
                 lamp.position.y = 1.6;
                 entity.group.add(flames.group, lamp);
                 return { flames: flames, lamp: lamp };
@@ -835,7 +855,7 @@
             stoke: (entity, settings) => IA.HearthModel.create(THREE, entity, settings),
             /** Leans a thing with the slope and turns its model by its spot; the thing itself keeps its direction. */
             lean(entity, sunk) {
-                var x = entity.x, z = entity.z, group = new THREE.Group(), model = entity.group;
+                const x = entity.x, z = entity.z, group = new THREE.Group(), model = entity.group;
                 model.position.set(0, 0, 0);
                 model.rotation.y = mulberry(Math.round(x * 10) * 7919 + Math.round(z * 10))() * Math.PI * 2;
                 group.add(model);
@@ -844,7 +864,7 @@
                 entity.group = group;
             },
             shape(entity) {
-                var foot = entity.constructor.foot, floor = entity.y, own = floor == null && entity.stands(), y = floor != null ? floor : own ? own.y : groundH(entity.x, entity.z);
+                const foot = entity.constructor.foot, floor = entity.y, own = floor == null && entity.stands(), y = floor != null ? floor : own ? own.y : groundH(entity.x, entity.z);
                 if (entity.constructor.loose) {
                     entity.group = new THREE.Group();
                     entity.group.position.set(entity.x, y, entity.z);
@@ -852,7 +872,7 @@
                     entity.shapes = models.shapes(entity.constructor.model);
                     return;
                 }
-                var made = models.make(entity.constructor.model, own ? own.foot : (floor != null ? 0 : Math.max(0, y - groundBaseY(entity.x, entity.z, foot.reach))) + foot.deeper);
+                const made = models.make(entity.constructor.model, own ? own.foot : (floor != null ? 0 : Math.max(0, y - groundBaseY(entity.x, entity.z, foot.reach))) + foot.deeper);
                 made.group.position.set(entity.x, y, entity.z);
                 made.group.rotation.y = entity.rot;
                 entity.group = made.group; entity.body = made.collider; entity.part = made.part;
@@ -872,7 +892,7 @@
         }
         /* Bases built piece by piece; their boxes lie with those of the old places,
            so walking, camera, animals and shelter know them already. */
-        var parts = IA.BuildingMode.create(THREE, {
+        parts = IA.BuildingMode.create(THREE, {
             scene: scene, models: models, boxes: places.boxes, materials: IA.PlaceParts.materials(THREE, nature, H(118), ground.groundTex.sand),
             ground: groundH, water: waterLevelAt, blocked: partBlocked, player: function () {
                 return S;
@@ -883,7 +903,7 @@
             if (forest.forestStreamer.hasTreeWithin(x, z, radius + 0.3)) {
                 return phrase("game.treeWayCutDown");
             }
-            var why = null;
+            let why = null;
             if (riverside.bridgeNear(x, z, radius) || rockNear(x, z, radius + 0.4) || cliffs.crags.near(x, z, radius + 0.4)) {
                 return phrase("game.noRoom");
             }
@@ -905,17 +925,17 @@
             })) {
                 return phrase("game.tooCloseBoatWreck");
             }
-            var thing = entities.with(IA.Abilities.Placement).find((e) => e.y == null && Math.hypot(e.x - x, e.z - z) < radius + e.get(IA.Abilities.Placement).settings.base);
+            const thing = entities.with(IA.Abilities.Placement).find((e) => e.y == null && Math.hypot(e.x - x, e.z - z) < radius + e.get(IA.Abilities.Placement).settings.base);
             if (thing) {
                 return BUILDINGS[thing.kind].page === "furniture" ? phrase("game.furnitureWay") : phrase("game.tooCloseAnotherBuilding");
             }
             if (entities.with(IA.Abilities.Hollow).some(function (h) {
-                var hollow = h.get(IA.Abilities.Hollow); return !hollow.filled && Math.hypot(h.x - x, h.z - z) < radius + hollow.settings.base;
+                const hollow = h.get(IA.Abilities.Hollow); return !hollow.filled && Math.hypot(h.x - x, h.z - z) < radius + hollow.settings.base;
             })) {
                 return phrase("game.pitWay");
             }
-            for (var n = 0; n < 9; n++) {
-                var old = places.boxes.some(x + (n % 3 - 1) * 1.4, z + (Math.floor(n / 3) - 1) * 1.4, function (b, lx, lz) {
+            for (let n = 0; n < 9; n++) {
+                const old = places.boxes.some(x + (n % 3 - 1) * 1.4, z + (Math.floor(n / 3) - 1) * 1.4, function (b, lx, lz) {
                     return !b.piece && Math.abs(lx) < b.hx && Math.abs(lz) < b.hz;
                 });
                 if (old) {
@@ -930,7 +950,7 @@
         }
 
         await loadStep(94, phrase("game.animalsMoving"));
-        var animals = IA.IslandAnimals.create(THREE, {
+        const animals = IA.IslandAnimals.create(THREE, {
             entities, scene, models, S, terrain, groundH, instancing, rockNear, places, cliffs, quality: softwareRenderer ? "low" : atmosphere.quality,
             get sound() {
                 return sound;
@@ -942,9 +962,9 @@
                 return absHours;
             }
         });
-        var wildlife = animals.wildlife, hunt = animals.hunt;
+        const wildlife = animals.wildlife, hunt = animals.hunt;
 
-        var home = IA.HomeBuildings.create(THREE, {
+        const home = IA.HomeBuildings.create(THREE, {
             clamp, mulberry, reducedMotion, waterLevelAt, waterDepthAt, groundH, groundNormal, groundBaseY, shoreDistance, scene,
             get softwareRenderer() {
                 return softwareRenderer;
@@ -964,14 +984,14 @@
                 return saving;
             }
         });
-        var BUILDINGS = IA.Catalogs.buildings;
-        var BUILD_ORDER = IA.Catalogs.buildOrder;
-        var TOOLS = IA.Catalogs.tools;
-        var TOOL_ORDER = IA.Catalogs.toolOrder;
-        var sound = IA.GameSound.create({
+        const BUILDINGS = IA.Catalogs.buildings;
+        const BUILD_ORDER = IA.Catalogs.buildOrder;
+        const TOOLS = IA.Catalogs.tools;
+        const TOOL_ORDER = IA.Catalogs.toolOrder;
+        const sound = IA.GameSound.create({
             S
         });
-        var bag = IA.InventoryPanel.create({
+        const bag = IA.InventoryPanel.create({
             entities, ITEMS: resources.ITEMS, S, home, TOOLS, TOOL_ORDER, initAudio: sound.initAudio, sfx: sound.sfx,
             get dialogs() {
                 return dialogs;
@@ -997,7 +1017,7 @@
                 return climbing;
             }
         });
-        var dialogs = IA.DialogDesk.create({
+        const dialogs = IA.DialogDesk.create({
             get existingSave() {
                 return existingSave;
             }, gameSettings, saveSettings, boundCode, atmosphere, setTreeLod: instancing.setTreeLod,
@@ -1040,7 +1060,7 @@
                 leavingPage = value;
             }, showLoading
         });
-        var logbook = IA.LogbookPanel.create({
+        const logbook = IA.LogbookPanel.create({
             entities, boundCode, places, SIGHTS, S, home, parts, BUILDINGS, TOOLS,
             initAudio: sound.initAudio, ICONS: bag.ICONS, closeOtherDialogs: dialogs.closeOtherDialogs, dialogsChanged: dialogs.dialogsChanged,
             toggleInventory: dialogs.toggleInventory, get hud() {
@@ -1057,11 +1077,11 @@
 
         /** An item in a list of costs: "3 Steine", "1 Seil". */
         function costName(type, count) {
-            var item = IA.Catalogs.items[type];
+            const item = IA.Catalogs.items[type];
             return IA.inside(item.amount || (count === 1 ? item.label : item.plural));
         }
         function costText(cost) {
-            var parts = [];
+            const parts = [];
             Object.keys(cost || {}).forEach(function (type) {
                 if (cost[type]) {
                     parts.push(cost[type] + " " + costName(type, cost[type]));
@@ -1116,7 +1136,7 @@
          */
         function syncSwimTool() {
             if (inDeepWater()) {
-                var before = S.tools.equipped;
+                const before = S.tools.equipped;
                 toolBelt.stowForSwim();
                 if (before !== "hand" && angling &&
         angling.fishing.phase !== "idle") {
@@ -1129,7 +1149,7 @@
             bag.refreshToolBelt();
             refreshToolVisibility();
         }
-        var crafting = IA.Crafting.create(THREE, {
+        const crafting = IA.Crafting.create(THREE, {
             entities, clamp, scene, models, addCollider: instancing.addCollider, softSprite, S, toolBelt,
             home, nearSea: home.nearSea, craftContext: home.craftContext, BUILDINGS, TOOLS, ITEMS: resources.ITEMS, noiseBurst: sound.noiseBurst,
             sfx: sound.sfx, ICONS: bag.ICONS,
@@ -1142,7 +1162,7 @@
                 return saving;
             }, vesselAction: (...args) => drinking.vesselAction(...args)
         });
-        var hud = IA.GameHud.create({
+        const hud = IA.GameHud.create({
             entities, clamp, refreshToolVisibility, places, SIGHTS, S,
             home, parts,
             refreshToolBelt: bag.refreshToolBelt, get invSlotEls() {
@@ -1163,7 +1183,7 @@
                 return climbing;
             }
         });
-        var buildMenu = IA.BuildMenu.create({
+        const buildMenu = IA.BuildMenu.create({
             entities, S, nearSea: home.nearSea, craftContext: home.craftContext, BUILDINGS, BUILD_ORDER, TOOLS, TOOL_ORDER, ICONS: bag.ICONS, costName,
             canAfford, get craftQueue() {
                 return crafting.craftQueue;
@@ -1180,7 +1200,7 @@
                 return sound.sfx;
             }, toggleBuild: (...args) => work.toggleBuild(...args)
         });
-        var building = IA.PartBuilding.create({
+        const building = IA.PartBuilding.create({
             tire, collisionGrid: instancing.collisionGrid, forestStreamer: forest.forestStreamer, S, entities,
             parts, BUILDINGS, tone: sound.tone, noiseBurst: sound.noiseBurst, sfx: sound.sfx, ICONS: bag.ICONS, costText,
             canAfford, payCost, equipTool, crafting, toast: hud.toast, buildMenu, refreshHUD: hud.refreshHUD, get placing() {
@@ -1204,7 +1224,7 @@
             }
         });
 
-        var minimap = IA.Minimap.create({
+        minimap = IA.Minimap.create({
             clamp, D, LAKES, RIVERS, SPAWN, treeRegistry: planting.treeRegistry, groundH, riverCourses: riverside.riverCourses, softGround: shore.softGround,
             SIGHTS, S, entities,
             parts, closeOtherDialogs: dialogs.closeOtherDialogs, dialogsChanged: dialogs.dialogsChanged, toast: hud.toast,
@@ -1212,7 +1232,7 @@
                 return saving;
             }
         });
-        var mining = IA.RockWork.create(THREE, {
+        const mining = IA.RockWork.create(THREE, {
             terrain, waterDepthAt, groundH, scene, tire, writeEntry: instancing.writeEntry, rockNear, raisedFloorAt: riverside.raisedFloorAt,
             controlHeading: aiming.controlHeading, places, S, parts, noiseBurst: sound.noiseBurst, sfx: sound.sfx, gainRare: bag.gainRare, toast: hud.toast,
             refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip, get work() {
@@ -1227,7 +1247,7 @@
             }
         });
 
-        var hunting = IA.HuntingActions.create(THREE, {
+        hunting = IA.HuntingActions.create(THREE, {
             clamp, models, waterLevelAt, groundH, scene, camera, mat, tire, forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry,
             boulders: stones.boulders, refreshToolVisibility, seaLife, ITEMS: resources.ITEMS, get inputMode() {
                 return aiming.inputMode;
@@ -1259,7 +1279,7 @@
                 return session;
             }
         });
-        var gathering = IA.Gathering.create({
+        const gathering = IA.Gathering.create({
             clamp, waterLevelAt, waterDepthAt, groundH, tire, RIPE_NUT: instancing.RIPE_NUT, writeEntry: instancing.writeEntry,
             reedBeds: planting.reedBeds, seaLife, swarms: [pondLife.swarm, butterflyLife.swarm], forage, ITEMS: resources.ITEMS,
             emptyNode: resources.emptyNode, S, noiseBurst: sound.noiseBurst, sfx: sound.sfx, recordDiscovery: logbook.recordDiscovery,
@@ -1285,7 +1305,7 @@
             return IA.TimeSystem.isNight(S);
         }
 
-        var apples = IA.AppleHarvest.create(THREE, {
+        const apples = IA.AppleHarvest.create(THREE, {
             config, waterDepthAt, groundH, scene, tire, treeGeo: shapes.treeGeo, get PARTS() {
                 return instancing.PARTS;
             }, writeEntry: instancing.writeEntry,
@@ -1299,7 +1319,7 @@
                 return motion.shakingTrees;
             }
         });
-        var finds = IA.FindsAndTorch.create(THREE, {
+        const finds = IA.FindsAndTorch.create(THREE, {
             reducedMotion, models, _up: instancing._up, pParts, ITEMS: resources.ITEMS, places, S, initAudio: sound.initAudio, noiseBurst: sound.noiseBurst,
             sfx: sound.sfx, closeOtherDialogs: dialogs.closeOtherDialogs, dialogsChanged: dialogs.dialogsChanged, recordDiscovery: logbook.recordDiscovery,
             toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip, get work() {
@@ -1313,7 +1333,7 @@
                 return sky;
             }, isNight, equipTool
         });
-        var angling = IA.Fishing.create(THREE, {
+        angling = IA.Fishing.create(THREE, {
             clamp, lerp, models, riverInfo, waterLevelAt, waterDepthAt, coastDist, inLake, scene, tire, pParts, seaLife, riverCourses: riverside.riverCourses,
             controlHeading: aiming.controlHeading, S, tone: sound.tone, noiseBurst: sound.noiseBurst, sfx: sound.sfx, toast: hud.toast,
             refreshHUD: hud.refreshHUD, collectSea: gathering.collectSea, pickupSea: gathering.pickupSea, beginAction: (...args) => work.beginAction(...args),
@@ -1321,7 +1341,7 @@
                 return saving;
             }
         });
-        var placing = IA.BuildPlacing.create({
+        const placing = IA.BuildPlacing.create({
             riverInfo, waterLevelAt, coastDist, groundH, groundSlope, tire, collisionGrid: instancing.collisionGrid, forestStreamer: forest.forestStreamer,
             boulders: stones.boulders, wrecks: sights.wrecks, rockArches, rockNear, bridgeNear: riverside.bridgeNear, get crags() {
                 return cliffs.crags;
@@ -1342,7 +1362,7 @@
                 return resting;
             }
         });
-        var work = IA.WorkMoves.create({
+        const work = IA.WorkMoves.create({
             terrain, S, parts, sfx: sound.sfx, closeOtherDialogs: dialogs.closeOtherDialogs, dialogsChanged: dialogs.dialogsChanged,
             refreshRail: logbook.refreshRail, crafting, buildMenu, stopPlacing: building.stopPlacing, hunting, findOpen: finds.findOpen,
             get storage() {
@@ -1364,7 +1384,7 @@
                 return climbing;
             }
         });
-        var storage = IA.StoragePanel.create({
+        const storage = IA.StoragePanel.create({
             ITEMS: resources.ITEMS, TOOLS, TOOL_ORDER, S, entities, sameLevel, initAudio: sound.initAudio, sfx: sound.sfx,
             get thrownSpear() {
                 return hunting.thrownSpear;
@@ -1380,7 +1400,7 @@
             return IA.TimeSystem.absoluteHours(S);
         }
 
-        var felling = IA.FelledTrees.create(THREE, {
+        const felling = IA.FelledTrees.create(THREE, {
             cutWoodTexture: riverside.cutWoodTexture, clamp, lerp, smooth, mulberry, terrain, groundH, scene, camera,
             get softwareRenderer() {
                 return softwareRenderer;
@@ -1414,7 +1434,7 @@
                 return climbing;
             }
         });
-        var fields = IA.FieldWork.create(THREE, {
+        const fields = IA.FieldWork.create(THREE, {
             lava: sights.lava, mulberry, H, SPAWN, TERRAIN_SIZE, waterDepthAt, groundH, groundSlope, scene, models, tire, photoScans, groundTex: ground.groundTex,
             siteTaken: ground.siteTaken, writeEntry: instancing.writeEntry, collisionGrid: instancing.collisionGrid, reedBeds: planting.reedBeds,
             addWind: fading.addWind, sampleGround: meadow.sampleGround, tallGrassAt: meadow.tallGrassAt, tallGrass: meadow.tallGrass,
@@ -1434,7 +1454,7 @@
                 return climbing;
             }
         });
-        var treeWork = IA.TreeWork.create(THREE, {
+        const treeWork = IA.TreeWork.create(THREE, {
             clamp, groundH, palmHabitatAt, scene, tire, forestStreamer: forest.forestStreamer,
             treeRegistry: planting.treeRegistry, reedBeds: planting.reedBeds, nodes: resources.nodes, setNodeScale: resources.setNodeScale,
             palmTrees: resources.palmTrees, S, tone: sound.tone, noiseBurst: sound.noiseBurst, sfx: sound.sfx,
@@ -1455,7 +1475,7 @@
             }
         });
 
-        var pits = IA.PitWork.create(THREE, {
+        const pits = IA.PitWork.create(THREE, {
             lava: sights.lava, clamp, smooth, mulberry, config, terrain, LAKES, moisture, riverInfo, waterLevelAt, waterDepthAt, coastDist, groundH, groundSlope, shoreDistance,
             palmHabitatAt, scene, camera, tire, nature, models, groundTex: ground.groundTex, pitUniform: ground.pitUniform, pitMouths: ground.pitMouths,
             siteTaken: ground.siteTaken, get groundMaterial() {
@@ -1498,7 +1518,7 @@
                 return climbing;
             }
         });
-        var menus = IA.ActionMenu.create({
+        const menus = IA.ActionMenu.create({
             entities, palmHabitatAt, isTreeFruit: planting.isTreeFruit, tallGrass: meadow.tallGrass, ITEMS: resources.ITEMS, S,
             parts, craftContext: home.craftContext,
             initAudio: sound.initAudio, ICONS: bag.ICONS, closeOtherDialogs: dialogs.closeOtherDialogs,
@@ -1521,7 +1541,7 @@
                 return climbing;
             }
         });
-        var sleeping = IA.Sleeping.create({
+        const sleeping = IA.Sleeping.create({
             seaLife, forage, S, entities,
             places, parts, sameLevel, home, ICONS: bag.ICONS, crafting, toast: hud.toast, refreshHUD: hud.refreshHUD, isNight,
             setTorch: finds.setTorch, angling, absHours, regrowCheck: treeWork.regrowCheck, pits, menus, winGame: (...args) => round.winGame(...args),
@@ -1539,7 +1559,7 @@
             }
         });
 
-        var actions = IA.PlayerActions.create({
+        const actions = IA.PlayerActions.create({
             S, controlHeading: aiming.controlHeading, noiseBurst: sound.noiseBurst, toast: hud.toast, equipTool, crafting, buildMenu, building, placing,
             hunting, gathering, apples, finds, angling, mining, storage, felling, fields, treeWork, pits, home, menus, sleeping, work,
             get mineCart() {
@@ -1639,7 +1659,7 @@
                 resources.setNodeScale(n, 1);
             });
             apples.showAllWildApples();
-            var mode = S.mode;
+            const mode = S.mode;
             Object.keys(S).forEach(function (key) {
                 delete S[key];
             });
@@ -1661,14 +1681,14 @@
             hud.refreshHUD();
         }
 
-        var leavingPage = false;   // blocks the unload autosave after a restart
+        let leavingPage = false;   // blocks the unload autosave after a restart
         function startGame() {
             if (!islandReady) {
                 return;
             }
             sound.initAudio();
             if (session) {
-                var nameInput = $("playerNameInput");
+                const nameInput = $("playerNameInput");
                 if (nameInput && nameInput.value.trim()) {
                     session.mpSetName(nameInput.value, true);
                 }
@@ -1691,7 +1711,7 @@
             hud.refreshHUD();
         }
 
-        var saving = IA.SaveGame.create({
+        const saving = IA.SaveGame.create({
             get worldEdits() {
                 return worldEdits;
             },
@@ -1786,13 +1806,13 @@
                 return resting;
             }
         });
-        var restart = IA.RestartDialog.create({
+        const restart = IA.RestartDialog.create({
             showLoading, hideLoading, loadStep, S, initAudio: sound.initAudio, closeOtherDialogs: dialogs.closeOtherDialogs,
             dialogsChanged: dialogs.dialogsChanged, toast: hud.toast, resetGame, saving, get session() {
                 return session;
             }
         });
-        var round = IA.RoundEnd.create({
+        const round = IA.RoundEnd.create({
             S, SIGHTS, spawn: SPAWN, places, parts, home, hud, saving, work, sound, angling, syncSwimTool, isNight,
             entities, get climbing() {
                 return climbing;
@@ -1802,7 +1822,7 @@
                 return resting;
             }
         });
-        var travel = IA.Teleport.create({
+        const travel = IA.Teleport.create({
             S, terrain, hunting, angling, work, home, minimap, forest, felling, instancing, meadow, hud, saving, freeBody: round.freeBody, syncSwimTool,
             get drinking() {
                 return drinking;
@@ -1827,7 +1847,7 @@
             }
         });
 
-        var input = IA.PlayerInput.create({
+        input = IA.PlayerInput.create({
             holdState: work.holdState, holdPress: work.holdPress, holdRelease: work.holdRelease, armHold: work.armHold, workAct: work.act, clamp, camera, renderer,
             get softwareRenderer() {
                 return softwareRenderer;
@@ -1884,7 +1904,7 @@
                 return playerView.ownEyes;
             }
         });
-        var sky = IA.WeatherSky.create(THREE, {
+        const sky = IA.WeatherSky.create(THREE, {
             reducedMotion, terrain, waterLevelAt, groundH, scene, camera, atmosphere, get starMat() {
                 return starMat;
             },
@@ -1904,9 +1924,9 @@
         });
 
         /* ================= Update ================= */
-        var camDist = IA.CameraDistance.START;
-        var hudTimer = 0, chunkTimer = 0, saveTimer = 8, plantedTimer = 2;
-        var drinking = IA.Drinking.create({
+        let camDist = IA.CameraDistance.START;
+        let hudTimer = 0, chunkTimer = 0, saveTimer = 8, plantedTimer = 2;
+        const drinking = IA.Drinking.create({
             entities, clamp, terrain, LAKES, riverInfo, waterLevelAt, groundH, trenches: riverside.trenches, riverCourses: riverside.riverCourses,
             logBridges: riverside.logBridges, places, S, sfx: sound.sfx, syncSwimTool, crafting, canAfford,
             toast: hud.toast, refreshHUD: hud.refreshHUD, beginAction: work.beginAction, toggleBuild: work.toggleBuild, pits, saving,
@@ -1914,7 +1934,7 @@
                 return resting;
             }
         });
-        var resting = IA.Resting.create({
+        resting = IA.Resting.create({
             clamp, lerp, smooth, groundH, groundSlope, S, entities, parts, sameLevel, home, sfx: sound.sfx, toast: hud.toast, refreshHUD: hud.refreshHUD,
             get playerAction() {
                 return work.playerAction;
@@ -1930,7 +1950,7 @@
             }
         });
 
-        var prompt = IA.InteractionPrompt.create({
+        const prompt = IA.InteractionPrompt.create({
             entities, waterLevelAt, forestStreamer: forest.forestStreamer, treeGrid: planting.treeGrid, reedBeds: planting.reedBeds,
             seaLife, forage, ITEMS: resources.ITEMS, nodes: resources.nodes, controlHeading: aiming.controlHeading, markerGoal: aiming.markerGoal,
             hideActionSector: aiming.hideActionSector, updateActionSector: aiming.updateActionSector, places, S,
@@ -1964,7 +1984,7 @@
                 return climbing;
             }
         });
-        var movement = IA.PlayerMovement.create({
+        const movement = IA.PlayerMovement.create({
             clamp, terrain, WALK_SPEED, SPRINT_SPEED, coastRadius, waterLevelAt, waterDepthAt, groundH, held, sprintHeld, tire, hungerBy,
             collisionGrid: instancing.collisionGrid, forestStreamer: forest.forestStreamer, vineRocks, rockArches, logBridges: riverside.logBridges,
             raisedFloorAt: riverside.raisedFloorAt, stoneFloorAt: riverside.stoneFloorAt, get crags() {
@@ -2000,7 +2020,7 @@
                 return downhill;
             }
         });
-        var downhill = IA.PlayerDownhill.create({
+        const downhill = IA.PlayerDownhill.create({
             S, terrain, groundH, groundSkin: meadow.groundSkin, softGround: shore.softGround, collisionGrid: instancing.collisionGrid,
             forestStreamer: forest.forestStreamer, home, movePlayer: movement.movePlayer, waterDepthAt, noiseBurst: sound.noiseBurst, sfx: sound.sfx,
             toast: hud.toast, refreshHUD: hud.refreshHUD, chipBurst: puffs.chipBurst, input, hunting, holdState: work.holdState, angling,
@@ -2011,12 +2031,12 @@
             }
         });
         /* What the lava does to plants and water it touches (lava-contact.js). */
-        var lavaContact = IA.LavaContact.create(THREE, scene, {
+        const lavaContact = IA.LavaContact.create(THREE, scene, {
             plan: sights.lava.plan, clock: sights.lava.clock, quality: atmosphere.quality, software: softwareRenderer, tone: sound.tone, noiseBurst: sound.noiseBurst,
             world: {
                 ground: groundH, water: waterDepthAt,
                 grass: (function () {
-                    var cover = {}; return function (x, z) {
+                    const cover = {}; return function (x, z) {
                         meadow.sampleGround(x, z, cover); return Math.max(cover.meadow, cover.forest * 0.8);
                     };
                 })(),
@@ -2024,7 +2044,7 @@
                     function near(t) {
                         return Math.abs(t.x - x) < reach && Math.abs(t.z - z) < reach;
                     }
-                    var list = planting.treeRegistry.filter(function (t) {
+                    const list = planting.treeRegistry.filter(function (t) {
                         return !t.removed && near(t);
                     }).map(function (t) {
                         return { x: t.x, y: groundH(t.x, t.z), z: t.z, height: t.height || 8, r: t.collider && t.collider.r, felled: t.felled };
@@ -2040,7 +2060,7 @@
                 }
             }
         });
-        var motion = IA.WorldMotion.create({
+        const motion = IA.WorldMotion.create({
             camera, atmosphere, waterLook: waters.waterLook, songbirds, writeEntry: instancing.writeEntry,
             updateButterflies: butterflyLife.updateButterflies, lava: sights.lava, lavaContact, windDir: sky.windDir, get volcanoSmoke() {
                 return sights.volcanoSmoke;
@@ -2078,10 +2098,10 @@
             forest.forestStreamer.step();
             meadow.followLocalGround(S.px, S.pz);
         }
-        var preview = IA.BuildPreview.create({
+        const preview = IA.BuildPreview.create({
             S, groundH, building, placing, crafting
         });
-        var needs = IA.DayAndNeeds.create({
+        const needs = IA.DayAndNeeds.create({
             entities, S, SIGHTS, parts, hud, logbook, pits, treeWork, round, sound, saving, places, sights, home, resting, prompt, camera, atmosphere, groundH,
             get climbing() {
                 return climbing;
@@ -2089,7 +2109,7 @@
                 return gameSettings.debug;
             }
         });
-        var climbing = IA.PlayerClimbing.create(THREE, {
+        const climbing = IA.PlayerClimbing.create(THREE, {
             entities,
             models, clamp, lerp, smooth, config, waterDepthAt, groundH, scene, tire, hungerBy, TRUNK_SHAPES: shapes.TRUNK_SHAPES, trunkBend: shapes.trunkBend,
             trunkRadius: shapes.trunkRadius, forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry, player, vineRocks,
@@ -2120,7 +2140,7 @@
         });
         /** Puts the figure where the player is; on a wall it leans with the rock. */
         function showPlayer() {
-            var lean = 0;
+            let lean = 0;
             if (handsOnWall !== !!climbing.climb) {
                 handsOnWall = !!climbing.climb; refreshToolVisibility();
             }
@@ -2169,7 +2189,7 @@
                 if (!reducedMotion) {
                     S.menuAngle += dt * 0.045;
                 }
-                var view = playerView.menuView(), eye = IA.MenuView.place(view, view.at, Math.sin(S.menuAngle), playerView.menuTop);
+                const view = playerView.menuView(), eye = IA.MenuView.place(view, view.at, Math.sin(S.menuAngle), playerView.menuTop);
                 camera.position.set(eye.x, eye.y, eye.z);
                 camera.lookAt(view.at.x - view.x * 60, view.at.y + 4.5, view.at.z - view.z * 60);
                 player.position.set(S.px, S.py, S.pz);
@@ -2199,7 +2219,7 @@
                 needs.advanceDay(dt);
                 needs.discoverSights(dt);
             }
-            var moving = { sprint: false }, fatalFall;
+            let moving = { sprint: false }, fatalFall;
             if (climbing.climb) {
                 fatalFall = climbing.stepClimb(dt);
             } else if (mineCart.riding) {
@@ -2244,9 +2264,9 @@
             work.stepHoldAction(moving.wants);
             playerView.orbitCam(dt, tNow, false);
             sky.updateSky();
-            var camWater = waterLevelAt(camera.position.x, camera.position.z);
-            var underF = clamp((camWater - camera.position.y) / 1.4, 0, 1);
-            var underEl = $("underwater");
+            const camWater = waterLevelAt(camera.position.x, camera.position.z);
+            const underF = clamp((camWater - camera.position.y) / 1.4, 0, 1);
+            const underEl = $("underwater");
             /* Only a stand-in where the water is not drawn (Atmosphere.setDive). */
             if (underEl) {
                 underEl.style.opacity = atmosphere.quality === "low" ? underF * 0.92 : 0;
@@ -2264,17 +2284,17 @@
             }
 
             /* Compass. */
-            var heading = Math.atan2(-Math.sin(S.yaw), Math.cos(S.yaw));
-            var deg = ((heading * 180 / Math.PI) + 360) % 360;
-            var stripW = 47.5 * 8;
+            const heading = Math.atan2(-Math.sin(S.yaw), Math.cos(S.yaw));
+            const deg = ((heading * 180 / Math.PI) + 360) % 360;
+            const stripW = 47.5 * 8;
             minimap.putStyle($("compassStrip"), "transform", "translateX(" + (95 - 23.75 - stripW - deg / 360 * stripW).toFixed(1) + "px)");
             minimap.updateWaypointHud();
         }
-        var mineCart = IA.MineCart.create(THREE, {
+        mineCart = IA.MineCart.create(THREE, {
             scene, places, groundH, S, noiseBurst: sound.noiseBurst, tone: sound.tone, toast: hud.toast, refreshHUD: hud.refreshHUD,
             wishedDirection: movement.wishedDirection, resting, input
         });
-        var playerView = IA.PlayerView.create(THREE, {
+        const playerView = IA.PlayerView.create(THREE, {
             get downhill() {
                 return downhill;
             },
@@ -2292,7 +2312,7 @@
             }, climbing
         });
 
-        var tracks = IA.Tracks.create(THREE, {
+        const tracks = IA.Tracks.create(THREE, {
             S, scene, groundHeight: meadow.bankedGroundH, skinAt: meadow.groundSkin, softGround: shore.softGround, absHours,
             low: softwareRenderer || atmosphere.quality === "low",
             firm: function (x, z, y) {
@@ -2303,7 +2323,7 @@
             }
         });
 
-        var session = IA.MultiplayerSession.create(THREE, {
+        session = IA.MultiplayerSession.create(THREE, {
             showLoading, reducedMotion, config, models, terrain, groundH, scene, hammerRocks: instancing.hammerRocks, updateHammerRock: instancing.updateHammerRock,
             forestStreamer: forest.forestStreamer, reedBeds: planting.reedBeds,
             boulders: stones.boulders, updateBoulderVisual: stones.updateBoulderVisual, tallGrass: meadow.tallGrass, tallGrassView: meadow.tallGrassView,
@@ -2353,11 +2373,11 @@
                 return gameSettings.debug;
             } })
         });
-        var picture = IA.SceneView.create(THREE, {
+        const picture = IA.SceneView.create(THREE, {
             S, scene, camera, renderer, rendererName, atmosphere, places, player, puffs, meadow, riverside, waters
         });
         /* Changes from outside, with copies of the game from before. */
-        var worldEdits = IA.WorldEdits.create({
+        const worldEdits = IA.WorldEdits.create({
             S, treeRegistry: planting.treeRegistry, forestStreamer: forest.forestStreamer, boulders: stones.boulders, updateBoulderVisual: stones.updateBoulderVisual,
             hammerRocks: instancing.hammerRocks, nodes: resources.nodes, setNodeScale: resources.setNodeScale, writeEntry: instancing.writeEntry,
             standingHeight: home.standingHeight, groundH, waterDepthAt, waterLevelAt, saveGame: saving.saveGame, applySave: saving.applySave, resetGame,
@@ -2369,8 +2389,8 @@
             }
         });
         /* For testing: Claude on the same computer can look on and play (docs/claude-link.md). */
-        var beginning = true;   // until the start screen shows, or the game goes on by itself
-        var claude = IA.ClaudeTools.create(THREE, {
+        let beginning = true;   // until the start screen shows, or the game goes on by itself
+        const claude = IA.ClaudeTools.create(THREE, {
             S, scene, camera, renderer, atmosphere, terrain, places, sights: SIGHTS, wildlife, sky, boundCode, togglePerf: picture.togglePerf, teleportTo: travel.teleportTo, startGame, saveGame: saving.saveGame,
             refreshHUD: hud.refreshHUD, groundH, waterDepthAt, rendererName, get perfMeter() {
                 return picture.perfMeter;
@@ -2407,14 +2427,14 @@
         hud.refreshHUD();
         sky.updateSky();
 
-        var lastT = performance.now(), lastRenderT = lastT;
+        let lastT = performance.now(), lastRenderT = lastT;
         /* Discreet FPS counter, bottom left: frames are counted over a
            half-second window and the label is written only when the rounded
            value changes, so it stays steady and costs no per-frame DOM work. */
-        var fpsEl = $("fpsCounter");
-        var fpsValue = 0, fpsFrames = 0, fpsWindowStart = lastT;
-        var STILL_STEP = 30;   // ms between two pictures where a slow one will do
-        var stillFrames = 0, lastPicture = 0;
+        const fpsEl = $("fpsCounter");
+        let fpsValue = 0, fpsFrames = 0, fpsWindowStart = lastT;
+        const STILL_STEP = 30;   // ms between two pictures where a slow one will do
+        let stillFrames = 0, lastPicture = 0;
         picture.openAsBefore();
         /**
          * WebGPU compiles shaders behind the back of the page: the menu would open while
@@ -2423,13 +2443,15 @@
          * island is drawn once behind the loading screen, and the menu waits until the
          * card is done.
          */
-        var warming = false, WARM_VIEWS = 4, WARM_MOST = 120000;   // ms after which the menu opens anyway
+        let warming = false;
+        const WARM_VIEWS = 4, WARM_MOST = 120000;   // ms after which the menu opens anyway
         async function warmUp() {
-            var yaw = S.yaw, putBack = null;
+            const yaw = S.yaw;
+            let putBack = null;
             warming = true;
             try {
                 places.update(S.px, S.py, S.pz, 0);
-                for (var i = 0; i < WARM_VIEWS; i++) {
+                for (let i = 0; i < WARM_VIEWS; i++) {
                     await loadStep(97 + i * 0.5, phrase("game.preparingGraphics"));
                     S.yaw = yaw + i * 2 * Math.PI / WARM_VIEWS;
                     playerView.orbitCam(0, 0, false);
@@ -2461,23 +2483,23 @@
             requestAnimationFrame(frame);
             /* The card behind must not freeze the game: movement used to crawl and
                snap back after loading while pictures queued up. Only drawing waits. */
-            var cardBehind = IA.WebGpu.active && atmosphere.steady.queue.full;
+            const cardBehind = IA.WebGpu.active && atmosphere.steady.queue.full;
             if (warming) {
                 return;
             }
             try {
-                var dt = Math.min(0.05, (now - lastT) / 1000);
+                const dt = Math.min(0.05, (now - lastT) / 1000);
                 lastT = now;
-                var begun = performance.now();
+                const begun = performance.now();
                 if (!cardBehind) {
                     fpsFrames++;
                 }
-                var fpsElapsed = now - fpsWindowStart;
+                const fpsElapsed = now - fpsWindowStart;
                 if (fpsElapsed >= 500) {
                     /* A long gap means the tab was hidden; skip that window instead
                        of showing a near-zero value for the pause. */
                     if (fpsElapsed < 2000) {
-                        var nextFps = Math.round(fpsFrames * 1000 / fpsElapsed);
+                        const nextFps = Math.round(fpsFrames * 1000 / fpsElapsed);
                         if (nextFps !== fpsValue) {
                             fpsValue = nextFps;
                             if (fpsEl) {
@@ -2493,7 +2515,7 @@
                    room the world keeps running for the others. */
                 /* Pause only while a dialog is visibly open: a stuck flag after the
                    start dialog froze movement to a crawl with the picture snapping back. */
-                var paused = (restart.restartDialogOpen && document.getElementById("restartOverlay").classList.contains("open")) ||
+                const paused = (restart.restartDialogOpen && document.getElementById("restartOverlay").classList.contains("open")) ||
       (dialogs.settingsOpen && !session.mp.role && document.getElementById("settingsOverlay").classList.contains("open"));
                 if (paused && (stillFrames = (stillFrames + 1) % 20)) {
                     lastRenderT = now; return;
@@ -2509,8 +2531,8 @@
                 }
                 /* End screens and the large map do with half the pictures; a machine
                    slower than that draws every one. They say nothing about its speed. */
-                var calm = S.mode === "over" || S.mode === "win" || minimap.mapExpanded();
-                var sinceLast = now - lastRenderT;
+                const calm = S.mode === "over" || S.mode === "win" || minimap.mapExpanded();
+                const sinceLast = now - lastRenderT;
                 if (!calm && !picture.perfRuns && atmosphere.monitor((now - lastRenderT) / 1000)) {
                     seaLife.setQuality(atmosphere.quality);
                     meadow.grass.setQuality(atmosphere.quality);
@@ -2523,7 +2545,7 @@
                     return;
                 }
                 lastPicture = now;
-                var drawn = performance.now();
+                const drawn = performance.now();
                 if (picture.perfMeter && picture.perfMeter.open) {
                     picture.perfMeter.measure(picture.perfMeter.draw, performance.now() - begun, sinceLast);
                 } else {
@@ -2663,7 +2685,7 @@
     }
     function bootSafely() {
         boot().catch(function (err) {
-            var box = document.getElementById("errBox");
+            const box = document.getElementById("errBox");
             if (box) {
                 box.style.display = "block";
                 box.textContent = window.InselAdventure.phrase("game.errorMsg", { msg: err && err.message ? err.message : String(err) });

@@ -12,26 +12,27 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var randomSource = InselAdventure.SeededRandom.source;
-    var MeshTools = InselAdventure.MeshTools, MathUtils = InselAdventure.MathUtils, clamp01 = MathUtils.clamp01, mix = MathUtils.lerp, smooth = MathUtils.smooth;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const randomSource = InselAdventure.SeededRandom.source;
+    const MeshTools = InselAdventure.MeshTools, MathUtils = InselAdventure.MathUtils, clamp01 = MathUtils.clamp01, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
     function hash(x, y, s) {
-        var n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 974634211);
+        let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 974634211);
         n = Math.imul(n ^ (n >>> 13), 1274126177);
         return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
     }
     /** Value noise that repeats after px, py lattice cells. */
     function tileNoise(x, y, px, py, seed) {
-        var ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+        const ix = Math.floor(x), iy = Math.floor(y);
+        let fx = x - ix, fy = y - iy;
         fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
-        var x0 = ((ix % px) + px) % px, y0 = ((iy % py) + py) % py, x1 = (x0 + 1) % px, y1 = (y0 + 1) % py;
+        const x0 = ((ix % px) + px) % px, y0 = ((iy % py) + py) % py, x1 = (x0 + 1) % px, y1 = (y0 + 1) % py;
         return mix(mix(hash(x0, y0, seed), hash(x1, y0, seed), fx),
             mix(hash(x0, y1, seed), hash(x1, y1, seed), fx), fy);
     }
     function tileFbm(u, v, px, py, octaves, seed) {
-        var sum = 0, amp = 0.5;
-        for (var o = 0; o < octaves; o++) {
+        let sum = 0, amp = 0.5;
+        for (let o = 0; o < octaves; o++) {
             sum += amp * tileNoise(u * px, v * py, px, py, seed + o);
             px *= 2; py *= 2; amp *= 0.5;
         }
@@ -40,7 +41,7 @@
 
     /* ---------- Textures ---------- */
     function dataTexture(THREE, data, w, h, srgb, anisotropy) {
-        var t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
+        const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
         t.wrapS = t.wrapT = THREE.RepeatWrapping;
         t.magFilter = THREE.LinearFilter;
         t.minFilter = THREE.LinearMipmapLinearFilter;
@@ -62,13 +63,14 @@
      */
     function bleedLeaves(data, w, h) {
     /* Averages of the solid pixels in blocks of 2, 4, 8 ...: sums and their count. */
-        var levels = /** @type {any[]} */ ([{ w: w, h: h, sum: data }]), i, x, y, k;
-        for (var at = 0; !at || levels[at].w > 1 || levels[at].h > 1; at++) {
-            var from = levels[at], sum = from.sum, wide = Math.ceil(from.w / 2), high = Math.ceil(from.h / 2), next = /** @type {any} */ (new Float32Array(wide * high * 4));
+        const levels = /** @type {any[]} */ ([{ w: w, h: h, sum: data }]);
+        let i, x, y, k;
+        for (let at = 0; !at || levels[at].w > 1 || levels[at].h > 1; at++) {
+            const from = levels[at], sum = from.sum, wide = Math.ceil(from.w / 2), high = Math.ceil(from.h / 2), next = /** @type {any} */ (new Float32Array(wide * high * 4));
             for (y = 0; y < from.h; y++) {
                 for (x = 0; x < from.w; x++) {
                     i = (y * from.w + x) * 4; k = ((y >> 1) * wide + (x >> 1)) * 4;
-                    var n = at ? sum[i + 3] : sum[i + 3] >= SOLID ? 1 : 0;
+                    const n = at ? sum[i + 3] : sum[i + 3] >= SOLID ? 1 : 0;
                     if (!n) {
                         continue;
                     }
@@ -83,9 +85,9 @@
                 if (data[i + 3] >= SOLID) {
                     continue;
                 }
-                for (var l = 1; l < levels.length; l++) {
-                    var level = levels[l], near = level.sum, count;
-                    k = ((y >> l) * level.w + (x >> l)) * 4; count = near[k + 3];
+                for (let l = 1; l < levels.length; l++) {
+                    const level = levels[l], near = level.sum;
+                    k = ((y >> l) * level.w + (x >> l)) * 4; const count = near[k + 3];
                     if (!count) {
                         continue;
                     }
@@ -96,13 +98,13 @@
         }
     }
     /** From this opacity on a pixel is nothing but leaf. */
-    var SOLID = 230;
+    const SOLID = 230;
 
     function drawLeaf(ctx, x, y, angle, len, width, hue, sat, light) {
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(angle);
-        for (var side = -1; side <= 1; side += 2) {
+        for (let side = -1; side <= 1; side += 2) {
             ctx.fillStyle = "hsl(" + hue + "," + sat + "%," + (light + side * 3) + "%)";
             ctx.beginPath();
             ctx.moveTo(0, 0);
@@ -120,10 +122,10 @@
      * needle branch whose base lies at v = 0.
      */
     function foliageAtlas(THREE, stamps) {
-        var cell = 512, cv = global.document.createElement("canvas");
+        const cell = 512, cv = global.document.createElement("canvas");
         cv.width = cv.height = cell * 2;
-        var ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d", { willReadFrequently: true }));
-        var r = randomSource(41207);
+        const ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d", { willReadFrequently: true }));
+        const r = randomSource(41207);
         ctx.lineCap = "round";
         function leafAt(x, y, a, depth, size) {
             if (stamps) {
@@ -144,13 +146,13 @@
         function spray(ox, oy, turn) {
             /* Lobed outline: 1 at the rim. */
             function reach(x, y) {
-                var dx = (x - ox - cell * 0.5) / cell, dy = (y - oy - cell * 0.47) / cell, a = Math.atan2(dy, dx);
+                const dx = (x - ox - cell * 0.5) / cell, dy = (y - oy - cell * 0.47) / cell, a = Math.atan2(dy, dx);
                 return Math.hypot(dx, dy) / (0.335 + 0.055 * Math.sin(a * 5 + turn) + 0.035 * Math.sin(a * 9 - turn * 2));
             }
             function twig(x, y, dir, len, depth, thick, forks) {
-                var steps = Math.max(4, Math.round(len / 19)), bend = (r() - 0.5) * 0.8, step = len / steps;
-                for (var s = 1; s <= steps; s++) {
-                    var a = dir + bend * s / steps, nx = x + Math.cos(a) * step, ny = y + Math.sin(a) * step, f = s / steps;
+                const steps = Math.max(4, Math.round(len / 19)), bend = (r() - 0.5) * 0.8, step = len / steps;
+                for (let s = 1; s <= steps; s++) {
+                    const a = dir + bend * s / steps, nx = x + Math.cos(a) * step, ny = y + Math.sin(a) * step, f = s / steps;
                     if (ny > oy + cell * 0.3 && reach(nx, ny) > 1) {
                         return;
                     }
@@ -164,11 +166,11 @@
                         ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke();
                     }
                     x = nx; y = ny;
-                    var side = s % 2 ? 1 : -1;
+                    const side = s % 2 ? 1 : -1;
                     if (forks && f > 0.08 && f < 0.94) {
                         twig(x, y, a + side * (0.6 + r() * 0.5), len * (0.60 - f * 0.32) * (0.8 + r() * 0.4), depth, thick * 0.5, 0);
                     } else {
-                        for (var k = -1; k <= 1; k += 2) {
+                        for (let k = -1; k <= 1; k += 2) {
                             if (r() > 0.18 + depth * 0.22) {
                                 leafAt(x, y, a + k * (0.5 + r() * 0.8), depth, 38);
                             }
@@ -180,8 +182,8 @@
             ctx.save();
             ctx.beginPath(); ctx.rect(ox + 4, oy, cell - 8, cell - 4); ctx.clip();
             /* Three layers: dark leaves behind, sunlit ones in front. */
-            for (var layer = 0; layer < 3; layer++) {
-                for (var b = -1; b <= 1; b++) {
+            for (let layer = 0; layer < 3; layer++) {
+                for (let b = -1; b <= 1; b++) {
                     twig(ox + cell * 0.5, oy + 2, Math.PI / 2 - b * (0.52 + r() * 0.2) + (r() - 0.5) * 0.25,
                         cell * (b ? 0.70 : 0.84) * (0.94 + r() * 0.12), layer / 2, 6, 1);
                 }
@@ -194,19 +196,19 @@
         ctx.save();
         ctx.beginPath(); ctx.rect(0, cell, cell, cell); ctx.clip();
         ctx.fillStyle = "hsl(96,34%,11%)"; ctx.fillRect(0, cell, cell, cell);
-        for (var i = 0; i < 1500; i++) {
+        for (let i = 0; i < 1500; i++) {
             leafAt(r() * cell, cell + r() * cell, r() * 6.283, i / 1500 * 0.75, 40);
         }
         ctx.restore();
         /* Needle branch: flat side twigs with gaps between them, fresh pale tips. */
         function needles(x0, y0, x1, y1, len, light) {
-            var dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+            const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
             ctx.strokeStyle = "hsl(28,28%,18%)"; ctx.lineWidth = 3.4;
             ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-            for (var d = 0; d < l; d += 2.3) {
-                for (var side = -1; side <= 1; side += 2) {
-                    var f = d / l, na = a + side * (0.62 + r() * 0.35) * (1 - f * 0.5), nl = len * (0.75 + r() * 0.4) * (1 - 0.35 * f);
-                    var sx = x0 + dx * f, sy = y0 + dy * f, tip = smooth(0.70, 1, f);
+            for (let d = 0; d < l; d += 2.3) {
+                for (let side = -1; side <= 1; side += 2) {
+                    const f = d / l, na = a + side * (0.62 + r() * 0.35) * (1 - f * 0.5), nl = len * (0.75 + r() * 0.4) * (1 - 0.35 * f);
+                    const sx = x0 + dx * f, sy = y0 + dy * f, tip = smooth(0.70, 1, f);
                     ctx.strokeStyle = "hsl(" + (118 + r() * 26 - tip * 30) + "," + (24 + r() * 14 + tip * 8) + "%," + (light + r() * 12 + tip * 9) + "%)";
                     ctx.lineWidth = 2.5;
                     ctx.beginPath(); ctx.moveTo(sx, sy);
@@ -216,30 +218,30 @@
         }
         ctx.save();
         ctx.beginPath(); ctx.rect(cell + 6, cell, cell - 12, cell - 8); ctx.clip();
-        var cx = cell * 1.5, top = cell + 2;
+        const cx = cell * 1.5, top = cell + 2;
         if (stamps) {
             /* Photographed twigs, the shaded ones behind. */
-            for (var deep = 0; deep < 3; deep++) {
-                for (var n = 0; n < 9; n++) {
-                    var nf = (n + 0.2 + deep * 0.3) / 9.4, ny = top + nf * (cell - 120);
-                    var nl = cell * 0.56 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.22 + nf * 0.72)), 0.7) * (0.85 + r() * 0.3);
-                    for (var ns = -1; ns <= 1; ns += 2) {
+            for (let deep = 0; deep < 3; deep++) {
+                for (let n = 0; n < 9; n++) {
+                    const nf = (n + 0.2 + deep * 0.3) / 9.4, ny = top + nf * (cell - 120);
+                    const nl = cell * 0.56 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.22 + nf * 0.72)), 0.7) * (0.85 + r() * 0.3);
+                    for (let ns = -1; ns <= 1; ns += 2) {
                         stamps.draw(ctx, "fir", Math.floor(r() * 4), cx, ny, Math.PI / 2 - ns * (0.95 - nf * 0.35 + (r() - 0.5) * 0.3), nl, 96 + r() * 20, 24 + r() * 10, 13 + deep * 7 + r() * 5);
                     }
                 }
             }
-            for (n = 0; n < 4; n++) {
+            for (let n = 0; n < 4; n++) {
                 stamps.draw(ctx, "fir", n, cx, top + n * cell * 0.21, Math.PI / 2 + (r() - 0.5) * 0.2, cell * 0.36, 92, 30, 30);
             }
         } else {
-            for (var pass = 0; pass < 2; pass++) {
-                var pairs = 11 - pass;
-                for (var k = 0; k < pairs; k++) {
-                    var f = (k + 0.3 + pass * 0.4 + r() * 0.25) / pairs, by = top + f * (cell - 90);
+            for (let pass = 0; pass < 2; pass++) {
+                const pairs = 11 - pass;
+                for (let k = 0; k < pairs; k++) {
+                    const f = (k + 0.3 + pass * 0.4 + r() * 0.25) / pairs, by = top + f * (cell - 90);
                     /* Longest twigs in the first half, pointed tip. */
-                    var tl = cell * 0.47 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.20 + f * 0.76)), 0.75) * (0.72 + r() * 0.34);
-                    for (var sd = -1; sd <= 1; sd += 2) {
-                        var ex = cx + sd * tl * 0.86, ey = by + tl * (0.46 + r() * 0.24);
+                    const tl = cell * 0.47 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.20 + f * 0.76)), 0.75) * (0.72 + r() * 0.34);
+                    for (let sd = -1; sd <= 1; sd += 2) {
+                        const ex = cx + sd * tl * 0.86, ey = by + tl * (0.46 + r() * 0.24);
                         needles(cx, by, ex, ey, 21, 13 + pass * 9);
                         if (tl > 110) {
                             needles(mix(cx, ex, 0.45), mix(by, ey, 0.45), mix(cx, ex, 0.62) + sd * 8, mix(by, ey, 0.45) + tl * 0.36, 17, 15 + pass * 9);
@@ -252,7 +254,7 @@
             needles(cx, top, cx, top + cell - 34, 24, 22);
         }
         ctx.restore();
-        var data = new Uint8Array(ctx.getImageData(0, 0, cell * 2, cell * 2).data.buffer);
+        const data = new Uint8Array(ctx.getImageData(0, 0, cell * 2, cell * 2).data.buffer);
         bleedLeaves(data, cell * 2, cell * 2);
         return dataTexture(THREE, data, cell * 2, cell * 2, true);
     }
@@ -262,12 +264,12 @@
      * texel to red, green, blue, height and, if needed, opacity, each 0..1.
      */
     function paintSurface(THREE, w, h, shade) {
-        var color = new Uint8Array(w * h * 4), bump = new Uint8Array(w * h * 4), texel = [0, 0, 0, 0, 1];
-        for (var y = 0; y < h; y++) {
-            for (var x = 0; x < w; x++) {
-                var i = (y * w + x) * 4;
+        const color = new Uint8Array(w * h * 4), bump = new Uint8Array(w * h * 4), texel = [0, 0, 0, 0, 1];
+        for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+                const i = (y * w + x) * 4;
                 shade(x / w, y / h, texel);
-                for (var k = 0; k < 3; k++) {
+                for (let k = 0; k < 3; k++) {
                     color[i + k] = 255 * clamp01(texel[k]);
                     bump[i + k] = 255 * clamp01(texel[3]);
                 }
@@ -279,17 +281,17 @@
     }
     /** Bark: raised plates parted by deep furrows that split and join again. */
     function barkTextures(THREE, scans) {
-        var out = scans ? { map: dataTexture(THREE, scans.bark, scans.size, scans.size, true), bump: dataTexture(THREE, scans.barkHeight, scans.size, scans.size, false) } : paintSurface(THREE, 256, 512, function (u, v, texel) {
-            var warp = (tileFbm(u, v, 4, 5, 3, 11) - 0.5) * 0.15;
+        const out = scans ? { map: dataTexture(THREE, scans.bark, scans.size, scans.size, true), bump: dataTexture(THREE, scans.barkHeight, scans.size, scans.size, false) } : paintSurface(THREE, 256, 512, function (u, v, texel) {
+            const warp = (tileFbm(u, v, 4, 5, 3, 11) - 0.5) * 0.15;
             /* Long furrows and, across them, the short breaks between two plates. */
-            var a = Math.abs(tileFbm(u + warp, v, 8, 2, 3, 23) * 2 - 1);
-            var b = Math.abs(tileFbm(u + warp * 0.6, v + warp * 0.5, 13, 8, 2, 37) * 2 - 1);
-            var fine = tileFbm(u + warp * 0.3, v, 48, 20, 2, 51), grain = tileFbm(u, v, 80, 100, 1, 57);
-            var furrow = smooth(-0.04, 0.42, a), plate = smooth(-0.05, 0.34, b);
-            var height = clamp01(furrow * (0.42 + plate * 0.36) + (fine - 0.5) * 0.34 + (grain - 0.5) * 0.10 + 0.12);
+            const a = Math.abs(tileFbm(u + warp, v, 8, 2, 3, 23) * 2 - 1);
+            const b = Math.abs(tileFbm(u + warp * 0.6, v + warp * 0.5, 13, 8, 2, 37) * 2 - 1);
+            const fine = tileFbm(u + warp * 0.3, v, 48, 20, 2, 51), grain = tileFbm(u, v, 80, 100, 1, 57);
+            const furrow = smooth(-0.04, 0.42, a), plate = smooth(-0.05, 0.34, b);
+            const height = clamp01(furrow * (0.42 + plate * 0.36) + (fine - 0.5) * 0.34 + (grain - 0.5) * 0.10 + 0.12);
             /* Weathered silver on the ridges, warm brown in the furrows. */
-            var ridge = smooth(0.55, 0.95, height), tone = 0.36 + 0.46 * smooth(0.05, 0.85, height) + (grain - 0.5) * 0.10;
-            var stain = tileFbm(u, v, 3, 3, 3, 71) - 0.5;
+            const ridge = smooth(0.55, 0.95, height), tone = 0.36 + 0.46 * smooth(0.05, 0.85, height) + (grain - 0.5) * 0.10;
+            const stain = tileFbm(u, v, 3, 3, 3, 71) - 0.5;
             texel[0] = tone * mix(0.72, 0.82, ridge) * (1 + stain * 0.20);
             texel[1] = tone * mix(0.68, 0.84, ridge);
             texel[2] = tone * mix(0.63, 0.86, ridge) * (1 - stain * 0.16);
@@ -306,38 +308,41 @@
      * trunk (no vertical repeat); towards the top the bark turns thin and tan.
      */
     function birchBarkTextures(THREE) {
-        var r = randomSource(1310), scars = [], i;
+        const r = randomSource(1310), scars = [];
+        let i;
         for (i = 0; i < 13; i++) {
             scars.push({ u: r(), v: 0.14 + (i + r() * 0.8) / 13 * 0.84, w: 0.045 + r() * 0.05, h: 0.0035 + r() * 0.0035, arms: r() < 0.7 ? 0.06 + r() * 0.07 : 0 });
         }
-        var out = paintSurface(THREE, 256, 1024, function (u, v, texel) {
-            var fine = tileFbm(u, v, 24, 150, 2, 131), sheet = tileFbm(u, v, 3, 44, 3, 137);
-            var tone = 0.88 + (fine - 0.5) * 0.12 + (sheet - 0.5) * 0.22;
+        const out = paintSurface(THREE, 256, 1024, function (u, v, texel) {
+            const fine = tileFbm(u, v, 24, 150, 2, 131), sheet = tileFbm(u, v, 3, 44, 3, 137);
+            const tone = 0.88 + (fine - 0.5) * 0.12 + (sheet - 0.5) * 0.22;
             /* Where a layer has peeled, the bark below is warm and tan. */
-            var peel = smooth(0.60, 0.74, tileFbm(u + 0.31, v, 3, 30, 3, 141)) * 0.55;
-            var red = mix(0.95, 0.86, peel) * tone, green = mix(0.93, 0.74, peel) * tone, blue = mix(0.89, 0.62, peel) * tone;
-            var thin = smooth(0.72, 1.0, v) * 0.75;
+            const peel = smooth(0.60, 0.74, tileFbm(u + 0.31, v, 3, 30, 3, 141)) * 0.55;
+            let red = mix(0.95, 0.86, peel) * tone, green = mix(0.93, 0.74, peel) * tone, blue = mix(0.89, 0.62, peel) * tone;
+            const thin = smooth(0.72, 1.0, v) * 0.75;
             red = mix(red, 0.62 * tone, thin); green = mix(green, 0.47 * tone, thin); blue = mix(blue, 0.37 * tone, thin);
             /* Lenticels: short dashes, at most one per cell of a loose grid. */
-            var dark = 0, height = 0.70 + (sheet - 0.5) * 0.25 - peel * 0.12;
-            for (var layer = 0; layer < 2; layer++) {
-                var rows = layer ? 61 : 128, cols = layer ? 3 : 6, row = Math.floor(v * rows);
-                var cu = u * cols + hash(row, 3, 150 + layer), cell = Math.floor(cu), id = ((cell % cols) + cols) % cols;
+            let dark = 0;
+            const height = 0.70 + (sheet - 0.5) * 0.25 - peel * 0.12;
+            for (let layer = 0; layer < 2; layer++) {
+                const rows = layer ? 61 : 128, cols = layer ? 3 : 6, row = Math.floor(v * rows);
+                const cu = u * cols + hash(row, 3, 150 + layer), cell = Math.floor(cu), id = ((cell % cols) + cols) % cols;
                 if (hash(id, row, 153 + layer) < (layer ? 0.62 : 0.50)) {
                     continue;
                 }
-                var half = (0.12 + hash(id, row, 156 + layer) * 0.32), mid = 0.5 + (hash(id, row, 159) - 0.5) * (1 - 2 * half);
-                var along = Math.abs(cu - cell - mid) / half, across = Math.abs(v * rows - row - 0.5) / (layer ? 0.15 : 0.21);
+                const half = (0.12 + hash(id, row, 156 + layer) * 0.32), mid = 0.5 + (hash(id, row, 159) - 0.5) * (1 - 2 * half);
+                const along = Math.abs(cu - cell - mid) / half, across = Math.abs(v * rows - row - 0.5) / (layer ? 0.15 : 0.21);
                 if (along < 1) {
                     dark = Math.max(dark, (1 - smooth(0.55, 1.0, across + along * along * 0.45)) * (0.45 + 0.4 * hash(id, row, 162)));
                 }
             }
             red = mix(red, 0.15, dark); green = mix(green, 0.125, dark); blue = mix(blue, 0.11, dark);
             /* Scars: a black eye with two arms hanging down beside it. */
-            var black = 0, ragged = (fine - 0.5) * 0.9;
+            let black = 0;
+            const ragged = (fine - 0.5) * 0.9;
             scars.forEach(function (scar) {
-                var du = Math.abs(u - scar.u); du = Math.min(du, 1 - du);
-                var dv = v - scar.v;
+                let du = Math.abs(u - scar.u); du = Math.min(du, 1 - du);
+                const dv = v - scar.v;
                 if (du > 0.2 || Math.abs(dv) > 0.03) {
                     return;
                 }
@@ -347,9 +352,9 @@
                 }
             });
             /* The foot: thick black bark, split into blocks with pale remains. */
-            var crack = tileFbm(u, v, 9, 46, 3, 157), reach = 0.10 + tileFbm(u, 0.5, 6, 1, 2, 160) * 0.16;
-            var foot = smooth(0.30, 0.62, (1 - smooth(0.0, reach, v)) * 0.85 + (crack - 0.5) * 0.9);
-            var rough = 0.55 + tileFbm(u, v, 30, 160, 2, 163) * 0.9;
+            const crack = tileFbm(u, v, 9, 46, 3, 157), reach = 0.10 + tileFbm(u, 0.5, 6, 1, 2, 160) * 0.16;
+            const foot = smooth(0.30, 0.62, (1 - smooth(0.0, reach, v)) * 0.85 + (crack - 0.5) * 0.9);
+            const rough = 0.55 + tileFbm(u, v, 30, 160, 2, 163) * 0.9;
             black = Math.max(black, foot);
             red = mix(red, 0.145 * rough, black); green = mix(green, 0.125 * rough, black); blue = mix(blue, 0.11 * rough, black);
             texel[0] = red; texel[1] = green; texel[2] = blue;
@@ -360,8 +365,8 @@
     /** Birch limb: white where it leaves the trunk, red-brown twigs at the end. */
     function birchLimbTexture(THREE) {
         return paintSurface(THREE, 64, 256, function (u, v, texel) {
-            var fine = tileFbm(u, v, 8, 60, 3, 171), brown = smooth(0.10, 0.50, v + (tileFbm(u, v, 4, 9, 2, 173) - 0.5) * 0.25);
-            var dash = smooth(0.66, 0.76, tileFbm(u, v, 4, 70, 2, 175)) * 0.75, tone = 0.8 + fine * 0.35;
+            const fine = tileFbm(u, v, 8, 60, 3, 171), brown = smooth(0.10, 0.50, v + (tileFbm(u, v, 4, 9, 2, 173) - 0.5) * 0.25);
+            const dash = smooth(0.66, 0.76, tileFbm(u, v, 4, 70, 2, 175)) * 0.75, tone = 0.8 + fine * 0.35;
             texel[0] = mix(mix(0.86, 0.30, brown) * tone, 0.13, dash);
             texel[1] = mix(mix(0.82, 0.19, brown) * tone, 0.10, dash);
             texel[2] = mix(mix(0.76, 0.14, brown) * tone, 0.09, dash);
@@ -374,18 +379,18 @@
      * second denser, for the inside of the crown.
      */
     function birchAtlas(THREE, stamps) {
-        var w = 512, h = 768, cv = global.document.createElement("canvas");
+        const w = 512, h = 768, cv = global.document.createElement("canvas");
         cv.width = w * 2; cv.height = h;
-        var ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d", { willReadFrequently: true })), r = randomSource(52011);
+        const ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d", { willReadFrequently: true })), r = randomSource(52011);
         ctx.lineCap = "round";
         /** A pointed rhombus, broadest near the stalk. */
         function leaf(x, y, a, size, depth) {
-            var hue = 82 + r() * 18, light = 19 + depth * 16 + r() * 8;
+            const hue = 82 + r() * 18, light = 19 + depth * 16 + r() * 8;
             if (stamps) {
                 stamps.draw(ctx, "birch", Math.floor(r() * 3), x, y, a, size * 1.2, hue - 8, 30 + r() * 12, light); return;
             }
             ctx.save(); ctx.translate(x, y); ctx.rotate(a);
-            for (var side = -1; side <= 1; side += 2) {
+            for (let side = -1; side <= 1; side += 2) {
                 ctx.fillStyle = "hsl(" + hue + "," + (32 + r() * 14) + "%," + (light + side * 2.5) + "%)";
                 ctx.beginPath(); ctx.moveTo(0, 0);
                 ctx.quadraticCurveTo(size * 0.12, side * size * 0.40, size * 0.38, side * size * 0.36);
@@ -396,16 +401,16 @@
         }
         /** A thin twig: leaves the limb at an angle from straight down, then droops. */
         function twig(ox, x, y, angle, length, depth, size, side) {
-            var steps = Math.round(length / 17), droop = 0.55 + r() * 0.35;
-            for (var s = 0; s < steps; s++) {
-                var f = s / steps, a = angle * (1 - droop * f) + (r() - 0.5) * 0.25, nx = x + Math.sin(a) * 17, ny = y + Math.cos(a) * 17;
+            const steps = Math.round(length / 17), droop = 0.55 + r() * 0.35;
+            for (let s = 0; s < steps; s++) {
+                const f = s / steps, a = angle * (1 - droop * f) + (r() - 0.5) * 0.25, nx = x + Math.sin(a) * 17, ny = y + Math.cos(a) * 17;
                 if (nx < ox + 34 || nx > ox + w - 34 || ny > h - 40) {
                     break;
                 }
                 ctx.strokeStyle = "hsl(16,28%," + (12 + depth * 8) + "%)"; ctx.lineWidth = (side ? 2.2 : 4) * (1 - f) + 1.1;
                 ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke();
                 x = nx; y = ny;
-                for (var q = -1; q <= 1; q += 2) {
+                for (let q = -1; q <= 1; q += 2) {
                     if (r() < 0.62) {
                         leaf(x, y, Math.PI / 2 - a - q * (0.5 + r() * 0.9), size * (0.7 + r() * 0.5), depth);
                     }
@@ -417,14 +422,14 @@
             leaf(x, y, Math.PI / 2 - angle * 0.3, size, depth);
         }
         [[0, 3], [w, 5]].forEach(function (cell) {
-            for (var layer = 0; layer < 3; layer++) {
-                for (var k = 0; k < cell[1]; k++) {
-                    var f = (k + 0.2 + r() * 0.6) / cell[1] * 2 - 1;
+            for (let layer = 0; layer < 3; layer++) {
+                for (let k = 0; k < cell[1]; k++) {
+                    const f = (k + 0.2 + r() * 0.6) / cell[1] * 2 - 1;
                     twig(cell[0], cell[0] + w / 2, 10 + r() * 60, f * 1.25, h * (0.62 + r() * 0.35), layer / 2, 33);
                 }
             }
         });
-        var data = new Uint8Array(ctx.getImageData(0, 0, w * 2, h).data.buffer);
+        const data = new Uint8Array(ctx.getImageData(0, 0, w * 2, h).data.buffer);
         bleedLeaves(data, w * 2, h);
         return dataTexture(THREE, data, w * 2, h, true);
     }
@@ -434,22 +439,24 @@
      * straight down, with narrow leaves. The second cell is denser.
      */
     function willowAtlas(THREE, stamps) {
-        var w = 512, h = 768, cv = global.document.createElement("canvas");
+        const w = 512, h = 768, cv = global.document.createElement("canvas");
         cv.width = w * 2; cv.height = h;
-        var ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d", { willReadFrequently: true })), r = randomSource(61507);
+        const ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d", { willReadFrequently: true })), r = randomSource(61507);
         ctx.lineCap = "round";
         function strand(x, length, depth) {
-            var phase = r() * 6.28, sway = 3 + r() * 7, hue = 68 + r() * 16, y = 0, px = x, step = 11;
+            const phase = r() * 6.28, sway = 3 + r() * 7, hue = 68 + r() * 16;
+            let y = 0, px = x;
+            const step = 11;
             for (; y < length; y += step) {
-                var f = y / length, nx = x + Math.sin(phase + y * 0.012) * sway;
+                const f = y / length, nx = x + Math.sin(phase + y * 0.012) * sway;
                 ctx.strokeStyle = "hsl(52,38%," + (18 + depth * 14) + "%)"; ctx.lineWidth = 4.2 - f * 2.2;
                 ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(nx, y + step); ctx.stroke();
                 px = nx;
-                for (var q = -1; q <= 1; q += 2) {
+                for (let q = -1; q <= 1; q += 2) {
                     if (r() < 0.16) {
                         continue;
                     }
-                    var a = Math.PI / 2 - q * (0.28 + r() * 0.50), len = (34 + r() * 16) * (1 - f * 0.35);
+                    const a = Math.PI / 2 - q * (0.28 + r() * 0.50), len = (34 + r() * 16) * (1 - f * 0.35);
                     if (stamps) {
                         stamps.draw(ctx, "willow", Math.floor(r() * 2), nx, y, a, len * 1.35, hue + r() * 10, 30 + r() * 12, 18 + depth * 15 + r() * 9); continue;
                     }
@@ -462,13 +469,13 @@
             }
         }
         [[0, 4], [w, 6]].forEach(function (cell) {
-            for (var layer = 0; layer < 3; layer++) {
-                for (var k = 0; k < cell[1]; k++) {
+            for (let layer = 0; layer < 3; layer++) {
+                for (let k = 0; k < cell[1]; k++) {
                     strand(cell[0] + 42 + (k + 0.15 + r() * 0.7) / cell[1] * (w - 84), (h - 50) * (0.62 + r() * 0.38), layer / 2);
                 }
             }
         });
-        var data = new Uint8Array(ctx.getImageData(0, 0, w * 2, h).data.buffer);
+        const data = new Uint8Array(ctx.getImageData(0, 0, w * 2, h).data.buffer);
         bleedLeaves(data, w * 2, h);
         return dataTexture(THREE, data, w * 2, h, true);
     }
@@ -488,71 +495,72 @@
      * grids, which keeps the 512 x 512 generation cheap enough at boot.
      */
     function rockTextures(THREE, size, anisotropy) {
-        var n = size || 512, x, y, i;
-        var heights = new Float32Array(n * n);
-        var surface = new Uint8Array(n * n * 4);
-        var mask = new Uint8Array(n * n * 4);
+        const n = size || 512;
+        let x, y, i;
+        const heights = new Float32Array(n * n);
+        const surface = new Uint8Array(n * n * 4);
+        const mask = new Uint8Array(n * n * 4);
 
         function noiseGrid(period, seed) {
-            var grid = new Float32Array(period * period);
-            for (var gy = 0; gy < period; gy++) {
-                for (var gx = 0; gx < period; gx++) {
+            const grid = new Float32Array(period * period);
+            for (let gy = 0; gy < period; gy++) {
+                for (let gx = 0; gx < period; gx++) {
                     grid[gy * period + gx] = hash(gx, gy, seed);
                 }
             }
             return { period: period, grid: grid };
         }
         function sampleGrid(field, u, v) {
-            var px = field.period, py = field.period;
-            var gx = u * px, gy = v * py;
-            var ix = Math.floor(gx), iy = Math.floor(gy);
-            var fx = gx - ix, fy = gy - iy;
+            const px = field.period, py = field.period;
+            const gx = u * px, gy = v * py;
+            const ix = Math.floor(gx), iy = Math.floor(gy);
+            let fx = gx - ix, fy = gy - iy;
             fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
-            var x0 = ((ix % px) + px) % px, y0 = ((iy % py) + py) % py;
-            var x1 = (x0 + 1) % px, y1 = (y0 + 1) % py, g = field.grid;
+            const x0 = ((ix % px) + px) % px, y0 = ((iy % py) + py) % py;
+            const x1 = (x0 + 1) % px, y1 = (y0 + 1) % py, g = field.grid;
             return mix(mix(g[y0 * px + x0], g[y0 * px + x1], fx),
                 mix(g[y1 * px + x0], g[y1 * px + x1], fx), fy);
         }
         function fbmField(periods, seed) {
-            var layers = periods.map(function (period, layer) {
+            const layers = periods.map(function (period, layer) {
                 return { field: noiseGrid(period, seed + layer * 17), amp: Math.pow(0.55, layer) };
             });
-            var total = layers.reduce(function (sum, layer) {
+            const total = layers.reduce(function (sum, layer) {
                 return sum + layer.amp;
             }, 0);
             return function (u, v) {
-                var sum = 0;
-                for (var layer = 0; layer < layers.length; layer++) {
+                let sum = 0;
+                for (let layer = 0; layer < layers.length; layer++) {
                     sum += sampleGrid(layers[layer].field, u, v) * layers[layer].amp;
                 }
                 return sum / total;
             };
         }
 
-        var warpX = fbmField([3, 6, 12], 101);
-        var warpY = fbmField([3, 6, 12], 131);
-        var broad = fbmField([3, 6, 12, 24], 151);
-        var medium = fbmField([8, 16, 32, 64], 181);
-        var fine = fbmField([24, 48, 96, 160], 211);
-        var ridgeField = fbmField([5, 10, 20, 40], 241);
-        var warmthField = fbmField([2, 5, 11, 23], 271);
-        var ironField = fbmField([4, 9, 19, 41], 301);
-        var mossField = fbmField([3, 7, 15, 31, 63], 331);
-        var mossFineField = fbmField([18, 37, 79, 151], 361);
-        var lichenField = fbmField([9, 19, 41], 391);
-        var veinField = fbmField([4, 9, 18, 37], 421);
+        const warpX = fbmField([3, 6, 12], 101);
+        const warpY = fbmField([3, 6, 12], 131);
+        const broad = fbmField([3, 6, 12, 24], 151);
+        const medium = fbmField([8, 16, 32, 64], 181);
+        const fine = fbmField([24, 48, 96, 160], 211);
+        const ridgeField = fbmField([5, 10, 20, 40], 241);
+        const warmthField = fbmField([2, 5, 11, 23], 271);
+        const ironField = fbmField([4, 9, 19, 41], 301);
+        const mossField = fbmField([3, 7, 15, 31, 63], 331);
+        const mossFineField = fbmField([18, 37, 79, 151], 361);
+        const lichenField = fbmField([9, 19, 41], 391);
+        const veinField = fbmField([4, 9, 18, 37], 421);
 
         function cellular(u, v, cells, seed, squash) {
-            var gx = Math.floor(u * cells), gy = Math.floor(v * cells);
-            var d1 = 9, d2 = 9, id = 0;
-            for (var oy = -1; oy <= 1; oy++) {
-                for (var ox = -1; ox <= 1; ox++) {
-                    var cx = gx + ox, cy = gy + oy;
-                    var mx = ((cx % cells) + cells) % cells;
-                    var my = ((cy % cells) + cells) % cells;
-                    var dx = cx + 0.12 + hash(mx, my, seed) * 0.76 - u * cells;
-                    var dy = (cy + 0.12 + hash(mx, my, seed + 1) * 0.76 - v * cells) * squash;
-                    var d = Math.sqrt(dx * dx + dy * dy);
+            const gx = Math.floor(u * cells), gy = Math.floor(v * cells);
+            let d1 = 9, d2 = 9, id = 0;
+            for (let oy = -1; oy <= 1; oy++) {
+                for (let ox = -1; ox <= 1; ox++) {
+                    const cx = gx + ox, cy = gy + oy;
+                    const mx = ((cx % cells) + cells) % cells;
+                    const my = ((cy % cells) + cells) % cells;
+                    const dx = cx + 0.12 + hash(mx, my, seed) * 0.76 - u * cells;
+                    const dy = (cy + 0.12 + hash(mx, my, seed + 1) * 0.76 - v * cells) * squash;
+                    const d = Math.sqrt(dx * dx + dy * dy);
                     if (d < d1) {
                         d2 = d1; d1 = d; id = hash(mx, my, seed + 2);
                     } else if (d < d2) {
@@ -565,28 +573,28 @@
 
         for (y = 0; y < n; y++) {
             for (x = 0; x < n; x++) {
-                var u = x / n, v = y / n;
+                const u = x / n, v = y / n;
                 i = (y * n + x) * 4;
-                var wu = u + (warpX(u, v) - 0.5) * 0.17;
-                var wv = v + (warpY(u, v) - 0.5) * 0.17;
+                const wu = u + (warpX(u, v) - 0.5) * 0.17;
+                const wv = v + (warpY(u, v) - 0.5) * 0.17;
 
                 /* Fractured blocks at two scales: large jointed faces, then smaller
                    chips. The narrow border between cells becomes a dark crack. */
-                var block = cellular(wu, wv, 7, 7, 1.22);
-                var chip = cellular(wu + 0.37, wv + 0.19, 17, 47, 1.08);
-                var crack = Math.max(smooth(0.050, 0.0, block.edge),
+                const block = cellular(wu, wv, 7, 7, 1.22);
+                const chip = cellular(wu + 0.37, wv + 0.19, 17, 47, 1.08);
+                const crack = Math.max(smooth(0.050, 0.0, block.edge),
                     smooth(0.032, 0.0, chip.edge) * 0.72);
-                var crackCore = Math.max(smooth(0.018, 0.0, block.edge),
+                const crackCore = Math.max(smooth(0.018, 0.0, block.edge),
                     smooth(0.012, 0.0, chip.edge) * 0.8);
 
-                var broadTone = broad(wu, wv);
-                var mediumTone = medium(u, v);
-                var fineTone = fine(u, v);
-                var ridge = 1 - Math.abs(ridgeField(wu, wv) * 2 - 1);
+                const broadTone = broad(wu, wv);
+                const mediumTone = medium(u, v);
+                const fineTone = fine(u, v);
+                let ridge = 1 - Math.abs(ridgeField(wu, wv) * 2 - 1);
                 ridge = ridge * ridge;
-                var pits = smooth(0.72, 0.92, medium(u + 0.43, v + 0.61)) *
+                const pits = smooth(0.72, 0.92, medium(u + 0.43, v + 0.61)) *
           smooth(0.55, 0.85, fineTone);
-                var height = 0.16 + broadTone * 0.22 + mediumTone * 0.24 +
+                let height = 0.16 + broadTone * 0.22 + mediumTone * 0.24 +
           fineTone * 0.13 + ridge * 0.16 + block.id * 0.08 + chip.id * 0.04 -
           crack * 0.24 - crackCore * 0.10 - pits * 0.10;
                 height = clamp01(height);
@@ -595,21 +603,21 @@
                 /* Mineral colour: mostly desaturated grey, drifting cool or warm in
                    broad patches, with brown/ochre sediment and sparse rust staining
                    concentrated near joints. */
-                var warmth = warmthField(wu, wv);
-                var iron = smooth(0.58, 0.86, ironField(wu, wv)) *
+                const warmth = warmthField(wu, wv);
+                const iron = smooth(0.58, 0.86, ironField(wu, wv)) *
           (0.35 + 0.65 * Math.max(crack, smooth(0.45, 0.8, mediumTone)));
-                var sediment = smooth(0.52, 0.82, broadTone * 0.55 + warmth * 0.45);
-                var cool = smooth(0.62, 0.28, warmth) * smooth(0.35, 0.72, mediumTone);
-                var red = 0.955 + warmth * 0.07 + sediment * 0.04 + iron * 0.06 - cool * 0.05;
-                var green = 0.95 + warmth * 0.02 - sediment * 0.02 - iron * 0.08 + cool * 0.01;
-                var blue = 0.94 - warmth * 0.05 - sediment * 0.06 - iron * 0.12 + cool * 0.08;
+                const sediment = smooth(0.52, 0.82, broadTone * 0.55 + warmth * 0.45);
+                const cool = smooth(0.62, 0.28, warmth) * smooth(0.35, 0.72, mediumTone);
+                let red = 0.955 + warmth * 0.07 + sediment * 0.04 + iron * 0.06 - cool * 0.05;
+                let green = 0.95 + warmth * 0.02 - sediment * 0.02 - iron * 0.08 + cool * 0.01;
+                let blue = 0.94 - warmth * 0.05 - sediment * 0.06 - iron * 0.12 + cool * 0.08;
 
                 /* Laminar streaks and exposed block faces lighten the albedo; low,
                    pitted and cracked areas collect dark damp dirt. */
-                var lamina = 0.5 + 0.5 * Math.sin((wv * 46 + broadTone * 5.5 + block.id * 1.7) * Math.PI);
-                var exposed = smooth(0.58, 0.88, height) * (1 - crack);
-                var cavity = smooth(0.48, 0.12, height) * 0.72 + crack * 0.62 + pits * 0.35;
-                var brightness = 0.72 + broadTone * 0.16 + mediumTone * 0.15 +
+                const lamina = 0.5 + 0.5 * Math.sin((wv * 46 + broadTone * 5.5 + block.id * 1.7) * Math.PI);
+                const exposed = smooth(0.58, 0.88, height) * (1 - crack);
+                const cavity = smooth(0.48, 0.12, height) * 0.72 + crack * 0.62 + pits * 0.35;
+                const brightness = 0.72 + broadTone * 0.16 + mediumTone * 0.15 +
           fineTone * 0.12 + block.id * 0.07 + lamina * 0.035 +
           exposed * 0.10 - cavity * 0.20;
                 red *= brightness; green *= brightness; blue *= brightness;
@@ -617,19 +625,19 @@
                 /* Quartz veins follow a ridged field; individual mineral grains are
                    pale quartz, dark mica or rusty specks. Mipmaps average these at
                    distance instead of letting them shimmer. */
-                var veinNoise = 1 - Math.abs(veinField(wu, wv) * 2 - 1);
-                var vein = smooth(0.955, 0.995, veinNoise) *
+                const veinNoise = 1 - Math.abs(veinField(wu, wv) * 2 - 1);
+                const vein = smooth(0.955, 0.995, veinNoise) *
           smooth(0.38, 0.72, broadTone) * (1 - crack * 0.75);
-                var grain = hash(x, y, 503);
-                var grain2 = hash(x, y, 521);
-                var quartz = Math.max(vein * 0.85,
+                const grain = hash(x, y, 503);
+                const grain2 = hash(x, y, 521);
+                const quartz = Math.max(vein * 0.85,
                     smooth(0.986, 1.0, grain) * smooth(0.35, 0.75, fineTone));
-                var mica = smooth(0.988, 1.0, grain2) * 0.75;
+                const mica = smooth(0.988, 1.0, grain2) * 0.75;
                 red = mix(red, 1.28, quartz * 0.72);
                 green = mix(green, 1.24, quartz * 0.72);
                 blue = mix(blue, 1.13, quartz * 0.72);
                 red *= 1 - mica * 0.42; green *= 1 - mica * 0.40; blue *= 1 - mica * 0.34;
-                var speckle = 0.94 + hash(x, y, 541) * 0.12;
+                const speckle = 0.94 + hash(x, y, 541) * 0.12;
                 red *= speckle; green *= speckle; blue *= speckle;
 
                 surface[i] = 255 * clamp01(red * 0.5);
@@ -641,16 +649,16 @@
                    coat: the shader thresholds it by orientation, altitude, moisture,
                    forest/river environment and object position. Fine structure and
                    crevices make the eventual edge irregular and fuzzy. */
-                var mossPatch = mossField(wu, wv) * 0.72 + mossFineField(u, v) * 0.28;
+                let mossPatch = mossField(wu, wv) * 0.72 + mossFineField(u, v) * 0.28;
                 mossPatch += crack * 0.10 + cavity * 0.07 - exposed * 0.08;
                 mask[i] = 255 * clamp01(mossPatch);
 
                 /* Lichen grows as small, separated crusts. A cellular centre gives
                    each spot a soft irregular rim; only a minority of cells qualify. */
-                var lichenCell = cellular(u + 0.11, v + 0.73, 13, 97, 1.0);
-                var lichenGate = smooth(0.34, 0.66, lichenField(u, v)) *
+                const lichenCell = cellular(u + 0.11, v + 0.73, 13, 97, 1.0);
+                const lichenGate = smooth(0.34, 0.66, lichenField(u, v)) *
           smooth(0.22, 0.66, lichenCell.id);
-                var lichen = smooth(0.46, 0.14, lichenCell.center +
+                let lichen = smooth(0.46, 0.14, lichenCell.center +
           (mossFineField(u + 0.29, v + 0.17) - 0.5) * 0.16) * lichenGate;
                 lichen *= 0.55 + 0.45 * fineTone;
                 mask[i + 1] = 255 * clamp01(lichen);
@@ -663,8 +671,8 @@
         for (y = 0; y < n; y++) {
             for (x = 0; x < n; x++) {
                 i = (y * n + x) * 4;
-                var gx = heights[y * n + ((x + 1) % n)] - heights[y * n + ((x - 1 + n) % n)];
-                var gy = heights[((y + 1) % n) * n + x] - heights[((y - 1 + n) % n) * n + x];
+                const gx = heights[y * n + ((x + 1) % n)] - heights[y * n + ((x - 1 + n) % n)];
+                const gy = heights[((y + 1) % n) * n + x] - heights[((y - 1 + n) % n) * n + x];
                 mask[i + 2] = 255 * clamp01(0.5 - gx * 1.7);
                 mask[i + 3] = 255 * clamp01(0.5 - gy * 1.7);
             }
@@ -681,7 +689,7 @@
         this.pos = []; this.nor = []; this.uv = []; this.col = []; this.idx = [];
     }
     Builder.prototype.vertex = function (p, n, u, v, shade) {
-        var l = Math.hypot(n[0], n[1], n[2]) || 1;
+        const l = Math.hypot(n[0], n[1], n[2]) || 1;
         this.pos.push(p[0], p[1], p[2]);
         this.nor.push(n[0] / l, n[1] / l, n[2] / l);
         this.uv.push(u, v);
@@ -696,15 +704,15 @@
         this.idx.push(a, b, c, a, c, d);
     };
     Builder.prototype.build = function (THREE) {
-        var g = MeshTools.bufferGeometry(THREE, { position: this.pos, normal: this.nor, uv: this.uv, color: this.col }, this.idx);
+        const g = MeshTools.bufferGeometry(THREE, { position: this.pos, normal: this.nor, uv: this.uv, color: this.col }, this.idx);
         return g;
     };
 
     /* ---------- Palms ---------- */
     /* How a frond arches toward +Z, for the card that stands for it far away. */
-    var FROND_BEND = 1.35;
+    const FROND_BEND = 1.35;
     function frondCurve(v) {
-        var a = v * FROND_BEND;
+        const a = v * FROND_BEND;
         return { y: Math.sin(a) / FROND_BEND, z: (1 - Math.cos(a)) / FROND_BEND, cos: Math.cos(a), sin: Math.sin(a) };
     }
     /**
@@ -712,12 +720,13 @@
      * the rib. drop: how far the leaflets hang below the rib at their ends, on average.
      */
     function unrolled(geometry) {
-        var flat = geometry.clone(), p = flat.attributes.position, wide = 0, hang = 0, ends = 0, i;
+        const flat = geometry.clone(), p = flat.attributes.position;
+        let wide = 0, hang = 0, ends = 0, i;
         for (i = 0; i < p.count; i++) {
             wide = Math.max(wide, Math.abs(p.getX(i)));
         }
         for (i = 0; i < p.count; i++) {
-            var y = p.getY(i) * FROND_BEND, z = 1 - p.getZ(i) * FROND_BEND, out = (Math.hypot(y, z) - 1) / FROND_BEND;
+            const y = p.getY(i) * FROND_BEND, z = 1 - p.getZ(i) * FROND_BEND, out = (Math.hypot(y, z) - 1) / FROND_BEND;
             if (Math.abs(p.getX(i)) > wide * 0.5) {
                 hang += out; ends++;
             }
@@ -727,10 +736,11 @@
     }
     /** The same frond as a folded card that carries its photograph. */
     function frondCard(THREE, along, spread) {
-        var b = new Builder(), last = null;
-        for (var i = 0; i <= along; i++) {
-            var c = frondCurve(i / along), row = [-1, 0, 1].map(function (q) {
-                var out = spread.drop * Math.abs(q);
+        const b = new Builder();
+        let last = null;
+        for (let i = 0; i <= along; i++) {
+            const c = frondCurve(i / along), row = [-1, 0, 1].map(function (q) {
+                const out = spread.drop * Math.abs(q);
                 return b.vertex([q * spread.wide, c.y + out * c.sin, c.z - out * c.cos], [q * 0.3, c.sin, -c.cos], 0.5 + q * 0.5, (i / along + 0.02) / 1.08, 1);
             });
             if (last) {
@@ -743,18 +753,18 @@
     /** Palm bark: grey-brown with uneven leaf scars and fine fibres. */
     function palmBarkTextures(THREE, scans) {
         if (scans) {
-            var photo = scans.surfaces.get(THREE, "palm");
+            const photo = scans.surfaces.get(THREE, "palm");
             photo.map.repeat.set(1, 6); photo.bump.repeat.set(1, 6);
             return photo;
         }
-        var rings = 11;
-        var out = paintSurface(THREE, 256, 512, function (u, v, texel) {
-            var wave = (tileFbm(u, v, 4, 5, 3, 901) - 0.5) * 0.9 + Math.sin(u * 6.28318 + 1) * 0.12;
-            var pos = v * rings + wave, cell = pos - Math.floor(pos), deep = 0.55 + 0.45 * hash(((Math.floor(pos) % rings) + rings) % rings, 3, 7);
-            var scar = smooth(0.16, 0.02, Math.abs(cell - 0.12)) * deep, lip = smooth(0.12, 0.0, Math.abs(cell - 0.30));
-            var fibre = tileFbm(u, v, 46, 14, 3, 911), blotch = tileFbm(u, v, 4, 6, 4, 921), split = smooth(0.05, 0, Math.abs(tileFbm(u, v, 22, 5, 2, 931) - 0.5)) * 0.35;
-            var height = clamp01(0.55 + (fibre - 0.5) * 0.45 - scar * 0.55 + lip * 0.22 - split);
-            var tone = 0.36 + height * 0.55 + (blotch - 0.5) * 0.34;
+        const rings = 11;
+        const out = paintSurface(THREE, 256, 512, function (u, v, texel) {
+            const wave = (tileFbm(u, v, 4, 5, 3, 901) - 0.5) * 0.9 + Math.sin(u * 6.28318 + 1) * 0.12;
+            const pos = v * rings + wave, cell = pos - Math.floor(pos), deep = 0.55 + 0.45 * hash(((Math.floor(pos) % rings) + rings) % rings, 3, 7);
+            const scar = smooth(0.16, 0.02, Math.abs(cell - 0.12)) * deep, lip = smooth(0.12, 0.0, Math.abs(cell - 0.30));
+            const fibre = tileFbm(u, v, 46, 14, 3, 911), blotch = tileFbm(u, v, 4, 6, 4, 921), split = smooth(0.05, 0, Math.abs(tileFbm(u, v, 22, 5, 2, 931) - 0.5)) * 0.35;
+            const height = clamp01(0.55 + (fibre - 0.5) * 0.45 - scar * 0.55 + lip * 0.22 - split);
+            const tone = 0.36 + height * 0.55 + (blotch - 0.5) * 0.34;
             texel[0] = tone * 0.95; texel[1] = tone * 0.90; texel[2] = tone * 0.82;
             texel[3] = height;
         });
@@ -766,56 +776,56 @@
         if (!scans) {
             return bark;
         }
-        var photo = scans.surfaces.get(THREE, "pineBark");
+        const photo = scans.surfaces.get(THREE, "pineBark");
         photo.map.repeat.set(1, 3); photo.bump.repeat.set(1, 3);
         return photo;
     }
     /** One leaflet: pale midrib, darker blade, dry tip. */
     function leafletTexture(THREE, stamps) {
-        var w = 16, h = 64, px = null, data = new Uint8Array(w * h * 4);
+        let w = 16, h = 64, px = null, data = new Uint8Array(w * h * 4);
         if (stamps) {
             /* The veins of a broad blade of grass, stretched over the whole leaflet. */
-            var canvas = global.document.createElement("canvas"), g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
+            const canvas = global.document.createElement("canvas"), g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
             w = canvas.width = 32; h = canvas.height = 256; data = new Uint8Array(w * h * 4);
             g.fillStyle = "rgb(153,153,153)"; g.fillRect(0, 0, w, h);
             g.save(); g.scale(1, -1); g.drawImage(stamps.sheet, 774, 780, 26, 236, 0, -h, w, h); g.restore();
             px = g.getImageData(0, 0, w, h).data;
         }
-        for (var y = 0; y < h; y++) {
-            for (var x = 0; x < w; x++) {
-                var i = (y * w + x) * 4, u = Math.abs((x + 0.5) / w * 2 - 1), v = y / h, rib = smooth(0.22, 0.0, u), dry = smooth(0.86, 1, v);
-                var tone = 0.72 + (px ? (px[i + 1] / 153 - 1) * 1.1 : 0.10 * hash(x, 1, 5)) + rib * 0.22 - u * 0.08;
+        for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+                const i = (y * w + x) * 4, u = Math.abs((x + 0.5) / w * 2 - 1), v = y / h, rib = smooth(0.22, 0.0, u), dry = smooth(0.86, 1, v);
+                const tone = 0.72 + (px ? (px[i + 1] / 153 - 1) * 1.1 : 0.10 * hash(x, 1, 5)) + rib * 0.22 - u * 0.08;
                 data[i] = 255 * clamp01(mix(tone * 0.80, 0.80, dry * 0.6)); data[i + 1] = 255 * clamp01(mix(tone * 0.86, 0.62, dry * 0.6));
                 data[i + 2] = 255 * clamp01(mix(tone * 0.62, 0.36, dry * 0.6)); data[i + 3] = 255;
             }
         }
-        var t = dataTexture(THREE, data, w, h, true);
+        const t = dataTexture(THREE, data, w, h, true);
         t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
         return t;
     }
 
     /** Photographs a shape: the picture for its stand-in. sit(material) returns { scene, camera }, views: pictures beside each other. */
     function bakeStandIn(THREE, renderer, sit, map, size, views) {
-        var wide = size * (views || 1), target = new THREE.WebGLRenderTarget(wide, size, { samples: 4 });
-        var scene = new THREE.Scene(), gpu = renderer.isWebGPURenderer;
-        var material = new THREE.ShaderMaterial({
+        const wide = size * (views || 1), target = new THREE.WebGLRenderTarget(wide, size, { samples: 4 });
+        const scene = new THREE.Scene(), gpu = renderer.isWebGPURenderer;
+        const material = new THREE.ShaderMaterial({
             side: THREE.DoubleSide, vertexColors: true, uniforms: { tMap: { value: map } },
             vertexShader: "varying vec2 vUv; varying vec3 vCol; void main() { vUv = uv; vCol = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
             fragmentShader: "uniform sampler2D tMap; varying vec2 vUv; varying vec3 vCol; void main() {" +
         "vec4 c = texture2D(tMap, vUv); if (c.a < 0.4) discard; gl_FragColor = vec4(pow(c.rgb * vCol, vec3(1.0 / 2.2)), 1.0); }"
         });
-        var set = sit(material), camera = set.camera;
+        const set = sit(material), camera = set.camera;
         scene.add(set.scene);
-        var clear = renderer.getClearColor(new THREE.Color()).clone(), alpha = renderer.getClearAlpha();
+        const clear = renderer.getClearColor(new THREE.Color()).clone(), alpha = renderer.getClearAlpha();
         renderer.setClearColor(0x000000, 0);
         renderer.setRenderTarget(target);
         renderer.clear();
         renderer.render(scene, camera);
-        var data = new Uint8Array(wide * size * 4);
+        const data = new Uint8Array(wide * size * 4);
         /* WebGPU hands the pixels over a moment later, top row first. */
         if (gpu) {
             renderer.readRenderTargetPixelsAsync(target, 0, 0, wide, size).then(function (rows) {
-                for (var y = 0; y < size; y++) {
+                for (let y = 0; y < size; y++) {
                     data.set(rows.subarray(y * wide * 4, (y + 1) * wide * 4), (size - 1 - y) * wide * 4);
                 }
                 bleedLeaves(data, wide, size);
@@ -830,15 +840,15 @@
         if (!gpu) {
             target.dispose(); material.dispose(); bleedLeaves(data, wide, size);
         }
-        var t = dataTexture(THREE, data, wide, size, true);
+        const t = dataTexture(THREE, data, wide, size, true);
         t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
         return t;
     }
 
     /* ---------- Shader patches (chained onto a material) ---------- */
     function patch(material, key, change) {
-        var before = material.onBeforeCompile, beforeKey = material.customProgramCacheKey;
-        var hadKey = Object.prototype.hasOwnProperty.call(material, "customProgramCacheKey");
+        const before = material.onBeforeCompile, beforeKey = material.customProgramCacheKey;
+        const hadKey = Object.prototype.hasOwnProperty.call(material, "customProgramCacheKey");
         material.onBeforeCompile = function (shader, renderer) {
             if (before) {
                 before.call(material, shader, renderer);
@@ -870,7 +880,7 @@
         if (!scans) {
             return material;
         }
-        var photo = scans.surfaces.get(THREE, "palm");
+        const photo = scans.surfaces.get(THREE, "palm");
         return patch(material, "peeling", function (shader) {
             shader.uniforms.uPeel = { value: photo.map };
             shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vPeel;")
@@ -941,7 +951,7 @@
                     "#include <opaque_fragment>"].join("\n"));
         });
     }
-    var ROCK_GLSL = [
+    const ROCK_GLSL = [
         "uniform sampler2D uRockSurface;",
         "uniform sampler2D uRockMask;",
         "uniform float uMossTop;",
@@ -999,7 +1009,7 @@
      */
     /* Worn edges on rock (a setting, to compare): one switch for every
        rock material, so crags, boulders and cliffs change together. */
-    var rockDetail = { value: 1 };
+    const rockDetail = { value: 1 };
     function setRockDetail(/** @type {any} */ strength) {
         rockDetail.value = strength === false ? 0 : strength === true || strength == null ? 1 : strength;
     }
@@ -1008,15 +1018,15 @@
        walls the sun only grazes are not hatched by their own shadow. */
         material.shadowSide = 0;   // THREE.FrontSide
         options = options || {};
-        var surface = textures && textures.surface ? textures.surface : textures;
-        var mask = textures && textures.mask ? textures.mask : surface;
-        var environment = options.environment ||
+        const surface = textures && textures.surface ? textures.surface : textures;
+        const mask = textures && textures.mask ? textures.mask : surface;
+        const environment = options.environment ||
       (textures && textures.environment) || null;
-        var worldSize = options.worldSize ||
+        const worldSize = options.worldSize ||
       (textures && textures.worldSize) || 1;
-        var detail = options.detail == null ?
+        const detail = options.detail == null ?
             (textures && textures.detail != null ? textures.detail : 2) : options.detail;
-        var key = "rock-v6-" + amount + "-d" + detail + (environment ? "-env" : "");
+        const key = "rock-v6-" + amount + "-d" + detail + (environment ? "-env" : "");
         return patch(material, key, function (shader) {
             shader.uniforms.uRockSurface = { value: surface };
             shader.uniforms.uRockMask = { value: mask };
@@ -1055,10 +1065,10 @@
                     "    max(length(rockModel[1].xyz), length(rockModel[2].xyz)));",
                     "}"].join("\n"));
 
-            var environmentGlsl = environment ?
+            const environmentGlsl = environment ?
                 "vec4 rockEnv = texture2D(uRockEnvironment, vRockPos.xz / uRockWorldSize + 0.5);" :
                 "vec4 rockEnv = vec4(0.48, 0.28, 0.08, 0.28);";
-            var macroGlsl = detail >= 1 ? [
+            const macroGlsl = detail >= 1 ? [
                 "    vec3 rockMacroWeights = rockWeights(worldN.yzx);",
                 "    vec4 rockMacroSurface = rockTriplanar(uRockSurface, rockMacroPos, rockMacroWeights);",
                 "    vec3 rockMacroRelief;",
@@ -1067,7 +1077,7 @@
                 "    vec4 rockMacroSurface = rockFineSurface;",
                 "    vec4 rockMacroMask = rockFineMask;",
                 "    vec3 rockMacroRelief = vec3(0.0);"].join("\n");
-            var microGlsl = detail >= 2 ?
+            const microGlsl = detail >= 2 ?
                 [ "    /* The finest grain is even grey once a pixel covers much of a tile. */",
                     "    vec4 rockMicroSurface = vec4(0.5);",
                     "    float rockMicroPixel = max(length(dFdx(vRockPos)), length(dFdy(vRockPos))) / 0.78;",
@@ -1083,11 +1093,11 @@
             /* Capture the base colour before any ground-surface patch runs, then
                evaluate rock after it (at the roughness chunk): bare cliff replaces
                the meadow/gravel tint instead of being multiplied by it. */
-            var groundHeightGlsl = shader.fragmentShader.indexOf("gSurfaceHeight") >= 0 ?
+            const groundHeightGlsl = shader.fragmentShader.indexOf("gSurfaceHeight") >= 0 ?
                 "  gSurfaceHeight *= 1.0 - bare;" : "";
             /* How bare the rock is comes first: where it covers the ground completely,
                the ground need not be worked out (GROUND_SHOWN in ground-cover.js). */
-            var rockFirst = [
+            const rockFirst = [
                 "vec3 rockBaseDiffuse = diffuseColor.rgb;",
                 "vec3 rockWorldNormal = normalize(vRockNormal);",
                 "float rockLum = dot(rockBaseDiffuse, vec3(0.2126, 0.7152, 0.0722)), rockBare;",
@@ -1100,7 +1110,7 @@
                 "  float snow = smoothstep(0.55, 0.78, rockLum) * (1.0 - smoothstep(0.07, 0.20, baseSat));",
                 "  rockBare *= 1.0 - snow * 0.94;",
                 "}"].join("\n");
-            var rockMain = [
+            const rockMain = [
                 "float rockRoughness = 0.96;",
                 "vec3 rockReliefWorld = vec3(0.0);",
                 "{",
@@ -1261,7 +1271,7 @@
                 "      (0.34 + 0.66 * max(rockDetailFade, rockBroad * 0.6)) * bare * (1.0 - rockMoss * 0.55) + rockGullyRelief * 0.60 * bare;",
                 "  }",
                 "}"].join("\n");
-            var hasRoughness = shader.fragmentShader.indexOf("#include <roughnessmap_fragment>") >= 0;
+            const hasRoughness = shader.fragmentShader.indexOf("#include <roughnessmap_fragment>") >= 0;
             shader.fragmentShader = shader.fragmentShader
                 .replace("#include <common>", "#include <common>\n" +
           (environment ? "uniform sampler2D uRockEnvironment;\n" : "") + "#define GROUND_SHOWN (rockBare < 0.99)\n" + ROCK_GLSL)
@@ -1287,19 +1297,19 @@
      */
     function create(THREE, renderer, options) {
         options = options || {};
-        var quality = options.quality || "high";
-        var detail = quality === "low" ? 0 : quality === "medium" ? 1 : 2;
-        var maxAnisotropy = 8;
+        const quality = options.quality || "high";
+        const detail = quality === "low" ? 0 : quality === "medium" ? 1 : 2;
+        let maxAnisotropy = 8;
         try {
             if (renderer && renderer.capabilities) {
                 maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
             }
         } catch (e) { /* Keep the conservative default. */ }
-        var anisotropy = Math.min(maxAnisotropy,
+        const anisotropy = Math.min(maxAnisotropy,
             quality === "low" ? 4 : quality === "medium" ? 8 : 16);
-        var stamps = options.scans && options.scans.leaves;
-        var atlas = foliageAtlas(THREE, stamps), birchLeaves = birchAtlas(THREE, stamps), willowLeaves = willowAtlas(THREE, stamps), bark = barkTextures(THREE, options.scans);
-        var scans = options.scans, rockTex = scans ? {
+        const stamps = options.scans && options.scans.leaves;
+        const atlas = foliageAtlas(THREE, stamps), birchLeaves = birchAtlas(THREE, stamps), willowLeaves = willowAtlas(THREE, stamps), bark = barkTextures(THREE, options.scans);
+        const scans = options.scans, rockTex = scans ? {
             surface: dataTexture(THREE, scans.rock, scans.size, scans.size, false, anisotropy),
             mask: dataTexture(THREE, scans.rockMask, scans.size, scans.size, false, anisotropy)
         } : rockTextures(THREE, quality === "low" ? 256 : 512, anisotropy);
@@ -1308,7 +1318,7 @@
         rockTex.detail = detail;
         /* Shapes come from files (assets/models/nature), but for the cards of far away. */
         function shape(name) {
-            var geometry = options.models.shape("nature/" + name), twigs = geometry.userData.twigs;
+            const geometry = options.models.shape("nature/" + name), twigs = geometry.userData.twigs;
             /* Ends of the boughs, fruit hangs there: three numbers each. */
             if (twigs) {
                 geometry.userData.twigs = twigs.map(function (_v, i) {
@@ -1318,7 +1328,8 @@
             return geometry;
         }
         function stone(/** @type {string} */ name, /** @type {boolean} */ far) {
-            var whole = shape(name), geometry = (far ? InselAdventure.FarShapes.of(THREE, whole) : whole).toNonIndexed();
+            const whole = shape(name);
+            let geometry = (far ? InselAdventure.FarShapes.of(THREE, whole) : whole).toNonIndexed();
             geometry.deleteAttribute("uv"); geometry.deleteAttribute("color");
             /* Round the silhouette: split every triangle in sixteen and push the
                new corners in and out by a smooth noise of their place, so the
@@ -1326,7 +1337,7 @@
                cuts. Corners that share a place move together, so no cracks.
                The collider is a plain circle either way. */
             if (!far) {
-                var src = geometry.attributes.position, /** @type {number[]} */ out = [];
+                const src = geometry.attributes.position, /** @type {number[]} */ out = [];
                 function corner(/** @type {number} */ i) {
                     return [src.getX(i), src.getY(i), src.getZ(i)];
                 }
@@ -1334,10 +1345,10 @@
                     return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
                 }
                 function pushed(/** @type {any} */ v) {
-                    var n = Math.sin(v[0] * 5.1 + v[1] * 3.7) * 0.5 +
+                    const n = Math.sin(v[0] * 5.1 + v[1] * 3.7) * 0.5 +
             Math.sin(v[1] * 6.3 + v[2] * 4.9) * 0.3 +
             Math.sin(v[2] * 7.7 + v[0] * 5.9) * 0.2;
-                    var s = 1 + n * 0.055;
+                    const s = 1 + n * 0.055;
                     return [v[0] * s, v[1] * s, v[2] * s];
                 }
                 function split(/** @type {number[]} */ a, /** @type {number[]} */ b, /** @type {number[]} */ c, /** @type {number} */ depth) {
@@ -1347,11 +1358,11 @@
                         });
                         return;
                     }
-                    var ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);
+                    const ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);
                     split(a, ab, ca, depth - 1); split(ab, b, bc, depth - 1);
                     split(ca, bc, c, depth - 1); split(ab, bc, ca, depth - 1);
                 }
-                for (var f = 0; f + 2 < src.count; f += 3) {
+                for (let f = 0; f + 2 < src.count; f += 3) {
                     split(corner(f), corner(f + 1), corner(f + 2), 2);
                 }
                 geometry = new THREE.BufferGeometry();
@@ -1363,29 +1374,31 @@
                corner and blend most of the way there, so light rolls over an
                edge instead of stopping at a hard straight line. The shape
                itself does not move, so collision is untouched. */
-            var pos = geometry.attributes.position, nor = geometry.attributes.normal;
+            const pos = geometry.attributes.position, nor = geometry.attributes.normal;
             if (pos && nor) {
-                var /** @type {Record<string, any>} */ sums = {}, /** @type {number} */ i, /** @type {string} */ key;
+                const /** @type {Record<string, any>} */ sums = {};
+                /** @type {number} */
+                let i, /** @type {string} */ key;
                 for (i = 0; i < pos.count; i++) {
                     key = pos.getX(i).toFixed(4) + "," + pos.getY(i).toFixed(4) + "," + pos.getZ(i).toFixed(4);
-                    var s = sums[key] || (sums[key] = [0, 0, 0]);
+                    const s = sums[key] || (sums[key] = [0, 0, 0]);
                     s[0] += nor.getX(i); s[1] += nor.getY(i); s[2] += nor.getZ(i);
                 }
                 for (i = 0; i < pos.count; i++) {
                     key = pos.getX(i).toFixed(4) + "," + pos.getY(i).toFixed(4) + "," + pos.getZ(i).toFixed(4);
-                    var a = sums[key], len = Math.hypot(a[0], a[1], a[2]) || 1;
-                    var x = nor.getX(i) * 0.25 + a[0] / len * 0.75;
-                    var y = nor.getY(i) * 0.25 + a[1] / len * 0.75;
-                    var z = nor.getZ(i) * 0.25 + a[2] / len * 0.75;
-                    var l = Math.hypot(x, y, z) || 1;
+                    const a = sums[key], len = Math.hypot(a[0], a[1], a[2]) || 1;
+                    const x = nor.getX(i) * 0.25 + a[0] / len * 0.75;
+                    const y = nor.getY(i) * 0.25 + a[1] / len * 0.75;
+                    const z = nor.getZ(i) * 0.25 + a[2] / len * 0.75;
+                    const l = Math.hypot(x, y, z) || 1;
                     nor.setXYZ(i, x / l, y / l, z / l);
                 }
                 nor.needsUpdate = true;
             }
             return geometry;
         }
-        var Levels = InselAdventure.CrownLevels;
-        var geo = {
+        const Levels = InselAdventure.CrownLevels;
+        const geo = {
             canopy: shape("tree-crown"),
             canopyBig: shape("tree-crown-big"),
             canopyBirch: shape("birch-crown"),
@@ -1397,12 +1410,12 @@
             rock: stone("rock", false),
             rockFar: stone("rock", true)
         };
-        var maps = { foliage: atlas, leaflet: leafletTexture(THREE, stamps) };
+        const maps = { foliage: atlas, leaflet: leafletTexture(THREE, stamps) };
         /* Further away: the crown when its shape key is reached, and photographs of that. Of each: height
            of the plane that lies (0-1), and brightness of the photographs, measured against the crown. */
         [["canopy", 0.57, 0.88, atlas], ["canopyBig", 0, 0, atlas], ["canopyBirch", 0.57, 1.07, birchLeaves], ["canopyWillow", 0.57, 1.09, willowLeaves],
             ["pine", 0.32, 0.80, atlas], ["shrub", 0.57, 1.08, atlas], ["frond", 0, 0, atlas]].forEach(function (level) {
-            var name = level[0], mid = geo[name + "Mid"] = Levels.reached(THREE, Levels.takeKey(THREE, geo[name]));
+            const name = level[0], mid = geo[name + "Mid"] = Levels.reached(THREE, Levels.takeKey(THREE, geo[name]));
             if (!level[2]) {
                 return;
             }
@@ -1413,10 +1426,10 @@
             }, level[3], 256, 4);
         });
         /* A frond stretched out for its photograph. */
-        var spread = unrolled(geo.frondMid);
+        const spread = unrolled(geo.frondMid);
         geo.frondFar = frondCard(THREE, 5, spread);
         maps.frond = bakeStandIn(THREE, renderer, function (material) {
-            var camera = new THREE.OrthographicCamera(-spread.wide, spread.wide, 1.06, -0.02, 0.1, 10);
+            const camera = new THREE.OrthographicCamera(-spread.wide, spread.wide, 1.06, -0.02, 0.1, 10);
             camera.position.set(0, 0, 5);
             return { scene: new THREE.Mesh(spread.geometry, material), camera: camera };
         }, maps.leaflet, 512);
@@ -1453,7 +1466,7 @@
                 return stone(whole.replace(/^nature\//, ""), false);
             },
             rockMaterial: function (color, mossTop, rockOptions) {
-                var material = new THREE.MeshStandardMaterial({
+                const material = new THREE.MeshStandardMaterial({
                     color: color == null ? 0xffffff : color,
                     roughness: 0.96, metalness: 0, envMapIntensity: 0.32
                 });

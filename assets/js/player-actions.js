@@ -13,7 +13,7 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     /* Pure picking up: ground wood, stone, coconuts and berries (collect),
        mushrooms, flowers and herbs (foragePickup), shells, starfish, crabs
@@ -21,7 +21,7 @@
        taken back, finds and relics that are taken along (find), and emptying
        a fish trap that caught something. Shaking, felling, opening, lighting,
        cooking, climbing and the like stay interacting. */
-    var COLLECT_KINDS = {
+    const COLLECT_KINDS = {
         collect: true, seaPickup: true, foragePickup: true, fallenApple: true,
         retrieveArrow: true, retrieveSpear: true, find: true, fishTrap: true
     };
@@ -33,7 +33,7 @@
         if (act.kind === "find") {
             /* Lighting a bowl, opening the gate, viewing what stays and the
                collapsed tunnel are interacting, not taking along. */
-            var find = act.find || {}, relic = find.relic || {};
+            const find = act.find || {}, relic = find.relic || {};
             return !find.fire && !find.gate && !relic.stays &&
         !(InselAdventure.RelicLog && relic.id === InselAdventure.RelicLog.FALL);
         }
@@ -44,14 +44,14 @@
     }
 
     function create(game) {
-        var {
+        const {
             S, controlHeading, noiseBurst, toast, equipTool, crafting, buildMenu, building, placing, hunting, gathering, apples, finds, angling, mining,
             storage, felling, fields, treeWork, pits, menus, sleeping, work
         } = game;
-        var { WildAbilities: { PickedInCrown, treeCan } } = InselAdventure;
+        const { WildAbilities: { PickedInCrown, treeCan } } = InselAdventure;
 
         /** kind: function (act, source); source: which button, for what is held and released. */
-        var ACTIONS = {
+        const ACTIONS = {
             place: function () {
                 building.placePart();
             },
@@ -221,7 +221,9 @@
 
         /** What E means with nothing in front: use the tool, cut the grass, or null. */
         function openGround() {
-            var tool = S.tools[S.tools.equipped] && InselAdventure.Tools.tool(S.tools.equipped), /** @type {string | null} */ kind = null;
+            const tool = S.tools[S.tools.equipped] && InselAdventure.Tools.tool(S.tools.equipped);
+            /** @type {string | null} */
+            let kind = null;
             if (tool) {
                 tool.abilities.some(function (/** @type {any} */ skill) {
                     kind = skill.use(game); return !!kind;
@@ -230,7 +232,7 @@
             if (kind) {
                 return { kind: kind };
             }
-            var grass = fields.tallGrassAhead();
+            const grass = fields.tallGrassAhead();
             return grass ? { kind: "cutGrass", spot: grass } : null;
         }
 
@@ -239,7 +241,7 @@
             if (S.tools.equipped === "hand" || !S.tools[S.tools.equipped] || S.swimming) {
                 return;
             }
-            var heading = controlHeading();
+            const heading = controlHeading();
             S.face = heading;
             work.beginAction("swing", { x: S.px + Math.sin(heading) * 1.2,
                 z: S.pz + Math.cos(heading) * 1.2, r: 0.3, stay: true }, null);
@@ -288,7 +290,7 @@
             if (isCollect(S.nearAction)) {
                 return;
             }
-            var act = S.nearAction || openGround();
+            const act = S.nearAction || openGround();
             if (!act) {
                 emptySwing(); return;
             }
@@ -313,7 +315,7 @@
             if (work.actionBusy()) {
                 return;
             }
-            var act = S.nearAction;
+            let act = S.nearAction;
             /* A stone pile under the hammer is smashed with E, but the stones
                lying there are still collected with F. */
             if (act && act.kind === "smashStonePile") {

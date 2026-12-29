@@ -9,21 +9,21 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var tools = InselAdventure.NatureModels.textureTools;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const tools = InselAdventure.NatureModels.textureTools;
 
-    var FAR = 35;   // metres; from there the simpler shape in the file differs by less than a pixel
+    const FAR = 35;   // metres; from there the simpler shape in the file differs by less than a pixel
 
     /* ---------- Coat ---------- */
     function coatTexture(THREE, seed, stretch, contrast) {
-        var n = 128, data = new Uint8Array(n * n * 4);
-        for (var y = 0; y < n; y++) {
-            for (var x = 0; x < n; x++) {
-                var v = tools.tileFbm(x / n, y / n, stretch ? 14 : 18, stretch ? 48 : 18, 3, seed), i = (y * n + x) * 4;
+        const n = 128, data = new Uint8Array(n * n * 4);
+        for (let y = 0; y < n; y++) {
+            for (let x = 0; x < n; x++) {
+                const v = tools.tileFbm(x / n, y / n, stretch ? 14 : 18, stretch ? 48 : 18, 3, seed), i = (y * n + x) * 4;
                 data[i] = data[i + 1] = data[i + 2] = 255 * Math.max(0, Math.min(1, 1 - contrast + contrast * 2 * (v - 0.25))); data[i + 3] = 255;
             }
         }
-        var t = tools.dataTexture(THREE, data, n, n, false);
+        const t = tools.dataTexture(THREE, data, n, n, false);
         t.wrapS = t.wrapT = THREE.RepeatWrapping;
         return t;
     }
@@ -31,17 +31,17 @@
     /* ---------- Library ---------- */
     /** options: models, low (graphics). Returns { build(file), make(file, variant) }, file: its model, "animals/deer". */
     function create(THREE, options) {
-        var low = options.low, built = {}, bumps = {};
-        var bump = { fur: function () {
+        const low = options.low, built = {}, bumps = {};
+        const bump = { fur: function () {
             return coatTexture(THREE, 71, true, 0.55);
         }, scales: function () {
             return coatTexture(THREE, 73, false, 0.6);
         } };
         /* Mirrored light of the sky: little in fur, much in a wet eye. */
-        var SHEEN = { fur: 0.4, scales: 0.4, skin: 0.6, eye: 1.6 };
+        const SHEEN = { fur: 0.4, scales: 0.4, skin: 0.6, eye: 1.6 };
 
         function finish(material) {
-            var surface = material.userData.surface;
+            const surface = material.userData.surface;
             if (SHEEN[material.name]) {
                 material.envMapIntensity = SHEEN[material.name];
             }
@@ -56,7 +56,7 @@
                 return built[file];
             }
             /** @type {any} */
-            var made = built[file] = { coats: {} };
+            const made = built[file] = { coats: {} };
             options.models.file(file).traverse(function (o) {
                 if (o.isSkinnedMesh) {
                     made.geometry = o.geometry; made.material = o.material; made.order = o.skeleton.bones.map(function (b) {
@@ -67,7 +67,7 @@
                     finish(o.material); o.castShadow = o.name === "antlers";
                 }
             });
-            var simpler = InselAdventure.FarShapes.of(THREE, made.geometry);
+            const simpler = InselAdventure.FarShapes.of(THREE, made.geometry);
             if (low) {
                 made.geometry = simpler;
             }
@@ -77,9 +77,9 @@
         }
         /** The body in another coat: colours of its own (_COLOR_<coat> in the file), all else shared. */
         function coatGeometry(b, coat) {
-            var color = b.geometry.attributes["_color_" + coat];
+            const color = b.geometry.attributes["_color_" + coat];
             if (!b.coats[coat]) {
-                var g = b.coats[coat] = new THREE.BufferGeometry();
+                const g = b.coats[coat] = new THREE.BufferGeometry();
                 g.setIndex(b.geometry.index);
                 Object.keys(b.geometry.attributes).forEach(function (name) {
                     if (!/^_color_/.test(name)) {
@@ -96,12 +96,12 @@
             build: build,
             /** variant: { size, male, coat } */
             make: function (file, variant) {
-                var b = build(file), root = new THREE.Group(), body = new THREE.Group(), first = b.first.clone(true);
-                var bones = b.order.map(function (name) {
+                const b = build(file), root = new THREE.Group(), body = new THREE.Group(), first = b.first.clone(true);
+                const bones = b.order.map(function (name) {
                     return first.getObjectByName(name);
                 });
-                var near = coatGeometry(b, variant.coat), far = coatGeometry(b.far, variant.coat);
-                var mesh = new THREE.SkinnedMesh(near, b.material), antlers = first.getObjectByName("antlers");
+                const near = coatGeometry(b, variant.coat), far = coatGeometry(b.far, variant.coat);
+                const mesh = new THREE.SkinnedMesh(near, b.material), antlers = first.getObjectByName("antlers");
                 mesh.add(first); mesh.bind(new THREE.Skeleton(bones));
                 mesh.castShadow = true; mesh.receiveShadow = !low;
                 /* Room for every pose, so that nothing vanishes at the edge of the picture. */

@@ -15,30 +15,30 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
     if (typeof require === "function" && !InselAdventure.Catalogs) {
         require("./catalogs.js");
     }
 
-    var PROTOCOL = 1;
-    var MAX_PLAYERS = 4;
+    const PROTOCOL = 1;
+    const MAX_PLAYERS = 4;
     /* Unambiguous alphabet: no 0/O, 1/I/L confusion when read aloud. */
-    var CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-    var CODE_LENGTH = 4;
-    var PEER_PREFIX = "insel-adventure-";
+    const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    const CODE_LENGTH = 4;
+    const PEER_PREFIX = "insel-adventure-";
     /* One colour per seat: host first, then guests in join order. */
-    var PLAYER_COLORS = ["#ffd97a", "#7fd4c1", "#f0765a", "#a8c8f0"];
+    const PLAYER_COLORS = ["#ffd97a", "#7fd4c1", "#f0765a", "#a8c8f0"];
     /* Random garment tints: one per player, chosen by the player and
        relayed by the host so every peer sees the same colour. Only the
        clothing is tinted, never skin or hair. */
-    var GARMENT_TINTS = ["#c0392b", "#2471a3", "#229954", "#b7950b",
+    const GARMENT_TINTS = ["#c0392b", "#2471a3", "#229954", "#b7950b",
         "#7d3c98", "#ca6f1e", "#148f77", "#a9326e"];
-    var TOOLS = ["hand"].concat(InselAdventure.Catalogs.toolOrder);
+    const TOOLS = ["hand"].concat(InselAdventure.Catalogs.toolOrder);
     /* Save-game fields that describe the shared world (not one player).
        A delta carries exactly these; applying one is additive/idempotent,
        so receiving the same delta twice changes nothing. */
-    var WORLD_KEYS = ["day", "hour", "felled", "forestFelled", "nodes",
+    const WORLD_KEYS = ["day", "hour", "felled", "forestFelled", "nodes",
         "treeGear", "bases",
         "boulders", "rocks", "seaCollected", "forageCollected", "frogs", "reeds",
         "tallGrass", "farm", "appleCrop", "palmNuts", "deadwoodCut", "trenches"]
@@ -49,9 +49,9 @@
         }));
 
     function randomCode(random) {
-        var rnd = typeof random === "function" ? random : Math.random;
-        var code = "";
-        for (var i = 0; i < CODE_LENGTH; i++) {
+        const rnd = typeof random === "function" ? random : Math.random;
+        let code = "";
+        for (let i = 0; i < CODE_LENGTH; i++) {
             code += CODE_ALPHABET[Math.floor(rnd() * CODE_ALPHABET.length) %
         CODE_ALPHABET.length];
         }
@@ -63,14 +63,14 @@
         if (typeof input !== "string") {
             return null;
         }
-        var text = input.toUpperCase().replace(/[^A-Z0-9]/g, "");
+        let text = input.toUpperCase().replace(/[^A-Z0-9]/g, "");
         if (text.indexOf("INSEL") === 0) {
             text = text.slice(5);
         }
         if (text.length !== CODE_LENGTH) {
             return null;
         }
-        for (var i = 0; i < text.length; i++) {
+        for (let i = 0; i < text.length; i++) {
             if (CODE_ALPHABET.indexOf(text[i]) < 0) {
                 return null;
             }
@@ -79,12 +79,12 @@
     }
 
     function peerIdForCode(code) {
-        var normalized = normalizeCode(code);
+        const normalized = normalizeCode(code);
         return normalized ? PEER_PREFIX + normalized.slice(6).toLowerCase() : null;
     }
 
     function sanitizeName(input, fallback) {
-        var name = typeof input === "string"
+        let name = typeof input === "string"
             ? input.replace(/[<>&"']/g, "").replace(/\s+/g, " ").trim() : "";
         name = name.slice(0, 16).trim();
         return name || fallback || phrase("multiplayer.player");
@@ -98,7 +98,7 @@
     }
 
     function randomTint(random) {
-        var rnd = typeof random === "function" ? random : Math.random;
+        const rnd = typeof random === "function" ? random : Math.random;
         return GARMENT_TINTS[Math.floor(rnd() * GARMENT_TINTS.length) %
       GARMENT_TINTS.length];
     }
@@ -107,12 +107,12 @@
             ? input : null;
     }
     function colorForSeat(seat) {
-        var i = Math.max(0, Math.min(PLAYER_COLORS.length - 1, seat | 0));
+        const i = Math.max(0, Math.min(PLAYER_COLORS.length - 1, seat | 0));
         return PLAYER_COLORS[i];
     }
 
     function num(value, fallback, min, max) {
-        var n = Number(value);
+        const n = Number(value);
         if (!isFinite(n)) {
             return fallback;
         }
@@ -120,9 +120,9 @@
     }
 
     /* Off the feet on a steep slope (player-downhill.js). */
-    var SKIDS = ["slide", "tumble", "up"];
+    const SKIDS = ["slide", "tumble", "up"];
     /* What somebody climbs (player-climbing.js), going over a ledge, or on the way without a hold. */
-    var CLIMBS = ["rock", "trunk", "ladder", "ledge", "free"];
+    const CLIMBS = ["rock", "trunk", "ladder", "ledge", "free"];
     /** The climb in a player state: kind, radius of a trunk, on a tree or not, lean of the body, edge: { x, y, z, a (way over it) }; or null. @param {any} raw */
     function encodeClimb(raw) {
         if (!raw || typeof raw !== "object" || CLIMBS.indexOf(raw.kind) < 0) {
@@ -131,7 +131,7 @@
         function cut(/** @type {any} */ value, /** @type {number} */ most) {
             return Math.round(num(value, 0, -most, most) * 1000) / 1000;
         }
-        var e = raw.kind === "ledge" ? raw.edge : null;
+        const e = raw.kind === "ledge" ? raw.edge : null;
         if (raw.kind === "ledge" && (!e || typeof e !== "object" || ![e.x, e.y, e.z, e.a].every(Number.isFinite))) {
             return null;
         }
@@ -170,7 +170,7 @@
         return encodeState(raw);
     }
 
-    var MESSAGE_TYPES = ["hello", "welcome", "full", "state", "world",
+    const MESSAGE_TYPES = ["hello", "welcome", "full", "state", "world",
         "chat", "join", "leave", "host-close", "ping", "shot"];
 
     /**
@@ -182,13 +182,13 @@
         if (!raw || typeof raw !== "object") {
             return null;
         }
-        var shot = {
+        const shot = {
             x: num(raw.x, NaN, -4000, 4000), y: num(raw.y, NaN, -200, 400),
             z: num(raw.z, NaN, -4000, 4000),
             vx: num(raw.vx, NaN, -45, 45), vy: num(raw.vy, NaN, -45, 45),
             vz: num(raw.vz, NaN, -45, 45)
         };
-        var speed = Math.hypot(shot.vx, shot.vy, shot.vz);
+        const speed = Math.hypot(shot.vx, shot.vy, shot.vz);
         if (!isFinite(shot.x + shot.y + shot.z + speed) || speed < 1) {
             return null;
         }
@@ -206,7 +206,7 @@
         if (MESSAGE_TYPES.indexOf(raw.t) < 0) {
             return null;
         }
-        var msg = { t: raw.t };
+        const msg = { t: raw.t };
         if (raw.t === "hello") {
             if (raw.v !== PROTOCOL) {
                 return null;
@@ -271,7 +271,7 @@
         if (!save || typeof save !== "object") {
             return null;
         }
-        var world = {};
+        const world = {};
         WORLD_KEYS.forEach(function (key) {
             if (save[key] !== undefined) {
                 world[key] = save[key];
@@ -291,7 +291,7 @@
 
     /** [[id, hour], ...]: the later hour counts. */
     function mergeTimes(own, other) {
-        var merged = new Map();
+        const merged = new Map();
         entries(own).concat(entries(other)).forEach(function (e) {
             if (!Number.isFinite(e[1])) {
                 return;
@@ -305,14 +305,14 @@
 
     /** [[palm id, ripe hour, ...], ...]: every nut picked on either side is gone. */
     function mergeNuts(own, other) {
-        var merged = new Map();
+        const merged = new Map();
         entries(own).forEach(function (e) {
             merged.set(e[0], e.slice(1));
         });
         entries(other).forEach(function (e) {
-            var have = (merged.get(e[0]) || []).slice(), rest = have.slice();
+            const have = (merged.get(e[0]) || []).slice(), rest = have.slice();
             e.slice(1).forEach(function (at) {
-                var i = rest.indexOf(at);
+                const i = rest.indexOf(at);
                 if (i >= 0) {
                     rest.splice(i, 1);
                 } else {
@@ -328,10 +328,10 @@
 
     /** [[tree key, apple index, ripe hour, index, hour, ...], ...] */
     function mergeApples(own, other) {
-        var merged = new Map();
+        const merged = new Map();
         function pairs(e) {
-            var out = [];
-            for (var i = 1; i + 1 < e.length; i += 2) {
+            const out = [];
+            for (let i = 1; i + 1 < e.length; i += 2) {
                 out.push([e[i], e[i + 1]]);
             }
             return out;
@@ -346,9 +346,9 @@
 
     /** [[x, z, radius, hour], ...]: the latest cut of every spot. */
     function mergeCuts(own, other) {
-        var merged = new Map();
+        const merged = new Map();
         entries(own).concat(entries(other)).forEach(function (e) {
-            var key = e[0] + "," + e[1] + "," + e[2], old = merged.get(key);
+            const key = e[0] + "," + e[1] + "," + e[2], old = merged.get(key);
             if (!old || old[3] < e[3]) {
                 merged.set(key, e);
             }
@@ -358,13 +358,13 @@
 
     /** { cells: [[i, j, tilled, sown]], wild: [[index, hour]] }: the cell worked on last counts. */
     function mergeFarm(own, other) {
-        var merged = new Map();
+        const merged = new Map();
         function worked(e) {
             return Math.max(e[2], e[3] == null ? -Infinity : e[3]);
         }
         own = own || {}; other = other || {};
         entries(own.cells).concat(entries(other.cells)).forEach(function (e) {
-            var key = e[0] + "," + e[1], old = merged.get(key);
+            const key = e[0] + "," + e[1], old = merged.get(key);
             if (!old || worked(e) > worked(old)) {
                 merged.set(key, e);
             }
@@ -374,9 +374,9 @@
 
     /** { key: segments left }: what is cut up on either side is gone. */
     function mergeLeft(own, other) {
-        var merged = Object.assign({}, own);
+        const merged = Object.assign({}, own);
         Object.keys(other && typeof other === "object" ? other : {}).slice(0, 4000).forEach(function (key) {
-            var left = Math.floor(Number(other[key]));
+            const left = Math.floor(Number(other[key]));
             if (isFinite(left) && left >= 0 && !(merged[key] <= left)) {
                 merged[key] = left;
             }
@@ -385,7 +385,7 @@
     }
 
     function angleLerp(a, b, t) {
-        var diff = (b - a) % (Math.PI * 2);
+        let diff = (b - a) % (Math.PI * 2);
         if (diff > Math.PI) {
             diff -= Math.PI * 2;
         }
@@ -405,7 +405,7 @@
             this.buffer = [];
         }
         push(state, now) {
-            var last = this.buffer[this.buffer.length - 1];
+            let last = this.buffer[this.buffer.length - 1];
             /* A jump across the island (the F12 test teleport, waking up
                elsewhere) is no walk: drop the old states so the figure
                appears at the new place instead of gliding over there. */
@@ -428,15 +428,15 @@
             if (!this.buffer.length) {
                 return null;
             }
-            var target = now - this.delay;
-            var buf = this.buffer;
+            const target = now - this.delay;
+            const buf = this.buffer;
             if (target <= buf[0].at) {
                 return buf[0].s;
             }
-            for (var i = 1; i < buf.length; i++) {
+            for (let i = 1; i < buf.length; i++) {
                 if (target <= buf[i].at) {
-                    var a = buf[i - 1], b = buf[i];
-                    var t = (target - a.at) / Math.max(1, b.at - a.at);
+                    const a = buf[i - 1], b = buf[i];
+                    const t = (target - a.at) / Math.max(1, b.at - a.at);
                     return {
                         x: a.s.x + (b.s.x - a.s.x) * t,
                         y: a.s.y + (b.s.y - a.s.y) * t,
@@ -461,7 +461,7 @@
         }
     }
 
-    var api = {
+    const api = {
         PROTOCOL: PROTOCOL,
         MAX_PLAYERS: MAX_PLAYERS,
         PLAYER_COLORS: PLAYER_COLORS,

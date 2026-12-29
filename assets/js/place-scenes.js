@@ -27,9 +27,9 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var MeshTools = InselAdventure.MeshTools || require("./mesh-tools.js").MeshTools;
-    var FarShapes = InselAdventure.FarShapes || require("./far-shapes.js");
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const MeshTools = InselAdventure.MeshTools || require("./mesh-tools.js").MeshTools;
+    const FarShapes = InselAdventure.FarShapes || require("./far-shapes.js");
 
     /** Triangles of one surface out of many meshes, as one mesh. */
     class Heap {
@@ -38,26 +38,29 @@
         }
         /** g: the shape; tint: rgb of these triangles as a share of the colour of the material, times the paint of the corners. */
         add(/** @type {any} */ g, tint, world) {
-            var corners = g.attributes.position.count;
+            const corners = g.attributes.position.count;
             this.parts.push({ shape: g, tint: tint, world: world });
             this.corners += corners;
             this.indices += g.index ? g.index.count : corners;
         }
         mesh(THREE, material) {
             /* Room for all corners of the parts; a part may use fewer. */
-            var pos = new Float32Array(this.corners * 3), nor = new Float32Array(this.corners * 3), col = new Float32Array(this.corners * 3), uv = new Float32Array(this.corners * 2);
-            var idx = this.corners > 65535 ? new Uint32Array(this.indices) : new Uint16Array(this.indices), used = 0, next = 0, normals = new THREE.Matrix3();
+            const pos = new Float32Array(this.corners * 3), nor = new Float32Array(this.corners * 3), col = new Float32Array(this.corners * 3), uv = new Float32Array(this.corners * 2);
+            const idx = this.corners > 65535 ? new Uint32Array(this.indices) : new Uint16Array(this.indices);
+            let used = 0, next = 0;
+            const normals = new THREE.Matrix3();
             this.parts.forEach(function (part) {
-                var world = part.world, g = part.shape, at = g.attributes.position, normal = g.attributes.normal, own = g.attributes.uv, paint = g.attributes.color, order = g.index;
-                var m = world.elements, n = normals.getNormalMatrix(world).elements, flip = world.determinant() < 0, count = (order || at).count, taken = new Int32Array(at.count).fill(-1);
-                for (var i = 0; i < count; i++) {
+                const world = part.world, g = part.shape, at = g.attributes.position, normal = g.attributes.normal, own = g.attributes.uv, paint = g.attributes.color, order = g.index;
+                const m = world.elements, n = normals.getNormalMatrix(world).elements, flip = world.determinant() < 0, count = (order || at).count, taken = new Int32Array(at.count).fill(-1);
+                for (let i = 0; i < count; i++) {
                     /* A mirrored object has its corners the other way round. */
-                    var k = flip && i % 3 ? i + (i % 3 === 1 ? 1 : -1) : i, j = order ? order.getX(k) : k;
+                    const k = flip && i % 3 ? i + (i % 3 === 1 ? 1 : -1) : i, j = order ? order.getX(k) : k;
                     if (taken[j] < 0) {
                         taken[j] = used;
-                        var x = at.getX(j), y = at.getY(j), z = at.getZ(j), a = normal.getX(j), b = normal.getY(j), c = normal.getZ(j), o = used * 3, q = used * 2;
-                        var px = pos[o] = m[0] * x + m[4] * y + m[8] * z + m[12], py = pos[o + 1] = m[1] * x + m[5] * y + m[9] * z + m[13], pz = pos[o + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
-                        var nx = n[0] * a + n[3] * b + n[6] * c, ny = n[1] * a + n[4] * b + n[7] * c, nz = n[2] * a + n[5] * b + n[8] * c, l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+                        const x = at.getX(j), y = at.getY(j), z = at.getZ(j), a = normal.getX(j), b = normal.getY(j), c = normal.getZ(j), o = used * 3, q = used * 2;
+                        const px = pos[o] = m[0] * x + m[4] * y + m[8] * z + m[12], py = pos[o + 1] = m[1] * x + m[5] * y + m[9] * z + m[13], pz = pos[o + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+                        let nx = n[0] * a + n[3] * b + n[6] * c, ny = n[1] * a + n[4] * b + n[7] * c, nz = n[2] * a + n[5] * b + n[8] * c;
+                        const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
                         nor[o] = nx /= l; nor[o + 1] = ny /= l; nor[o + 2] = nz /= l;
                         col[o] = part.tint[0]; col[o + 1] = part.tint[1]; col[o + 2] = part.tint[2];
                         if (paint) {
@@ -75,7 +78,7 @@
                     idx[next++] = taken[j];
                 }
             });
-            var all = { position: pos.slice(0, used * 3), normal: nor.slice(0, used * 3), uv: uv.slice(0, used * 2), color: col.slice(0, used * 3) };
+            const all = { position: pos.slice(0, used * 3), normal: nor.slice(0, used * 3), uv: uv.slice(0, used * 2), color: col.slice(0, used * 3) };
             return new THREE.Mesh(MeshTools.bufferGeometry(THREE, all, new THREE.BufferAttribute(idx, 1)), material);
         }
     }
@@ -109,15 +112,15 @@
             }
         }
         put(/** @type {any} */ group, /** @type {any} */ heaps, /** @type {any} */ shape, /** @type {any} */ material, /** @type {any} */ world) {
-            var THREE = this.THREE, surface = material.userData.surface, like = this.mats[surface];
+            const THREE = this.THREE, surface = material.userData.surface, like = this.mats[surface];
             if (!like) {
-                var own = new THREE.Mesh(shape, material);
+                const own = new THREE.Mesh(shape, material);
                 world.decompose(own.position, own.quaternion, own.scale);
                 group.add(own);
                 return;
             }
             /* Paint in a file ends at 1. */
-            var c = material.color, base = like.color, bright = material.userData.bright || 1;
+            const c = material.color, base = like.color, bright = material.userData.bright || 1;
             (heaps[surface] = heaps[surface] || new Heap()).add(shape, [c.r / base.r * bright, c.g / base.g * bright, c.b / base.b * bright], world);
         }
         finish() {
@@ -138,13 +141,13 @@
      * hz, rot, y0, y1, y2 }. Its top may slope from the back (-z) down or up to the front.
      */
     function boxOf(THREE, mesh, world, rot) {
-        var c = Math.cos(rot), s = Math.sin(rot), at = mesh.geometry.attributes.position, v = new THREE.Vector3(), corners = [], box = new THREE.Box3();
-        for (var i = 0; i < at.count; i++) {
+        const c = Math.cos(rot), s = Math.sin(rot), at = mesh.geometry.attributes.position, v = new THREE.Vector3(), corners = [], box = new THREE.Box3();
+        for (let i = 0; i < at.count; i++) {
             v.fromBufferAttribute(at, i).applyMatrix4(world);
             corners.push(new THREE.Vector3(v.x * c - v.z * s, v.y, v.x * s + v.z * c));
         }
         box.setFromPoints(corners);
-        var mid = box.getCenter(new THREE.Vector3()), half = box.getSize(v).multiplyScalar(0.5);
+        const mid = box.getCenter(new THREE.Vector3()), half = box.getSize(v).multiplyScalar(0.5);
         function top(end) {
             return corners.reduce(function (high, p) {
                 return (p.z - mid.z) * end > 0 ? Math.max(high, p.y) : high;
@@ -164,11 +167,12 @@
      * in more than one place. levels: with the simpler shapes for further away.
      */
     function read(THREE, root, mats, models, ground, /** @type {boolean | undefined} */ levels) {
-        var all = new Stock(THREE, mats, levels), finds = {}, paintings = [], veins = [], plants = [], until = {}, parts = {};
-        var at = new THREE.Vector3(), out = new THREE.Vector3();
+        const all = new Stock(THREE, mats, levels), finds = {}, paintings = [], veins = [], plants = [], until = {}, parts = {};
+        const at = new THREE.Vector3(), out = new THREE.Vector3();
         /* lift: how much higher the ground is here than in the file. */
         function visit(o, stock, lift) {
-            var given = o.userData, world = o.matrixWorld;
+            const given = o.userData;
+            let world = o.matrixWorld;
             if (given.ground && ground) {
                 lift = ground(world.elements[12], world.elements[14]);
             }
@@ -177,7 +181,7 @@
             }
             at.setFromMatrixPosition(world);
             out.setFromMatrixColumn(world, 2);
-            var rot = Math.atan2(out.x, out.z);
+            const rot = Math.atan2(out.x, out.z);
             if (given.until) {
                 stock = new Stock(THREE, mats, false);
                 until[given.until] = { stock: stock, x: at.x, y: at.y, z: at.z };
@@ -199,7 +203,7 @@
                 veins.push({ ore: given.vein, x: at.x, y: at.y, z: at.z, nx: Math.sin(rot), nz: Math.cos(rot) });
             }
             if (given.sign) {
-                var stand = stock.inner ? new THREE.Matrix4().multiplyMatrices(stock.inner, world) : world, place = new THREE.Vector3(), turn = new THREE.Quaternion();
+                const stand = stock.inner ? new THREE.Matrix4().multiplyMatrices(stock.inner, world) : world, place = new THREE.Vector3(), turn = new THREE.Quaternion();
                 stand.decompose(place, turn, new THREE.Vector3());
                 stock.signs.push({ phrase: given.sign, at: place.toArray(), turn: turn, width: given.width, height: given.height, dark: !!given.dark });
             }
@@ -226,7 +230,7 @@
         visit(root, all, 0);
         [until, parts].forEach(function (set) {
             Object.keys(set).forEach(function (name) {
-                var u = set[name];
+                const u = set[name];
                 set[name] = Object.assign(u.stock.finish(), { x: u.x, y: u.y, z: u.z });
             });
         });

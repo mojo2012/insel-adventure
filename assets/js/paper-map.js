@@ -11,10 +11,10 @@
 (function (global) {
     "use strict";
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var clamp = InselAdventure.MathUtils.clamp, random = InselAdventure.SeededRandom.source;
-    var INK = "#2a1b0f", RED = "#9a2418", WATER = "#2f4f58", HALO = "rgba(200,182,138,.8)", FILL = "rgba(206,187,142,.95)";
-    var HAND = '"La Belle Aurore", "Segoe Script", cursive';
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const clamp = InselAdventure.MathUtils.clamp, random = InselAdventure.SeededRandom.source;
+    const INK = "#2a1b0f", RED = "#9a2418", WATER = "#2f4f58", HALO = "rgba(200,182,138,.8)", FILL = "rgba(206,187,142,.95)";
+    const HAND = '"La Belle Aurore", "Segoe Script", cursive';
 
     /** A section of the world on w x h pixels: x, z is its centre, s pixels per metre. */
     class MapView {
@@ -35,13 +35,13 @@
         }
         /** The whole of bounds inside the margins (pixels: left, top, right, bottom). */
         static fit(w, h, bounds, margins) {
-            var m = margins || [0, 0, 0, 0], roomW = Math.max(40, w - m[0] - m[2]), roomH = Math.max(40, h - m[1] - m[3]);
-            var s = Math.min(roomW / (bounds.x1 - bounds.x0), roomH / (bounds.z1 - bounds.z0));
+            const m = margins || [0, 0, 0, 0], roomW = Math.max(40, w - m[0] - m[2]), roomH = Math.max(40, h - m[1] - m[3]);
+            const s = Math.min(roomW / (bounds.x1 - bounds.x0), roomH / (bounds.z1 - bounds.z0));
             return new MapView(w, h, (bounds.x0 + bounds.x1) / 2 - (m[0] - m[2]) / 2 / s, (bounds.z0 + bounds.z1) / 2 - (m[1] - m[3]) / 2 / s, s);
         }
         /** Zoomed so that the point under the pointer stays there. */
         zoomed(factor, px, py, smallest, largest) {
-            var s = clamp(this.s * factor, smallest, largest), at = this.worldAt(px, py);
+            const s = clamp(this.s * factor, smallest, largest), at = this.worldAt(px, py);
             return new MapView(this.w, this.h, at.x - (px - this.w / 2) / s, at.z - (py - this.h / 2) / s, s);
         }
         moved(dx, dy) {
@@ -55,7 +55,7 @@
 
     /** Lines where the grid has the value level, as lists of [column, row]. */
     function contour(a, N, level) {
-        var links = new Map(), at = new Map(), lines = [];
+        const links = new Map(), at = new Map(), lines = [];
         function link(k1, p1, k2, p2) {
             at.set(k1, p1); at.set(k2, p2);
             if (links.has(k1)) {
@@ -70,32 +70,32 @@
             }
         }
         /* Edges of a cell: 0 top, 1 right, 2 bottom, 3 left. */
-        var CASES = [null, [3, 0], [0, 1], [3, 1], [1, 2], [3, 0, 1, 2], [0, 2], [3, 2], [2, 3], [2, 0], [0, 1, 2, 3], [2, 1], [1, 3], [1, 0], [0, 3], null];
-        for (var j = 0; j < N - 1; j++) {
-            for (var i = 0; i < N - 1; i++) {
-                var c = j * N + i, v0 = a[c] - level, v1 = a[c + 1] - level, v2 = a[c + N + 1] - level, v3 = a[c + N] - level;
-                var turns = CASES[(v0 > 0 ? 1 : 0) + (v1 > 0 ? 2 : 0) + (v2 > 0 ? 4 : 0) + (v3 > 0 ? 8 : 0)];
+        const CASES = [null, [3, 0], [0, 1], [3, 1], [1, 2], [3, 0, 1, 2], [0, 2], [3, 2], [2, 3], [2, 0], [0, 1, 2, 3], [2, 1], [1, 3], [1, 0], [0, 3], null];
+        for (let j = 0; j < N - 1; j++) {
+            for (let i = 0; i < N - 1; i++) {
+                const c = j * N + i, v0 = a[c] - level, v1 = a[c + 1] - level, v2 = a[c + N + 1] - level, v3 = a[c + N] - level;
+                const turns = CASES[(v0 > 0 ? 1 : 0) + (v1 > 0 ? 2 : 0) + (v2 > 0 ? 4 : 0) + (v3 > 0 ? 8 : 0)];
                 if (!turns) {
                     continue;
                 }
-                var edge = function (e) {
+                const edge = function (e) {
                     return e === 0 ? [c * 2, [i + v0 / (v0 - v1), j]] : e === 1 ? [(c + 1) * 2 + 1, [i + 1, j + v1 / (v1 - v2)]]
                         : e === 2 ? [(c + N) * 2, [i + v3 / (v3 - v2), j + 1]] : [c * 2 + 1, [i, j + v0 / (v0 - v3)]];
                 };
-                for (var k = 0; k < turns.length; k += 2) {
-                    var from = edge(turns[k]), to = edge(turns[k + 1]); link(from[0], from[1], to[0], to[1]);
+                for (let k = 0; k < turns.length; k += 2) {
+                    const from = edge(turns[k]), to = edge(turns[k + 1]); link(from[0], from[1], to[0], to[1]);
                 }
             }
         }
-        var used = new Set();
+        const used = new Set();
         links.forEach(function (_, first) {
             if (used.has(first)) {
                 return;
             }
             used.add(first);
-            var /** @type {any[][]} */ halves = [[], []];
+            const /** @type {any[][]} */ halves = [[], []];
             halves.forEach(function (half) {
-                for (var k = first; ;) {
+                for (let k = first; ;) {
                     k = links.get(k).find(function (q) {
                         return !used.has(q);
                     });
@@ -105,7 +105,7 @@
                     used.add(k); half.push(k);
                 }
             });
-            var line = halves[1].reverse().concat(first, halves[0]);
+            const line = halves[1].reverse().concat(first, halves[0]);
             if (line.length < 6) {
                 return;
             }
@@ -120,11 +120,11 @@
     }
 
     function blur(a, N, times) {
-        for (var t = 0; t < times; t++) {
-            var b = new Float32Array(a.length);
-            for (var j = 0; j < N; j++) {
-                for (var i = 0; i < N; i++) {
-                    var c = j * N + i;
+        for (let t = 0; t < times; t++) {
+            const b = new Float32Array(a.length);
+            for (let j = 0; j < N; j++) {
+                for (let i = 0; i < N; i++) {
+                    const c = j * N + i;
                     b[c] = (a[c] * 4 + a[i ? c - 1 : c] + a[i < N - 1 ? c + 1 : c] + a[j ? c - N : c] + a[j < N - 1 ? c + N : c]) / 8;
                 }
             }
@@ -139,7 +139,7 @@
                 F[c] = F[from] + far;
             }
         }
-        var i, j, c;
+        let i, j, c;
         for (j = 0; j < N; j++) {
             for (i = 0; i < N; i++) {
                 c = j * N + i;
@@ -196,11 +196,12 @@
             }
         };
     }
-    var SYMBOLS = {
+    const SYMBOLS = {
         volcano: function (cx, p) {
             cx.scale(1.4, 1.4);
             p.shape([[-17, 11], [-9, 0], [-5, -8], [-2.5, -6.6], [1, -7.4], [4.5, -8], [9, 0], [17, 11]]);
-            var strokes = [], i;
+            const strokes = [];
+            let i;
             for (i = 0; i < 13; i++) {
                 strokes.push([-4 + i * 0.7 + (i > 6 ? 1 : 0), -5.6, -12 + i * 2.17, 9 - i * 7 % 4]);
             }
@@ -249,7 +250,7 @@
             cx.beginPath(); cx.moveTo(-1.8, 6); cx.arc(0, 3, 1.8, Math.PI, 0); cx.lineTo(1.8, 6); cx.fillStyle = INK; cx.fill();
         },
         stones: function (cx, p) {
-            for (var i = 0; i < 8; i++) {
+            for (let i = 0; i < 8; i++) {
                 cx.save(); cx.translate(Math.cos(i * Math.PI / 4) * 8, Math.sin(i * Math.PI / 4) * 4.4);
                 p.shape([[-1.3, 2], [-1, -3], [1, -3.4], [1.4, 2]]);
                 cx.restore();
@@ -257,9 +258,9 @@
         },
         tree: function (_cx, p) {
             p.shape([[-1.7, 8], [-1.1, 0], [1.1, 0], [1.7, 8]], INK);
-            var crown = [];
-            for (var a = 0; a < 6.28; a += 0.12) {
-                var r = 8.6 + 1.1 * Math.sin(a * 7); crown.push([r * Math.cos(a), -4 + r * 0.72 * Math.sin(a)]);
+            const crown = [];
+            for (let a = 0; a < 6.28; a += 0.12) {
+                const r = 8.6 + 1.1 * Math.sin(a * 7); crown.push([r * Math.cos(a), -4 + r * 0.72 * Math.sin(a)]);
             }
             p.shape(crown, "rgba(176,168,112,.95)");
             p.lines(0.7, [[1, -1, 6, -3], [1, -4, 7, -6], [0, -7, 5, -9]]);
@@ -328,9 +329,10 @@
      *         trees [{x, z}], lakes [{x, z, r}], rivers [{path: [{x, z, prog}], width, dry}] }
      */
         constructor(land, size) {
-            var N = this.N = size || 330, R = this.R = land.range, cell = this.cell = 2 * R / (N - 1), c, i, j;
+            const N = this.N = size || 330, R = this.R = land.range, cell = this.cell = 2 * R / (N - 1);
+            let c, i, j;
             this.land = land;
-            var raw = new Float32Array(N * N), soft = this.soft = new Float32Array(N * N), wood = new Float32Array(N * N);
+            const raw = new Float32Array(N * N), soft = this.soft = new Float32Array(N * N), wood = new Float32Array(N * N);
             for (j = 0; j < N; j++) {
                 for (i = 0; i < N; i++) {
                     c = j * N + i;
@@ -340,12 +342,12 @@
                     }
                 }
             }
-            var H = this.H = blur(raw, N, 1), sea = new Float32Array(N * N), inland = new Float32Array(N * N);
+            const H = this.H = blur(raw, N, 1), sea = new Float32Array(N * N), inland = new Float32Array(N * N);
             this.bounds = { x0: R, x1: -R, z0: R, z1: -R };
             for (c = 0; c < N * N; c++) {
                 sea[c] = H[c] > 0 ? 0 : 1e6; inland[c] = H[c] > 0 ? 1e6 : 0;
                 if (H[c] > 0) {
-                    var x = c % N * cell - R, z = (c / N | 0) * cell - R, b = this.bounds;
+                    const x = c % N * cell - R, z = (c / N | 0) * cell - R, b = this.bounds;
                     b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.z0 = Math.min(b.z0, z); b.z1 = Math.max(b.z1, z);
                 }
             }
@@ -362,7 +364,7 @@
                 }
             });
             this.wood = blur(wood, N, 10);
-            var self = this, world = function (line) {
+            const self = this, world = function (line) {
                 return line.map(function (p) {
                     return [p[0] * cell - R, p[1] * cell - R];
                 });
@@ -373,39 +375,39 @@
                 return { width: w[1], alpha: w[2], lines: contour(blur(self.sea, N, w[3]), N, w[0]).map(world) };
             });
             this.slopes = [];
-            for (var level = 22; level < 300; level += 20) {
+            for (let level = 22; level < 300; level += 20) {
                 this.slopes.push({ level: level, lines: contour(H, N, level).map(world) });
             }
             this.plants = this.findPlants();
             this.wash = null;
         }
         at(a, x, z) {
-            var N = this.N, u = clamp((x + this.R) / this.cell, 0, N - 1.001), v = clamp((z + this.R) / this.cell, 0, N - 1.001);
-            var i = u | 0, j = v | 0, f = u - i, g = v - j, c = j * N + i;
+            const N = this.N, u = clamp((x + this.R) / this.cell, 0, N - 1.001), v = clamp((z + this.R) / this.cell, 0, N - 1.001);
+            const i = u | 0, j = v | 0, f = u - i, g = v - j, c = j * N + i;
             return (a[c] * (1 - f) + a[c + 1] * f) * (1 - g) + (a[c + N] * (1 - f) + a[c + N + 1] * f) * g;
         }
         slope(x, z) {
-            var e = this.cell, H = this.H, gx = (this.at(H, x + e, z) - this.at(H, x - e, z)) / (2 * e), gz = (this.at(H, x, z + e) - this.at(H, x, z - e)) / (2 * e);
+            const e = this.cell, H = this.H, gx = (this.at(H, x + e, z) - this.at(H, x - e, z)) / (2 * e), gz = (this.at(H, x, z + e) - this.at(H, x, z - e)) / (2 * e);
             return [gx, gz, Math.hypot(gx, gz)];
         }
         /** Places for little trees and marsh tufts, always the same ones. */
         findPlants() {
-            var rnd = random(7), R = this.R, out = [], near = new Set(), GRID = 26;
+            const rnd = random(7), R = this.R, out = [], near = new Set(), GRID = 26;
             this.land.rivers.forEach(function (r) {
                 r.path.forEach(function (p, i) {
-                    var q = r.path[i + 1] || p, steps = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / GRID) || 1;
-                    for (var k = 0; k <= steps; k++) {
+                    const q = r.path[i + 1] || p, steps = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / GRID) || 1;
+                    for (let k = 0; k <= steps; k++) {
                         near.add(Math.round((p.x + (q.x - p.x) * k / steps) / GRID) + "," + Math.round((p.z + (q.z - p.z) * k / steps) / GRID));
                     }
                 });
             });
-            for (var k = 0; k < 30000; k++) {
-                var x = (rnd() * 2 - 1) * R, z = (rnd() * 2 - 1) * R, pick = rnd(), size = 0.82 + rnd() * 0.35;
-                var h = this.at(this.H, x, z);
+            for (let k = 0; k < 30000; k++) {
+                const x = (rnd() * 2 - 1) * R, z = (rnd() * 2 - 1) * R, pick = rnd(), size = 0.82 + rnd() * 0.35;
+                const h = this.at(this.H, x, z);
                 if (h < 1 || near.has(Math.round(x / GRID) + "," + Math.round(z / GRID))) {
                     continue;
                 }
-                var wood = this.at(this.wood, x, z), marsh = this.at(this.soft, x, z) > 0.4;
+                const wood = this.at(this.wood, x, z), marsh = this.at(this.soft, x, z) > 0.4;
                 if (wood > 0.2 && pick < wood * 2 && this.slope(x, z)[2] < 0.5) {
                     out.push({ x: x, z: z, size: size, kind: this.at(this.inland, x, z) < 42 && h < 12 ? "palm" : h > 62 ? "fir" : "leaf" });
                 } else if (marsh && pick < 0.35) {
@@ -418,11 +420,12 @@
             if (this.wash) {
                 return this.wash;
             }
-            var N = this.N, cv = this.wash = document.createElement("canvas"), cx, im;
+            const N = this.N, cv = this.wash = document.createElement("canvas");
             cv.width = cv.height = N;
-            cx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d")); im = cx.createImageData(N, N);
-            for (var c = 0; c < N * N; c++) {
-                var col, a, h = this.H[c], uneven = 0.85 + 0.3 * Math.sin(c % N * 0.25 + Math.sin(c / N * 0.16) * 2) * Math.sin(c / N * 0.2), wood = Math.min(this.wood[c] / 0.55, 1);
+            const cx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d")), im = cx.createImageData(N, N);
+            for (let c = 0; c < N * N; c++) {
+                let col, a;
+                const h = this.H[c], uneven = 0.85 + 0.3 * Math.sin(c % N * 0.25 + Math.sin(c / N * 0.16) * 2) * Math.sin(c / N * 0.2), wood = Math.min(this.wood[c] / 0.55, 1);
                 if (h <= 0) {
                     col = [70, 104, 112]; a = Math.exp(-this.sea[c] / 90) * 0.5 + 0.04;
                 } else if (this.soft[c] > 0.4) {
@@ -446,7 +449,8 @@
          * { size of symbols and trees, letters height of the writing in pixels }.
          */
         *paint(cx, V, marks, style) {
-            var self = this, k = style.size, letters = style.letters, REACH = 40, boxes = [], labels = [], rest = Date.now();
+            const self = this, k = style.size, letters = style.letters, REACH = 40, boxes = [], labels = [];
+            let rest = Date.now();
             function due() {
                 return Date.now() - rest > 7;
             }
@@ -463,13 +467,13 @@
             }
             function ink(line, width, alpha, vary) {
                 cx.strokeStyle = INK; cx.lineCap = "round"; cx.globalAlpha = alpha;
-                var last = null;
-                for (var i = 0; i < line.length; i++) {
-                    var x = V.px(line[i][0]), y = V.py(line[i][1]);
+                let last = null;
+                for (let i = 0; i < line.length; i++) {
+                    const x = V.px(line[i][0]), y = V.py(line[i][1]);
                     if (outside(x, y)) {
                         last = null; continue;
                     }
-                    var p = shake(x, y, 0.7);
+                    const p = shake(x, y, 0.7);
                     if (last) {
                         cx.lineWidth = width * (1 + vary * Math.sin(i * 0.21 + line.length) + vary * 0.6 * Math.sin(i * 0.057));
                         cx.beginPath(); cx.moveTo(last[0], last[1]); cx.lineTo(p[0], p[1]); cx.stroke();
@@ -480,35 +484,35 @@
             }
             cx.save();
             cx.imageSmoothingQuality = "high";
-            var half = this.cell / 2, wide = (2 * this.R + this.cell) * V.s;
+            const half = this.cell / 2, wide = (2 * this.R + this.cell) * V.s;
             cx.drawImage(this.washPicture(), V.px(-this.R - half), V.py(-this.R - half), wide, wide);
             yield;
-            for (var wave of this.waves) {
-                for (var ring of wave.lines) {
+            for (const wave of this.waves) {
+                for (const ring of wave.lines) {
                     ink(ring, wave.width, wave.alpha, 0.3); if (due()) {
                         yield; rest = Date.now();
                     }
                 }
             }
-            for (var shore of this.coast) {
+            for (const shore of this.coast) {
                 ink(shore, shore.length > 60 ? 1.7 : 1, 0.95, 0.28);
             }
             yield; rest = Date.now();
 
             /* First all symbols and names get their place, then the land leaves it free. */
-            var seen = marks.filter(function (m) {
+            const seen = marks.filter(function (m) {
                 return !outside(V.px(m.x), V.py(m.z));
             });
             seen.forEach(function (m) {
-                var r = room(m.symbol); boxes.push([V.px(m.x), V.py(m.z) - (m.symbol === "volcano" ? 6 : 2), r[0] * k, r[1] * k]);
+                const r = room(m.symbol); boxes.push([V.px(m.x), V.py(m.z) - (m.symbol === "volcano" ? 6 : 2), r[0] * k, r[1] * k]);
             });
             cx.font = letters + "px " + HAND;
             seen.forEach(function (m) {
                 if (!m.text) {
                     return;
                 }
-                var x = V.px(m.x), y = V.py(m.z), w = cx.measureText(m.text).width / 2 + 3, h = letters * 0.45, r = (m.symbol === "volcano" ? 28 : 11) * k;
-                var place = [[0, r + h], [w + r, 1], [-w - r, 1], [0, -r - h - 2], [w * 0.6 + r, r + h], [-w * 0.6 - r, r + h], [w * 0.6 + r, -r - h], [-w * 0.6 - r, -r - h], [0, r + h * 2.6]].find(function (p) {
+                const x = V.px(m.x), y = V.py(m.z), w = cx.measureText(m.text).width / 2 + 3, h = letters * 0.45, r = (m.symbol === "volcano" ? 28 : 11) * k;
+                const place = [[0, r + h], [w + r, 1], [-w - r, 1], [0, -r - h - 2], [w * 0.6 + r, r + h], [-w * 0.6 - r, r + h], [w * 0.6 + r, -r - h], [-w * 0.6 - r, -r - h], [0, r + h * 2.6]].find(function (p) {
                     return !hit(x + p[0], y + p[1], w, h) && x + p[0] - w > 4 && x + p[0] + w < V.w - 4 && y + p[1] - h > 4 && y + p[1] + h < V.h - 4;
                 });
                 if (!place) {
@@ -520,16 +524,17 @@
 
             /* Hachures: short strokes running downhill, thicker on the shadow side. */
             cx.strokeStyle = INK; cx.lineCap = "round";
-            for (var step of this.slopes) {
-                for (var line of step.lines) {
-                    var gone = 0;
-                    for (var i = 1; i < line.length; i++) {
-                        var wx = line[i][0], wz = line[i][1], sx = V.px(wx), sy = V.py(wz);
+            for (const step of this.slopes) {
+                for (const line of step.lines) {
+                    let gone = 0;
+                    for (let i = 1; i < line.length; i++) {
+                        let wx = line[i][0], wz = line[i][1];
+                        const sx = V.px(wx), sy = V.py(wz);
                         gone += Math.hypot(wx - line[i - 1][0], wz - line[i - 1][1]) * V.s;
                         if (outside(sx, sy)) {
                             continue;
                         }
-                        var g = self.slope(wx, wz);
+                        const g = self.slope(wx, wz);
                         if (g[2] < 0.16 || gone < 2.1 / clamp(g[2] * 2.2, 0.55, 1.25)) {
                             continue;
                         }
@@ -537,9 +542,11 @@
                         if (hit(sx, sy, 1, 1)) {
                             continue;
                         }
-                        var long = (7 + (i * 7919 % 97) / 24) * k, ran = 0, pts = [[sx, sy]];
+                        const long = (7 + (i * 7919 % 97) / 24) * k;
+                        let ran = 0;
+                        const pts = [[sx, sy]];
                         while (ran < long && self.at(self.H, wx, wz) > step.level - 18.4) {
-                            var q = self.slope(wx, wz);
+                            const q = self.slope(wx, wz);
                             if (q[2] < 0.09) {
                                 break;
                             }
@@ -549,9 +556,9 @@
                         if (pts.length < 3) {
                             continue;
                         }
-                        var thick = Math.min(1.25, (0.28 + g[2] * 0.75) * (1 - 0.29 * (g[0] + g[1]) / g[2]));
+                        const thick = Math.min(1.25, (0.28 + g[2] * 0.75) * (1 - 0.29 * (g[0] + g[1]) / g[2]));
                         cx.globalAlpha = 0.42 + 0.34 * Math.min(1, g[2]);
-                        for (var n = 1; n < pts.length; n++) {
+                        for (let n = 1; n < pts.length; n++) {
                             cx.lineWidth = Math.max(0.2, thick * (1 - 0.62 * n / pts.length));
                             cx.beginPath(); cx.moveTo(pts[n - 1][0], pts[n - 1][1]); cx.lineTo(pts[n][0], pts[n][1]); cx.stroke();
                         }
@@ -570,16 +577,17 @@
             });
             yield; rest = Date.now();
 
-            var grid = new Map(), gap = 6.6 * k, put = [];
-            for (var t of this.plants) {
-                var tx = V.px(t.x), ty = V.py(t.z);
+            const grid = new Map(), gap = 6.6 * k, put = [];
+            for (const t of this.plants) {
+                const tx = V.px(t.x), ty = V.py(t.z);
                 if (outside(tx, ty) || hit(tx, ty, 4, 5)) {
                     continue;
                 }
-                var gi = Math.floor(tx / gap), gj = Math.floor(ty / gap), free = true;
-                for (var u = -1; u < 2 && free; u++) {
-                    for (var v = -1; v < 2 && free; v++) {
-                        var there = grid.get((gi + u) * 4096 + gj + v);
+                const gi = Math.floor(tx / gap), gj = Math.floor(ty / gap);
+                let free = true;
+                for (let u = -1; u < 2 && free; u++) {
+                    for (let v = -1; v < 2 && free; v++) {
+                        const there = grid.get((gi + u) * 4096 + gj + v);
                         if (there) {
                             free = !there.some(function (o) {
                                 return Math.hypot(o[0] - tx, (o[1] - ty) * 1.15) < gap;
@@ -590,7 +598,7 @@
                 if (!free) {
                     continue;
                 }
-                var key = gi * 4096 + gj;
+                const key = gi * 4096 + gj;
                 if (grid.has(key)) {
                     grid.get(key).push([tx, ty]);
                 } else {
@@ -604,7 +612,7 @@
             put.sort(function (a, b) {
                 return a[1] - b[1];
             });
-            for (var one of put) {
+            for (const one of put) {
                 self.plant(cx, one[0], one[1], one[2].kind, one[2].size * k); if (due()) {
                     yield; rest = Date.now();
                 }
@@ -621,14 +629,14 @@
             cx.restore();
         }
         river(cx, V, r, shake, outside) {
-            var last = null;
+            let last = null;
             cx.lineCap = "round"; cx.strokeStyle = r.dry ? "#8b6b3c" : WATER; cx.setLineDash(r.dry ? [3, 3] : []);
             r.path.forEach(function (p) {
-                var x = V.px(p.x), y = V.py(p.z);
+                const x = V.px(p.x), y = V.py(p.z);
                 if (outside(x, y)) {
                     last = null; return;
                 }
-                var at = shake(x, y, 0.5);
+                const at = shake(x, y, 0.5);
                 if (last) {
                     cx.lineWidth = (0.6 + 1.7 * (p.prog == null ? 0.6 : p.prog)) * (r.width || 1);
                     cx.beginPath(); cx.moveTo(last[0], last[1]); cx.lineTo(at[0], at[1]); cx.stroke();
@@ -638,18 +646,18 @@
             cx.setLineDash([]);
         }
         lake(cx, V, l) {
-            var x = V.px(l.x), y = V.py(l.z), r = l.r * V.s * 0.97;
+            const x = V.px(l.x), y = V.py(l.z), r = l.r * V.s * 0.97;
             if (x + r < 0 || y + r < 0 || x - r > V.w || y - r > V.h) {
                 return;
             }
             cx.save(); cx.beginPath();
-            for (var a = 0; a <= 6.3; a += 0.1) {
-                var q = r * (1 + 0.05 * Math.sin(a * 3) + 0.03 * Math.sin(a * 5 + 1)); cx.lineTo(x + q * Math.cos(a), y + q * Math.sin(a));
+            for (let a = 0; a <= 6.3; a += 0.1) {
+                const q = r * (1 + 0.05 * Math.sin(a * 3) + 0.03 * Math.sin(a * 5 + 1)); cx.lineTo(x + q * Math.cos(a), y + q * Math.sin(a));
             }
             cx.closePath(); cx.fillStyle = "rgba(120,146,142,.75)"; cx.fill();
             cx.strokeStyle = INK; cx.lineWidth = 1.3; cx.stroke(); cx.clip();
             cx.lineWidth = 0.6; cx.globalAlpha = 0.6;
-            for (q = -r + 3; q < r; q += 3.4) {
+            for (let q = -r + 3; q < r; q += 3.4) {
                 cx.beginPath(); cx.moveTo(x - r, y + q); cx.quadraticCurveTo(x, y + q + 1.2, x + r, y + q); cx.stroke();
             }
             cx.restore();
@@ -717,13 +725,13 @@
         /** Starts over unless this very picture is there or on its way. */
         want(view, marks, style, density, key) {
             key += "|" + density + "|" + style.size + "|" + style.letters;
-            var goal = this.job || this;
+            const goal = this.job || this;
             if (goal.key === key && view.same(goal.view)) {
                 return;
             }
-            var cv = document.createElement("canvas"), cx;
+            const cv = document.createElement("canvas");
             cv.width = Math.round(view.w * density); cv.height = Math.round(view.h * density);
-            cx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d")); cx.scale(density, density);
+            const cx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d")); cx.scale(density, density);
             this.job = { key: key, view: view, picture: cv, work: this.map.paint(cx, view, marks, style) };
         }
         /** Works on it for some milliseconds; true once a new picture is ready. */
@@ -731,7 +739,8 @@
             if (!this.job) {
                 return false;
             }
-            var from = Date.now(), done = false;
+            const from = Date.now();
+            let done = false;
             while (!done && Date.now() - from < milliseconds) {
                 done = this.job.work.next().done;
             }
@@ -750,7 +759,7 @@
             if (!this.picture) {
                 return;
             }
-            var o = this.view, k = V.s / o.s, a = o.worldAt(0, 0);
+            const o = this.view, k = V.s / o.s, a = o.worldAt(0, 0);
             cx.drawImage(this.picture, V.px(a.x), V.py(a.z), o.w * k, o.h * k);
         }
     }

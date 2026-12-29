@@ -111,7 +111,7 @@ test("fish are only drawn in real water and schools turn off the bank", () => {
     const sea = fs.readFileSync(__dirname + "/../assets/js/sea-life.js", "utf8");
     const app = require("./app-source.js").appSource;
     /* Per-fish validity: hidden over dry bank, never clamped into air. */
-    assert.match(sea, /var wet = depth >= 0\.34;/);
+    assert.match(sea, /const wet = depth >= 0\.34;/);
     assert.match(sea, /hidden = t < fish\.hiddenUntil \|\| !wet/);
     assert.doesNotMatch(sea, /surface - ground < 0\.35/);
     /* School centre checks, beaching guard and orbit tightening. */
@@ -122,7 +122,7 @@ test("fish are only drawn in real water and schools turn off the bank", () => {
     assert.match(sea, /waterDepthAt\(x \+ Math\.cos\(a\) \* 2\.6/);
     /* Player leaves the swim pose promptly and is never clamped
        above the surface over a rising bank. */
-    assert.match(app, /var SWIM_EXIT_DEPTH = 1\.18;/);
+    assert.match(app, /const SWIM_EXIT_DEPTH = 1\.18;/);
     assert.match(app, /Never clamp above the surface/);
     /* River ribbon is a channel, lake disc fades, falls are dressed. */
     assert.match(app, /clamp\(sum \/ 2, 3\.2, 11\)/);

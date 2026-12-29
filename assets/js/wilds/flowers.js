@@ -3,11 +3,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Wilds) {
         require("../wild.js");
     }
-    var { Wild, Wilds } = InselAdventure, { GrowsInMeadows, Gives } = InselAdventure.WildAbilities;
+    const { Wild, Wilds } = InselAdventure, { GrowsInMeadows, Gives } = InselAdventure.WildAbilities;
 
     Wilds.add(class Daisy extends Wild {
         static id = "daisy";

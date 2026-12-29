@@ -150,7 +150,7 @@ test("the sector is wired into the game, quiet and round-cornered", () => {
     assert.ok(app.includes("groundH(x, z)"));
     // Outline ribbon a third thicker than a hairline, rounded joins:
     // inner arc at the feet and filleted outer corners.
-    assert.ok(app.includes("var SECTOR_EDGE_W = 0.055;"));
+    assert.ok(app.includes("const SECTOR_EDGE_W = 0.055;"));
     assert.ok(app.includes("function bezier("), "filleted corners");
     assert.ok(app.includes("polar(a1 - IA.ActionSector.HALF * 2 * s3 / 8, inner)"),
         "rounded apex arc");
@@ -167,7 +167,7 @@ test("no focus ring: centre dot for the mouse, quiet marker otherwise", () => {
     assert.ok(!app.includes("ringGoal"), "ring goal gone");
     assert.ok(!app.includes("moveRing"), "ring movement gone");
     assert.ok(!app.includes("RingGeometry(0.965"), "ring mesh gone");
-    assert.ok(app.includes("var focusMarker"), "discreet autofocus marker");
+    assert.ok(app.includes("const focusMarker"), "discreet autofocus marker");
     assert.ok(app.includes('inputMode !== "mouse"'), "marker only in autofocus");
     assert.ok(html.includes('<div id="aimDot"'), "centre dot element");
     assert.match(html, /#aimDot \{[\s\S]*?width: 7px; height: 7px;/);
@@ -198,13 +198,13 @@ test("hammer works on boulders, stones and rock faces in both modes", () => {
     assert.ok(app.includes("function updateHammerRock("));
     assert.match(app, /if \(b\.entry\) \{\s*updateHammerRock\(b\);\s*\} else \{\s*updateBoulderVisual\(b\);/);
     // Selection is sector-scored around the control heading.
-    assert.ok(app.includes("function nearestBoulder() {\n    var heading = controlHeading()"));
+    assert.ok(app.includes("function nearestBoulder() {\n    const heading = controlHeading()"));
     // Stone piles and cliff walls: acts, sector context, yields.
     assert.ok(app.includes('kind: "smashStonePile"'));
     assert.ok(app.includes("function smashStonePile("));
     assert.ok(app.includes("ctx.stone = true"));
     assert.ok(app.includes("ctx.rockFace = true"));
-    assert.ok(app.includes("var heading = controlHeading(), fx = Math.sin(heading)"),
+    assert.ok(app.includes("const heading = controlHeading(), fx = Math.sin(heading)"),
         "rock face follows aim/facing");
     // Damage persists and resets like boulders; cracks/exhaustion stay
     // with the existing mining rules.

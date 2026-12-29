@@ -21,12 +21,12 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     /* Work that may repeat while held, by nearAction kind. Ground work
        without a nearAction (dig, trench, trowelDig, cutGrass) carries
        its kind on the running action instead. */
-    var REPEATABLE = {
+    const REPEATABLE = {
         collect: true, shakeApples: true, fallenApple: true,
         foragePickup: true, seaPickup: true, find: true,
         retrieveArrow: true, chop: true, cutUp: true, smash: true,
@@ -36,9 +36,9 @@
         trowelDig: true, butcher: true, netAnimal: true
     };
     /* Kinds that also work with no nearAction at all (open ground). */
-    var GROUND = { dig: true, trench: true, trowelDig: true, cutGrass: true };
+    const GROUND = { dig: true, trench: true, trowelDig: true, cutGrass: true };
 
-    var HoldAction = {
+    const HoldAction = {
         REPEATABLE: REPEATABLE,
 
         repeatable: function (kind) {
@@ -56,7 +56,7 @@
             if (!state) {
                 return false;
             }
-            for (var source in state.sources) {
+            for (const source in state.sources) {
                 if (state.sources[source]) {
                     return true;
                 }

@@ -10,13 +10,13 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     /* Every rebindable action, in the order the settings list shows them.
        Arrow keys always move as well, and the number keys always pick
        tools, so neither is offered here. */
-    var ACTIONS = [
+    const ACTIONS = [
         { id: "forward", label: phrase("settings.walkForward"), group: phrase("settings.movement"), code: "KeyW" },
         { id: "back", label: phrase("settings.walkBackward"), group: phrase("settings.movement"), code: "KeyS" },
         { id: "left", label: phrase("settings.walkLeft"), group: phrase("settings.movement"), code: "KeyA" },
@@ -43,8 +43,8 @@
         { id: "map", label: phrase("settings.islandMap"), group: phrase("settings.menus"), code: "KeyM" }
     ];
 
-    var KEY = "insel-adventure-settings-v1";
-    var QUALITIES = ["auto", "low", "medium", "high"];
+    const KEY = "insel-adventure-settings-v1";
+    const QUALITIES = ["auto", "low", "medium", "high"];
 
     /* Keys the game or the browser already owns: Esc closes dialogs, Enter
        starts and confirms, digits pick tools and build entries, and the
@@ -58,7 +58,7 @@
     }
 
     function defaults() {
-        var out = {};
+        const out = {};
         ACTIONS.forEach(function (action) {
             out[action.id] = action.code;
         });
@@ -66,7 +66,7 @@
     }
 
     function actionById(id) {
-        for (var i = 0; i < ACTIONS.length; i++) {
+        for (let i = 0; i < ACTIONS.length; i++) {
             if (ACTIONS[i].id === id) {
                 return ACTIONS[i];
             }
@@ -84,19 +84,19 @@
         if (value === false) {
             return 0;
         }
-        var n = typeof value === "number" && isFinite(value) ? value : 0.5;   // 50 % is the strength the effects were tuned at
+        const n = typeof value === "number" && isFinite(value) ? value : 0.5;   // 50 % is the strength the effects were tuned at
         return Math.max(0, Math.min(1.5, n));
     }
     function normalize(raw) {
-        var source = raw && typeof raw === "object" ? raw : {};
-        var stored = source.bindings && typeof source.bindings === "object" ? source.bindings : {};
-        var bindings = {}, used = {};
+        const source = raw && typeof raw === "object" ? raw : {};
+        let stored = source.bindings && typeof source.bindings === "object" ? source.bindings : {};
+        const bindings = {}, used = {};
         /* V was for lying down before there was a key for the view. */
         if (stored.prone === "KeyV" && !stored.view) {
             stored = Object.assign({}, stored, { prone: "KeyH" });
         }
         ACTIONS.forEach(function (action) {
-            var code = stored[action.id];
+            let code = stored[action.id];
             if (reserved(code) || used[code]) {
                 code = action.code;
             }
@@ -156,7 +156,9 @@
         if (reserved(code)) {
             return { error: "reserved" };
         }
-        var next = {}, /** @type {any} */ swappedWith = null;
+        const next = {};
+        /** @type {any} */
+        let swappedWith = null;
         ACTIONS.forEach(function (action) {
             next[action.id] = bindings[action.id] || null;
         });
@@ -177,7 +179,7 @@
         if (!code) {
             return phrase("settings.text");
         }
-        var names = {
+        const names = {
             Space: phrase("settings.space"), ShiftLeft: phrase("settings.leftShift"), ShiftRight: phrase("settings.rightShift"),
             ControlLeft: phrase("settings.leftCtrl"), ControlRight: phrase("settings.rightCtrl"),
             ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→",

@@ -5,21 +5,21 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(game) {
-        var {
+        const {
             showLoading, hideLoading, loadStep, S, initAudio, closeOtherDialogs, dialogsChanged, toast, resetGame, saving
         } = game;
-        var $ = function (id) {
+        const $ = function (id) {
             return document.getElementById(id);
         };
 
         /* ================= Restart =================
            The restart button sits at the top right. It always asks for
            confirmation first; cancelling leaves the running game untouched. */
-        var restartDialogOpen = false;
+        let restartDialogOpen = false;
         function openRestartDialog() {
             /* Restarting would delete the save or desync the shared world;
                in multiplayer, leave the room first. */

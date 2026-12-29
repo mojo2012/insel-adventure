@@ -5,15 +5,15 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
-    var { Wilds } = InselAdventure, { Shatters, UnderPalms, BesideTrees } = InselAdventure.WildAbilities;
+    const { Wilds } = InselAdventure, { Shatters, UnderPalms, BesideTrees } = InselAdventure.WildAbilities;
 
     function collect({
         config, terrain, planting, forest, fading, stones, shore, resources, seaLife, forage, shoreDistance, groundH, palmHabitatAt,
         distantIslands, atmosphere, saveKey, fps
     }) {
-        var estimatedForestTrees = Math.round(terrain.estimateForestTrees(36) * config.forestGrowthShare);
+        const estimatedForestTrees = Math.round(terrain.estimateForestTrees(36) * config.forestGrowthShare);
         return {
             islandSize: config.islandSize,
             coastRadius: Math.round(config.coastRadius),
@@ -43,13 +43,14 @@
             /* Tree census: detailed trees island-wide, streamed trees in the
                generated chunks - counts, tallest per species, ancient giants. */
             trees: function () {
-                var byType = {}, ancient = 0, detailed = 0;
+                const byType = {};
+                let ancient = 0, detailed = 0;
                 planting.treeRegistry.forEach(function (t) {
                     if (t.removed) {
                         return;
                     }
                     detailed++;
-                    var row = byType[t.kind] || (byType[t.kind] = { count: 0, maxHeight: 0 });
+                    const row = byType[t.kind] || (byType[t.kind] = { count: 0, maxHeight: 0 });
                     row.count++;
                     if (t.height > row.maxHeight) {
                         row.maxHeight = Math.round(t.height * 10) / 10;
@@ -58,7 +59,7 @@
                         ancient++;
                     }
                 });
-                var streamed = { count: 0, maxLeafy: 0, maxPine: 0, ancient: 0 };
+                const streamed = { count: 0, maxLeafy: 0, maxPine: 0, ancient: 0 };
                 Object.keys(forest.forestStreamer.chunks).forEach(function (key) {
                     forest.forestStreamer.chunks[key].entries.forEach(function (e) {
                         streamed.count++;
@@ -80,11 +81,11 @@
             /* Placement proof: coconuts under palms, wood beside trees, and
                the palm census - every palm in the coastal beach band. */
             placement: function () {
-                var coconut = 0, coconutUnderPalm = 0, wood = 0, woodNearTree = 0;
-                var woodInMeadow = 0, woodForest = 0;
-                var palmMaxShore = 0, palmMaxHeight = 0, palmsInBand = 0;
+                let coconut = 0, coconutUnderPalm = 0, wood = 0, woodNearTree = 0;
+                let woodInMeadow = 0, woodForest = 0;
+                let palmMaxShore = 0, palmMaxHeight = 0, palmsInBand = 0;
                 resources.palmTrees.forEach(function (t) {
-                    var shore = shoreDistance(t.x, t.z), height = groundH(t.x, t.z);
+                    const shore = shoreDistance(t.x, t.z), height = groundH(t.x, t.z);
                     if (shore > palmMaxShore) {
                         palmMaxShore = shore;
                     }
@@ -96,18 +97,18 @@
                     }
                 });
                 resources.nodes.forEach(function (n) {
-                    var under = Wilds.ability(n.type, UnderPalms), beside = Wilds.ability(n.type, BesideTrees);
+                    const under = Wilds.ability(n.type, UnderPalms), beside = Wilds.ability(n.type, BesideTrees);
                     if (under) {
                         coconut++;
-                        var palm = resources.nearestTreeOf(resources.palmTrees, n.x, n.z);
+                        const palm = resources.nearestTreeOf(resources.palmTrees, n.x, n.z);
                         if (palm && Math.hypot(palm.x - n.x, palm.z - n.z) <= under.drip(palm.s)) {
                             coconutUnderPalm++;
                         }
                     } else if (beside) {
                         wood++;
-                        var tree = resources.nearestTreeOf(resources.looseWoodTrees, n.x, n.z);
-                        var dist = tree ? Math.hypot(tree.x - n.x, tree.z - n.z) : 999;
-                        var forest = terrain.forestMaskAt(n.x, n.z);
+                        const tree = resources.nearestTreeOf(resources.looseWoodTrees, n.x, n.z);
+                        const dist = tree ? Math.hypot(tree.x - n.x, tree.z - n.z) : 999;
+                        const forest = terrain.forestMaskAt(n.x, n.z);
                         if (dist <= 4.0) {
                             woodNearTree++;
                         }

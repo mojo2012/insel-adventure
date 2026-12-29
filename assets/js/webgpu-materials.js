@@ -10,10 +10,10 @@
 (function (global) {
     "use strict";
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     /* The classic shaders in short. cut() is where Three.js's nodes take over. */
-    var VERTEX = [
+    const VERTEX = [
         "#include <common>", "#include <fog_pars_vertex>",
         "varying vec3 vColor; varying float vColorAlpha; varying vec2 vMapUv; varying vec2 vBumpMapUv;",
         "void main() {",
@@ -29,7 +29,7 @@
         "gl_Position = projectionMatrix * mvPosition;",
         "#include <project_vertex>", "#include <fog_vertex>",
         "}"].join("\n");
-    var POINTS_VERTEX = [
+    const POINTS_VERTEX = [
         "#include <common>",
         "attribute vec3 color; varying vec3 vColor; uniform float uShare[1];",
         "void main() {",
@@ -42,7 +42,7 @@
         "gl_PointSize = size * drawnSize.y * 0.5 / -mvPosition.z;",
         "#endif",
         "}"].join("\n");
-    var POINTS_FRAGMENT = [
+    const POINTS_FRAGMENT = [
         "#include <common>", "varying vec3 vColor;",
         "#ifdef USE_MAP", "uniform sampler2D map;", "#endif",
         "void main() {",
@@ -52,7 +52,7 @@
         "#ifdef USE_COLOR", "diffuseColor.rgb *= vColor;", "#endif",
         "#include <color_fragment>", "#include <alphatest_fragment>",
         "gl_FragColor = diffuseColor;", "}"].join("\n");
-    var FRAGMENT = [
+    const FRAGMENT = [
         "#include <common>", "#include <fog_pars_fragment>",
         "varying vec3 vColor; varying float vColorAlpha; varying vec2 vMapUv; varying vec2 vBumpMapUv;",
         "#ifdef USE_MAP", "uniform sampler2D map;", "#endif",
@@ -70,7 +70,7 @@
         "#include <opaque_fragment>",
         "}"].join("\n");
 
-    var CHUNKS = {
+    const CHUNKS = {
         common: "", clipping_planes_fragment: "", project_vertex: "", opaque_fragment: "", colorspace_fragment: "", lights_basic_fragment: "",
         uv_vertex: "#ifdef USE_MAP\nvMapUv = (mapTransform * vec3(uv, 1.0)).xy;\n#endif\n#ifdef USE_BUMPMAP\nvBumpMapUv = (bumpMapTransform * vec3(uv, 1.0)).xy;\n#endif",
         color_vertex: "#ifdef USE_COLOR\nvColor = color;\n#endif\n#ifdef USE_INSTANCING_COLOR\n#ifdef USE_COLOR\nvColor = color * instanceColor;\n#else\nvColor = instanceColor;\n#endif\n#endif\n#ifdef USE_COLOR_ALPHA\nvColorAlpha = colorWhole.a;\n#endif",
@@ -105,10 +105,11 @@
             "#endif"].join("\n")
     };
     /** Set by install: pieces that atmosphere.js puts into every material. */
-    var shared = { uniforms: {} }, sun = null, matrices = new WeakMap(), trees = new Map(), around = new WeakMap();
+    let shared = { uniforms: {} }, sun = null;
+    const matrices = new WeakMap(), trees = new Map(), around = new WeakMap();
 
     function include(source) {
-        for (var i = 0; i < 4 && /#include/.test(source); i++) {
+        for (let i = 0; i < 4 && /#include/.test(source); i++) {
             source = source.replace(/^[ \t]*#include <(\w+)>/gm, function (_, name) {
                 if (!(name in CHUNKS)) {
                     throw new Error("no shader part " + name);
@@ -120,7 +121,8 @@
     }
     /** Parsing costs time, and many materials share their text. */
     function treeOf(source, defines) {
-        var key = JSON.stringify(defines) + source, tree = trees.get(key);
+        const key = JSON.stringify(defines) + source;
+        let tree = trees.get(key);
         if (!tree) {
             trees.set(key, tree = InselAdventure.GlslNodes.parse(include(source), defines));
         }
@@ -128,7 +130,7 @@
     }
 
     function transformOf(THREE, map) {
-        var holder = matrices.get(map);
+        let holder = matrices.get(map);
         if (!holder) {
             matrices.set(map, holder = { get value() {
                 if (map.matrixAutoUpdate) {
@@ -142,10 +144,10 @@
     /** What one material needs while its two stages are put together. */
     class Shader {
         constructor(THREE, builder) {
-            var material = builder.material, object = builder.object, points = !!object.pointsGeometry;
+            const material = builder.material, object = builder.object, points = !!object.pointsGeometry;
             this.THREE = THREE; this.material = material; this.builder = builder;
             this.basic = !!(material.isMeshBasicMaterial || material.isPointsMaterial || material.isLineBasicMaterial || material.isSpriteMaterial);
-            var defines = this.defines = Object.assign({}, material.defines), own = !!material.isShaderMaterial;
+            const defines = this.defines = Object.assign({}, material.defines), own = !!material.isShaderMaterial;
             function set(name, on) {
                 if (on) {
                     defines[name] = "1";
@@ -160,7 +162,7 @@
             set("USE_ALPHATEST", material.alphaTest > 0); set("FLAT_SHADED", material.flatShading || !own && !this.basic && !builder.geometry.hasAttribute("normal"));
             set("DOUBLE_SIDED", material.side === THREE.DoubleSide); set("FLIP_SIDED", material.side === THREE.BackSide);
             set("NUM_DIR_LIGHTS", !this.basic && sun); set("USE_SIZEATTENUATION", material.sizeAttenuation);
-            var text = this.text = {
+            const text = this.text = {
                 uniforms: own ? material.uniforms : {},
                 vertexShader: own ? material.vertexShader : points ? POINTS_VERTEX : VERTEX,
                 fragmentShader: own ? material.fragmentShader : points ? POINTS_FRAGMENT : FRAGMENT.replace("LIGHTS_FRAGMENT",
@@ -185,8 +187,8 @@
             }
         }
         names() {
-            var THREE = this.THREE, T = THREE.TSL, material = this.material;
-            var names = {
+            const THREE = this.THREE, T = THREE.TSL, material = this.material;
+            const names = {
                 cameraPosition: T.cameraPosition, viewMatrix: T.cameraViewMatrix, projectionMatrix: T.cameraProjectionMatrix, modelMatrix: T.modelWorldMatrix,
                 modelViewMatrix: T.cameraViewMatrix.mul(T.modelWorldMatrix), drawnSize: T.screenSize,
                 diffuse: function () {
@@ -212,10 +214,10 @@
             return names;
         }
         vertex(hooks) {
-            var THREE = this.THREE, T = THREE.TSL, object = this.builder.object, geometry = this.builder.geometry;
-            var names = Object.assign(this.names(), { gl_VertexID: T.int(T.vertexIndex), positionLocal: T.positionLocal });
+            const THREE = this.THREE, T = THREE.TSL, object = this.builder.object, geometry = this.builder.geometry;
+            const names = Object.assign(this.names(), { gl_VertexID: T.int(T.vertexIndex), positionLocal: T.positionLocal });
             this.at = names.gl_Position = T.property("vec4", "clipAt"); this.dot = names.gl_PointSize = T.property("float", "dotSize");
-            var program = new InselAdventure.GlslNodes.Program(THREE, treeOf(this.text.vertexShader, this.vertexDefines), { uniforms: this.uniforms, geometry: geometry, names: names, tag: "v", hold: object.isInstancedMesh ? { instanceMatrix: "mat4" } : {}, hooks: hooks, topDown: this.topDown });
+            const program = new InselAdventure.GlslNodes.Program(THREE, treeOf(this.text.vertexShader, this.vertexDefines), { uniforms: this.uniforms, geometry: geometry, names: names, tag: "v", hold: object.isInstancedMesh ? { instanceMatrix: "mat4" } : {}, hooks: hooks, topDown: this.topDown });
             ["position", "normal", "uv", "color"].forEach(function (name) {
                 names[name] = function () {
                     return program.attribute(name, name === "uv" ? "vec2" : "vec3");
@@ -230,7 +232,7 @@
                 } });
             }
             if (object.isInstancedMesh) {
-                var pooled = object.userData.pool && InselAdventure.WebGpuCulling.current.instance(false);
+                const pooled = object.userData.pool && InselAdventure.WebGpuCulling.current.instance(false);
                 names.instanceMatrix = pooled ? pooled.matrix : InselAdventure.WebGpuSteady.matrixNode(THREE);
                 if (pooled) {
                     names.aFade = pooled.fade; names.instanceColor = pooled.color;
@@ -242,19 +244,19 @@
         }
         /** The vertex stage of a shader that computes gl_Position itself. */
         whole() {
-            var T = this.THREE.TSL, program = this.vertex({});
+            const T = this.THREE.TSL, program = this.vertex({});
             this.dot.assign(1);
             program.main();
             if (this.builder.object.pointsGeometry) {
                 /* A point is a small square: WebGPU knows only points of one pixel. */
-                var i = T.vertexIndex, corner = T.vec2(T.select(i.equal(1).or(i.equal(2)).or(i.equal(4)), 1, -1), T.select(i.greaterThan(1).and(i.notEqual(3)), 1, -1)).toVar();
+                const i = T.vertexIndex, corner = T.vec2(T.select(i.equal(1).or(i.equal(2)).or(i.equal(4)), 1, -1), T.select(i.greaterThan(1).and(i.notEqual(3)), 1, -1)).toVar();
                 T.varyingProperty("vec2", "vPointCoord").assign(corner.mul(T.vec2(0.5, -0.5)).add(0.5));
                 this.at.xy.assign(this.at.xy.add(corner.mul(this.dot).div(T.screenSize).mul(this.at.w)));
             }
             return this.at;
         }
         fragment(hooks) {
-            var THREE = this.THREE, T = THREE.TSL, names = this.names();
+            const THREE = this.THREE, T = THREE.TSL, names = this.names();
             /** @type {any} */
             this.sunLit = T.property("float", "sunLit");   // webgpu-shadow.js sets it where shadows fall
             Object.assign(names, {
@@ -275,13 +277,13 @@
             return this.program;
         }
     }
-    var sunKnown = null;
+    let sunKnown = null;
     function sunNodes(THREE) {
         if (sunKnown) {
             return sunKnown;
         }
-        var T = THREE.TSL, way = new THREE.Vector3(), color = new THREE.Color();
-        var direction = T.uniform(way).setGroup(T.renderGroup).onRenderUpdate(function (frame) {
+        const T = THREE.TSL, way = new THREE.Vector3(), color = new THREE.Color();
+        const direction = T.uniform(way).setGroup(T.renderGroup).onRenderUpdate(function (frame) {
             way.copy(sun.position).sub(sun.target.position).transformDirection(frame.camera.matrixWorldInverse);
         });
         return (sunKnown = { direction: direction, color: T.uniform(color).setGroup(T.renderGroup).onRenderUpdate(function () {
@@ -295,7 +297,7 @@
      */
     function pieces(program) {
         program.begin();
-        var list = program.tree.functions.main[0].body.list, scope = Object.create(program.scope), parts = [/** @type {any[]} */ ([])];
+        const list = program.tree.functions.main[0].body.list, scope = Object.create(program.scope), parts = [/** @type {any[]} */ ([])];
         list.forEach(function (s) {
             if (s.k === "do" && s.e.name === "cut") {
                 parts.push([]);
@@ -326,16 +328,16 @@
      * @param {any} builder the WGSL builder of Three.js
      */
     function samePlaceEveryTime(builder) {
-        var varyings = builder.getVaryings;
+        const varyings = builder.getVaryings;
         builder.getVaryings = function (/** @type {string} */ stage) {
-            var text = varyings.call(builder, stage);
+            const text = varyings.call(builder, stage);
             return stage === "vertex" ? text.replace("@builtin( position )", "@invariant @builtin( position )") : text;
         };
     }
 
     /** A node material that draws like the classic one with its pieces of GLSL. */
     function classic(THREE, Base) {
-        var T = THREE.TSL;
+        const T = THREE.TSL;
         return class extends Base {
             constructor(...options) {
                 super(...options);
@@ -350,7 +352,7 @@
                 return super.setup(builder);
             }
             setupPosition(builder) {
-                var part = pieces(this.shader.vertex({}));
+                const part = pieces(this.shader.vertex({}));
                 part.run(0);
                 T.positionLocal.assign(part.scope.localAt); T.normalLocal.assign(part.scope.localNormal);
                 if (builder.object.isSkinnedMesh) {
@@ -368,7 +370,7 @@
                 this.shader.sunLit.assign(1);
                 this.part = pieces(this.shader.program);
                 this.part.run(0);
-                var s = this.part.scope;
+                const s = this.part.scope;
                 T.diffuseColor.assign(s.diffuseColor);
                 if (builder.isOpaque()) {
                     T.diffuseColor.a.assign(1);
@@ -379,19 +381,19 @@
                 return this.part.scope.normal;
             }
             setupLightingModel(builder) {
-                var model = super.setupLightingModel(builder), start = model.start, self = this;
+                const model = super.setupLightingModel(builder), start = model.start, self = this;
                 if (this.shader.basic) {
                     return model;
                 }
                 model.start = function (b) {
-                    var theirs = b.context.reflectedLight, ours = self.shader.light;
+                    const theirs = b.context.reflectedLight, ours = self.shader.light;
                     start.call(model, b);
                     Object.keys(ours).forEach(function (k) {
                         ours[k].assign(theirs[k]);
                     });
                     /* WebGL gives Lambert materials the light of the surroundings too. */
                     if (b.material.isMeshLambertMaterial && b.environmentNode) {
-                        var glow = surroundings(THREE, b.environmentNode).context({ getUV: function () {
+                        const glow = surroundings(THREE, b.environmentNode).context({ getUV: function () {
                             return T.normalWorld;
                         }, getTextureLevel: function () {
                             return T.float(1);
@@ -414,10 +416,10 @@
     }
     /** One whose shader is all ours. */
     function written(THREE) {
-        var T = THREE.TSL;
+        const T = THREE.TSL;
         return class extends THREE.NodeMaterial {
             setup(builder) {
-                var shader = new Shader(THREE, builder);
+                const shader = new Shader(THREE, builder);
                 this.vertexNode = T.Fn(function () {
                     return shader.whole();
                 })();
@@ -433,23 +435,23 @@
         };
     }
 
-    var ShadowMaterial = null;
+    let ShadowMaterial = null;
     /** Draws only depth, for the shadow map; three.js hands on map and alpha test. */
     function shadowMaterial(THREE) {
-        var T = THREE.TSL;
+        const T = THREE.TSL;
         if (!ShadowMaterial) {
             ShadowMaterial = class extends THREE.NodeMaterial {
                 setupPosition(builder) {
                     if (!builder.object.isInstancedMesh) {
                         return super.setupPosition(builder);
                     }
-                    var matrix = builder.object.userData.pool ? InselAdventure.WebGpuCulling.current.instance(true).matrix : InselAdventure.WebGpuSteady.matrixNode(THREE);
+                    const matrix = builder.object.userData.pool ? InselAdventure.WebGpuCulling.current.instance(true).matrix : InselAdventure.WebGpuSteady.matrixNode(THREE);
                     T.positionLocal.assign(matrix.mul(T.vec4(T.positionLocal, 1)).xyz);
                     return T.positionLocal;
                 }
             };
         }
-        var material = new ShadowMaterial();
+        const material = new ShadowMaterial();
         material.colorNode = T.vec4(0, 0, 0, 1);
         material.isShadowPassMaterial = true;
         material.blending = THREE.NoBlending; material.fog = false; material.lights = false;
@@ -458,11 +460,11 @@
 
     /** For scene.fogNode: the colour of a thing seen through the air between it and the eye. */
     function haze(THREE) {
-        var T = THREE.TSL;
+        const T = THREE.TSL;
         return T.Fn(function () {
-            var pixel = T.property("vec4", "hazy"), names = { cameraPosition: T.cameraPosition, viewMatrix: T.cameraViewMatrix, gl_FragColor: pixel, vFogView: T.positionView };
+            const pixel = T.property("vec4", "hazy"), names = { cameraPosition: T.cameraPosition, viewMatrix: T.cameraViewMatrix, gl_FragColor: pixel, vFogView: T.positionView };
             pixel.assign(T.output);
-            var tree = treeOf("#include <fog_pars_fragment>\nvoid main() {\n#include <tonemapping_fragment>\n}", { USE_FOG: "1", HAZE_ONLY: "1" });
+            const tree = treeOf("#include <fog_pars_fragment>\nvoid main() {\n#include <tonemapping_fragment>\n}", { USE_FOG: "1", HAZE_ONLY: "1" });
             new InselAdventure.GlslNodes.Program(THREE, tree, { uniforms: shared.uniforms, names: names, tag: "h", hold: { vFogView: "vec3" } }).main();
             return pixel;
         })();
@@ -476,9 +478,9 @@
                 return Object.assign({}, ...list.map(THREE.UniformsUtils.clone));
             },
             clone: function (from) {
-                var to = {};
+                const to = {};
                 Object.keys(from).forEach(function (k) {
-                    var v = from[k].value; to[k] = { value: v && v.clone && !v.isTexture ? v.clone() : v };
+                    const v = from[k].value; to[k] = { value: v && v.clone && !v.isTexture ? v.clone() : v };
                 });
                 return to;
             }
@@ -491,7 +493,7 @@
                 this.uniforms = {}; this.defines = {}; this.vertexShader = this.fragmentShader = ""; this.fog = false;
                 options = Object.assign({}, options);
                 delete options.lights; delete options.glslVersion; delete options.extensions; delete options.toneMapped;
-                var self = this;
+                const self = this;
                 ["uniforms", "defines", "vertexShader", "fragmentShader"].forEach(function (k) {
                     if (options[k]) {
                         self[k] = options[k];
@@ -506,9 +508,9 @@
         /* Points become squares that share the attributes of the points. */
         THREE.Points = class extends THREE.Mesh {
             constructor(geometry, material) {
-                var squares = new THREE.InstancedBufferGeometry();
+                const squares = new THREE.InstancedBufferGeometry();
                 Object.keys(geometry.attributes).forEach(function (name) {
-                    var a = geometry.attributes[name];
+                    const a = geometry.attributes[name];
                     a.isInstancedBufferAttribute = true; a.meshPerAttribute = 1;
                     squares.setAttribute(name, a);
                 });
@@ -548,17 +550,17 @@
         Object.defineProperty(THREE.Material.prototype, "nodesOf", { get: function () {
             return "m" + this.id;
         } });
-        var library = renderer.library, before = library.fromMaterial, kinds = {
+        const library = renderer.library, before = library.fromMaterial, kinds = {
             MeshStandardMaterial: classic(THREE, THREE.MeshStandardNodeMaterial), MeshLambertMaterial: classic(THREE, THREE.MeshLambertNodeMaterial),
             MeshBasicMaterial: classic(THREE, THREE.MeshBasicNodeMaterial), PointsMaterial: written(THREE), ShaderMaterial: written(THREE)
         };
         library.fromMaterial = function (material) {
-            var Kind = !material.isNodeMaterial && kinds[material.type];
+            const Kind = !material.isNodeMaterial && kinds[material.type];
             if (!Kind) {
                 return before.call(library, material);
             }
-            var node = new Kind();   // one for every drawn thing; their WGSL is compiled once
-            for (var key in material) {
+            const node = new Kind();   // one for every drawn thing; their WGSL is compiled once
+            for (const key in material) {
                 if (key !== "type" && key !== "nodesOf" && key !== "onBeforeCompile" && key !== "customProgramCacheKey") {
                     node[key] = material[key];
                 }

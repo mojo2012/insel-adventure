@@ -9,8 +9,8 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var data = InselAdventure.GameData || (InselAdventure.GameData = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.forestry = {
     /* Youngest first. upTo: the roll below which a tree is of this age; it may pass 1 inside a grove, so the oldest

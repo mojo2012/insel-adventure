@@ -13,7 +13,7 @@ const all = [...read("index.html").matchAll(/src="(assets\/js\/[\w-]+\.js)"/g)].
 /* In index.html everything from debug-commands.js on belongs to the game itself. */
 const files = all.slice(all.indexOf("assets/js/debug-commands.js"));
 const split = files.map((file) => (read(file).match(/InselAdventure\.(\w+) = \{ create: create \}/) || [])[1]).filter((name) => name);
-const parts = split.map((name) => app.match(new RegExp(`^ {8}var (\\w+) = IA\\.${name}\\.create\\(`, "m"))[1]);
+const parts = split.map((name) => app.match(new RegExp(`^ {8}(?:const |let )?(\\w+) = IA\\.${name}\\.create\\(`, "m"))[1]);
 
 const plain = (source) => source.replace(new RegExp(`(?<![\\w$."])(?:game\\.)?(?:${parts.join("|")})\\.(?=\\w)`, "g"), "")
     .replace(/(?<![\w$."])game\.(?=\w)/g, "").replace(/\bInselAdventure\.(?=[A-Z])/g, "IA.");

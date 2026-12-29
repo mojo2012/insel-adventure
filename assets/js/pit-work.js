@@ -6,11 +6,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(THREE, game) {
-        var {
+        const {
             lava, config, terrain, LAKES, moisture, riverInfo, waterLevelAt, waterDepthAt, coastDist, groundH, groundSlope,
             shoreDistance, palmHabitatAt, camera, tire, models, groundTex, pitUniform, pitMouths, siteTaken, updateGroundTiles, waterLook,
             collisionGrid, addCollider, forestStreamer, treeRegistry,
@@ -30,9 +30,9 @@
            brown patch of loose earth where it was - or leave the hole as
            it is. Rules live in InselAdventure.PitRules; this layer measures the site
            and shows the result. */
-        var { Growth, Hollow, Seep } = InselAdventure.Abilities;
+        const { Growth, Hollow, Seep } = InselAdventure.Abilities;
         /** The young shoot, read when the first fruit is planted. @type {any} */
-        var seedlingShape = null;
+        let seedlingShape = null;
         /** Everything that was dug. @returns {any[]} */
         function holes() {
             return game.entities.with(Hollow);
@@ -52,7 +52,7 @@
         }
         /** The hollow with its heap, the mound over something planted or the flat patch. @param {any} hollow */
         function hollow(hollow) {
-            var e = hollow.entity, y = e.group.position.y;
+            const e = hollow.entity, y = e.group.position.y;
             return InselAdventure.PitModel.create(THREE, {
                 shapes: e.shapes,
                 seed: Math.round(e.x * 10) * 7919 + Math.round(e.z * 10),
@@ -81,7 +81,7 @@
         function shoot() {
             return InselAdventure.PitModel.seedling(THREE, seedlingShape = seedlingShape || models.shape("plants/seedling"));
         }
-        var planted = InselAdventure.PlantedModels.create(THREE, game);
+        const planted = InselAdventure.PlantedModels.create(THREE, game);
         /** What grew from a fruit. @param {any} growth @param {boolean} bears */
         function plant(growth, bears) {
             return planted[growth.info.grows](growth, growth.scale * config.treeScale, bears);
@@ -114,31 +114,31 @@
             return groundSkin(hole.x, hole.z)[3] < 0.45 && softGround.at(hole.x, hole.z).mud < 0.3;
         }
         /* Tell the ground shader which open pits are close enough to be seen. */
-        var pitCheck = { x: 1e9, z: 1e9, count: -1 };
+        let pitCheck = { x: 1e9, z: 1e9, count: -1 };
         function updatePitCutouts(force) {
             if (!force && holes().length === pitCheck.count && Math.hypot(S.px - pitCheck.x, S.pz - pitCheck.z) < 4) {
                 return;
             }
             pitCheck = { x: S.px, z: S.pz, count: holes().length };
-            var open = holes().filter(function (h) {
+            const open = holes().filter(function (h) {
                 return h.get(Hollow).model && h.get(Hollow).open;
             }).sort(function (a, b) {
                 return Math.hypot(a.x - S.px, a.z - S.pz) - Math.hypot(b.x - S.px, b.z - S.pz);
             });
             pitUniform.value.forEach(function (slot, i) {
-                var h = open[i];
+                const h = open[i];
                 if (h) {
                     slot.set(h.x, h.z, h.get(Hollow).model.userData.outline[0], h.get(Hollow).model.userData.outline[1]);
                 } else {
                     slot.set(1e7, 1e7, 0, 0);
                 }
-                var mouth = h ? h.get(Hollow).model.userData.mouth : [0, 0, 1];
+                const mouth = h ? h.get(Hollow).model.userData.mouth : [0, 0, 1];
                 pitMouths.value[i].set(mouth[0], mouth[1], mouth[2], 0);
             });
         }
         /** A stroke of the shovel throws earth out of a new hole. @param {any} hollow */
         function thrown(hollow) {
-            var e = hollow.entity, mouth = hollow.model.userData.mouth;
+            const e = hollow.entity, mouth = hollow.model.userData.mouth;
             chipBurst(e.x + mouth[0], groundH(e.x, e.z) + 0.2, e.z + mouth[1], 0x5d4226, 10, 2.2, 2.6);
         }
         /** Time has passed: water rises, plants grow. */
@@ -155,11 +155,11 @@
         }
         /** Where the tool reaches the ground without taking a step. */
         function digSpot(move) {
-            var ahead = InselAdventure.PlayerAnimation.reachFor(move || "dig", 0).distance;
-            var heading = controlHeading();
+            const ahead = InselAdventure.PlayerAnimation.reachFor(move || "dig", 0).distance;
+            const heading = controlHeading();
             return { x: S.px + Math.sin(heading) * ahead, z: S.pz + Math.cos(heading) * ahead };
         }
-        var DIG_BLOCK_REASONS = {
+        const DIG_BLOCK_REASONS = {
             stump: phrase("pitWork.treeStumpWay"),
             lying: phrase("pitWork.fallenTreeWay"),
             tree: phrase("pitWork.treeWay"),
@@ -170,7 +170,7 @@
         };
         /** Everything a new pit must not overlap, as PitRules obstacles. */
         function digObstacles(spot, ignoreHole) {
-            var list = [];
+            const list = [];
             holes().forEach(function (hole) {
                 if (hole === ignoreHole) {
                     return;
@@ -190,7 +190,7 @@
                 if (ignoreHole && c === ignoreHole.get(Growth).collider) {
                     return;
                 }
-                var kind = c.rock ? "rock" : c.built ? "building"
+                const kind = c.rock ? "rock" : c.built ? "building"
                     : c.fallen ? (c.ax != null ? "lying" : "stump") : "tree";
                 list.push({ kind: kind, x: c.x, z: c.z, r: c.r,
                     ax: c.ax, az: c.az, bx: c.bx, bz: c.bz });
@@ -203,10 +203,10 @@
                their stump (and lying trunk) in the world. */
             forestStreamer.felled.forEach(function (info, id) {
                 if (info._cand === undefined) {
-                    var g = id.split(":");
+                    const g = id.split(":");
                     info._cand = forestStreamer.candidateAt(Number(g[0]), Number(g[1]));
                 }
-                var cand = info._cand;
+                const cand = info._cand;
                 if (!cand || Math.abs(cand.x - spot.x) > cand.height + 4 ||
             Math.abs(cand.z - spot.z) > cand.height + 4) {
                     return;
@@ -230,7 +230,7 @@
                 }
             });
             game.entities.with(InselAdventure.Abilities.Placement).forEach(function (/** @type {any} */ e) {
-                var { pit, area } = e.get(InselAdventure.Abilities.Placement).settings;
+                const { pit, area } = e.get(InselAdventure.Abilities.Placement).settings;
                 list.push(area ? { kind: "building", x: e.x, z: e.z, rot: e.rot, hw: area[0] + pit, hd: area[1] + pit } : { kind: "building", x: e.x, z: e.z, r: pit });
             });
             boulders.forEach(function (b) {
@@ -267,17 +267,17 @@
                 if (groundSlope(spot.x, spot.z) > 0.65) {
                     return opts.field ? phrase("pitWork.tooSteepField") : phrase("pitWork.groundTooSteepDig");
                 }
-                var ri = riverInfo(spot.x, spot.z);
+                const ri = riverInfo(spot.x, spot.z);
                 /* Dry bank inside a lake disc is diggable (and clay-rich); only
                    ground at or below the lake surface is too wet. */
-                var lakeWet = LAKES.some(function (lk) {
+                const lakeWet = LAKES.some(function (lk) {
                     return Math.hypot(spot.x - lk.x, spot.z - lk.z) < lk.r + 3 &&
             groundH(spot.x, spot.z) < lk.level + 0.5;
                 });
                 if ((ri && !ri.dry && ri.dist < 9) || lakeWet || waterDepthAt(spot.x, spot.z) > 0.02) {
                     return phrase("pitWork.tooCloseWaterLook");
                 }
-                var soft = softGround.at(spot.x, spot.z);
+                const soft = softGround.at(spot.x, spot.z);
                 if (Math.max(soft.mire, soft.bog) > 0.4) {
                     return phrase("pitWork.swampEveryHoleFills");
                 }
@@ -288,13 +288,13 @@
                     return phrase("pitWork.cantDigUnderBridge");
                 }
             }
-            var kind = InselAdventure.PitRules.digBlock(spot, digObstacles(spot, opts.ignoreHole));
+            const kind = InselAdventure.PitRules.digBlock(spot, digObstacles(spot, opts.ignoreHole));
             return kind ? DIG_BLOCK_REASONS[kind] : null;
         }
         /** Forest trees in the way are carried off. */
         function clearStreamBeds() {
             riverCourses.streams.forEach(function (s) {
-                var step = InselAdventure.RiverCourses.STEP, from = s.cleared || 0, to = s.front >= s.length ? s.length : Math.floor(s.front / 45) * 45;
+                const step = InselAdventure.RiverCourses.STEP, from = s.cleared || 0, to = s.front >= s.length ? s.length : Math.floor(s.front / 45) * 45;
                 if (to <= from) {
                     return;
                 }
@@ -302,20 +302,20 @@
                 if (to - from > 150) {
                     forestStreamer.rebuildLoaded(); return;
                 }
-                var p = s.path[Math.min(s.path.length - 1, Math.round((from + to) / 2 / step))];
+                const p = s.path[Math.min(s.path.length - 1, Math.round((from + to) / 2 / step))];
                 forestStreamer.rebuildAround(p.x, p.z, (to - from) / 2);
             });
         }
         /** What the shovel does; pressing its key again takes the next. */
-        var SHOVEL_MODES = [
+        const SHOVEL_MODES = [
             { name: phrase("pitWork.digHole"), told: phrase("pitWork.shovelDigHole") },
             { name: phrase("pitWork.digTrench"), told: phrase("pitWork.shovelDigTrenchWater") },
             { name: phrase("pitWork.pileUpEarth"), told: phrase("pitWork.shovelPileUpEarth") }
         ];
-        var shovelMode = 0;
+        let shovelMode = 0;
         /** How high a dam can grow here: a little above the water, or null where none can stand. */
         function damTop(spot) {
-            var surface = terrain.riverSurface, there = surface.locate(spot.x, spot.z, 2.2) || riverCourses.inStream(spot.x, spot.z, 1) && surface.nearest(surface.grid, spot.x, spot.z, 2);
+            const surface = terrain.riverSurface, there = surface.locate(spot.x, spot.z, 2.2) || riverCourses.inStream(spot.x, spot.z, 1) && surface.nearest(surface.grid, spot.x, spot.z, 2);
             if (!there || there.level < 0.6 || LAKES.some(function (l) {
                 return Math.hypot(l.x - spot.x, l.z - spot.z) < l.r && terrain.naturalHeightAt(spot.x, spot.z) < l.level;
             })) {
@@ -364,7 +364,7 @@
             if (trenches.depthAt(spot.x, spot.z) > InselAdventure.Trenches.MAX_DEPTH - 0.08) {
                 return phrase("pitWork.cantGoAnyDeeper");
             }
-            var e = 1.4, x = spot.x, z = spot.z;
+            const e = 1.4, x = spot.x, z = spot.z;
             if (Math.hypot(terrain.naturalHeightAt(x + e, z) - terrain.naturalHeightAt(x - e, z), terrain.naturalHeightAt(x, z + e) - terrain.naturalHeightAt(x, z - e)) > 0.65 * 2 * e) {
                 return phrase("pitWork.groundTooSteepDig");
             }
@@ -377,11 +377,11 @@
             if (siteTaken(x, z, 1)) {
                 return phrase("pitWork.oldStonesGround");
             }
-            var why = digBlockReason(spot, { obstaclesOnly: true });
+            const why = digBlockReason(spot, { obstaclesOnly: true });
             if (why) {
                 return why;
             }
-            var taken = nodeCovers(x, z);
+            let taken = nodeCovers(x, z);
             collisionGrid.near(x, z, function (c) {
                 if (InselAdventure.CollisionGrid.distance(c, x, z) < 0.7) {
                     taken = true;
@@ -391,8 +391,8 @@
         }
         /** To which side the earth of a stroke is thrown: to the right, but where some lies already, on that side; null where it finds no place. @param {{ x: number, z: number }} spot */
         function throwTo(spot) {
-            var far = Math.hypot(spot.x - S.px, spot.z - S.pz) || 1, ahead = { x: (spot.x - S.px) / far, z: (spot.z - S.pz) / far };
-            var sides = [{ x: -ahead.z, z: ahead.x }, { x: ahead.z, z: -ahead.x }].filter(function (side) {
+            const far = Math.hypot(spot.x - S.px, spot.z - S.pz) || 1, ahead = { x: (spot.x - S.px) / far, z: (spot.z - S.pz) / far };
+            const sides = [{ x: -ahead.z, z: ahead.x }, { x: ahead.z, z: -ahead.x }].filter(function (side) {
                 return takesEarth(spot.x + side.x * InselAdventure.Trenches.ASIDE, spot.z + side.z * InselAdventure.Trenches.ASIDE);
             });
             return sides.filter(function (side) {
@@ -415,7 +415,7 @@
         }
         /** The rivers find their way anew; adds the ground they changed to the cells in changed. */
         function leadRivers(changed, tell) {
-            var before = riverCourses.streams.length, dams = riverCourses.dams.length;
+            const before = riverCourses.streams.length, dams = riverCourses.dams.length;
             riverCourses.solve().forEach(function (key) {
                 changed.add(key);
             });
@@ -436,7 +436,7 @@
         }
         /** No trenches, no dams: the island as it was. */
         function forgetRivers() {
-            var keys = Array.from(trenches.cells.keys());
+            const keys = Array.from(trenches.cells.keys());
             riverCourses.reset(); riverCourses.arrange(); game.riverView.refresh();
             waterLook.cover(terrain.riverSurface.rivers);
             trenches.reset();
@@ -458,11 +458,11 @@
             game.lastGroundX = 1e9; forage.refresh();
         }
         function digTrench() {
-            var spot = digSpot(), filling = shovelMode === 2, why = trenchBlockReason(spot, filling);
+            const spot = digSpot(), filling = shovelMode === 2, why = trenchBlockReason(spot, filling);
             if (why) {
                 toast(why); sfx.denied(); return;
             }
-            var digs = Tools.held(S, Digs);
+            const digs = Tools.held(S, Digs);
             if (!digs || tooTiredFor(digs.settings.trench.needs)) {
                 return;
             }
@@ -475,15 +475,15 @@
                 if (trenchBlockReason(spot, filling)) {
                     return;
                 }
-                var dam = filling && !(trenches.near(spot.x, spot.z, InselAdventure.Trenches.BLADE * 0.8) && !riverCourses.inStream(spot.x, spot.z, 0));
-                var aside = filling ? null : throwTo(spot), changed = !filling ? trenches.dig(spot.x, spot.z, aside) : dam ? trenches.heap(spot.x, spot.z, damTop(spot)) : trenches.fill(spot.x, spot.z);
+                const dam = filling && !(trenches.near(spot.x, spot.z, InselAdventure.Trenches.BLADE * 0.8) && !riverCourses.inStream(spot.x, spot.z, 0));
+                const aside = filling ? null : throwTo(spot), changed = !filling ? trenches.dig(spot.x, spot.z, aside) : dam ? trenches.heap(spot.x, spot.z, damTop(spot)) : trenches.fill(spot.x, spot.z);
                 if (!changed.size) {
                     toast(filling ? phrase("pitWork.everythingAlreadyFilled") : phrase("pitWork.cantGoAnyDeeper")); return;
                 }
                 tire(digs.settings.trench.stamina);
                 chipBurst(spot.x, groundH(spot.x, spot.z) + 0.35, spot.z, crumbColor(spot.x, spot.z), 18, 2.6, 2.4);
                 if (aside) {
-                    var ax = spot.x + aside.x * InselAdventure.Trenches.ASIDE, az = spot.z + aside.z * InselAdventure.Trenches.ASIDE;
+                    const ax = spot.x + aside.x * InselAdventure.Trenches.ASIDE, az = spot.z + aside.z * InselAdventure.Trenches.ASIDE;
                     chipBurst(ax, groundH(ax, az) + 0.5, az, crumbColor(ax, az), 14, 1.6, 1);
                 }
                 leadRivers(changed, true);
@@ -503,24 +503,24 @@
             if (act && ["fill", "drink", "saltDrink", "dig", "info", "climb", "placeFishTrap", "cutGrass"].indexOf(act.kind) < 0) {
                 return null;
             }
-            var spot = digSpot(), why = trenchBlockReason(spot, shovelMode === 2), mode = SHOVEL_MODES[shovelMode], hint = phrase("pitWork.name", { name: SHOVEL_MODES[(shovelMode + 1) % 3].name });
+            const spot = digSpot(), why = trenchBlockReason(spot, shovelMode === 2), mode = SHOVEL_MODES[shovelMode], hint = phrase("pitWork.name", { name: SHOVEL_MODES[(shovelMode + 1) % 3].name });
             return { kind: why ? "info" : "trench", label: mode.name, prompt: InselAdventure.hints(why || phrase("pitWork.name2", { name: mode.name }), hint), info: why, x: spot.x, z: spot.z, markerScale: 1.05 };
         }
         /** Water runs, and fields beside a full trench grow half as fast again. */
-        var irrigatedAt = null;
-        var riverWait = 0;
+        let irrigatedAt = null;
+        let riverWait = 0;
         function runTrenches(dt) {
             game.trenchView.update(dt);
             riverWait += dt;
             if (riverWait > 0.1) {
-                var opened = riverCourses.flow(Math.min(riverWait, 0.5));
+                const opened = riverCourses.flow(Math.min(riverWait, 0.5));
                 riverWait = 0;
                 if (opened) {
                     game.riverView.move();
                     if (opened.size) {
                         trenches.rivers.clear(); trenches.survey();
                         showTrenches(opened, riverCourses.streams.some(function (s) {
-                            var p = s.path[Math.min(s.path.length - 1, Math.round(s.front / InselAdventure.RiverCourses.STEP))];
+                            const p = s.path[Math.min(s.path.length - 1, Math.round(s.front / InselAdventure.RiverCourses.STEP))];
                             return s.front < s.length && Math.hypot(p.x - S.px, p.z - S.pz) < 90;
                         }));
                         clearStreamBeds();
@@ -530,7 +530,7 @@
                     }
                 }
             }
-            var now = absHours();
+            const now = absHours();
             if (irrigatedAt === null || now < irrigatedAt || now - irrigatedAt > 24) {
                 irrigatedAt = now;
             }
@@ -553,7 +553,7 @@
          * stands on flat earth again, planted pits and regrowth untouched.
          */
         function cleanupOverlappingPits() {
-            var changed = false;
+            let changed = false;
             holes().forEach(function (hole) {
                 if (!hole.get(Hollow).open) {
                     return;
@@ -577,12 +577,12 @@
          * can word its message (the discovery toast already spoke).
          */
         function findWorms(x, z) {
-            var site = {
+            const site = {
                 height: groundH(x, z), slope: groundSlope(x, z),
                 forest: terrain.forestMaskAt(x, z), moisture: moisture(x, z),
                 shore: shoreDistance(x, z)
             };
-            var found = InselAdventure.WormRules.yield(site, Math.random(), Math.random());
+            const found = InselAdventure.WormRules.yield(site, Math.random(), Math.random());
             if (found <= 0) {
                 return { count: 0, isNew: false };
             }
@@ -597,18 +597,18 @@
         }
         /** Clay found while digging here, or 0. Toasts and banks it. */
         function findClay(x, z, deepening) {
-            var site = pitSite({ x: x, z: z, group: { position: { y: groundH(x, z) } } }, deepening ? 2 : 1);
+            const site = pitSite({ x: x, z: z, group: { position: { y: groundH(x, z) } } }, deepening ? 2 : 1);
             site.deepening = !!deepening;
-            var found = InselAdventure.BirchRules.clayYield(site, Math.random(), Math.random());
+            const found = InselAdventure.BirchRules.clayYield(site, Math.random(), Math.random());
             if (found > 0) {
                 S.inv.clay = (S.inv.clay || 0) + found;
                 bumpChip("clay");
             }
             return found;
         }
-        var Tools = InselAdventure.Tools, { Digs } = InselAdventure.ToolAbilities;
+        const Tools = InselAdventure.Tools, { Digs } = InselAdventure.ToolAbilities;
         function digHole() {
-            var digs = Tools.held(S, Digs);
+            const digs = Tools.held(S, Digs);
             if (!digs) {
                 return;
             }
@@ -617,8 +617,8 @@
                 sfx.denied();
                 return;
             }
-            var spot = digSpot();
-            var blockReason = digBlockReason(spot);
+            const spot = digSpot();
+            const blockReason = digBlockReason(spot);
             if (blockReason) {
                 toast(blockReason);
                 sfx.denied();
@@ -630,20 +630,20 @@
                 }   // blocked meanwhile: no pit, no clay
                 tire(digs.settings.hole.stamina);
                 /* Digging where a filled-in patch lies replaces the patch. */
-                var patch = Hollow.patchNear(game.entities, spot.x, spot.z, 1.6);
+                const patch = Hollow.patchNear(game.entities, spot.x, spot.z, 1.6);
                 if (patch) {
                     game.entities.remove(patch);
                 }
                 /* The shovel swings out to the right: there the heap grows, never under
                    the feet. */
-                var side = Math.atan2(Math.sin(S.face) + 0.35 * Math.cos(S.face), 0.35 * Math.sin(S.face) - Math.cos(S.face));
+                const side = Math.atan2(Math.sin(S.face) + 0.35 * Math.cos(S.face), 0.35 * Math.sin(S.face) - Math.cos(S.face));
                 game.entities.place("hole", { x: spot.x, z: spot.z, saved: [null, { side: side }] }).get(Hollow).rise(InselAdventure.PlayerAnimation.ACTIONS.digHole.every);
                 /* No message here: what happens with the hole is chosen later
                    in the pit menu, when the player presses the action at it.
                    Clay and worms are the exception: finding them is worth
                    a word. */
-                var clay = findClay(spot.x, spot.z, false);
-                var worms = findWorms(spot.x, spot.z);
+                const clay = findClay(spot.x, spot.z, false);
+                const worms = findWorms(spot.x, spot.z);
                 if (worms.count > 0 && !worms.isNew) {
                     toast(InselAdventure.sentences(wormWords(worms), clay > 0 && phrase("pitWork.plusClayClay", { clay })));
                     refreshHUD();
@@ -658,10 +658,10 @@
         }
         /* Measured site values for the groundwater rule at one pit. */
         function pitSite(hole, depth) {
-            var ri = riverInfo(hole.x, hole.z);
-            var lakeDist = 9999;
-            for (var i = 0; i < LAKES.length; i++) {
-                var lk = LAKES[i];
+            const ri = riverInfo(hole.x, hole.z);
+            let lakeDist = 9999;
+            for (let i = 0; i < LAKES.length; i++) {
+                const lk = LAKES[i];
                 lakeDist = Math.min(lakeDist,
                     Math.max(0, Math.hypot(lk.x - hole.x, lk.z - hole.z) - lk.r * 0.9));
             }
@@ -675,7 +675,7 @@
             };
         }
         function plantFruit(hole, type) {
-            var info = InselAdventure.PitRules.fruitInfo(type);
+            const info = InselAdventure.PitRules.fruitInfo(type);
             if (!info || !hole.get(Hollow).open || hole.get(Seep).sips() !== null) {
                 return;
             }
@@ -683,7 +683,7 @@
                 toast(phrase("pitWork.nothingGrowsGroundJust")); sfx.denied(); return;
             }
             beginAction("plant", { x: hole.x, z: hole.z, r: 0.1 }, function () {
-                var result = InselAdventure.PitRules.plant(S.inv, type, palmHabitatAt(hole.x, hole.z));
+                const result = InselAdventure.PitRules.plant(S.inv, type, palmHabitatAt(hole.x, hole.z));
                 if (!result.ok) {
                     toast(result.reason === "palmHabitat"
                         ? phrase("pitWork.palmsOnlyGrowBeach")
@@ -705,7 +705,7 @@
             if (!hole.get(Hollow).open || hole.get(Seep).sips() !== null) {
                 return;
             }
-            var digs = Tools.choose(S, Digs);
+            const digs = Tools.choose(S, Digs);
             if (!digs) {
                 toast(phrase("pitWork.needShovelDig"));
                 sfx.denied();
@@ -726,9 +726,9 @@
             }, 720);
             beginAction("dig", { x: hole.x, z: hole.z, r: 0.1 }, function () {
                 tire(digs.settings.water);
-                var hollow = hole.get(Hollow);
+                const hollow = hole.get(Hollow);
                 hollow.deepen();
-                var outcome = InselAdventure.PitRules.waterOutcome(
+                const outcome = InselAdventure.PitRules.waterOutcome(
                     pitSite(hole, hollow.depth), Math.random());
                 chipBurst(hole.x, groundH(hole.x, hole.z) + 0.35, hole.z,
                     outcome === "fresh" ? 0x4fc3e8 : 0x5d4226, 18, 2.6, 2.4);
@@ -744,8 +744,8 @@
                         ? phrase("pitWork.stillDryCanTry")
                         : phrase("pitWork.noWaterYetHole"));
                 }
-                var clay = findClay(hole.x, hole.z, true);
-                var worms = findWorms(hole.x, hole.z);
+                const clay = findClay(hole.x, hole.z, true);
+                const worms = findWorms(hole.x, hole.z);
                 if (worms.count > 0 && !worms.isNew) {
                     toast(InselAdventure.sentences(wormWords(worms), clay > 0 && phrase("pitWork.plusClayClay", { clay })));
                 } else if (clay > 0) {
@@ -762,7 +762,7 @@
          * Planted pits never reach this (see Hollow.filling).
          */
         function fillInPit(hole) {
-            var digs = Tools.choose(S, Digs), option = hole.get(Hollow).filling({ shovel: !!digs, stamina: S.stamina });
+            const digs = Tools.choose(S, Digs), option = hole.get(Hollow).filling({ shovel: !!digs, stamina: S.stamina });
             if (!option.enabled) {
                 toast(option.reason === "shovel"
                     ? phrase("pitWork.needShovelFill")
@@ -781,7 +781,7 @@
                 }
             }, 720);
             beginAction("dig", { x: hole.x, z: hole.z, r: 0.1 }, function () {
-                var hollow = hole.get(Hollow), work = hollow.filling({ shovel: !!Tools.choose(S, Digs), stamina: S.stamina }), losesWater = hole.get(Seep).sips() !== null;
+                const hollow = hole.get(Hollow), work = hollow.filling({ shovel: !!Tools.choose(S, Digs), stamina: S.stamina }), losesWater = hole.get(Seep).sips() !== null;
                 if (!work.enabled || !game.entities.holds(hole)) {
                     return;
                 }
@@ -810,7 +810,7 @@
             if (isPlantedAppleHole(hole)) {
                 shakeAppleTree(plantedAppleTree(hole)); return;
             }
-            var growth = hole.get(Growth), info = growth.info, type = growth.fruit;
+            const growth = hole.get(Growth), info = growth.info, type = growth.fruit;
             beginAction("pick", { x: hole.x, z: hole.z, r: 0.25, height: 1.5 }, function () {
                 growth.harvested();
                 S.inv[type] += info.harvest;

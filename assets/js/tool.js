@@ -25,11 +25,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Ability) {
         require("./entity.js");
     }
-    var { Ability, Entity, About, fields: f } = InselAdventure;
+    const { Ability, Entity, About, fields: f } = InselAdventure;
 
     /**
      * @typedef {{ equipped: string } & Record<string, any>} OwnedTools S.tools: which one has, and which is in the hand
@@ -208,7 +208,7 @@
         }
         /** @param {any} game @override */
         taken(game) {
-            var modes = game.pits.SHOVEL_MODES, mode = game.pits.shovelMode;
+            const modes = game.pits.SHOVEL_MODES, mode = game.pits.shovelMode;
             game.toast(this.says("nextMode", { told: modes[mode].told, name: modes[(mode + 1) % modes.length].name }));
         }
     }
@@ -400,18 +400,18 @@
     }
 
     /* ---------- All tools ---------- */
-    var /** @type {Map<string, Tool>} */ specimens = new Map();
-    var kinds = InselAdventure.kindsOf(Tool, "Tools", {
+    const /** @type {Map<string, Tool>} */ specimens = new Map();
+    const kinds = InselAdventure.kindsOf(Tool, "Tools", {
         id: About.id, model: About.model, reach: f.metres(0.5, 60), grip: f.each(f.number(-3.2, 3.2), 2), slide: f.metres(0, 1)
     });
-    var Tools = Object.assign(kinds, {
+    const Tools = Object.assign(kinds, {
     /** The one tool of this kind, or null. @param {string | null | undefined} id @returns {Tool | null} */
         tool: function (id) {
-            var Kind = kinds.get(id || "");
+            const Kind = kinds.get(id || "");
             if (!Kind) {
                 return null;
             }
-            var made = specimens.get(Kind.id);
+            let made = specimens.get(Kind.id);
             if (!made) {
                 specimens.set(Kind.id, made = new Kind());
             }
@@ -419,7 +419,7 @@
         },
         /** What the tool can, or null. @param {string | null | undefined} id @param {typeof Ability} Kind @returns {any} */
         skill: function (id, Kind) {
-            var tool = Tools.tool(id);
+            const tool = Tools.tool(id);
             return tool && tool.get(Kind);
         },
         /** What the tool in the hand can, or null. @param {Owner} S @param {typeof Ability} Kind @returns {any} */
@@ -443,7 +443,7 @@
             if (Tools.choose(S, Kind, test)) {
                 return Tools.choose(S, Kind, test);
             }
-            var all = Tools.able(Kind).filter(function (/** @type {any} */ skill) {
+            const all = Tools.able(Kind).filter(function (/** @type {any} */ skill) {
                 return !test || test(skill);
             });
             return all.find(function (/** @type {any} */ skill) {
@@ -456,7 +456,7 @@
          * @param {Owner} S @param {typeof Ability} Kind @param {(skill: any) => boolean} [test] @returns {any}
          */
         choose: function (S, Kind, test) {
-            var held = Tools.held(S, Kind), all = Tools.owned(S, Kind, test);
+            const held = Tools.held(S, Kind), all = Tools.owned(S, Kind, test);
             if (all.indexOf(held) >= 0) {
                 return held;
             }

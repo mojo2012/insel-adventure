@@ -9,10 +9,10 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp;
 
-    var WIDTH = 2.4, STEP = 0.8, THICK = 0.5;   // metres: deck, step one can take, poles and beams
+    const WIDTH = 2.4, STEP = 0.8, THICK = 0.5;   // metres: deck, step one can take, poles and beams
 
     class LogBridge {
     /** a, b: ends { x, z, y } on dry ground; rise: how much the middle arches. */
@@ -23,38 +23,38 @@
         }
         /** Along the bridge and sideways from its middle line. */
         local(x, z) {
-            var ox = x - this.a.x, oz = z - this.a.z;
+            const ox = x - this.a.x, oz = z - this.a.z;
             return { s: ox * this.dx + oz * this.dz, side: ox * this.dz - oz * this.dx };
         }
         /** Height of the deck s metres from the first end. */
         top(s) {
-            var t = clamp(s / this.length, 0, 1), u = 2 * t - 1;
+            const t = clamp(s / this.length, 0, 1), u = 2 * t - 1;
             return mix(this.a.y, this.b.y, t) + this.rise * (1 - u * u * u * u);
         }
         near(x, z, margin) {
-            var p = this.local(x, z);
+            const p = this.local(x, z);
             return p.s > -margin && p.s < this.length + margin && Math.abs(p.side) < WIDTH / 2 + margin;
         }
         /** Deck under feet at height y, or null beside or below the bridge. */
         floorAt(x, z, y) {
-            var p = this.local(x, z);
+            const p = this.local(x, z);
             if (p.s < 0 || p.s > this.length || Math.abs(p.side) > WIDTH / 2 + 0.1) {
                 return null;
             }
-            var top = this.top(p.s);
+            const top = this.top(p.s);
             return y >= top - STEP ? top : null;
         }
         /** Keep a body of this height out where it does not fit below the deck. */
         resolve(x, z, y, radius, height) {
-            var p = this.local(x, z), reach = WIDTH / 2 + radius;
+            const p = this.local(x, z), reach = WIDTH / 2 + radius;
             if (p.s < 0 || p.s > this.length || Math.abs(p.side) >= reach) {
                 return { x: x, z: z };
             }
-            var top = this.top(p.s);
+            const top = this.top(p.s);
             if (y >= top - STEP || y + height < top - THICK) {
                 return { x: x, z: z };
             }
-            var push = (p.side < 0 ? -reach : reach) - p.side;
+            const push = (p.side < 0 ? -reach : reach) - p.side;
             return { x: x + this.dz * push, z: z - this.dx * push };
         }
         /**
@@ -63,20 +63,21 @@
          * dirX, dirZ: roughly the way it should lead.
          */
         static plan(at, dirX, dirZ, world) {
-            var best = null, wanted = Math.atan2(dirX, dirZ);
-            for (var ox = -28; ox <= 28; ox += 4) {
-                for (var oz = -28; oz <= 28; oz += 4) {
-                    var x = at.x + ox, z = at.z + oz;
+            let best = null;
+            const wanted = Math.atan2(dirX, dirZ);
+            for (let ox = -28; ox <= 28; ox += 4) {
+                for (let oz = -28; oz <= 28; oz += 4) {
+                    const x = at.x + ox, z = at.z + oz;
                     if (world.water(x, z) === null) {
                         continue;
                     }
-                    for (var k = -6; k <= 6; k++) {
-                        var ang = wanted + k * Math.PI / 24, dx = Math.sin(ang), dz = Math.cos(ang);
-                        var /** @type {any} */ a = LogBridge.bank(x, z, -dx, -dz, world), b = a && LogBridge.bank(x, z, dx, dz, world);
+                    for (let k = -6; k <= 6; k++) {
+                        const ang = wanted + k * Math.PI / 24, dx = Math.sin(ang), dz = Math.cos(ang);
+                        const /** @type {any} */ a = LogBridge.bank(x, z, -dx, -dz, world), b = a && LogBridge.bank(x, z, dx, dz, world);
                         if (!b) {
                             continue;
                         }
-                        var cost = Math.hypot(b.x - a.x, b.z - a.z) + Math.hypot(ox, oz) * 0.35 + Math.abs(k) * 0.5 + Math.abs(b.y - a.y) * 3;
+                        const cost = Math.hypot(b.x - a.x, b.z - a.z) + Math.hypot(ox, oz) * 0.35 + Math.abs(k) * 0.5 + Math.abs(b.y - a.y) * 3;
                         if (!best || cost < best.cost) {
                             best = { cost: cost, a: a, b: b };
                         }
@@ -87,13 +88,14 @@
         }
         /** First dry, free ground in a direction: { x, z, y } or null. */
         static bank(x, z, dx, dz, world) {
-            for (var d = 1; d < 42; d++) {
-                var px = x + dx * d, pz = z + dz * d;
+            for (let d = 1; d < 42; d++) {
+                let px = x + dx * d, pz = z + dz * d;
                 if (world.water(px, pz) !== null || world.water(px + dx * 2, pz + dz * 2) !== null) {
                     continue;
                 }
                 /* A spit or islet in the river is no bank. */
-                for (var on = 4; on <= 14; on += 2) {
+                let on;
+                for (on = 4; on <= 14; on += 2) {
                     if (world.water(px + dx * on, pz + dz * on) !== null) {
                         break;
                     }
@@ -108,10 +110,12 @@
         }
         /** Bridge between two ends, arched until the water and the ground are clear of it. */
         static over(a, b, world) {
-            var bridge = new LogBridge(a, b, 0), rise = 0.35;
-            for (var i = 1; i < 40; i++) {
-                var t = i / 40, s = t * bridge.length, u = 2 * t - 1, x = a.x + bridge.dx * s, z = a.z + bridge.dz * s;
-                var water = world.water(x, z), need = world.ground(x, z) + 0.12;
+            const bridge = new LogBridge(a, b, 0);
+            let rise = 0.35;
+            for (let i = 1; i < 40; i++) {
+                const t = i / 40, s = t * bridge.length, u = 2 * t - 1, x = a.x + bridge.dx * s, z = a.z + bridge.dz * s;
+                const water = world.water(x, z);
+                let need = world.ground(x, z) + 0.12;
                 /* Swimmers pass below the middle; near the ends it may lie lower. */
                 if (water !== null) {
                     need = Math.max(need, water + (Math.abs(u) < 0.55 ? 1.05 : 0.3));
@@ -130,17 +134,18 @@
      * bark and cut: their materials; ground(x, z).
      */
     function mesh(THREE, bridge, shapes, bark, cut, ground) {
-        var random = InselAdventure.SeededRandom.source(Math.round(bridge.a.x * 31 + bridge.a.z)), logs = [], i, side;
-        var acrossX = bridge.dz, acrossZ = -bridge.dx, L = bridge.length;
+        const random = InselAdventure.SeededRandom.source(Math.round(bridge.a.x * 31 + bridge.a.z)), logs = [];
+        let i, side;
+        const acrossX = bridge.dz, acrossZ = -bridge.dx, L = bridge.length;
         function point(s, off, down) {
             return new THREE.Vector3(bridge.a.x + bridge.dx * s + acrossX * off, bridge.top(s) - down, bridge.a.z + bridge.dz * s + acrossZ * off);
         }
         function log(from, to, r, shade) {
             logs.push({ from: from, to: to, r: r, shade: shade });
         }
-        var count = Math.round(L / 0.25), beams = Math.max(3, Math.round(L / 1.6)), piers = Math.max(1, Math.round(L / 5));
+        const count = Math.round(L / 0.25), beams = Math.max(3, Math.round(L / 1.6)), piers = Math.max(1, Math.round(L / 5));
         for (i = 0; i <= count; i++) {
-            var s = i / count * L, r = 0.118 + random() * 0.02, half = WIDTH / 2 + random() * 0.14, skew = (random() - 0.5) * 0.05;
+            const s = i / count * L, r = 0.118 + random() * 0.02, half = WIDTH / 2 + random() * 0.14, skew = (random() - 0.5) * 0.05;
             log(point(s + skew, -half, r), point(s - skew, half, r), r, 0.78 + random() * 0.36);
         }
         for (side = -1; side <= 1; side += 2) {
@@ -148,7 +153,7 @@
                 log(point(i / beams * L - 0.12, side * 0.82, 0.38), point((i + 1) / beams * L + 0.12, side * 0.82, 0.38), 0.15, 0.72);
             }
             for (i = 1; i < piers + 1; i++) {
-                var at = point(i / (piers + 1) * L, side * 0.98, 0.46), foot = at.clone();
+                const at = point(i / (piers + 1) * L, side * 0.98, 0.46), foot = at.clone();
                 foot.x += acrossX * side * 0.22; foot.z += acrossZ * side * 0.22; foot.y = ground(foot.x, foot.z) - 0.6;
                 if (at.y - foot.y > 0.7) {
                     log(foot, at, 0.13, 0.62);
@@ -158,11 +163,11 @@
         for (i = 1; i < piers + 1; i++) {
             log(point(i / (piers + 1) * L, -1.25, 0.60), point(i / (piers + 1) * L, 1.25, 0.60), 0.12, 0.68);
         }
-        var timber = new THREE.InstancedMesh(shapes.skin, bark, logs.length), ends = new THREE.InstancedMesh(shapes.ends, cut, logs.length);
-        var up = new THREE.Vector3(0, 1, 0), along = new THREE.Vector3(), turn = new THREE.Quaternion(), roll = new THREE.Quaternion(), matrix = new THREE.Matrix4(), tint = new THREE.Color();
+        const timber = new THREE.InstancedMesh(shapes.skin, bark, logs.length), ends = new THREE.InstancedMesh(shapes.ends, cut, logs.length);
+        const up = new THREE.Vector3(0, 1, 0), along = new THREE.Vector3(), turn = new THREE.Quaternion(), roll = new THREE.Quaternion(), matrix = new THREE.Matrix4(), tint = new THREE.Color();
         logs.forEach(function (l, n) {
             along.subVectors(l.to, l.from);
-            var length = along.length();
+            const length = along.length();
             turn.setFromUnitVectors(up, along.normalize()).multiply(roll.setFromAxisAngle(up, random() * 6.28));
             timber.setMatrixAt(n, matrix.compose(l.from.clone().add(l.to).multiplyScalar(0.5), turn, new THREE.Vector3(l.r, length, l.r)));
             timber.setColorAt(n, tint.setRGB(l.shade, l.shade * 0.94, l.shade * 0.86));

@@ -23,11 +23,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Ability) {
         require("./entity.js");
     }
-    var { Ability, Entity, About, fields: f } = InselAdventure;
+    const { Ability, Entity, About, fields: f } = InselAdventure;
 
     /** @typedef {{ inv: Record<string, number> }} Bearer S, the state of the game */
 
@@ -103,7 +103,7 @@
         static texts = ["eaten"];
         /** What eating one does. @param {{ hunger: number, thirst: number, health: number }} S */
         nourish(S) {
-            var gives = this.settings;
+            const gives = this.settings;
             function more(/** @type {number} */ now, /** @type {number} */ by) {
                 return Math.min(100, Math.max(0, now + by));
             }
@@ -156,7 +156,7 @@
     class LaysInWater extends Used {
     /** @param {any} game @override */
         use(game) {
-            var CatchesFish = InselAdventure.Abilities.CatchesFish;
+            const CatchesFish = InselAdventure.Abilities.CatchesFish;
             CatchesFish.lay(game.entities, CatchesFish.thingOf(this.item));
         }
     }
@@ -180,16 +180,16 @@
     }
 
     /* ---------- All items ---------- */
-    var /** @type {Map<string, Item>} */ specimens = new Map();
-    var kinds = InselAdventure.kindsOf(Item, "Items", { id: About.id, category: f.oneOf(["food", "materials", "tools", "building", "other"]) });
-    var Items = Object.assign(kinds, {
+    const /** @type {Map<string, Item>} */ specimens = new Map();
+    const kinds = InselAdventure.kindsOf(Item, "Items", { id: About.id, category: f.oneOf(["food", "materials", "tools", "building", "other"]) });
+    const Items = Object.assign(kinds, {
     /** What the item can, or null. @param {string | null | undefined} id @param {typeof Ability} Kind @returns {any} */
         trait: function (id, Kind) {
-            var Class = kinds.get(id || "");
+            const Class = kinds.get(id || "");
             if (!Class) {
                 return null;
             }
-            var made = specimens.get(Class.id);
+            let made = specimens.get(Class.id);
             if (!made) {
                 specimens.set(Class.id, made = new Class());
             }

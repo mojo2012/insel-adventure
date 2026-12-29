@@ -10,16 +10,16 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var MeshTools = InselAdventure.MeshTools;
-    var GRAIN = 115;   // metres of land under one picture of the grain
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const MeshTools = InselAdventure.MeshTools;
+    const GRAIN = 115;   // metres of land under one picture of the grain
 
     /** Tileable grain in several sizes, so that slopes keep some texture at a distance. */
     function grainTexture(THREE) {
-        var tools = InselAdventure.NatureModels.textureTools, size = 256, data = new Uint8Array(size * size * 4), r = tools.randomSource(61);
-        for (var i = 0; i < size * size; i++) {
-            var u = (i % size) / size, v = Math.floor(i / size) / size, speck = r();
-            var light = 204 + 64 * tools.tileFbm(u, v, 6, 6, 3, 17) + (speck > 0.93 ? 30 : speck < 0.06 ? -38 : 0), warm = (tools.tileFbm(u, v, 5, 5, 1, 71) - 0.5) * 14;
+        const tools = InselAdventure.NatureModels.textureTools, size = 256, data = new Uint8Array(size * size * 4), r = tools.randomSource(61);
+        for (let i = 0; i < size * size; i++) {
+            const u = (i % size) / size, v = Math.floor(i / size) / size, speck = r();
+            const light = 204 + 64 * tools.tileFbm(u, v, 6, 6, 3, 17) + (speck > 0.93 ? 30 : speck < 0.06 ? -38 : 0), warm = (tools.tileFbm(u, v, 5, 5, 1, 71) - 0.5) * 14;
             [light + warm, light, light - warm, 255].forEach(function (value, k) {
                 data[i * 4 + k] = Math.max(0, Math.min(255, value));
             });
@@ -30,19 +30,19 @@
     /** The land as one shape: slopes are smooth, woods come without directions and are flat pieces. */
     function landOf(THREE, root) {
     /** @type {any[]} */
-        var parts = [];
+        const parts = [];
         root.traverse(function (o) {
             if (!o.isMesh || o.material.userData.surface === "surf") {
                 return;
             }
-            var geo = o.geometry;
+            let geo = o.geometry;
             if (!geo.attributes.normal) {
                 geo = geo.toNonIndexed(); geo.computeVertexNormals();
             }
             parts.push({ geo: geo, matrix: o.matrixWorld });
         });
-        var land = MeshTools.mergeParts(THREE, parts), at = land.attributes.position, uv = land.attributes.uv;
-        for (var i = 0; i < at.count; i++) {
+        const land = MeshTools.mergeParts(THREE, parts), at = land.attributes.position, uv = land.attributes.uv;
+        for (let i = 0; i < at.count; i++) {
             uv.setXY(i, at.getX(i) / GRAIN, at.getZ(i) / GRAIN);
         }
         return land;
@@ -50,16 +50,17 @@
 
     /** options: { places: [{ model, x, z }], models (ModelStore) } */
     function create(THREE, options) {
-        var group = new THREE.Group(), triangles = 0;
-        var landMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, map: grainTexture(THREE), roughness: 1, metalness: 0, envMapIntensity: 0.15 });
-        var foamMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.52, depthWrite: false });
+        const group = new THREE.Group();
+        let triangles = 0;
+        const landMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, map: grainTexture(THREE), roughness: 1, metalness: 0, envMapIntensity: 0.15 });
+        const foamMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.52, depthWrite: false });
         options.places.forEach(function (place) {
-            var root = options.models.file(place.model), meshes = [new THREE.Mesh(landOf(THREE, root), landMaterial)];
+            const root = options.models.file(place.model), meshes = [new THREE.Mesh(landOf(THREE, root), landMaterial)];
             root.traverse(function (o) {
                 if (!o.isMesh || o.material.userData.surface !== "surf") {
                     return;
                 }
-                var foam = new THREE.Mesh(o.geometry, foamMaterial);
+                const foam = new THREE.Mesh(o.geometry, foamMaterial);
                 foam.renderOrder = 3; /* above the sea surface */
                 meshes.push(foam);
             });

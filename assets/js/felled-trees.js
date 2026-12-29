@@ -6,31 +6,31 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(THREE, game) {
-        var {
+        const {
             cutWoodTexture, clamp, lerp, smooth, terrain, groundH, scene, camera, tire, photoScans, nature, siteTaken, treeTex, models, TRUNK_SHAPES, stumpPiece,
             trunkBend, trunkPiece, trunkRadius, hammerRockGrid, updateHammerRock, writeEntry, collisionGrid, rockWithin, forestStreamer,
             treeRegistry, treeGrid, isTreeFruit, boulders, updateBoulderVisual, FADE_PARTS, ITEMS, nodes, palmTrees, controlHeading, S, everyBuilding,
             noiseBurst, sfx, gainRare, toast, refreshHUD, bumpChip, appleCrop, appleKeyOf, appleCapacity, showApples, beginAction, absHours, chipBurst,
             chopSpot, grassClearings
         } = game;
-        var { WildAbilities: { BearsFruit, Peels, Shaken, treeCan } } = InselAdventure;
+        const { WildAbilities: { BearsFruit, Peels, Shaken, treeCan } } = InselAdventure;
 
         /* ================= Felling trees (axe) =================
            A felled tree is split at stump height: the stump stays, and everything
            above it - the very parts that stood there - tips over, slides off the
            stump and stays on the ground until the tree has regrown. */
-        var felledTrees = new Map();   // felledKey(tree) -> visible stump and trunk
+        const felledTrees = new Map();   // felledKey(tree) -> visible stump and trunk
         /* Stripped birch bark: felledKey(tree) -> { cuts: [game hours],
            x, z, r, angle } - the cuts regrow after three days, the tan
            patch on the trunk shows where bark was taken. Saved. */
-        var barkCuts = {};
-        var barkPatches = {};
+        const barkCuts = {};
+        const barkPatches = {};
         /* What the crown leaves on the ground once a trunk is being cut up. */
-        var litter = InselAdventure.FellingLitter.create(THREE, {
+        const litter = InselAdventure.FellingLitter.create(THREE, {
             shapes: models.shapes("parts/litter"),
             scene: scene, height: groundH, hours: absHours, distance: game.softwareRenderer ? 60 : 110, clearings: grassClearings,
             part: function (name) {
@@ -40,24 +40,25 @@
         /* Trunks that fell long before the player came; see deadwood.js.
            Cut-up deadwood keeps its remaining segments in deadwoodCut
            (key -> segments left), saved with the game. */
-        var deadwoodCut = {}, Wilds = InselAdventure.Wilds, { OldTrunk, Crumbles, Gives } = InselAdventure.WildAbilities;
+        let deadwoodCut = {};
+        const Wilds = InselAdventure.Wilds, { OldTrunk, Crumbles, Gives } = InselAdventure.WildAbilities;
         /** Cut face, torn wood and patch without bark. */
-        var woodShapes = models.shapes("parts/cuts");
+        const woodShapes = models.shapes("parts/cuts");
         function deadwoodKey(log) {
             return Wilds.settings(log.kind, OldTrunk).saved + ":" + Math.round(log.x * 10) + "," + Math.round(log.z * 10);
         }
         function deadwoodSegments(log) {
-            var total = InselAdventure.LogRules.segmentsFor(log.length * 1.6, log.length);
-            var left = InselAdventure.LogRules.normalizeLeft(deadwoodCut[deadwoodKey(log)], total);
+            const total = InselAdventure.LogRules.segmentsFor(log.length * 1.6, log.length);
+            const left = InselAdventure.LogRules.normalizeLeft(deadwoodCut[deadwoodKey(log)], total);
             return { total: total, left: left == null ? total : left };
         }
-        var deadwood = InselAdventure.Deadwood.create(THREE, {
+        const deadwood = InselAdventure.Deadwood.create(THREE, {
             litter: function (log, crown) {
-                var key = "d" + deadwoodKey(log);
+                const key = "d" + deadwoodKey(log);
                 if (!crown) {
                     litter.hide(key); return;
                 }
-                var seg = deadwoodSegments(log), fronds = crown.settings.of === "fronds";
+                const seg = deadwoodSegments(log), fronds = crown.settings.of === "fronds";
                 litter.show(key, {
                     kind: fronds ? "palm" : "leafy", x: log.x, z: log.z, dir: log.dir, length: log.length, radius: log.radius, crown: 2.4 * log.scale, leaf: 2.8,
                     total: seg.total, left: seg.left, seed: Math.floor(Math.abs(log.x * 31 + log.z * 17)), since: absHours() - 30,
@@ -65,7 +66,7 @@
                 });
             },
             frac: function (log) {
-                var seg = deadwoodSegments(log);
+                const seg = deadwoodSegments(log);
                 return seg.total ? seg.left / seg.total : 0;
             },
             bark: nature.bark, palmBark: nature.palmBark, models: models,
@@ -93,8 +94,8 @@
                     function away(o, own) {
                         return Math.hypot(o.x - x, o.z - z) > room + own;
                     }
-                    var size = forestStreamer.chunkSize, chunk = forestStreamer.chunks[Math.floor(x / size) + "," + Math.floor(z / size)];
-                    var cell = treeGrid[Math.floor(x / 40) + "," + Math.floor(z / 40)] || [];
+                    const size = forestStreamer.chunkSize, chunk = forestStreamer.chunks[Math.floor(x / size) + "," + Math.floor(z / size)];
+                    const cell = treeGrid[Math.floor(x / 40) + "," + Math.floor(z / 40)] || [];
                     /* Felled trees count too: they grow back. */
                     return (!chunk || chunk.entries.every(function (t) {
                         return away(t, t.r);
@@ -141,12 +142,12 @@
         }
         /* Same looks as the standing parts, but without wind, distance blending
            and fading, which all expect upright instanced trees. */
-        var _felledMats = {};
+        const _felledMats = {};
         function felledMaterial(part) {
             if (_felledMats[part]) {
                 return _felledMats[part];
             }
-            var made;
+            let made;
             if (part === "birchTrunk") {
                 made = InselAdventure.NatureModels.peeling(THREE, new THREE.MeshLambertMaterial({ map: nature.birchBark.map, bumpMap: nature.birchBark.bump, bumpScale: 1.2 }), photoScans);
             } else if (part === "birchBranch") {
@@ -176,7 +177,7 @@
             return (_felledMats[part] = made);
         }
         function felledMesh(part, geo, matrices, colors) {
-            var mesh = new THREE.InstancedMesh(geo, felledMaterial(part), matrices.length);
+            const mesh = new THREE.InstancedMesh(geo, felledMaterial(part), matrices.length);
             matrices.forEach(function (m, i) {
                 mesh.setMatrixAt(i, m);
                 mesh.setColorAt(i, colors[i]);
@@ -192,21 +193,21 @@
          * @param {number} radial corners of the trunk around @param {boolean} up @param {number} turn
          */
         function across(face, shape, f, size, radial, up, turn) {
-            var rim = trunkPiece(shape, f, f + 0.001, radial, 1).attributes.position, mid = trunkBend(shape, f), first = rim.count - 1 - radial, made = face.clone(), at = made.attributes.position;
-            var high = trunkRadius(shape, f) * size.x / size.y;
+            const rim = trunkPiece(shape, f, f + 0.001, radial, 1).attributes.position, mid = trunkBend(shape, f), first = rim.count - 1 - radial, made = face.clone(), at = made.attributes.position;
+            const high = trunkRadius(shape, f) * size.x / size.y;
             function out(/** @type {number} */ a) {
                 /* Where the ray in this direction meets the straight line between two corners of the bark. */
-                var part = (a / (Math.PI * 2) % 1 + 1) % 1 * radial, i = Math.floor(part) % radial, j = i + 1;
-                var x0 = rim.getX(first + i) - mid, z0 = rim.getZ(first + i), x1 = rim.getX(first + j) - mid, z1 = rim.getZ(first + j), s = Math.sin(a), c = Math.cos(a);
+                const part = (a / (Math.PI * 2) % 1 + 1) % 1 * radial, i = Math.floor(part) % radial, j = i + 1;
+                const x0 = rim.getX(first + i) - mid, z0 = rim.getZ(first + i), x1 = rim.getX(first + j) - mid, z1 = rim.getZ(first + j), s = Math.sin(a), c = Math.cos(a);
                 return (x0 * z1 - x1 * z0) / (s * (z1 - z0) - c * (x1 - x0));
             }
-            for (var i = 0; i < at.count; i++) {
-                var x = at.getX(i), z = at.getZ(i), r = Math.hypot(x, z), a = Math.atan2(x, z) + turn, wide = r > 1e-5 ? r * out(a) : 0;
+            for (let i = 0; i < at.count; i++) {
+                const x = at.getX(i), z = at.getZ(i), r = Math.hypot(x, z), a = Math.atan2(x, z) + turn, wide = r > 1e-5 ? r * out(a) : 0;
                 at.setXYZ(i, mid + Math.sin(a) * wide, f + at.getY(i) * high * (up ? 1 : -1), Math.cos(a) * wide);
             }
             if (!up) {
-                for (var k = 0, index = made.index; k < index.count; k += 3) {
-                    var b = index.getX(k + 1); index.setX(k + 1, index.getX(k + 2)); index.setX(k + 2, b);
+                for (let k = 0, index = made.index; k < index.count; k += 3) {
+                    const b = index.getX(k + 1); index.setX(k + 1, index.getX(k + 2)); index.setX(k + 2, b);
                 }
             }
             made.computeVertexNormals();
@@ -214,8 +215,8 @@
         }
         /* Direction away from the player with the fewest standing trees in the way. */
         function fallDirection(tree) {
-            var away = Math.atan2(tree.x - S.px, tree.z - S.pz), length = tree.height * 0.8;
-            var others = forestStreamer.entriesNear(tree.x, tree.z, length);
+            const away = Math.atan2(tree.x - S.px, tree.z - S.pz), length = tree.height * 0.8;
+            let others = forestStreamer.entriesNear(tree.x, tree.z, length);
             [-1, 0, 1].forEach(function (gx) {
                 [-1, 0, 1].forEach(function (gz) {
                     others = others.concat((treeGrid[(Math.floor(tree.x / 40) + gx) + "," + (Math.floor(tree.z / 40) + gz)] || []).filter(function (t) {
@@ -223,14 +224,15 @@
                     }));
                 });
             });
-            var best = away, least = 1e9;
+            let best = away, least = 1e9;
             [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1].forEach(function (turn) {
-                var dx = Math.sin(away + turn), dz = Math.cos(away + turn), cost = Math.abs(turn) * 0.4;
+                const dx = Math.sin(away + turn), dz = Math.cos(away + turn);
+                let cost = Math.abs(turn) * 0.4;
                 others.forEach(function (o) {
                     if (o === tree || o.id === tree.id && o.streamed === tree.streamed) {
                         return;
                     }
-                    var along = (o.x - tree.x) * dx + (o.z - tree.z) * dz, side = Math.abs((o.x - tree.x) * dz - (o.z - tree.z) * dx);
+                    const along = (o.x - tree.x) * dx + (o.z - tree.z) * dz, side = Math.abs((o.x - tree.x) * dz - (o.z - tree.z) * dx);
                     if (along > 0 && along < length && side < 1.3) {
                         cost++;
                     }
@@ -245,17 +247,17 @@
            remaining segments on the tree (registry) or in the streamer's
            felled info, so chunk streaming and the autosave preserve them. */
         function logSegmentsOf(tree) {
-            var total = InselAdventure.LogRules.segmentsFor(tree.wood, tree.height);
-            var stored = tree.streamed
+            const total = InselAdventure.LogRules.segmentsFor(tree.wood, tree.height);
+            const stored = tree.streamed
                 ? (forestStreamer.felled.get(tree.id) || {})
                 : tree;
-            var left = InselAdventure.LogRules.normalizeLeft(
+            const left = InselAdventure.LogRules.normalizeLeft(
                 tree.streamed ? stored.segs : stored.logLeft, total);
             return { total: total, left: left };
         }
         function setLogLeft(tree, left) {
             if (tree.streamed) {
-                var info = forestStreamer.felled.get(tree.id);
+                const info = forestStreamer.felled.get(tree.id);
                 if (info) {
                     info.segs = left;
                 }
@@ -264,7 +266,7 @@
             }
         }
         function initLogSegments(tree) {
-            var seg = logSegmentsOf(tree);
+            const seg = logSegmentsOf(tree);
             setLogLeft(tree, seg.total);
             return seg.total;
         }
@@ -276,30 +278,31 @@
             removeFelledTree(tree);
             /* The stripped patch stood on the upright trunk; the cuts stay
                recorded so felling still only yields the bark that was left. */
-            var barkPatch = barkPatches[felledKey(tree)];
+            const barkPatch = barkPatches[felledKey(tree)];
             if (barkPatch) {
                 scene.remove(barkPatch);
                 delete barkPatches[felledKey(tree)];
             }
-            var parts = treePartsOf(tree), trunk = parts.filter(function (p) {
+            const parts = treePartsOf(tree), trunk = parts.filter(function (p) {
                 return /trunk/i.test(p.part);
             })[0];
             if (!trunk) {
                 return;
             }
-            var shape = TRUNK_SHAPES[trunk.part], size = new THREE.Vector3(), base = new THREE.Vector3(), turn = new THREE.Quaternion();
+            const shape = TRUNK_SHAPES[trunk.part], size = new THREE.Vector3(), base = new THREE.Vector3(), turn = new THREE.Quaternion();
             trunk.matrix.decompose(base, turn, size);
-            var cut = clamp(0.075 * size.y, 0.12, 1.3) / size.y, wide = Math.max(size.x, 0.01);
+            let cut = clamp(0.075 * size.y, 0.12, 1.3) / size.y;
+            const wide = Math.max(size.x, 0.01);
             cut = Math.round(cut * 200) / 200 || 0.005;
-            var hinge = new THREE.Vector3(trunkBend(shape, cut), cut, 0).applyMatrix4(trunk.matrix);
-            var cutRadius = trunkRadius(shape, cut) * wide, /** @type {any} */ rec = { tree: tree, dir: dir, stump: new THREE.Group(), log: null, colliders: [], t: 0, blows: InselAdventure.StormRules.BLOWS };
-            var wild = windfallOf(tree);
-            var radial = 20;
+            const hinge = new THREE.Vector3(trunkBend(shape, cut), cut, 0).applyMatrix4(trunk.matrix);
+            const cutRadius = trunkRadius(shape, cut) * wide, /** @type {any} */ rec = { tree: tree, dir: dir, stump: new THREE.Group(), log: null, colliders: [], t: 0, blows: InselAdventure.StormRules.BLOWS };
+            const wild = windfallOf(tree);
+            const radial = 20;
             function cutFace(/** @type {boolean} */ up, /** @type {number | undefined} */ f = undefined) {
                 return across(woodShapes.cut, shape, f == null ? cut : f, size, radial, up, 0);
             }
             rec.cutFace = cutFace;
-            var white = new THREE.Color(0xffffff);
+            const white = new THREE.Color(0xffffff);
             /* Lightning leaves the wood charred. */
             if (wild === STRUCK) {
                 trunk.color.multiplyScalar(0.34); white.multiplyScalar(0.42);
@@ -316,21 +319,23 @@
             }
 
             /* The log frame has its origin at the cut and falls toward +Z. */
-            var intoLog = new THREE.Matrix4().makeRotationY(-dir).multiply(new THREE.Matrix4().makeTranslation(-hinge.x, -hinge.y, -hinge.z));
+            const intoLog = new THREE.Matrix4().makeRotationY(-dir).multiply(new THREE.Matrix4().makeTranslation(-hinge.x, -hinge.y, -hinge.z));
             rec.log = new THREE.Group();
             rec.log.rotation.order = "YXZ";
             rec.log.rotation.y = dir;
             rec.body = new THREE.Group();
             rec.log.add(rec.body);
-            var inLog = intoLog.clone().multiply(trunk.matrix);
+            const inLog = intoLog.clone().multiply(trunk.matrix);
             rec.shape = shape; rec.cut = cut; rec.inLog = inLog; rec.radial = radial;
             rec.trunkPart = trunk.part; rec.trunkColor = trunk.color; rec.cutWhite = white;
-            var groups = {}, crown = 0, at = new THREE.Vector3(), scale = new THREE.Vector3();
+            const groups = {};
+            let crown = 0;
+            const at = new THREE.Vector3(), scale = new THREE.Vector3();
             parts.forEach(function (p) {
                 if (p === trunk || InselAdventure.TreeSpecies.FOOT_PARTS[p.part] || isTreeFruit(p.part)) {
                     return;
                 }
-                var g = groups[p.part] = groups[p.part] || { m: [], c: [] };
+                const g = groups[p.part] = groups[p.part] || { m: [], c: [] };
                 g.m.push(intoLog.clone().multiply(p.matrix)); g.c.push(p.color);
                 p.matrix.decompose(at, turn, scale);
                 if (p.part === "frond" || p.part === "pine" || p.part.indexOf("canopy") === 0) {
@@ -339,36 +344,37 @@
             });
             rec.groups = groups;
             scene.add(rec.log);
-            var seg = logSegmentsOf(tree), whole = seg.left == null || seg.left >= seg.total;
+            const seg = logSegmentsOf(tree), whole = seg.left == null || seg.left >= seg.total;
 
             /* While falling, the trunk rolls until its own curve and lean lie sideways
                on the ground instead of digging into it. */
             function axisAt(f) {
-                var y = lerp(cut, 1, f);
+                const y = lerp(cut, 1, f);
                 return new THREE.Vector3(trunkBend(shape, y), y, 0).applyMatrix4(inLog);
             }
-            var yAxis = new THREE.Vector3(0, 1, 0);
+            const yAxis = new THREE.Vector3(0, 1, 0);
             rec.roll = new THREE.Quaternion().setFromUnitVectors(yAxis, axisAt(1).normalize());
             rec.roll.invert();
-            var sag = axisAt(0.5).applyQuaternion(rec.roll);
+            const sag = axisAt(0.5).applyQuaternion(rec.roll);
             rec.roll.premultiply(new THREE.Quaternion().setFromAxisAngle(yAxis, Math.atan2(sag.z, sag.x)));
 
             /* Resting pose: cut end beside the stump, then as flat as the ground along
                the whole trunk allows, the tip held up a little by the crown. */
-            var length = size.y * (1 - cut), dx = Math.sin(dir), dz = Math.cos(dir), off = cutRadius * 1.9;
-            var bx = hinge.x + dx * off, bz = hinge.z + dz * off, by = groundH(bx, bz) + cutRadius * 0.92, pitch = -1.0;
-            var prop = !whole ? 0 : trunk.part === "palmTrunk" ? 0.35 : crown * 0.22;
-            for (var step = 1; step <= 16; step++) {
-                var f = step / 16, on = axisAt(f).applyQuaternion(rec.roll), rad = lerp(shape.base, shape.top, f) * wide;
-                var gx = bx + dx * on.y + dz * on.x, gz = bz + dz * on.y - dx * on.x;
+            const length = size.y * (1 - cut), dx = Math.sin(dir), dz = Math.cos(dir), off = cutRadius * 1.9;
+            const bx = hinge.x + dx * off, bz = hinge.z + dz * off, by = groundH(bx, bz) + cutRadius * 0.92;
+            let pitch = -1.0;
+            const prop = !whole ? 0 : trunk.part === "palmTrunk" ? 0.35 : crown * 0.22;
+            for (let step = 1; step <= 16; step++) {
+                const f = step / 16, on = axisAt(f).applyQuaternion(rec.roll), rad = lerp(shape.base, shape.top, f) * wide;
+                const gx = bx + dx * on.y + dz * on.x, gz = bz + dz * on.y - dx * on.x;
                 pitch = Math.max(pitch, Math.atan2(groundH(gx, gz) + rad * 0.9 + (f === 1 ? prop : 0) - by, on.y));
             }
             rec.from = hinge; rec.to = new THREE.Vector3(bx, by, bz);
             rec.angle = Math.PI / 2 - Math.min(pitch, 1.1);
             rec.duration = clamp(1.1 + size.y * 0.09, 1.3, 5.0);
             rec.land = function () {
-                var reach = length * Math.cos(pitch);
-                var rad = lerp(shape.base, shape.top, 0.45) * wide;
+                const reach = length * Math.cos(pitch);
+                const rad = lerp(shape.base, shape.top, 0.45) * wide;
                 rec.reach = reach; rec.baseX = bx; rec.baseZ = bz; rec.logRad = rad;
                 rec.lying = { ax: bx, az: bz, bx: bx, bz: bz, x: bx, z: bz, r: rad };
                 rec.logTop = InselAdventure.trunkTop(bx, by, bz, bx + dx * reach, by + length * Math.sin(pitch), bz + dz * reach, rad);
@@ -386,18 +392,18 @@
         }
         /** Boughs, leaves and chips around a trunk that has been cut at least once. */
         function showLitter(rec) {
-            var tree = rec.tree, seg = logSegmentsOf(tree), groups = rec.groups, names = Object.keys(groups);
+            const tree = rec.tree, seg = logSegmentsOf(tree), groups = rec.groups, names = Object.keys(groups);
             function find(pattern) {
                 return names.filter(function (name) {
                     return pattern.test(name);
                 })[0];
             }
-            var leaf = find(/^(frond|pine|canopy.*)$/), limb = find(/branch/i);
+            const leaf = find(/^(frond|pine|canopy.*)$/), limb = find(/branch/i);
             if (!leaf || seg.left == null) {
                 return;
             }
-            var white = new THREE.Color(0xffffff), scale = new THREE.Vector3().setFromMatrixScale(groups[leaf].m[0]);
-            var info = tree.streamed ? forestStreamer.felled.get(tree.id) : null;
+            const white = new THREE.Color(0xffffff), scale = new THREE.Vector3().setFromMatrixScale(groups[leaf].m[0]);
+            const info = tree.streamed ? forestStreamer.felled.get(tree.id) : null;
             litter.show(felledKey(tree), {
                 kind: leaf === "frond" ? "palm" : leaf === "pine" ? "pine" : "leafy", x: rec.to.x, z: rec.to.z, dir: rec.dir,
                 length: rec.length * Math.sin(rec.angle), radius: trunkRadius(rec.shape, 0.5) * rec.wide, crown: rec.crown, leaf: scale.y,
@@ -412,10 +418,10 @@
             if (!rec.body) {
                 return;
             }
-            var seg = logSegmentsOf(rec.tree);
-            var left = seg.left == null ? (windfallOf(rec.tree) ? seg.total : 0) : seg.left;
+            const seg = logSegmentsOf(rec.tree);
+            const left = seg.left == null ? (windfallOf(rec.tree) ? seg.total : 0) : seg.left;
             rec.segsLeft = left; rec.segsTotal = seg.total;
-            var frac = seg.total ? left / seg.total : 0;
+            const frac = seg.total ? left / seg.total : 0;
             rec.logFrac = frac;
             rec.body.children.slice().forEach(function (mesh) {
                 rec.body.remove(mesh);
@@ -427,7 +433,7 @@
             if (frac <= 0) {
                 return;
             }
-            var end = rec.cut + (1 - rec.cut) * frac;
+            const end = rec.cut + (1 - rec.cut) * frac;
             /* Closed at both ends: where the axe felled it and where it was last cut. */
             rec.body.add(
                 felledMesh(rec.trunkPart, trunkPiece(rec.shape, rec.cut, end, rec.radial, 10), [rec.inLog], [rec.trunkColor]),
@@ -451,15 +457,15 @@
                     return;
                 }
                 collisionGrid.remove(c);
-                var at = rec.colliders.indexOf(c);
+                const at = rec.colliders.indexOf(c);
                 if (at >= 0) {
                     rec.colliders.splice(at, 1);
                 }
             });
             rec.logCollider = rec.crownCollider = null;
-            var frac = rec.logFrac == null ? 1 : rec.logFrac;
-            var ex = rec.baseX + rec.dirX * rec.reach * frac;
-            var ez = rec.baseZ + rec.dirZ * rec.reach * frac;
+            const frac = rec.logFrac == null ? 1 : rec.logFrac;
+            const ex = rec.baseX + rec.dirX * rec.reach * frac;
+            const ez = rec.baseZ + rec.dirZ * rec.reach * frac;
             rec.lying.bx = ex; rec.lying.bz = ez;
             rec.lying.x = (rec.baseX + ex) / 2; rec.lying.z = (rec.baseZ + ez) / 2;
             if (frac <= 0) {
@@ -477,10 +483,10 @@
                 rec.colliders.push(rec.crownCollider);
             }
         }
-        var _upright = new THREE.Quaternion();
+        const _upright = new THREE.Quaternion();
         function poseFelledTree(rec, k, bounce) {
             /* Tips on the edge of the stump first, slips off it near the end. */
-            var slip = smooth(0.62, 1, k);
+            const slip = smooth(0.62, 1, k);
             rec.log.position.lerpVectors(rec.from, rec.to, slip);
             rec.log.position.y += Math.sin(slip * Math.PI) * 0.12;
             rec.log.rotation.x = rec.angle * k - bounce;
@@ -495,12 +501,12 @@
                     rec.settled = true; return;
                 }
                 rec.t += dt;
-                var k = clamp(rec.t / rec.duration, 0, 1), after = rec.t - rec.duration;
+                const k = clamp(rec.t / rec.duration, 0, 1), after = rec.t - rec.duration;
                 poseFelledTree(rec, Math.pow(k, 2.4), after > 0 ? 0.03 * Math.exp(-after * 5) * Math.abs(Math.sin(after * 9)) : 0);
                 if (after > 0 && !rec.landed) {
                     rec.land();
                     noiseBurst(0.45, 170, 0.6);
-                    var tip = rec.to.clone().add(new THREE.Vector3(Math.sin(rec.dir), 0, Math.cos(rec.dir)).multiplyScalar(rec.tree.height * 0.6));
+                    const tip = rec.to.clone().add(new THREE.Vector3(Math.sin(rec.dir), 0, Math.cos(rec.dir)).multiplyScalar(rec.tree.height * 0.6));
                     chipBurst(tip.x, groundH(tip.x, tip.z) + 0.8, tip.z, 0x5d8a3e, 26, 4.5, 2.6);
                     chipBurst(rec.to.x, rec.to.y, rec.to.z, 0x8a6544, 10, 2.2, 1.6);
                 }
@@ -510,7 +516,7 @@
             });
         }
         function removeFelledTree(tree) {
-            var key = felledKey(tree), rec = felledTrees.get(key);
+            const key = felledKey(tree), rec = felledTrees.get(key);
             litter.hide(key);
             if (!rec) {
                 return;
@@ -536,16 +542,16 @@
         function clearFelledTrees(x, z, r) {
             game.farm.clear(x, z, r);   // whatever is built here takes the place of a field, too
             Array.from(felledTrees.values()).forEach(function (rec) {
-                var hit = rec.colliders.some(function (c) {
+                const hit = rec.colliders.some(function (c) {
                     return InselAdventure.CollisionGrid.distance(c, x, z) < r;
                 });
                 if (!hit) {
                     return;
                 }
-                var tree = rec.tree;
+                const tree = rec.tree;
                 setLogLeft(tree, 0);
                 if (tree.streamed) {
-                    var info = forestStreamer.felled.get(tree.id); if (info) {
+                    const info = forestStreamer.felled.get(tree.id); if (info) {
                         info.dir = null;
                     }
                 } else {
@@ -559,7 +565,7 @@
         }
         function updateFelledVisibility(cx, cz) {
             felledTrees.forEach(function (rec) {
-                var near = Math.hypot(rec.tree.x - cx, rec.tree.z - cz) < (game.softwareRenderer ? 120 : 260);
+                const near = Math.hypot(rec.tree.x - cx, rec.tree.z - cz) < (game.softwareRenderer ? 120 : 260);
                 rec.stump.visible = near;
                 if (rec.log) {
                     rec.log.visible = near;
@@ -567,7 +573,7 @@
             });
             litter.update(cx, cz);
             Object.keys(barkPatches).forEach(function (key) {
-                var state = barkCuts[key];
+                const state = barkCuts[key];
                 barkPatches[key].visible = !!state &&
           Math.hypot(state.x - cx, state.z - cz) < (game.softwareRenderer ? 90 : 220);
             });
@@ -576,13 +582,13 @@
             itself comes segment by segment from the lying trunk (axe or
             saw). fruit: what else it gave, as text. */
         function gainFelledWood(tree, fruit) {
-            var finds = fruit ? [fruit] : [];
+            const finds = fruit ? [fruit] : [];
             /* A felled birch gives the bark that was still on it - never
                more, so stripping first and felling after pays only once. */
-            var peels = treeCan(tree, Peels);
+            const peels = treeCan(tree, Peels);
             if (peels) {
-                var key = felledKey(tree), state = barkCuts[key];
-                var bark = InselAdventure.BirchRules.fellingBark(tree.ageFactor || 1,
+                const key = felledKey(tree), state = barkCuts[key];
+                const bark = InselAdventure.BirchRules.fellingBark(tree.ageFactor || 1,
                     state ? state.cuts : [], absHours());
                 if (bark > 0) {
                     S.inv[peels.settings.item] = (S.inv[peels.settings.item] || 0) + bark;
@@ -592,7 +598,7 @@
                 delete barkCuts[key];
                 refreshBarkPatch(key);
             }
-            var segs = initLogSegments(tree);
+            const segs = initLogSegments(tree);
             toast(!(tree.wood > 0) ? phrase("felledTrees.labelFelledStillToo", { label: tree.label })
                 : finds.length ? phrase("felledTrees.labelFelledPlusList", { label: tree.label, list: InselAdventure.listed(finds), segs })
                     : phrase("felledTrees.labelFelledTrunkGround", { label: tree.label, segs }));
@@ -638,11 +644,11 @@
         }
         /** Fruit on a felled tree; returns what to add to the message. */
         function gainFelledFruit(tree) {
-            var bears = treeCan(tree, BearsFruit);
+            const bears = treeCan(tree, BearsFruit);
             if (!bears) {
                 return "";
             }
-            var type = bears.settings.item, give = bears.settings.felled;
+            const type = bears.settings.item, give = bears.settings.felled;
             S.inv[type] += give;
             S.totals.food += give;
             bumpChip(type);
@@ -650,7 +656,7 @@
         }
 
         /* ---------- Storms bring down trees ---------- */
-        var BLOWN = 1, STRUCK = 2;   // tree.windfall: by the wind, by lightning; 0 = cut up or felled with the axe
+        const BLOWN = 1, STRUCK = 2;   // tree.windfall: by the wind, by lightning; 0 = cut up or felled with the axe
         function windfallKind(value) {
             return value === BLOWN || value === STRUCK ? value : 0;
         }
@@ -663,7 +669,7 @@
                 return typeof value === "number" && isFinite(value);
             }
             list.slice(0, 4000).forEach(function (f) {
-                var tree = Array.isArray(f) && treeRegistry[f[0]];
+                const tree = Array.isArray(f) && treeRegistry[f[0]];
                 if (!tree || tree.felled || tree.removed) {
                     return;
                 }
@@ -682,10 +688,10 @@
             if (!tree.streamed) {
                 return tree.windfall || 0;
             }
-            var info = forestStreamer.felled.get(tree.id);
+            const info = forestStreamer.felled.get(tree.id);
             return info && info.windfall || 0;
         }
-        var stormPause = 20;
+        let stormPause = 20;
         function updateStorm(dt) {
             if (S.mode !== "playing" || S.sleeping || !InselAdventure.StormRules.rages(game.weatherNow)) {
                 return;
@@ -695,23 +701,23 @@
                 return;
             }
             stormPause = InselAdventure.StormRules.pause(Math.random());
-            var victim = stormVictim();
+            const victim = stormVictim();
             if (victim) {
                 stormFell(victim.tree, victim.dir, InselAdventure.StormRules.lightning(Math.random()));
             }
         }
         /** Any tree around that can fall without hitting the player or a building. */
         function stormVictim() {
-            var wind = game.weatherView.uniforms.uWind.value, blows = Math.atan2(wind.x, wind.y), reach = 130;
-            var keep = [{ x: S.px, z: S.pz, r: 4 }].concat(everyBuilding().map(function (b) {
+            const wind = game.weatherView.uniforms.uWind.value, blows = Math.atan2(wind.x, wind.y), reach = 130;
+            const keep = [{ x: S.px, z: S.pz, r: 4 }].concat(everyBuilding().map(function (b) {
                 return { x: b.x, z: b.z, r: Math.max(b.w || 0, b.d || 0) / 2 + 3 };
             }));
             function near(t) {
                 return !t.felled && !t.removed && Math.hypot(t.x - S.px, t.z - S.pz) < reach;
             }
-            var trees = forestStreamer.entriesNear(S.px, S.pz, reach).concat(treeRegistry.filter(near));
-            for (var i = 0; i < 12 && trees.length; i++) {
-                var tree = trees[Math.floor(Math.random() * trees.length)], dir = InselAdventure.StormRules.direction(blows, Math.random());
+            const trees = forestStreamer.entriesNear(S.px, S.pz, reach).concat(treeRegistry.filter(near));
+            for (let i = 0; i < 12 && trees.length; i++) {
+                const tree = trees[Math.floor(Math.random() * trees.length)], dir = InselAdventure.StormRules.direction(blows, Math.random());
                 if ((!game.climbing.climb || game.climbing.climb.tree !== tree) && InselAdventure.StormRules.mayFall(tree, dir, keep)) {
                     return { tree: tree, dir: dir };
                 }
@@ -719,7 +725,7 @@
             return null;
         }
         function stormFell(tree, dir, struck) {
-            var kind = struck ? STRUCK : BLOWN, gy = groundH(tree.x, tree.z), dist = Math.hypot(tree.x - S.px, tree.z - S.pz);
+            const kind = struck ? STRUCK : BLOWN, gy = groundH(tree.x, tree.z), dist = Math.hypot(tree.x - S.px, tree.z - S.pz);
             if (tree.streamed) {
                 tree.hp = 1;
                 forestStreamer.chop(tree, absHours());
@@ -746,14 +752,14 @@
             }
             game.saving.saveGame("action");
         }
-        var Tools = InselAdventure.Tools, { Breaks, CutsLogs } = InselAdventure.ToolAbilities;
+        const Tools = InselAdventure.Tools, { Breaks, CutsLogs } = InselAdventure.ToolAbilities;
         /** Lying trunk within reach (felled, storm-fallen or old deadwood)
             that still has segments, or null. */
         function nearestWindfall() {
-            var best = null, least = 1.7;
+            let best = null, least = 1.7;
             function consider(at) {
-                var c = at, on = InselAdventure.CollisionGrid.axisPoint(c, S.px, S.pz);
-                var dx = on.x - S.px, dz = on.z - S.pz, d = Math.hypot(dx, dz);
+                const c = at, on = InselAdventure.CollisionGrid.axisPoint(c, S.px, S.pz);
+                const dx = on.x - S.px, dz = on.z - S.pz, d = Math.hypot(dx, dz);
                 if (d - c.r > least) {
                     return;
                 }
@@ -774,11 +780,11 @@
                     label: rec.tree.label });
             });
             deadwood.logs().forEach(function (log) {
-                var seg = deadwoodSegments(log);
+                const seg = deadwoodSegments(log);
                 if (!(seg.left > 0)) {
                     return;
                 }
-                var frac = seg.left / seg.total;
+                const frac = seg.left / seg.total;
                 consider({ kind: "deadwood", log: log,
                     ax: log.x, az: log.z,
                     bx: log.x + (log.ex - log.x) * frac, bz: log.z + (log.ez - log.z) * frac,
@@ -793,13 +799,13 @@
                 return;
             }
             [0.7, 0.95].forEach(function (f) {
-                var x = rec.to.x + rec.dirX * rec.reach * f, z = rec.to.z + rec.dirZ * rec.reach * f;
+                const x = rec.to.x + rec.dirX * rec.reach * f, z = rec.to.z + rec.dirZ * rec.reach * f;
                 chipBurst(x, groundH(x, z) + 0.7, z, 0x5d8a3e, 16, 3, 2.2);
             });
         }
         /** One cut with the tool in the hand: a segment comes off, wood goes in. */
         function cutWindfall(at) {
-            var cuts = Tools.held(S, CutsLogs);
+            const cuts = Tools.held(S, CutsLogs);
             if (!cuts) {
                 return;
             }
@@ -809,16 +815,16 @@
                 return;
             }
             beginAction(cuts.settings.move, chopSpot(at, at.r), function () {
-                var left, total, totalWood, label;
+                let left, total, totalWood, label;
                 if (at.kind === "tree") {
-                    var rec = at.rec;
+                    const rec = at.rec;
                     if (!(rec.segsLeft > 0)) {
                         return;
                     }
                     left = rec.segsLeft; total = rec.segsTotal;
                     totalWood = at.tree.wood; label = at.tree.label;
                 } else {
-                    var seg = deadwoodSegments(at.log);
+                    const seg = deadwoodSegments(at.log);
                     if (!(seg.left > 0)) {
                         return;
                     }
@@ -829,13 +835,13 @@
                 tire(cuts.settings.stamina);
                 sfx.chop();
                 chipBurst(game.playerAction.hitX, S.py + 0.5, game.playerAction.hitZ, 0xb08a64, 14, 2.4, 2.2);
-                var gained = InselAdventure.LogRules.yieldFor(totalWood, total, left, cuts.settings.more);
+                const gained = InselAdventure.LogRules.yieldFor(totalWood, total, left, cuts.settings.more);
                 left--;
                 S.inv.wood += gained;
                 S.totals.wood += gained;
                 bumpChip("wood");
                 if (at.kind === "tree") {
-                    var tree = at.tree, rec2 = at.rec;
+                    const tree = at.tree, rec2 = at.rec;
                     setLogLeft(tree, left);
                     if (left === rec2.segsTotal - 1) {
                         dropCrown(rec2);
@@ -844,8 +850,8 @@
                         layFelledTree(tree, rec2.dir, false);
                         toast(phrase("felledTrees.gainedWoodLabelLeft", { gained, label, left }));
                     } else {
-                        var extra = windfallOf(tree) ? gainFelledFruit(tree) : "";
-                        var info = tree.streamed ? forestStreamer.felled.get(tree.id) : tree;
+                        const extra = windfallOf(tree) ? gainFelledFruit(tree) : "";
+                        const info = tree.streamed ? forestStreamer.felled.get(tree.id) : tree;
                         info.windfall = 0;
                         layFelledTree(tree, rec2.dir, false);   // the direction stays: boughs still lie there
                         toast((extra ? phrase("felledTrees.gainedWoodExtraLabel", { gained, extra, label }) : phrase("felledTrees.gainedWoodLabelAll", { gained, label })));
@@ -870,8 +876,8 @@
          * side line. Reach measures to the near edge.
          */
         function nearestBoulder() {
-            var heading = controlHeading(), reach = InselAdventure.ActionSector.reach(Tools.able(Breaks)[0].tool);
-            var best = null, bestScore = Infinity;
+            const heading = controlHeading(), reach = InselAdventure.ActionSector.reach(Tools.able(Breaks)[0].tool);
+            let best = null, bestScore = Infinity;
             /* Under the ground the rocks up on the hill are out of reach. */
             if (S.py < groundH(S.px, S.pz) - 2.5) {
                 return null;
@@ -883,19 +889,19 @@
                 if (b.entry && (b.entry.dropped || b.entry.gone)) {
                     return;
                 }
-                var r = b.s * 0.92;
+                const r = b.s * 0.92;
                 if (!InselAdventure.ActionSector.inSectorRadius(S.px, S.pz, heading, b.x, b.z, reach, r)) {
                     return;
                 }
-                var score = InselAdventure.ActionSector.score(S.px, S.pz, heading, b.x, b.z, r);
+                const score = InselAdventure.ActionSector.score(S.px, S.pz, heading, b.x, b.z, r);
                 if (score < bestScore) {
                     bestScore = score; best = b;
                 }
             }
             boulders.forEach(consider);
-            var cx = Math.floor(S.px / 8), cz = Math.floor(S.pz / 8);
-            for (var gx = cx - 1; gx <= cx + 1; gx++) {
-                for (var gz = cz - 1; gz <= cz + 1; gz++) {
+            const cx = Math.floor(S.px / 8), cz = Math.floor(S.pz / 8);
+            for (let gx = cx - 1; gx <= cx + 1; gx++) {
+                for (let gz = cz - 1; gz <= cz + 1; gz++) {
                     (hammerRockGrid[gx + "," + gz] || []).forEach(consider);
                 }
             }
@@ -905,9 +911,9 @@
             if (!b || b.hitsLeft <= 0) {
                 return;
             }
-            var breaks = Tools.held(S, Breaks);
-            var crumbles = Wilds.ability(b.kind, Crumbles), item = Wilds.settings(b.kind, Gives).item;
-            var counts = InselAdventure.Items.trait(item, InselAdventure.ItemAbilities.Counts);
+            const breaks = Tools.held(S, Breaks);
+            const crumbles = Wilds.ability(b.kind, Crumbles), item = Wilds.settings(b.kind, Gives).item;
+            const counts = InselAdventure.Items.trait(item, InselAdventure.ItemAbilities.Counts);
             if (!breaks) {
                 toast(Wilds.says(b.kind, "needsTool"));
                 sfx.denied();
@@ -924,8 +930,8 @@
                 }
                 tire(2.2);
                 sfx.smash();
-                var gained = 0;
-                for (var blow = 0; blow < breaks.settings.blows && b.hitsLeft > 0; blow++) {
+                let gained = 0;
+                for (let blow = 0; blow < breaks.settings.blows && b.hitsLeft > 0; blow++) {
                     gained += crumbles.piecesOf(Math.random());
                     b.hitsLeft--;
                 }
@@ -938,7 +944,7 @@
                     S.totals[counts.settings.as] += gained;
                 }
                 bumpChip(item);
-                var rare = InselAdventure.RareDropRules.roll(Math.random(), 1);
+                const rare = InselAdventure.RareDropRules.roll(Math.random(), 1);
                 chipBurst(game.playerAction.hitX, S.py + 1.25, game.playerAction.hitZ, crumbles.settings.chips, 16, 3.6, 3.0);
                 if (b.entry) {
                     updateHammerRock(b);
@@ -968,38 +974,38 @@
             return tree.collider ? tree.collider.r : 0.3;
         }
         function barkState(tree) {
-            var key = felledKey(tree);
+            const key = felledKey(tree);
             return barkCuts[key] || null;
         }
         function barkStripsLeft(tree) {
-            var state = barkState(tree);
+            const state = barkState(tree);
             return InselAdventure.BirchRules.stripsLeft(tree.ageFactor || 1,
                 state ? state.cuts : [], absHours());
         }
-        var bareMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+        const bareMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
         /** Tan patch where bark strips were cut from this birch. */
         function refreshBarkPatch(key) {
-            var old = barkPatches[key];
+            const old = barkPatches[key];
             if (old) {
                 scene.remove(old);
                 delete barkPatches[key];   // shape and material are shared
             }
-            var state = barkCuts[key];
+            const state = barkCuts[key];
             if (!state) {
                 return;
             }
-            var cuts = InselAdventure.BirchRules.activeStrips(state.cuts, absHours());
+            const cuts = InselAdventure.BirchRules.activeStrips(state.cuts, absHours());
             if (!cuts.length) {
                 delete barkCuts[key]; return;
             }
             state.cuts = cuts;
-            var group = new THREE.Group();
+            const group = new THREE.Group();
             cuts.forEach(function (_at, i) {
-                var angle = state.angle + (i - (cuts.length - 1) / 2) * 0.95;
+                const angle = state.angle + (i - (cuts.length - 1) / 2) * 0.95;
                 /* Slightly proud of the trunk surface so the stripped patch
                    never sinks into the tapered, ridged birch trunk. */
-                var r = Math.max(0.12, state.r * 1.18) + 0.015;
-                var mesh = new THREE.Mesh(woodShapes.bare, bareMaterial);
+                const r = Math.max(0.12, state.r * 1.18) + 0.015;
+                const mesh = new THREE.Mesh(woodShapes.bare, bareMaterial);
                 mesh.rotation.y = angle;
                 mesh.scale.set(r, 1, r);
                 mesh.position.set(state.x, groundH(state.x, state.z) + 1.28, state.z);

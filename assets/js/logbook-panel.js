@@ -5,12 +5,12 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
-    var MILESTONES = ["ownHouse", "fishTrap", "night", "horses", "appleShake", "appleCrown", "frog", "hunt", "giant"];
+    const MILESTONES = ["ownHouse", "fishTrap", "night", "horses", "appleShake", "appleCrown", "frog", "hunt", "giant"];
     /* Older saves know the places in the logbook by their German names. */
-    var OLD_PLACE_KEYS = {
+    const OLD_PLACE_KEYS = {
         "der große See": "lake",
         "der Berggipfel": "peak",
         "der Steinkreis": "circle",
@@ -49,12 +49,12 @@
     };
 
     function create(game) {
-        var {
+        const {
             boundCode, places, SIGHTS, S, home, parts, BUILDINGS, TOOLS, initAudio, ICONS, closeOtherDialogs, dialogsChanged, toggleInventory
         } = game;
-        var Items = InselAdventure.Items, { GivesLight, Secret } = InselAdventure.ItemAbilities;
-        var RECIPES = InselAdventure.Catalogs.recipes;
-        var $ = function (id) {
+        const Items = InselAdventure.Items, { GivesLight, Secret } = InselAdventure.ItemAbilities;
+        const RECIPES = InselAdventure.Catalogs.recipes;
+        const $ = function (id) {
             return document.getElementById(id);
         };
 
@@ -65,10 +65,10 @@
            Notizen (the player's own text). Notes and discoveries persist in
            the autosave; objective progress is derived from the game state,
            exactly as the old plan computed it. */
-        var logTab = "tasks";
-        var logSignature = "";
+        let logTab = "tasks";
+        let logSignature = "";
         function recordDiscovery(kind, key, title, day) {
-            var added = InselAdventure.LogbookRules.addDiscovery(S.discoveries, {
+            const added = InselAdventure.LogbookRules.addDiscovery(S.discoveries, {
                 kind: kind, key: key, title: title,
                 day: day === undefined ? S.day : day
             });
@@ -79,18 +79,18 @@
         }
         /** The line of an entry in the language of today; what is not known any more stays as it was written. */
         function titleOf(entry) {
-            var key = entry.key, sight = entry.kind === "place" && SIGHTS.find(function (lm) {
+            const key = entry.key, sight = entry.kind === "place" && SIGHTS.find(function (lm) {
                 return lm.id === key;
             });
             if (sight) {
                 return sight.name;
             }
             if (entry.kind === "find") {
-                var item = /^item-/.test(key) && InselAdventure.Catalogs.items[key.slice(5)];
+                const item = /^item-/.test(key) && InselAdventure.Catalogs.items[key.slice(5)];
                 if (item) {
                     return phrase("logbook.itemFound", { item: item.label });
                 }
-                var find = InselAdventure.Relics.one(key);
+                const find = InselAdventure.Relics.one(key);
                 return find ? find.title : entry.title;
             }
             if (entry.kind === "recipe") {
@@ -152,7 +152,7 @@
             }
         }
         function toggleLogbook(force) {
-            var open = force != null ? force : !S.logbookOpen;
+            const open = force != null ? force : !S.logbookOpen;
             if (open && S.mode !== "playing") {
                 return;
             }
@@ -180,15 +180,15 @@
                 return;
             }
             document.querySelectorAll(".logTab").forEach(function (b) {
-                var active = b.dataset.logtab === logTab;
+                const active = b.dataset.logtab === logTab;
                 b.classList.toggle("active", active);
                 b.setAttribute("aria-selected", active ? "true" : "false");
             });
             $("logTasks").hidden = logTab !== "tasks";
             $("logDiscoveries").hidden = logTab !== "discoveries";
             $("logNotes").hidden = logTab !== "notes";
-            var objs = game.hud.objectives();
-            var sig = logTab + "|" + objs.map(function (o) {
+            const objs = game.hud.objectives();
+            const sig = logTab + "|" + objs.map(function (o) {
                 return (o.done ? 1 : 0) + o.prog;
             }).join(",") + "|" + S.discoveries.length;
             if (!force && sig === logSignature) {
@@ -196,13 +196,13 @@
             }
             logSignature = sig;
             if (logTab === "tasks") {
-                var doneCount = objs.filter(function (o) {
+                const doneCount = objs.filter(function (o) {
                     return o.done;
                 }).length;
                 $("logTasksIntro").textContent = phrase("logbookPanel.dayDaySeasonDone", { day: S.day, season: InselAdventure.TimeSystem.seasonForDay(S.day), doneCount, count: objs.length });
-                var currentSet = false;
+                let currentSet = false;
                 $("objList").innerHTML = objs.map(function (o) {
-                    var cls = "obj";
+                    let cls = "obj";
                     if (o.done) {
                         cls += " done";
                     } else if (!currentSet) {
@@ -214,18 +214,18 @@
             "</span></div>";
                 }).join("");
             } else if (logTab === "discoveries") {
-                var kinds = { place: phrase("logbookPanel.place"), find: phrase("logbookPanel.find"), recipe: phrase("logbookPanel.recipe"), milestone: phrase("logbookPanel.milestone") };
+                const kinds = { place: phrase("logbookPanel.place"), find: phrase("logbookPanel.find"), recipe: phrase("logbookPanel.recipe"), milestone: phrase("logbookPanel.milestone") };
                 $("logDiscIntro").textContent = S.discoveries.length
                     ? phrase("logbookPanel.placesFoundLandmarksCount", { foundLandmarks: game.hud.foundLandmarks(), count: SIGHTS.length, count2: places.log.count(), total: places.log.total() })
                     : phrase("logbookPanel.nothingRecordedYetDiscover");
                 $("logDiscList").innerHTML = S.discoveries.map(function (e) {
-                    var when = InselAdventure.LogbookRules.dayLabel(e);
+                    const when = InselAdventure.LogbookRules.dayLabel(e);
                     return '<div class="logEntry"><span class="logKind">' + kinds[e.kind] +
             "</span><span>" + titleOf(e) + "</span>" +
             (when ? '<span class="logWhen">' + when + "</span>" : "") + "</div>";
                 }).join("");
             } else {
-                var ta = $("logNotesText");
+                const ta = $("logNotesText");
                 if (document.activeElement !== ta && ta.value !== S.notes) {
                     ta.value = S.notes;
                 }
@@ -233,7 +233,7 @@
             }
         }
         function refreshRail() {
-            var build = $("btnRailBuild"), inv = $("btnRailInv"), log = $("btnRailLogbook");
+            const build = $("btnRailBuild"), inv = $("btnRailInv"), log = $("btnRailLogbook");
             if (!build) {
                 return;
             }

@@ -6,11 +6,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(game) {
-        var {
+        const {
             clamp, saveRepository, config, terrain, waterDepthAt, groundH, scene, waterLook, hammerRocks, updateHammerRock, writeEntry,
             updateChunkVisibility, forestStreamer, treeRegistry, reedBeds, boulders, updateBoulderVisual, refreshLocalGround, tallGrass,
             tallGrassView, refreshToolVisibility, seaLife, pondLife, forage, nodes, emptyNode, vineRocks, rockArches, trenches, riverCourses,
@@ -22,13 +22,13 @@
             barkCuts, deadwood, setTreeVisible, restoreFelled, refreshBarkPatch, showReeds, farm, regrowCheck,
             updatePlanted, clearStreamBeds, leadRivers, forgetRivers, showTrenches, cleanupOverlappingPits, resetGame
         } = game;
-        var { WildAbilities: { Shaken, treeCan } } = InselAdventure;
-        var Placement = InselAdventure.Abilities.Placement;
+        const { WildAbilities: { Shaken, treeCan } } = InselAdventure;
+        const Placement = InselAdventure.Abilities.Placement;
         /** Seconds until something gathered is there again. @param {string} type */
         function respawnOf(type) {
             return InselAdventure.Items.settings(type, InselAdventure.ItemAbilities.Gathered).respawn;
         }
-        var $ = function (id) {
+        const $ = function (id) {
             return document.getElementById(id);
         };
 
@@ -37,9 +37,9 @@
            "insel-adventure-save-v1" (see SaveGameRepository). It stores position,
            view direction, vitals, inventory, tools, day/time, island size,
            buildings, holes, felled trees, depleted nodes and landmarks. */
-        var saveLoaded = false;
-        var saveNoteAt = 0;
-        var saveFailed = false;   // said once until saving works again
+        let saveLoaded = false;
+        let saveNoteAt = 0;
+        let saveFailed = false;   // said once until saving works again
         function r1(v) {
             return Math.round(v * 10) / 10;
         }
@@ -49,9 +49,9 @@
         function r3(v) {
             return Math.round(v * 1000) / 1000;
         }
-        var noteTimer = 0;
+        let noteTimer = 0;
         function flashSaveNote(text) {
-            var el = $("saveNote");
+            const el = $("saveNote");
             el.textContent = text;
             el.classList.add("show");
             clearTimeout(noteTimer);
@@ -61,7 +61,7 @@
         }
         /** { axe: true, shovel: false, ... } for every tool there is. */
         function ownedTools(tools) {
-            var owned = {};
+            const owned = {};
             TOOL_ORDER.forEach(function (type) {
                 owned[type] = !!tools[type];
             });
@@ -81,15 +81,15 @@
                 }
                 return false;
             }
-            var depleted = [];
-            for (var i = 0; i < nodes.length; i++) {
+            const depleted = [];
+            for (let i = 0; i < nodes.length; i++) {
                 /* Apple trees remember their apples in the crop state below. */
                 if (!nodes[i].available && !treeCan(nodes[i].tree, Shaken)) {
                     depleted.push([i, Math.ceil(nodes[i].timer)]);
                 }
             }
-            var stands = game.resting ? game.resting.standingPlace() : { x: S.px, y: S.py, z: S.pz };
-            var data = {
+            const stands = game.resting ? game.resting.standingPlace() : { x: S.px, y: S.py, z: S.pz };
+            const data = {
                 v: saveRepository.version,
                 savedAt: Date.now(),
                 islandSize: config.islandSize,
@@ -149,9 +149,9 @@
                         return [r.id, r.hitsLeft];
                     }),
                 craftQueue: game.craftQueue.map(function (job) {
-                    var entry = [job.kind, job.type, r2(job.progress)];
+                    const entry = [job.kind, job.type, r2(job.progress)];
                     /* A firing remembers which fuel was reserved for it. */
-                    var fuels = job.kind === "item" && InselAdventure.Catalogs.recipes[job.type].fuel;
+                    const fuels = job.kind === "item" && InselAdventure.Catalogs.recipes[job.type].fuel;
                     if (fuels) {
                         entry.push(fuels.find(function (/** @type {string} */ fuel) {
                             return job.cost[fuel];
@@ -174,7 +174,7 @@
                 deadwoodCut: Object.assign({}, game.deadwoodCut),
                 forestFelled: forestStreamer.serializeFelled(),
                 bark: Object.keys(barkCuts).map(function (key) {
-                    var state = barkCuts[key];
+                    const state = barkCuts[key];
                     return [key, state.cuts.map(r1), r1(state.x), r1(state.z),
                         r2(state.r), r2(state.angle)];
                 }),
@@ -200,7 +200,7 @@
           reason === "action") {
                 game.session.mpQueueWorld();
             }
-            var now = Date.now();
+            const now = Date.now();
             if (reason === "action" || now - saveNoteAt > 30000) {
                 saveNoteAt = now;
                 flashSaveNote(phrase("saveGame.saved"));
@@ -232,7 +232,7 @@
             forgetRivers();
             game.trenchView.reset();
             if (sameWorld) {
-                var dug = trenches.restore(d.trenches);
+                const dug = trenches.restore(d.trenches);
                 if (dug.size) {
                     leadRivers(dug);
                     riverCourses.settle().forEach(function (key) {
@@ -250,7 +250,7 @@
         }
         /** Where the player stands, what they carry and know. */
         function restorePlayer(d, sameWorld) {
-            var safe = terrain.findSafePosition(d.px, d.pz);
+            const safe = terrain.findSafePosition(d.px, d.pz);
             S.px = safe.x; S.pz = safe.z;
             S.py = groundH(S.px, S.pz); S.vy = 0; S.grounded = true;
             game.climbing.climb = game.climbing.fallFrom = S.skid = null;
@@ -288,7 +288,7 @@
             game.camDist = InselAdventure.CameraDistance.restored(d.cam);
             /* Older saves have no sea items yet: migrateInventory fills the
                missing fields with zero and keeps every existing count. */
-            var migrated = InselAdventure.SeaLifeRules.migrateInventory(d.inv, d.totals);
+            const migrated = InselAdventure.SeaLifeRules.migrateInventory(d.inv, d.totals);
             S.inv = migrated.inv;
             S.totals = migrated.totals;
             if (d.announced) {
@@ -371,7 +371,7 @@
                     entities.place(Kind.id, InselAdventure.EntityWorld.read(Kind, entry));
                 });
             });
-            var Container = InselAdventure.Abilities.Container;
+            const Container = InselAdventure.Abilities.Container;
             /* Discovery visibility migrates from what is carried/stored. */
             S.knownItems = InselAdventure.ItemCatalog.normalizeKnown(d.knownItems, S.inv,
                 entities.with(Container).map(function (/** @type {any} */ e) {
@@ -391,7 +391,7 @@
             });
             game.projectiles = [];
             if (sameWorld && d.thrownSpear && isFinite(d.thrownSpear.x)) {
-                var { Throws } = InselAdventure.ToolAbilities, thrown = (InselAdventure.Tools.skill(d.thrownSpear.kind, Throws) || InselAdventure.Tools.able(Throws)[0]).tool;
+                const { Throws } = InselAdventure.ToolAbilities, thrown = (InselAdventure.Tools.skill(d.thrownSpear.kind, Throws) || InselAdventure.Tools.able(Throws)[0]).tool;
                 game.thrownSpear = {
                     kind: thrown, x: d.thrownSpear.x, y: d.thrownSpear.y,
                     z: d.thrownSpear.z, vx: 0, vy: 0, vz: 1,
@@ -405,14 +405,14 @@
         function restoreCrafting(d) {
             if (Array.isArray(d.craftQueue)) {
                 game.craftQueue = [];
-                var refundedTools = {};
+                const refundedTools = {};
                 d.craftQueue.slice(0, 12).forEach(function (entry) {
                     if (!Array.isArray(entry)) {
                         return;
                     }
                     if (entry[0] === "tool" && TOOLS[entry[1]] && !S.tools[entry[1]] &&
               !queuedCraft("tool", entry[1])) {
-                        var t = TOOLS[entry[1]];
+                        const t = TOOLS[entry[1]];
                         game.craftQueue.push({
                             kind: "tool", type: entry[1], duration: t.craftTime,
                             progress: saveNum(entry[2], 0, 0, t.craftTime),
@@ -425,10 +425,10 @@
                         refundedTools[entry[1]] = true;
                         refundCost(TOOLS[entry[1]].cost);
                     } else if (entry[0] === "item" && InselAdventure.Catalogs.recipes[entry[1]]) {
-                        var recipe = InselAdventure.Catalogs.recipes[entry[1]];
-                        var itemCost = Object.assign({}, recipe.cost);
+                        const recipe = InselAdventure.Catalogs.recipes[entry[1]];
+                        const itemCost = Object.assign({}, recipe.cost);
                         if (recipe.fuel) {
-                            var savedFuel = recipe.fuel.indexOf(entry[3]) >= 0
+                            const savedFuel = recipe.fuel.indexOf(entry[3]) >= 0
                                 ? entry[3] : recipe.fuel[0];
                             itemCost[savedFuel] = (itemCost[savedFuel] || 0) + 1;
                         }
@@ -454,7 +454,7 @@
             }
             if (Array.isArray(d.activeBuild) && BUILDINGS[d.activeBuild[0]] &&
           isFinite(d.activeBuild[1]) && isFinite(d.activeBuild[2])) {
-                var abKey = d.activeBuild[0];
+                const abKey = d.activeBuild[0];
                 forestStreamer.addExclusion(d.activeBuild[1], d.activeBuild[2],
                     BUILDINGS[abKey].clear);
                 startLargeBuild(abKey,
@@ -473,7 +473,7 @@
                     if (!Array.isArray(entry)) {
                         return;
                     }
-                    var b = boulders[entry[0]];
+                    const b = boulders[entry[0]];
                     if (!b) {
                         return;
                     }
@@ -486,7 +486,7 @@
                     if (!Array.isArray(entry)) {
                         return;
                     }
-                    var rock = hammerRocks[entry[0]];
+                    const rock = hammerRocks[entry[0]];
                     if (!rock) {
                         return;
                     }
@@ -512,7 +512,7 @@
             game.deadwoodCut = {};
             if (sameWorld && d.deadwoodCut && typeof d.deadwoodCut === "object") {
                 Object.keys(d.deadwoodCut).slice(0, 4000).forEach(function (key) {
-                    var left = Math.floor(Number(d.deadwoodCut[key]));
+                    const left = Math.floor(Number(d.deadwoodCut[key]));
                     if (isFinite(left) && left >= 0) {
                         game.deadwoodCut[key] = left;
                     }
@@ -525,7 +525,7 @@
               !Array.isArray(entry[1])) {
                         return;
                     }
-                    var cuts = entry[1].filter(function (at) {
+                    const cuts = entry[1].filter(function (at) {
                         return isFinite(at) && absHours() - at < InselAdventure.BirchRules.REGROW_HOURS;
                     }).slice(0, 3);
                     if (!cuts.length || !isFinite(entry[2]) || !isFinite(entry[3])) {
@@ -549,15 +549,15 @@
                come back one by one from when they would have regrown. */
             if (sameWorld && !d.appleCrop) {
                 entities.with(InselAdventure.Abilities.Growth).forEach(function (/** @type {any} */ hole) {
-                    var { lastHarvest } = hole.get(InselAdventure.Abilities.Growth);
+                    const { lastHarvest } = hole.get(InselAdventure.Abilities.Growth);
                     if (!isPlantedAppleHole(hole) || !lastHarvest) {
                         return;
                     }
-                    var since = absHours() - lastHarvest;
+                    const since = absHours() - lastHarvest;
                     if (since < 0 || since >= 24) {
                         return;
                     }
-                    var target = plantedAppleTree(hole);
+                    const target = plantedAppleTree(hole);
                     appleCrop.takeAll(appleKeyOf(target), appleCapacity(target),
                         lastHarvest + 24 - InselAdventure.AppleCrop.REGROW_HOURS);
                 });
@@ -617,7 +617,7 @@
                     if (!Array.isArray(nd)) {
                         return;
                     }
-                    var n = nodes[nd[0]];
+                    const n = nodes[nd[0]];
                     if (!n) {
                         return;
                     }
@@ -626,7 +626,7 @@
                            by one from when the node would have respawned (the timer
                            counted real seconds, fifty to a game hour). */
                         if (n.tree && !n.tree.felled && !d.appleCrop) {
-                            var timer = saveNum(nd[1], respawnOf(n.type), 1, 3600);
+                            const timer = saveNum(nd[1], respawnOf(n.type), 1, 3600);
                             appleCrop.takeAll(appleKeyOf(n.tree), appleCapacity(n.tree),
                                 absHours() + timer / 50 - InselAdventure.AppleCrop.REGROW_HOURS);
                             showApples(n.tree);
@@ -643,7 +643,7 @@
         }
         function applySave(d) {
             /* Ids of trees, boulders and gathered things only fit the same terrain. */
-            var sameWorld = d.v >= InselAdventure.SaveGameRepository.SAME_WORLD;
+            const sameWorld = d.v >= InselAdventure.SaveGameRepository.SAME_WORLD;
             restoreBasesAndRivers(d, sameWorld);
             restorePlayer(d, sameWorld);
             restoreBuildings(d);
@@ -667,19 +667,19 @@
         }
         /* A game that cannot be loaded is set aside (SaveGameRepository.setAside),
            and the start screen says so. */
-        var BUILD = (InselAdventure.BuildNotice.newest(window.InselBuilds || []) || { number: 0 }).number;
-        var saveTrouble = saveRepository.unreadable;
-        var SAVE_TROUBLE = {
+        const BUILD = (InselAdventure.BuildNotice.newest(window.InselBuilds || []) || { number: 0 }).number;
+        let saveTrouble = saveRepository.unreadable;
+        const SAVE_TROUBLE = {
             newer: phrase("saveGame.savedGameComesNewer"),
             broken: phrase("saveGame.savedGameDamagedCant"),
             failed: phrase("saveGame.savedGameCouldNot")
         };
         function refreshSaveMenu(d) {
-            var row = $("saveRow");
-            var btn = $("btnResetSave");
+            const row = $("saveRow");
+            const btn = $("btnResetSave");
             btn.textContent = phrase("saveGame.startOver");
             btn.classList.remove("confirm");
-            var news = saveRepository.discarded
+            const news = saveRepository.discarded
                 ? phrase("saveGame.oldSavedGameNo")
                 : SAVE_TROUBLE[saveTrouble] || "";
             $("saveNews").textContent = news;
@@ -692,9 +692,9 @@
             }
             row.hidden = false;
             $("btnStart").textContent = phrase("saveGame.continue");
-            var whenTxt = "";
+            let whenTxt = "";
             if (d.savedAt) {
-                var when = new Date(d.savedAt);
+                const when = new Date(d.savedAt);
                 if (isFinite(when.getTime())) {
                     whenTxt = phrase("saveGame.savedDateTime", { date: when.toLocaleDateString(InselAdventure.Texts.words.locale), time: when.toLocaleTimeString(InselAdventure.Texts.words.locale, { hour: "2-digit", minute: "2-digit" }) });
                 }
@@ -703,7 +703,7 @@
         InselAdventure.hints(phrase("saveGame.savedGameDayDay", { day: Math.max(1, Math.floor(saveNum(d.day, 1, 1, 9999))) }), whenTxt);
         }
         function initSave() {
-            var d = game.existingSave;
+            const d = game.existingSave;
             if (d) {
                 try {
                     applySave(d);

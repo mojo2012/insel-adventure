@@ -16,24 +16,24 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
     if (typeof require === "function" && !InselAdventure.Catalogs) {
         require("./catalogs.js");
     }
-    var DEG = Math.PI / 180, MOST = 200, FAR = 400;   // buildings of a kind in a save; metres a change may be away
+    const DEG = Math.PI / 180, MOST = 200, FAR = 400;   // buildings of a kind in a save; metres a change may be away
 
     /* Where a kind of building is in the save. rot, y: place in its entry; extra: what a new one holds there, holds: place of what is inside,
        heap: it has no front, so it cannot be turned. */
-    var /** @type {Record<string, any>} */ LISTS = {
+    const /** @type {Record<string, any>} */ LISTS = {
         base: { list: "bases", rot: 3, old: true }
     };
     InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) {
-        var states = InselAdventure.Entities.savers(Kind), inside = states.findIndex(function (/** @type {any} */ a) {
+        const states = InselAdventure.Entities.savers(Kind), inside = states.findIndex(function (/** @type {any} */ a) {
             return a instanceof InselAdventure.Abilities.Container;
         });
         /* y only for what may stand on the floor of a base. */
-        var room = InselAdventure.Entities.settings(Kind.id, InselAdventure.Abilities.Placement);
+        const room = InselAdventure.Entities.settings(Kind.id, InselAdventure.Abilities.Placement);
         LISTS[Kind.id] = { list: Kind.saveAs, rot: Kind.read === InselAdventure.Entity.read ? 2 : 0, fixed: !room, old: !!(InselAdventure.Entities.settings(Kind.id, InselAdventure.Abilities.BuildPlan) || {}).old, y: room && room.floor ? 3 + states.length : 0, extra: states.map(function (/** @type {any} */ a) {
             return a.constructor.fresh;
         }), holds: inside < 0 ? 0 : 3 + inside,
@@ -53,7 +53,7 @@
         return kind + ":" + round(entry[0], 10) + ":" + round(entry[1], 10);
     }
     function clearedOf(data) {
-        var c = data.cleared || {}, out = {};
+        const c = data.cleared || {}, out = {};
         ["trees", "forest", "boulders", "nodes"].forEach(function (key) {
             out[key] = Array.isArray(c[key]) ? c[key].slice(0, 5000) : [];
         });
@@ -68,9 +68,9 @@
     class WorldEdits {
     /** Everything the player built: [{ id, kind, x, z, turned }]; turned: degrees clockwise. */
         static built(data) {
-            var out = [];
+            const out = [];
             Object.keys(LISTS).forEach(function (kind) {
-                var row = LISTS[kind];
+                const row = LISTS[kind];
                 (data[row.list] || []).forEach(function (entry) {
                     out.push({ id: idOf(kind, entry), kind: kind, x: entry[0], z: entry[1], turned: row.rot ? round(-(entry[row.rot] || 0) / DEG, 1) : 0, entry: entry });
                 });
@@ -91,7 +91,7 @@
          * Returns { data, rebuild, done: [text], notes: [text] }.
          */
         static apply(before, changes, world) {
-            var data = JSON.parse(JSON.stringify(before)), out = { data: data, rebuild: false, done: /** @type {any[]} */ ([]), notes: [] };
+            const data = JSON.parse(JSON.stringify(before)), out = { data: data, rebuild: false, done: /** @type {any[]} */ ([]), notes: [] };
             if (!Array.isArray(changes) || !changes.length) {
                 no("Name at least one change.");
             }
@@ -118,14 +118,14 @@
         if (!row.y) {
             return;
         }
-        var ground = world.ground(entry[0], entry[1]), floor = world.floor(entry[0], entry[1], y == null ? ground + 1 : y + 0.3);
+        const ground = world.ground(entry[0], entry[1]), floor = world.floor(entry[0], entry[1], y == null ? ground + 1 : y + 0.3);
         entry.length = row.y;
         if (floor != null && floor > ground + 0.05) {
             entry[row.y] = round(floor, 100);
         }
     }
     function notesFor(kind, x, z, data, world, out) {
-        var trees = world.trees(x, z, 2.5), self = idOf(kind, [x, z]);
+        const trees = world.trees(x, z, 2.5), self = idOf(kind, [x, z]);
         if (trees.length) {
             out.notes.push("Trees stand in " + self + ": " + trees.join(", "));
         }
@@ -147,7 +147,7 @@
             if (e[0] !== tree || e.length < 4) {
                 return;
             }
-            var Kind = InselAdventure.TreeGear.numbered(e[1]), item = Kind && Kind.id;
+            const Kind = InselAdventure.TreeGear.numbered(e[1]), item = Kind && Kind.id;
             if (!item) {
                 return;
             }
@@ -155,9 +155,9 @@
             e.length = 3;
         });
     }
-    var REMOVE = {
+    const REMOVE = {
         tree: function (data, id, world) {
-            var i = Number(id);
+            const i = Number(id);
             if (!world.tree(i)) {
                 return false;
             }
@@ -183,7 +183,7 @@
             return !!world.boulder(Number(id)) && (takeFrom(data, "boulders", Number(id)), true);
         },
         rock: function (data, id, world) {
-            var i = Number(id);
+            const i = Number(id);
             if (!world.rock(i)) {
                 return false;
             }
@@ -198,9 +198,9 @@
     };
     /** What lay in a chest that goes away: things into the bag, tools onto the belt. */
     function empty(data, contents, out) {
-        var left = [];
+        const left = [];
         Object.keys(contents || {}).forEach(function (key) {
-            var n = contents[key];
+            const n = contents[key];
             if (!(n > 0)) {
                 return;
             }
@@ -220,7 +220,7 @@
         out.notes.push("What was inside is now in the bag.");
     }
 
-    var DO = {
+    const DO = {
         give: function (data, c, world) {
             if (!Object.prototype.hasOwnProperty.call(world.items, c.item)) {
                 no("Unknown item '" + c.item + "'. There are: " + Object.keys(world.items).join(", "));
@@ -228,7 +228,7 @@
             if (!Number.isInteger(c.count) || !c.count || Math.abs(c.count) > 999) {
                 no("count is a whole number from -999 to 999.");
             }
-            var had = data.inv[c.item] || 0, has = Math.min(9999, Math.max(0, had + c.count));
+            const had = data.inv[c.item] || 0, has = Math.min(9999, Math.max(0, had + c.count));
             data.inv[c.item] = has;
             if (has && Array.isArray(data.knownItems) && data.knownItems.indexOf(c.item) < 0) {
                 data.knownItems.push(c.item);
@@ -239,7 +239,7 @@
             if (!Object.prototype.hasOwnProperty.call(world.tools, c.tool)) {
                 no("Unknown tool '" + c.tool + "'. There are: " + Object.keys(world.tools).join(", "));
             }
-            var has = c.owned !== false;
+            const has = c.owned !== false;
             data.tools[c.tool] = has;
             if (!has && data.tools.equipped === c.tool) {
                 data.tools.equipped = "hand";
@@ -250,7 +250,7 @@
             return c.tool + (has ? " on the belt" : " taken off the belt");
         },
         body: function (data, c) {
-            var set = [];
+            const set = [];
             ["health", "hunger", "thirst", "stamina"].forEach(function (key) {
                 if (c[key] == null) {
                     return;
@@ -264,7 +264,7 @@
             return set.join(", ") || no("Name health, hunger, thirst or stamina.");
         },
         remove: function (data, c, world, out) {
-            var id = String(c.id), kind = id.split(":")[0], rest = id.slice(kind.length + 1);
+            const id = String(c.id), kind = id.split(":")[0], rest = id.slice(kind.length + 1);
             out.rebuild = true;
             if (Object.prototype.hasOwnProperty.call(REMOVE, kind)) {
                 if (!rest || !REMOVE[kind](data, rest, world)) {
@@ -272,7 +272,7 @@
                 }
                 return id + " removed";
             }
-            var b = WorldEdits.find(data, id), row = LISTS[b.kind];
+            const b = WorldEdits.find(data, id), row = LISTS[b.kind];
             if (row.holds) {
                 empty(data, b.entry[row.holds], out);
             }
@@ -282,7 +282,7 @@
             /* What stood on its floor now stands on the ground. */
             if (b.kind === "base") {
                 WorldEdits.built(data).forEach(function (o) {
-                    var y = LISTS[o.kind].y;
+                    const y = LISTS[o.kind].y;
                     if (y && o.entry.length > y && world.inBase(b.entry, o.x, o.z)) {
                         o.entry.length = y;
                     }
@@ -291,7 +291,7 @@
             return id + " removed";
         },
         move: function (data, c, world, out) {
-            var b = WorldEdits.find(data, String(c.id)), row = LISTS[b.kind], e = b.entry, x = c.x == null ? b.x : c.x, z = c.z == null ? b.z : c.z;
+            const b = WorldEdits.find(data, String(c.id)), row = LISTS[b.kind], e = b.entry, x = c.x == null ? b.x : c.x, z = c.z == null ? b.z : c.z;
             if (row.fixed) {
                 no("A " + b.kind + " cannot be moved, only removed.");
             }
@@ -305,13 +305,14 @@
             if (world.depth(x, z) > 0.4) {
                 no("There is water.");
             }
-            var turn = -(finite(c.turn) ? c.turn : 0) * DEG, along = [];
+            const turn = -(finite(c.turn) ? c.turn : 0) * DEG;
+            let along = [];
             if (b.kind === "base") {
                 along = WorldEdits.built(data).filter(function (o) {
                     return o.kind !== "base" && !LISTS[o.kind].fixed && world.inBase(e, o.x, o.z);
                 });
             }
-            var oldY = e[2];
+            const oldY = e[2];
             e[0] = round(x, 100); e[1] = round(z, 100);
             if (row.rot) {
                 e[row.rot] = round((e[row.rot] || 0) + turn, 1000);
@@ -322,7 +323,7 @@
                 stand(row, e, world, x === b.x && z === b.z && row.y ? e[row.y] : null);
             }
             along.forEach(function (o) {
-                var dx = o.x - b.x, dz = o.z - b.z, at = LISTS[o.kind];
+                const dx = o.x - b.x, dz = o.z - b.z, at = LISTS[o.kind];
                 o.entry[0] = round(x + dx * Math.cos(turn) + dz * Math.sin(turn), 100);
                 o.entry[1] = round(z - dx * Math.sin(turn) + dz * Math.cos(turn), 100);
                 if (at.rot) {
@@ -337,7 +338,7 @@
             return b.id + " is now " + idOf(b.kind, e) + (along.length ? ", with " + along.length + " things in it" : "");
         },
         build: function (data, c, world, out) {
-            var row = Object.prototype.hasOwnProperty.call(LISTS, c.kind) && LISTS[c.kind];
+            const row = Object.prototype.hasOwnProperty.call(LISTS, c.kind) && LISTS[c.kind];
             if (!row || row.old || row.fixed) {
                 no("Cannot build '" + c.kind + "'. There are: " + Object.keys(LISTS).filter(function (k) {
                     return !LISTS[k].old && !LISTS[k].fixed;
@@ -347,7 +348,7 @@
             if (world.depth(c.x, c.z) > 0.1) {
                 no("There is water.");
             }
-            var list = data[row.list] = data[row.list] || [], e = [round(c.x, 100), round(c.z, 100)];
+            const list = data[row.list] = data[row.list] || [], e = [round(c.x, 100), round(c.z, 100)];
             if (list.length >= MOST) {
                 no("There are too many of them already.");
             }
@@ -374,7 +375,7 @@
         }
         list() {
             try {
-                var list = JSON.parse(this.storage.getItem(EditBackups.KEY));
+                const list = JSON.parse(this.storage.getItem(EditBackups.KEY));
                 return (Array.isArray(list) ? list : []).filter(function (e) {
                     return e && typeof e.raw === "string";
                 });
@@ -403,14 +404,14 @@
             }
         }
         add(kind, why, data) {
-            var list = this.list(), entry = { id: list.reduce(function (max, e) {
+            const list = this.list(), entry = { id: list.reduce(function (max, e) {
                 return Math.max(max, e.id);
             }, 0) + 1, at: Date.now(), why: String(why || "").slice(0, 200), kind: kind, playTime: data.playTime || 0, raw: JSON.stringify(data) };
             return this.write(list.concat(entry)) ? entry : null;
         }
         /** The copy to go back to: the one asked for, else the one before the last change. */
         pick(id) {
-            var list = this.list();
+            const list = this.list();
             return (id == null ? list.filter(function (e) {
                 return e.kind === "change";
             }) : list.filter(function (e) {
@@ -430,15 +431,17 @@
 
     /* ---------- In the running game ---------- */
     function create(game) {
-        var {
+        const {
             S, treeRegistry, forestStreamer, boulders, updateBoulderVisual, hammerRocks, nodes, setNodeScale, writeEntry, standingHeight, groundH,
             waterDepthAt, waterLevelAt, saveGame, applySave, resetGame, refreshHUD, refreshToolBelt, refreshToolVisibility, toast, ITEMS, TOOLS
         } = game;
-        var Grid = InselAdventure.BuildingGrid, { Founds } = InselAdventure.PieceAbilities, storage = null;
+        const Grid = InselAdventure.BuildingGrid, { Founds } = InselAdventure.PieceAbilities;
+        let storage = null;
         try {
             storage = global.localStorage;
         } catch (e) { /* then nothing is changed */ }
-        var backups = new EditBackups(storage), cleared = clearedOf({});
+        const backups = new EditBackups(storage);
+        let cleared = clearedOf({});
 
         /* ---------- Taken away for good ---------- */
         function showTree(tree, visible) {
@@ -452,7 +455,7 @@
         function restoreCleared(data) {
             cleared = clearedOf(data);
             cleared.trees = cleared.trees.filter(function (i) {
-                var tree = treeRegistry[i];
+                const tree = treeRegistry[i];
                 if (!tree || tree.removed) {
                     return false;
                 }
@@ -490,7 +493,7 @@
         /** Part of starting afresh; before everything grows back. */
         function resetCleared() {
             cleared.trees.forEach(function (i) {
-                var tree = treeRegistry[i];
+                const tree = treeRegistry[i];
                 tree.cleared = tree.removed = false;
                 showTree(tree, true);
             });
@@ -505,10 +508,10 @@
         }
 
         /* ---------- Changing ---------- */
-        var world = {
+        const world = {
             items: ITEMS, tools: TOOLS,
             tree: function (i) {
-                var t = treeRegistry[i]; return t && !t.removed ? t : null;
+                const t = treeRegistry[i]; return t && !t.removed ? t : null;
             },
             forestTree: function (id) {
                 if (forestStreamer.felled.has(id)) {
@@ -521,31 +524,32 @@
                 });
             },
             boulder: function (i) {
-                var b = boulders[i]; return b && b.maxHits && !b.cleared ? b : null;
+                const b = boulders[i]; return b && b.maxHits && !b.cleared ? b : null;
             },
             rock: function (i) {
-                var r = hammerRocks[i]; return r && r.hitsLeft > 0 ? r : null;
+                const r = hammerRocks[i]; return r && r.hitsLeft > 0 ? r : null;
             },
             node: function (i) {
-                var n = nodes[i]; return n && !n.gone ? n : null;
+                const n = nodes[i]; return n && !n.gone ? n : null;
             },
             ground: groundH, depth: waterDepthAt,
             floor: function (x, z, y) {
                 return standingHeight(x, z, y);
             },
             baseHeight: function (entry) {
-                var base = Grid.Base.restore(entry), top = -Infinity;
+                const base = Grid.Base.restore(entry);
+                let top = -Infinity;
                 base.list().forEach(function (p) {
                     if (!p.has(Founds)) {
                         return;
                     }
-                    var c = p.centre();
+                    const c = p.centre();
                     top = Math.max(top, Grid.firstHeight(c.x, c.z, base.rot, { ground: groundH, water: waterLevelAt }));
                 });
                 return isFinite(top) ? top : entry[2];
             },
             inBase: function (entry, x, z) {
-                var base = Grid.Base.restore(entry), c = base && base.cellAt(x, z);
+                const base = Grid.Base.restore(entry), c = base && base.cellAt(x, z);
                 return !!base && base.list().some(function (p) {
                     return p.i === c.i && p.k === c.k && base.ground(p.i, p.k, p.l);
                 });
@@ -588,8 +592,8 @@
         /** @param {any[]} changes @param {string} [why] @param {string} [who] name of the helper */
         function change(changes, why, who) {
             mustBeFree();
-            var before = saveGame("snapshot"), at = { x: S.px, y: S.py, z: S.pz }, out = WorldEdits.apply(before, changes, world);
-            var kept = storage && backups.add("change", why || out.done.join("; "), before);
+            const before = saveGame("snapshot"), at = { x: S.px, y: S.py, z: S.pz }, out = WorldEdits.apply(before, changes, world);
+            const kept = storage && backups.add("change", why || out.done.join("; "), before);
             if (!kept) {
                 no("Nothing was changed: the browser has no room for the copy of the game from before.");
             }
@@ -609,7 +613,7 @@
                 });
                 refreshToolBelt(); refreshToolVisibility(); refreshHUD();
             }
-            var saved = saveGame("action");
+            const saved = saveGame("action");
             toast(phrase("claude.changed", { who: who || "Claude" }));
             return { done: out.done, notes: out.notes, saved: saved, backup: kept.id };
         }
@@ -621,28 +625,28 @@
         /** @param {number} [id] @param {boolean} [anyway] @param {string} [who] name of the helper */
         function undo(id, anyway, who) {
             mustBeFree();
-            var entry = backups.pick(id);
+            const entry = backups.pick(id);
             if (!entry) {
                 no(id == null ? "There is no change to undo." : "There is no backup " + id + ".");
             }
-            var minutes = Math.round((S.playTime - entry.playTime) / 60);
+            const minutes = Math.round((S.playTime - entry.playTime) / 60);
             if (minutes >= 5 && !anyway) {
                 no("The user has played " + minutes + " minutes since then, and going back takes all of that away too. Ask the user first, then use anyway; or make single changes instead.");
             }
-            var now = saveGame("snapshot"), /** @type {any} */ kept = backups.add("undo", "going back to before: " + entry.why, now);
+            const now = saveGame("snapshot"), /** @type {any} */ kept = backups.add("undo", "going back to before: " + entry.why, now);
             if (!kept) {
                 no("Nothing was changed: the browser has no room for the copy of the game from now.");
             }
             bring(JSON.parse(entry.raw), now);
             backups.drop(entry.id);
-            var saved = saveGame("action");
+            const saved = saveGame("action");
             toast(phrase("claude.undone", { who: who || "Claude" }));
             return { back: entry.why, saved: saved, backupOfNow: kept.id, backups: listed() };
         }
 
         /** Things with an id around a point, for looking: [{ id, what, kind, x, z, ... }]. */
         function thingsNear(x, z, r) {
-            var out = [];
+            const out = [];
             function add(id, what, at, more) {
                 if (Math.hypot(at.x - x, at.z - z) <= r) {
                     out.push(Object.assign({ id: id, what: what, x: round(at.x, 10), z: round(at.z, 10) }, more));

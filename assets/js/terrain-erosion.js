@@ -11,16 +11,17 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     /** Binary min-heap of cell indices ordered by a height array. */
     function CellHeap(size, level) {
         this.items = new Int32Array(size + 1); this.count = 0; this.level = level;
     }
     CellHeap.prototype.push = function (cell) {
-        var items = this.items, level = this.level, i = this.count++;
+        const items = this.items, level = this.level;
+        let i = this.count++;
         while (i > 0) {
-            var up = (i - 1) >> 1;
+            const up = (i - 1) >> 1;
             if (level[items[up]] <= level[cell]) {
                 break;
             }
@@ -29,9 +30,10 @@
         items[i] = cell;
     };
     CellHeap.prototype.pop = function () {
-        var items = this.items, level = this.level, top = items[0], cell = items[--this.count], i = 0;
+        const items = this.items, level = this.level, top = items[0], cell = items[--this.count];
+        let i = 0;
         for (;;) {
-            var child = 2 * i + 1;
+            let child = 2 * i + 1;
             if (child >= this.count) {
                 break;
             }
@@ -54,11 +56,12 @@
      *   strongly one cell of rain erodes, creep how fast slopes round off.
      */
     function erode(heights, fixed, n, options) {
-        var size = n * n, level = new Float32Array(size), order = new Int32Array(size), receiver = new Int32Array(size);
-        var area = new Float32Array(size), seen = new Uint8Array(size), next = new Float32Array(size);
-        var steps = [1, -1, n, -n, n + 1, n - 1, -n + 1, -n - 1], heap = new CellHeap(size, level);
-        var diagonal = Math.SQRT1_2, i, k, c, q;
-        for (var round = 0; round < options.rounds; round++) {
+        const size = n * n, level = new Float32Array(size), order = new Int32Array(size), receiver = new Int32Array(size);
+        const area = new Float32Array(size), seen = new Uint8Array(size), next = new Float32Array(size);
+        const steps = [1, -1, n, -n, n + 1, n - 1, -n + 1, -n - 1], heap = new CellHeap(size, level);
+        const diagonal = Math.SQRT1_2;
+        let i, k, c, q;
+        for (let round = 0; round < options.rounds; round++) {
             /* Fill hollows from the base level upward; the order in which cells are
                reached is also a valid downstream-to-upstream order. */
             seen.fill(0);
@@ -73,8 +76,8 @@
                 if (fixed[c]) {
                     receiver[c] = c;
                 }
-                var x = c % n, edge = x === 0 || x === n - 1 || c < n || c >= size - n;
-                var best = 0;
+                const x = c % n, edge = x === 0 || x === n - 1 || c < n || c >= size - n;
+                let best = 0;
                 for (k = 0; k < 8; k++) {
                     q = c + steps[k];
                     if (edge && (q < 0 || q >= size || Math.abs(q % n - x) > 1)) {
@@ -83,7 +86,7 @@
                     if (!seen[q]) {
                         seen[q] = 1; receiver[q] = c; level[q] = Math.max(heights[q], level[c] + 0.004); heap.push(q);
                     } else if (!fixed[c]) {
-                        var fall = (level[c] - level[q]) * (k < 4 ? 1 : diagonal);
+                        const fall = (level[c] - level[q]) * (k < 4 ? 1 : diagonal);
                         if (fall > best) {
                             best = fall; receiver[c] = q;
                         }
@@ -101,7 +104,8 @@
                 if (fixed[c]) {
                     continue;
                 }
-                var down = heights[receiver[c]], power = options.cutting * Math.sqrt(area[c]);
+                const down = heights[receiver[c]];
+                let power = options.cutting * Math.sqrt(area[c]);
                 if (options.hardness) {
                     power /= options.hardness(c);
                 }

@@ -8,11 +8,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(game) {
-        var {
+        const {
             waterLevelAt, forestStreamer, treeGrid, reedBeds, seaLife, forage, ITEMS, nodes, controlHeading, markerGoal, hideActionSector,
             updateActionSector, places, S, parts, craftContext, TOOLS,
             nearCampfire, partName, placingAction, sitingAction, rockFaceHere, pruneLeft, bowAim, nearestAnimal, nameOf, gameAround, huntAction, stuckArrowNear,
@@ -21,14 +21,14 @@
             digSpot, digBlockReason, trenchAction, choiceMenuOpen, actionsHere, nearestSleepSpot, freshWaterNear, drinkContext,
             boundCode, isCollect
         } = game;
-        var $ = function (id) {
+        const $ = function (id) {
             return document.getElementById(id);
         };
-        var { CatchesFish, Container, House, Workshop } = InselAdventure.Abilities;
+        const { CatchesFish, Container, House, Workshop } = InselAdventure.Abilities;
 
-        var Tools = InselAdventure.Tools, { Breaks, CutsGrass, CutsLogs, CutsReed, Digs, DigsLittle, Fells, Mines, Prunes, Shoots, TakesBark, Throws } = InselAdventure.ToolAbilities;
-        var Items = InselAdventure.Items, { Bait, Poisonous } = InselAdventure.ItemAbilities;
-        var Wilds = InselAdventure.Wilds, { Shatters, Shaken, Peels, PickedInCrown, treeCan } = InselAdventure.WildAbilities;
+        const Tools = InselAdventure.Tools, { Breaks, CutsGrass, CutsLogs, CutsReed, Digs, DigsLittle, Fells, Mines, Prunes, Shoots, TakesBark, Throws } = InselAdventure.ToolAbilities;
+        const Items = InselAdventure.Items, { Bait, Poisonous } = InselAdventure.ItemAbilities;
+        const Wilds = InselAdventure.Wilds, { Shatters, Shaken, Peels, PickedInCrown, treeCan } = InselAdventure.WildAbilities;
 
         /** Write markup only when it changed: the browser lays out every write again. */
         function setHtml(el, html) {
@@ -38,7 +38,7 @@
             el.__html = html;
             el.innerHTML = html;
         }
-        var { Growth, Hollow, Seep } = InselAdventure.Abilities;
+        const { Growth, Hollow, Seep } = InselAdventure.Abilities;
         /** What lies in reach in front of the player: S.nearNode, S.nearTree, S.nearHole, ... */
         function findTargets(heading, forward) {
             S.nearNode = null; S.nearTree = null; S.nearHole = null;
@@ -54,10 +54,10 @@
             }
             S.nearHut = S.nearSleep && S.nearSleep.ref ? S.nearSleep.ref : null;
             S.nearAction = null;
-            var i, dx, dz, d;
-            var bestNode = Infinity;
+            let i, dx, dz, d;
+            let bestNode = Infinity;
             for (i = 0; i < nodes.length; i++) {
-                var n = nodes[i];
+                const n = nodes[i];
                 if (!n.available) {
                     continue;
                 }
@@ -76,43 +76,43 @@
                 if (d > 3.4) {
                     continue;
                 }
-                var nodeScore = InselAdventure.ActionSector.score(S.px, S.pz, heading, n.x, n.z, 0);
+                const nodeScore = InselAdventure.ActionSector.score(S.px, S.pz, heading, n.x, n.z, 0);
                 if (nodeScore < bestNode) {
                     bestNode = nodeScore; S.nearNode = n;
                 }
             }
-            var bestHole = Infinity;
+            let bestHole = Infinity;
             game.entities.with(Hollow).forEach(function (/** @type {any} */ e) {
                 /* A filled-in patch is no hole: no menu, no prompt, and it does not block digging there. */
-                var hollow = e.get(Hollow);
+                const hollow = e.get(Hollow);
                 if (hollow.filled || Math.hypot(e.x - S.px, e.z - S.pz) > hollow.settings.reach) {
                     return;
                 }
-                var holeScore = InselAdventure.ActionSector.score(S.px, S.pz, heading, e.x, e.z, 0.6);
+                const holeScore = InselAdventure.ActionSector.score(S.px, S.pz, heading, e.x, e.z, 0.6);
                 if (holeScore < bestHole) {
                     bestHole = holeScore; S.nearHole = e;
                 }
             });
-            var cellX = Math.floor(S.px / 40), cellZ = Math.floor(S.pz / 40);
-            var bestTree = 1e9;
-            for (var gx = cellX - 1; gx <= cellX + 1; gx++) {
-                for (var gz = cellZ - 1; gz <= cellZ + 1; gz++) {
-                    var cell = treeGrid[gx + "," + gz];
+            const cellX = Math.floor(S.px / 40), cellZ = Math.floor(S.pz / 40);
+            let bestTree = 1e9;
+            for (let gx = cellX - 1; gx <= cellX + 1; gx++) {
+                for (let gz = cellZ - 1; gz <= cellZ + 1; gz++) {
+                    const cell = treeGrid[gx + "," + gz];
                     if (!cell) {
                         continue;
                     }
                     for (i = 0; i < cell.length; i++) {
-                        var tree = cell[i];
+                        const tree = cell[i];
                         if (tree.felled) {
                             continue;
                         }
                         dx = tree.x - S.px; dz = tree.z - S.pz;
                         d = Math.hypot(dx, dz);
-                        var reach = 3.3 + (tree.collider ? tree.collider.r * 0.55 : 0);
+                        const reach = 3.3 + (tree.collider ? tree.collider.r * 0.55 : 0);
                         if (d > reach) {
                             continue;
                         }
-                        var treeScore = InselAdventure.ActionSector.score(S.px, S.pz, heading, tree.x, tree.z,
+                        const treeScore = InselAdventure.ActionSector.score(S.px, S.pz, heading, tree.x, tree.z,
                             tree.collider ? tree.collider.r : 0.3);
                         if (treeScore >= bestTree) {
                             continue;
@@ -122,19 +122,19 @@
                     }
                 }
             }
-            var streamed = forestStreamer.nearestTree(S.px, S.pz, heading);
+            const streamed = forestStreamer.nearestTree(S.px, S.pz, heading);
             if (streamed && streamed.dist < bestTree) {
                 S.nearTree = streamed.tree;
             }
             /* What grows up on the hill cannot be reached from a cave below. */
-            var under = places.inside(S.px, S.pz, S.py);
+            const under = places.inside(S.px, S.pz, S.py);
             if (under && under.field) {
                 S.nearNode = S.nearTree = S.nearHole = null;
             }
         }
         /** Something is already going on: aiming, an open chest, resting, climbing. */
         function busyPrompt() {
-            var act = null;
+            let act = null;
             if (bowAim.draw.drawing) {
                 act = { kind: bowAim.weapon.action, label: bowAim.weapon.says("loose"),
                     prompt: bowAim.weapon.says("flight", { arrows: S.inv[bowAim.weapon.missile] || 0 }), x: S.px, z: S.pz, markerScale: 1 };
@@ -147,8 +147,8 @@
                     prompt: phrase("prompt.standUpStaminaRecovers"),
                     x: S.px, z: S.pz, markerScale: 1.6 };
             } else if (game.climbing.climb) {
-                var inTree = game.climbing.climb.tree, crown = treeCan(inTree, PickedInCrown), left = crown ? crownLeft(inTree) : 0;
-                var atCrown = crown && game.climbing.climb.surface.atCrown;
+                const inTree = game.climbing.climb.tree, crown = treeCan(inTree, PickedInCrown), left = crown ? crownLeft(inTree) : 0;
+                const atCrown = crown && game.climbing.climb.surface.atCrown;
                 act = crown ? { kind: "climbing",
                     label: Wilds.says(inTree.kind, atCrown && left === 0 ? "none" : "pick"),
                     x: S.px, z: S.pz, markerScale: 1,
@@ -164,11 +164,11 @@
             }
             return act;
         }
-        var { Leans } = InselAdventure.GearAbilities, { Holds } = InselAdventure.RelicAbilities;
+        const { Leans } = InselAdventure.GearAbilities, { Holds } = InselAdventure.RelicAbilities;
         /** Finds, doors, ladders and storage right in front. */
         function doorPrompt(here) {
-            var { wall, find, door } = here;
-            var act = null;
+            const { wall, find, door } = here;
+            let act = null;
             /* With the pickaxe in hand the fall of rock is work, no sight. */
             if (find && find.relic.id === InselAdventure.RelicLog.FALL && rockFaceHere()) {
                 return undefined;
@@ -194,7 +194,7 @@
                 act = { kind: "climb", spot: wall, label: wall.down ? phrase("prompt.climbDown2") : phrase("prompt.climb"), x: S.px, z: S.pz, markerScale: 1,
                     prompt: wall.down ? phrase("prompt.climbDownVines") : phrase("prompt.pushAgainstWallPress") };
             } else if (S.nearCabinet) {
-                var holds = S.nearCabinet.get(Container);
+                const holds = S.nearCabinet.get(Container);
                 act = { kind: "cabinet", cabinet: S.nearCabinet, label: holds.says("open"),
                     prompt: holds.says("openPrompt", { used: holds.storage.usedSlots(), slots: holds.storage.slots }),
                     x: S.nearCabinet.x, z: S.nearCabinet.z, markerScale: holds.settings.mark };
@@ -205,20 +205,21 @@
         }
         /** Where something is made: the nearest place in reach. */
         function workshopPrompt() {
-            var place = !S.swimming && Workshop.here(game.entities)[0];
+            const place = !S.swimming && Workshop.here(game.entities)[0];
             if (!place) {
                 return undefined;
             }
-            var shop = place.get(Workshop);
+            const shop = place.get(Workshop);
             return { kind: "workshop", workshop: shop, label: shop.words.use, prompt: shop.prompt(craftContext()), x: place.x, z: place.z, markerScale: shop.settings.mark };
         }
         /** Traps, rocks, arrows, beds and pieces of the base. */
         function workPrompt(here) {
-            var { heading } = here;
-            var act = null, breaks = Tools.held(S, Breaks);
-            var trap = CatchesFish.near(game.entities);
+            const { heading } = here;
+            let act = null;
+            const breaks = Tools.held(S, Breaks);
+            const trap = CatchesFish.near(game.entities);
             if (trap) {
-                var catches = trap.get(CatchesFish), full = catches.total > 0;
+                const catches = trap.get(CatchesFish), full = catches.total > 0;
                 act = { kind: "fishTrap", trap: trap, trapTotal: catches.total, label: catches.says(full ? "empty" : "label"), prompt: catches.prompt(), x: trap.x, z: trap.z, markerScale: 1.0 };
             } else if (breaks && S.nearNode && Wilds.ability(S.nearNode.type, Shatters) &&
           (!S.nearBoulder || InselAdventure.ActionSector.score(S.px, S.pz, heading, S.nearNode.x, S.nearNode.z, 0) <=
@@ -226,25 +227,25 @@
                 act = { kind: "smashStonePile", node: S.nearNode, label: phrase("prompt.smashStonePile"), prompt: breaks.says("breakPile"),
                     x: S.nearNode.x, z: S.nearNode.z, markerScale: S.nearNode.marker };
             } else if (S.nearBoulder) {
-                var bd = S.nearBoulder, breaker = Tools.needed(S, Breaks);
+                const bd = S.nearBoulder, breaker = Tools.needed(S, Breaks);
                 act = Object.assign({ boulder: bd, x: bd.x, z: bd.z, markerScale: 1.1 + bd.s * 0.75 },
                     breaks ? { kind: "smash", label: Wilds.says(bd.kind, "smash"), prompt: breaks.says("breakRock", { blows: bd.hitsLeft }) }
                         : Tools.choose(S, Breaks) && !S.swimming ? { kind: "equip", tool: breaker.tool, aside: true, label: breaker.says("take"), prompt: breaker.says("breakTake") }
                             : { kind: "info", label: Wilds.says(bd.kind, "name"), prompt: breaker.says("breakTake"), info: Wilds.says(bd.kind, "needsTool") });
             } else if (game.thrownSpear && game.thrownSpear.stuck &&
           Math.hypot(game.thrownSpear.x - S.px, game.thrownSpear.z - S.pz) < 3.2) {
-                var thrown = Tools.skill(game.thrownSpear.kind, Throws);
+                const thrown = Tools.skill(game.thrownSpear.kind, Throws);
                 act = { kind: "retrieveSpear", label: thrown.says("pickUp"), prompt: thrown.says("pickUpPrompt"),
                     x: game.thrownSpear.x, z: game.thrownSpear.z, markerScale: 0.8 };
             } else if (stuckArrowNear() && !S.swimming && !game.climbing.climb) {
-                var stuckArrow = stuckArrowNear();
+                const stuckArrow = stuckArrowNear();
                 act = { kind: "retrieveArrow", arrow: stuckArrow, label: phrase("prompt.pickUpArrow"),
                     prompt: phrase("prompt.pickUpArrowAgain"),
                     x: stuckArrow.x, z: stuckArrow.z, markerScale: 0.7 };
             } else if (rockFaceHere()) {
-                var face = rockFaceHere();
-                var spotHere = InselAdventure.MiningRules.spotNear(game.mineSpots, face.x, face.y, face.z);
-                var tiredHere = spotHere && InselAdventure.MiningRules.exhausted(spotHere, absHours());
+                const face = rockFaceHere();
+                const spotHere = InselAdventure.MiningRules.spotNear(game.mineSpots, face.x, face.y, face.z);
+                const tiredHere = spotHere && InselAdventure.MiningRules.exhausted(spotHere, absHours());
                 act = { kind: "mine", face: face, label: face.fall ? phrase("prompt.clearRubble") : face.ore ? phrase("prompt.mineVein") : phrase("prompt.mineRock"),
                     prompt: face.fall ? Tools.held(S, Mines).says("clearFall", { left: face.left })
                         : face.ore ? (tiredHere ? phrase("prompt.breakLabelOutVein", { label: ITEMS[face.ore].label }) : phrase("prompt.breakLabelOutVein2", { label: ITEMS[face.ore].label }))
@@ -267,15 +268,15 @@
         }
         /** Apples in the grass and what grows in planted pits. */
         function plantedPrompt(here) {
-            var { hole, fallen } = here;
-            var act = null;
+            const { hole, fallen } = here;
+            let act = null;
             if (fallen) {
                 act = { kind: "fallenApple", apple: fallen, label: phrase("prompt.pickUpApple"),
                     prompt: phrase("prompt.pickUpApple2"),
                     x: fallen.x, z: fallen.z, markerScale: 0.55 };
             } else if (hole && isPlantedAppleHole(hole) && hole.get(Growth).mature) {
-                var own = plantedAppleTree(hole);
-                var ownLeft = applesLeft(own), ownSpot = game.climbing.plantedClimbSpot(hole);
+                const own = plantedAppleTree(hole);
+                const ownLeft = applesLeft(own), ownSpot = game.climbing.plantedClimbSpot(hole);
                 if (ownLeft > appleReserve(own)) {
                     act = { kind: "shakeApples", tree: own, label: phrase("prompt.shakeTree"),
                         prompt: phrase("prompt.shakeAppleTreeOwn", { ownLeft }),
@@ -295,7 +296,7 @@
                         x: hole.x, z: hole.z, markerScale: 1.5 };
                 }
             } else if (hole && hole.get(Growth).ripe) {
-                var harvestType = hole.get(Growth).fruit;
+                const harvestType = hole.get(Growth).fruit;
                 act = { kind: "harvest", hole: hole,
                     label: phrase("prompt.pickPlural", { plural: ITEMS[harvestType].plural }),
                     prompt: phrase("prompt.pickPlural2", { plural: ITEMS[harvestType].plural }),
@@ -312,14 +313,15 @@
         }
         /** The rod, and what lies about to be picked up or cut. */
         function pickupPrompt(here) {
-            var { windfall, seaPickup, foragePickup } = here;
-            var act = null, reeds = Tools.held(S, CutsReed);
+            const { windfall, seaPickup, foragePickup } = here;
+            let act = null;
+            const reeds = Tools.held(S, CutsReed);
             if (fishing.phase === "bite") {
                 act = { kind: "reel", label: phrase("prompt.reelNow"),
                     prompt: phrase("prompt.biteQuickReel"),
                     x: fishing.x, z: fishing.z, markerScale: 0.8 };
             } else if (fishing.phase === "waiting" || fishing.phase === "casting") {
-                var seenFish = seaLife.visibleFishNear(fishing.x, fishing.z, InselAdventure.GameData.fishing.seen);
+                const seenFish = seaLife.visibleFishNear(fishing.x, fishing.z, InselAdventure.GameData.fishing.seen);
                 act = { kind: "reel", label: phrase("prompt.reel"),
                     prompt: fishing.phase === "casting"
                         ? phrase("prompt.castingLine")
@@ -330,13 +332,13 @@
                                 : phrase("prompt.quietWaterAroundFloat")),
                     x: fishing.x, z: fishing.z, markerScale: 0.8 };
             } else if (seaPickup) {
-                var seaLabel = ITEMS[seaPickup.type].label;
+                const seaLabel = ITEMS[seaPickup.type].label;
                 act = { kind: "seaPickup", pickup: seaPickup,
                     label: seaPickup.fish ? phrase("prompt.catchFish") : phrase("prompt.pickUp"),
                     prompt: seaPickup.fish ? phrase("prompt.catchSeaLabel", { seaLabel }) : phrase("prompt.pickUpSeaLabel", { seaLabel }),
                     x: seaPickup.x, z: seaPickup.z, markerScale: 0.55 };
             } else if (foragePickup) {
-                var forageLabel = ITEMS[foragePickup.type].label;
+                const forageLabel = ITEMS[foragePickup.type].label;
                 act = { kind: "foragePickup", pickup: foragePickup, label: phrase("prompt.pick"),
                     prompt: Items.trait(foragePickup.type, Poisonous) ? phrase("prompt.pickForageLabelPoisonous", { forageLabel }) : phrase("prompt.pickForageLabel", { forageLabel }),
                     x: foragePickup.x, z: foragePickup.z, markerScale: 0.55 };
@@ -348,7 +350,7 @@
                     prompt: phrase("prompt.searchBottomShellsStarfish"),
                     x: S.px, z: S.pz, markerScale: 1.1 };
             } else if (windfall && (!S.nearTree || windfall.reach < Math.hypot(S.nearTree.x - S.px, S.nearTree.z - S.pz) - 0.6)) {
-                var cuts = Tools.held(S, CutsLogs), cutter = cuts || Tools.needed(S, CutsLogs);
+                const cuts = Tools.held(S, CutsLogs), cutter = cuts || Tools.needed(S, CutsLogs);
                 act = Object.assign({ windfall: windfall, tree: windfall.tree, x: windfall.x, z: windfall.z, markerScale: 0.9 },
                     cuts ? { kind: "cutUp", label: cuts.says("cut"), prompt: cuts.says("cutPrompt", { label: windfall.label, left: windfall.left }) }
                         : { kind: "equip", tool: cutter.tool, label: cutter.says("take"), prompt: cutter.says("cutTake") });
@@ -363,12 +365,12 @@
         }
         /** Fruit, gathered things, trees and pits. */
         function treePrompt(here) {
-            var { hole } = here;
-            var act = null;
+            const { hole } = here;
+            let act = null;
             if (S.nearNode && treeCan(S.nearNode.tree, Shaken)) {
-                var appleTarget = S.nearNode.tree;
-                var hangingLeft = applesLeft(appleTarget);
-                var trunkSpot = game.climbing.treeClimbSpot(appleTarget);
+                const appleTarget = S.nearNode.tree;
+                const hangingLeft = applesLeft(appleTarget);
+                const trunkSpot = game.climbing.treeClimbSpot(appleTarget);
                 if (hangingLeft > appleReserve(appleTarget)) {
                     act = { kind: "shakeApples", tree: appleTarget, label: phrase("prompt.shakeTree"),
                         prompt: phrase("prompt.shakeAppleTreeHanging", { hangingLeft }),
@@ -383,7 +385,7 @@
                         x: S.nearNode.x, z: S.nearNode.z, markerScale: 1.1 };
                 }
             } else if (S.nearNode) {
-                var item = ITEMS[S.nearNode.type];
+                const item = ITEMS[S.nearNode.type];
                 act = { kind: "collect", node: S.nearNode,
                     label: InselAdventure.capital(item.verb),
                     prompt: phrase("prompt.press", { action: phrase("prompt.verbItem", { item: item.label, verb: item.verb }) }),
@@ -392,12 +394,12 @@
             } else if (S.nearTree) {
                 /* The hand decides: what fells trees fells, the empty hand climbs, with any
                    other tool one has to choose. */
-                var t = S.nearTree, trunk = game.climbing.treeClimbSpot(t), prunes = Tools.held(S, Prunes), fells = Tools.held(S, Fells);
-                var feller = Tools.choose(S, Fells, function (/** @type {any} */ skill) {
+                const t = S.nearTree, trunk = game.climbing.treeClimbSpot(t), prunes = Tools.held(S, Prunes), fells = Tools.held(S, Fells);
+                const feller = Tools.choose(S, Fells, function (/** @type {any} */ skill) {
                     return skill.can(t);
                 });
                 if (prunes) {
-                    var pruneN = pruneLeft(t);
+                    const pruneN = pruneLeft(t);
                     act = pruneN >= 1
                         ? { kind: "prune", tree: t, label: phrase("prompt.cutOffBranches"),
                             prompt: prunes.says("prunePrompt", { label: t.label, pruneN }),
@@ -407,7 +409,7 @@
                             info: phrase("prompt.treeHasBeenPruned"),
                             x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
                 } else if (treeCan(t, Peels) && Tools.held(S, TakesBark)) {
-                    var strips = barkStripsLeft(t);
+                    const strips = barkStripsLeft(t);
                     act = strips >= 1
                         ? { kind: "cutBark", tree: t, label: phrase("prompt.cutBark"),
                             prompt: phrase("prompt.labelCutBirchBark", { label: t.label, strips }),
@@ -438,8 +440,8 @@
                         x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
                 }
             } else if (hole) {
-                var { age, info: fruitInfo } = hole.get(Growth);
-                var info = age < fruitInfo.matureDays
+                const { age, info: fruitInfo } = hole.get(Growth);
+                const info = age < fruitInfo.matureDays
                     ? ripensText(hole, Math.max(1, Math.ceil(fruitInfo.matureDays - age)))
                     : isPlantedAppleHole(hole)
                         ? phrase("prompt.ownLabelHasNo", { ownLabel: fruitInfo.ownLabel })
@@ -453,16 +455,16 @@
         }
         /** The campfire, and everything at the water. */
         function waterPrompt(here) {
-            var /** @type {any} */ layable;
-            var { wall, fresh, waterAct } = here;
-            var act = null;
+            let /** @type {any} */ layable;
+            const { wall, fresh, waterAct } = here;
+            let act = null;
             if (nearCampfire()) {
-                var fire = nearCampfire();
-                var glueOpt = InselAdventure.BirchRules.recipeOption("birchGlue", {
+                const fire = nearCampfire();
+                const glueOpt = InselAdventure.BirchRules.recipeOption("birchGlue", {
                     inv: S.inv, nearFire: true
                 });
                 /* One dish possible: E makes it. Several: E asks which. */
-                var meals = InselAdventure.CookRules.possible(S.inv).concat(InselAdventure.CookRules.besides("always"))
+                const meals = InselAdventure.CookRules.possible(S.inv).concat(InselAdventure.CookRules.besides("always"))
                     .filter(function (type) {
                         return InselAdventure.BirchRules.recipeOption(type, { inv: S.inv, nearFire: true }).enabled;
                     });
@@ -481,7 +483,7 @@
             } else if ((layable = S.tools.equipped === "hand" && !S.swimming && CatchesFish.offer(game.entities))) {
                 act = { kind: "placeFishTrap", trap: { world: game.entities, id: layable.id }, label: layable.words.layShort, prompt: layable.prompt, x: layable.x, z: layable.z, markerScale: 0.9 };
             } else if (castSpot()) {
-                var worms = Items.count(S, Bait), castSeen = seaLife.visibleFishNear(
+                const worms = Items.count(S, Bait), castSeen = seaLife.visibleFishNear(
                     S.px + Math.sin(controlHeading()) * 10, S.pz + Math.cos(controlHeading()) * 10, 7);
                 act = { kind: "cast", label: phrase("prompt.castLine"),
                     prompt: !worms ? phrase("prompt.castFishingRodBut") : (castSeen.count > 0 ? phrase("prompt.castFishingRodEarthworm", { worms: worms }) : phrase("prompt.castFishingRodEarthwormBait", { worms: worms })),
@@ -515,14 +517,14 @@
         }
         /** Nothing here: what the tool in hand could do. */
         function toolPrompt() {
-            var act = null;
-            var shoots = Tools.held(S, Shoots), throws = Tools.held(S, Throws), little = Tools.held(S, DigsLittle), digs = Tools.held(S, Digs);
+            let act = null;
+            const shoots = Tools.held(S, Shoots), throws = Tools.held(S, Throws), little = Tools.held(S, DigsLittle), digs = Tools.held(S, Digs);
             if (shoots && !S.swimming) {
                 act = { kind: "shoot", label: shoots.says("aim"), prompt: shoots.says("holdPrompt", { arrows: S.inv[shoots.missile] || 0 }),
                     x: S.px, z: S.pz, markerScale: 1 };
             } else if (throws && !S.swimming && !game.thrownSpear) {
-                var prey = nearestAnimal(throws.settings.thrust.reach, true);
-                var target = !prey && InselAdventure.Hunt.pick({ x: S.px, y: S.py, z: S.pz }, controlHeading(), throws.settings.sees, gameAround());
+                const prey = nearestAnimal(throws.settings.thrust.reach, true);
+                const target = !prey && InselAdventure.Hunt.pick({ x: S.px, y: S.py, z: S.pz }, controlHeading(), throws.settings.sees, gameAround());
                 act = prey
                     ? { kind: "thrustSpear", animal: prey, label: throws.says("thrust"), prompt: throws.says("thrustPrompt"),
                         x: prey.x, z: prey.z, markerScale: 0.9 }
@@ -532,12 +534,12 @@
                             x: target.x, z: target.z, markerScale: 1.1 }
                         : { kind: "throwSpear", label: throws.says("aim"), prompt: throws.says("holdPrompt"), x: S.px, z: S.pz, markerScale: 1 };
             } else if (little && !S.swimming) {
-                var small = digSpot("trowel");
+                const small = digSpot("trowel");
                 act = { kind: "trowelDig", label: phrase("prompt.digLittle"), prompt: little.says("digPrompt"),
                     x: small.x, z: small.z, markerScale: 0.45 };
             } else if (digs) {
-                var spot = digSpot();
-                var digReason = digBlockReason(spot);
+                const spot = digSpot();
+                const digReason = digBlockReason(spot);
                 act = digReason
                     ? { kind: "info", label: phrase("prompt.dig"), prompt: digReason, info: digReason,
                         x: spot.x, z: spot.z, markerScale: 1.05 }
@@ -554,12 +556,12 @@
                the forward sector around the control heading (mouse aim or
                facing) can be meant, nearest the centre line first. Nothing
                behind the player is ever selected. */
-            var heading = controlHeading();
+            const heading = controlHeading();
             function forward(x, z, r) {
                 return InselAdventure.ActionSector.inSectorRadius(S.px, S.pz, heading, x, z, 1e9, r || 0);
             }
             findTargets(heading, forward);
-            var prompt = $("prompt"), actBtn = $("btnAct"), collectBtn = $("btnCollect");
+            const prompt = $("prompt"), actBtn = $("btnAct"), collectBtn = $("btnCollect");
             if (S.mode !== "playing" || S.sleeping || S.inventoryOpen || choiceMenuOpen()) {
                 prompt.classList.remove("show"); markerGoal.on = false;
                 hideActionSector();
@@ -571,28 +573,28 @@
                 $("btnDescend").style.display = "none";
                 return;
             }
-            var wall = game.climbing.climbSpot(), windfall = S.swimming || game.climbing.climb ? null : nearestWindfall();
-            var hole = S.nearHole, find = S.swimming && !S.diving ? null : places.nearestFind(S.px, S.py, S.pz);
-            var door = S.swimming ? null : parts.nearestDoor(S.px, S.py, S.pz, heading);
-            var fresh = freshWaterNear();
-            var waterAct = InselAdventure.DrinkRules.contextAction(drinkContext(fresh));
-            var seaPickup = seaLife.nearestPickup(S.px, S.py, S.pz, S.diving ? 2.1 : 1.9, S.diving);
+            const wall = game.climbing.climbSpot(), windfall = S.swimming || game.climbing.climb ? null : nearestWindfall();
+            const hole = S.nearHole, find = S.swimming && !S.diving ? null : places.nearestFind(S.px, S.py, S.pz);
+            const door = S.swimming ? null : parts.nearestDoor(S.px, S.py, S.pz, heading);
+            const fresh = freshWaterNear();
+            const waterAct = InselAdventure.DrinkRules.contextAction(drinkContext(fresh));
+            let seaPickup = seaLife.nearestPickup(S.px, S.py, S.pz, S.diving ? 2.1 : 1.9, S.diving);
             if (seaPickup && !forward(seaPickup.x, seaPickup.z)) {
                 seaPickup = null;
             }
-            var foragePickup = S.swimming ? null : forage.nearestPickup(S.px, S.pz, 2.0);
+            let foragePickup = S.swimming ? null : forage.nearestPickup(S.px, S.pz, 2.0);
             if (foragePickup && !forward(foragePickup.x, foragePickup.z)) {
                 foragePickup = null;
             }
-            var fallen = S.swimming || game.climbing.climb ? null : nearestFallenApple(2.3);
+            let fallen = S.swimming || game.climbing.climb ? null : nearestFallenApple(2.3);
             if (fallen && !forward(fallen.x, fallen.z)) {
                 fallen = null;
             }
-            var here = { wall, windfall, hole, find, door, fresh, waterAct, seaPickup, foragePickup, fallen, heading };
+            const here = { wall, windfall, hole, find, door, fresh, waterAct, seaPickup, foragePickup, fallen, heading };
             /* The first group that knows something to do decides; undefined means: not my business. */
-            var /** @type {any} */ act = null;
+            let /** @type {any} */ act = null;
             [busyPrompt, doorPrompt, workshopPrompt, workPrompt, plantedPrompt, pickupPrompt, treePrompt, waterPrompt, toolPrompt].some(function (prompts) {
-                var found = prompts(here);
+                const found = prompts(here);
                 if (found !== undefined) {
                     act = found;
                 }
@@ -600,7 +602,7 @@
             });
             if (S.nearReed && (!act || act.kind === "fill" || act.kind === "drink")) {
                 /* Reeds stand where one drinks: mention them, but leave the water first. */
-                var blade = Tools.choose(S, CutsReed), reedHint = blade ? blade.says("reedTake") : Wilds.says(S.nearReed.kind, "needsToolHint");
+                const blade = Tools.choose(S, CutsReed), reedHint = blade ? blade.says("reedTake") : Wilds.says(S.nearReed.kind, "needsToolHint");
                 if (act) {
                     act.prompt += " · " + reedHint;
                 } else {
@@ -609,7 +611,7 @@
                 }
             }
             /* Whoever mows a path is not stopped by every tree beside it; G still offers the rest. */
-            var grassSpot = !act || act.aside || ["choose", "climb", "info"].indexOf(act.kind) >= 0 ? tallGrassAhead() : null;
+            const grassSpot = !act || act.aside || ["choose", "climb", "info"].indexOf(act.kind) >= 0 ? tallGrassAhead() : null;
             if (grassSpot) {
                 act = { kind: "cutGrass", spot: grassSpot, label: phrase("prompt.cutGrass"),
                     prompt: Tools.held(S, CutsGrass).says("grassPrompt"),
@@ -628,9 +630,9 @@
             }
             S.nearAction = act;
             updateActionSector(act, windfall);
-            var climbChoice = !!(act && act.kind === "climbing" && game.climbing.climb &&
+            const climbChoice = !!(act && act.kind === "climbing" && game.climbing.climb &&
         (game.climbing.climb.surface.tree || game.climbing.climb.surface.gearOnly) && !game.climbing.climb.done && !game.climbing.climb.pick);
-            var more = climbChoice || act && ["choose", "pitMenu", "climbing"].indexOf(act.kind) < 0 && (S.nearTree || S.nearNode || isPlantedAppleHole(S.nearHole) || wall || S.nearReed || act.kind === "sleep" || act.kind === "bake" || act.kind === "mine" || act.kind === "cutGrass" || act.kind === "fishTrap" || act.kind === "workshop" && act.workshop.settings.also.length || act.kind === "placeFishTrap" || act.kind === "door" && parts.aimed) && actionsHere().length > 1;
+            const more = climbChoice || act && ["choose", "pitMenu", "climbing"].indexOf(act.kind) < 0 && (S.nearTree || S.nearNode || isPlantedAppleHole(S.nearHole) || wall || S.nearReed || act.kind === "sleep" || act.kind === "bake" || act.kind === "mine" || act.kind === "cutGrass" || act.kind === "fishTrap" || act.kind === "workshop" && act.workshop.settings.also.length || act.kind === "placeFishTrap" || act.kind === "door" && parts.aimed) && actionsHere().length > 1;
             $("btnMore").style.display = more ? "" : "none";
             /* Descending gets its own touch button; jump/rest make room for it. */
             $("btnDescend").style.display = climbChoice ? "flex" : "none";
@@ -638,15 +640,15 @@
             $("btnRest").style.display = game.climbing.climb ? "none" : "";
             /* The keys as bound, not as printed in the texts: E in a prompt is
                the interact key, F the collect key, wherever they now sit. */
-            var interactKey = InselAdventure.GameSettings.label(boundCode && boundCode("interact"));
-            var collectKey = InselAdventure.GameSettings.label(boundCode && boundCode("collect"));
+            const interactKey = InselAdventure.GameSettings.label(boundCode && boundCode("interact"));
+            const collectKey = InselAdventure.GameSettings.label(boundCode && boundCode("collect"));
             function keyed(text) {
                 return text ? text.replace("<b>E</b>", "<b>" + interactKey + "</b>")
                     .replace("<b>F</b>", "<b>" + collectKey + "</b>") : text;
             }
-            var collectable = isCollect(act);
+            const collectable = isCollect(act);
             /* The stone pile under the hammer: E smashes it, F still collects. */
-            var pileCollect = !!(act && act.kind === "smashStonePile");
+            const pileCollect = !!(act && act.kind === "smashStonePile");
             if (act) {
                 setHtml(prompt, keyed(InselAdventure.hints(act.prompt,
                     pileCollect && phrase("prompt.collectStonePile"),

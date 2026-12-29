@@ -11,7 +11,7 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     class SaveGameRepository {
         constructor(storage) {
@@ -39,11 +39,11 @@
             }
             this.unreadable = null;
             try {
-                var raw = this.storage.getItem(this.key);
+                const raw = this.storage.getItem(this.key);
                 if (!raw) {
                     return null;
                 }
-                var data = SaveGameRepository.parse(raw);
+                const data = SaveGameRepository.parse(raw);
                 if (!data || !(data.v >= 1 && data.v <= this.version)) {
                     this.unreadable = data && data.v > this.version ? "newer" : "broken";
                     this.setAside(this.unreadable);
@@ -79,7 +79,7 @@
 
         /** [{ reason, build, raw }], the oldest first. */
         keptGames() {
-            var list = this.storage ? SaveGameRepository.parse(this.storage.getItem(SaveGameRepository.KEPT_KEY)) : null;
+            const list = this.storage ? SaveGameRepository.parse(this.storage.getItem(SaveGameRepository.KEPT_KEY)) : null;
             return (Array.isArray(list) ? list : []).filter(function (e) {
                 return e && typeof e.raw === "string";
             });
@@ -91,11 +91,11 @@
                 return false;
             }
             try {
-                var raw = this.storage.getItem(this.key);
+                const raw = this.storage.getItem(this.key);
                 if (!raw) {
                     return false;
                 }
-                var list = this.keptGames().filter(function (e) {
+                const list = this.keptGames().filter(function (e) {
                     return e.raw !== raw;
                 });
                 list.push({ reason: reason, build: build || 0, raw: raw });
@@ -108,9 +108,9 @@
 
         /** The latest kept game this build can load, or null. */
         keptGame(build) {
-            var version = this.version, current = this.storage && this.storage.getItem(this.key);
+            const version = this.version, current = this.storage && this.storage.getItem(this.key);
             return this.keptGames().filter(function (e) {
-                var data = SaveGameRepository.parse(e.raw);
+                const data = SaveGameRepository.parse(e.raw);
                 /* What failed to load in this very build would fail again. */
                 return e.raw !== current && data && data.v >= 1 && data.v <= version && isFinite(data.px) && isFinite(data.pz) &&
           SaveGameRepository.fits(data) && (e.reason !== "failed" || build > e.build);
@@ -119,7 +119,7 @@
 
         /** Make the kept game the stored one; the game stored now is kept instead. */
         bringBack(build) {
-            var kept = this.keptGame(build);
+            const kept = this.keptGame(build);
             if (!kept) {
                 return false;
             }
@@ -140,7 +140,7 @@
 
         /** Was this game played on the island there is today? The oldest games name no size: they were on the normal one. */
         static fits(data) {
-            var Config = InselAdventure.GameConfig;
+            const Config = InselAdventure.GameConfig;
             return Config.normalizeIslandSize(data.islandSize) === Config.ISLAND;
         }
 

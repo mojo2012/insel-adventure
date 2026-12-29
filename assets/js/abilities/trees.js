@@ -12,17 +12,17 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Wilds) {
         require("../wild.js");
     }
     if (typeof require === "function" && !InselAdventure.Habitat) {
         require("../habitat.js");
     }
-    var { Ability, Wilds, fields: f } = InselAdventure, TRAITS = InselAdventure.Habitat.TRAITS;
+    const { Ability, Wilds, fields: f } = InselAdventure, TRAITS = InselAdventure.Habitat.TRAITS;
 
     /** @typedef {{ what: string, take: (value: any, where: string) => any, optional?: boolean, otherwise?: any }} Field as in entity.js */
-    var part = f.text(), colour = f.whole(0, 0xffffff), factor = f.each(f.number(0, 20), 3);
+    const part = f.text(), colour = f.whole(0, 0xffffff), factor = f.each(f.number(0, 20), 3);
 
     /** One or more values of one kind. @param {Field} one @returns {Field} */
     function some(one) {
@@ -41,7 +41,7 @@
      * @returns {Field}
      */
     function traits(much, plain) {
-        var known = plain ? TRAITS : TRAITS.concat("always");
+        const known = plain ? TRAITS : TRAITS.concat("always");
         return { what: "traits of a place", take: function (value, where) {
             if (!value || typeof value !== "object" || Array.isArray(value)) {
                 throw new Error(where + " has to be a group of traits, but is " + JSON.stringify(value) + ".");
@@ -58,7 +58,7 @@
         } };
     }
     /* likes: how often it is chosen; two traits in one name: only where both are. shuns: 1 is never there. */
-    var LIKES = { likes: traits(f.number(-10, 10)), shuns: f.optional(traits(f.number(0.001, 1), true)) };
+    const LIKES = { likes: traits(f.number(-10, 10)), shuns: f.optional(traits(f.number(0.001, 1), true)) };
 
     /* ---------- How it is built ---------- */
     /** Every tree has one such ability. */
@@ -70,14 +70,14 @@
     }
 
     /** A crown: a ball of leaves on the trunk and smaller ones on limbs. All sizes are shares of the height of the tree. */
-    var CROWN = {
+    const CROWN = {
         mainRad: f.number(0.01, 1), squash: f.number(0.1, 5),      // squash: height of the balls for their width
         tilt: f.number(-3, 3), spin: f.number(-7, 7),
         sink: f.optional(f.number(0, 1)),                          // how high the big ball sits on the trunk
         /* [direction in radians, distance, radius, height above the big ball, where on the trunk its limb begins (0 to 1)] */
         sides: some(f.each(f.number(-7, 7), 5))
     };
-    var FOREST = Object.assign({
+    const FOREST = Object.assign({
         trunkFrac: f.number(0.05, 1), trunkWidth: f.number(0.01, 1),
         size: f.optional(f.number(0.1, 2)),                        // small kinds stay below their neighbours
         bark: f.optional(some(factor)), leaf: f.optional(some(factor)),   // times the colours of all trees; each tree has one of them
@@ -100,7 +100,7 @@
         static parts = { trunk: "trunk", limb: "branch", crown: "canopy" };
         static texts = ["name"];
     }
-    var KIND = {
+    const KIND = {
         ageless: f.optional(f.flag()),    // is called the same, young or old
         together: f.optional(f.flag())    // the trees of a grove mostly share one of its colours
     };

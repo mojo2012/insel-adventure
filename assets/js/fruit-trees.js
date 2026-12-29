@@ -9,22 +9,22 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     if (typeof require === "function" && !InselAdventure.Catalogs) {
         require("./catalogs.js");
     }
-    var Habitat = InselAdventure.Habitat || require("./habitat.js");
+    const Habitat = InselAdventure.Habitat || require("./habitat.js");
 
-    var { Wilds, WildAbilities: { OrchardShape, BearsFruit, HangsFruit } } = InselAdventure;
+    const { Wilds, WildAbilities: { OrchardShape, BearsFruit, HangsFruit } } = InselAdventure;
 
     /* By their fruit, as it is planted: the numbers of the class, its id as kind, and weight(site). */
-    var KINDS = {};
+    const KINDS = {};
     Wilds.able(OrchardShape).forEach(function (one) {
-        var shape = one.ability.settings;
+        const shape = one.ability.settings;
         KINDS[Wilds.settings(one.kind, BearsFruit).item] = Object.assign({ kind: one.kind }, shape, Wilds.settings(one.kind, HangsFruit), { weight: Habitat.weigh(shape) });
     });
-    var NAMES = Object.keys(KINDS);
+    const NAMES = Object.keys(KINDS);
 
     function choose(roll, site) {
         return NAMES[Habitat.choose(NAMES.map(function (name, i) {
@@ -37,7 +37,7 @@
      * repeatable number 0..1. Trees of a grove are mostly of one kind.
      */
     function kindAt(x, z, site, roll) {
-        var own = roll(x, z);
+        const own = roll(x, z);
         return choose(own < 0.75 ? roll(Math.floor(x / 90), Math.floor(z / 90)) : own * 4 - 3, site);
     }
 
@@ -50,22 +50,24 @@
      * Returns [x, y, z] of the twigs.
      */
     function hang(balls, count, rnd) {
-        var total = 0, taken = {}, out = [];
+        let total = 0;
+        const taken = {}, out = [];
         balls.forEach(function (ball) {
             total += ball.rad * ball.rad;
         });
-        for (var tries = count * 6; tries > 0 && out.length < count; tries--) {
-            var left = rnd() * total, b = 0, i, key;
+        for (let tries = count * 6; tries > 0 && out.length < count; tries--) {
+            let left = rnd() * total, b = 0;
             while (b < balls.length - 1 && (left -= balls[b].rad * balls[b].rad) > 0) {
                 b++;
             }
-            i = Math.floor(rnd() * balls[b].count); key = b + ":" + i;
+            const i = Math.floor(rnd() * balls[b].count), key = b + ":" + i;
             if (taken[key]) {
                 continue;
             }
             taken[key] = true;
-            var p = balls[b].at(i), hidden = false;
-            for (var o = 0; o < balls.length && !hidden; o++) {
+            const p = balls[b].at(i);
+            let hidden = false;
+            for (let o = 0; o < balls.length && !hidden; o++) {
                 hidden = o !== b && balls[o].inside(p[0], p[1], p[2]) < 0.72;
             }
             if (!hidden) {

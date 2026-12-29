@@ -9,13 +9,13 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
-    var STALL = 120, MOST_STALLS = 30, MOST_NEAR = 60;   // ms a picture may take before it counts as a stall
-    var DEG = Math.PI / 180;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const STALL = 120, MOST_STALLS = 30, MOST_NEAR = 60;   // ms a picture may take before it counts as a stall
+    const DEG = Math.PI / 180;
 
     function round(value, digits) {
-        var f = Math.pow(10, digits == null ? 1 : digits); return Math.round(value * f) / f;
+        const f = Math.pow(10, digits == null ? 1 : digits); return Math.round(value * f) / f;
     }
     function limit(value, low, high, otherwise) {
         return typeof value === "number" && isFinite(value) ? Math.min(high, Math.max(low, value)) : otherwise;
@@ -39,7 +39,7 @@
                 return a - b;
             });
         }
-        var gaps = sorted("gap"), sum = gaps.reduce(function (a, b) {
+        const gaps = sorted("gap"), sum = gaps.reduce(function (a, b) {
             return a + b;
         }, 0);
         return {
@@ -50,14 +50,17 @@
     }
 
     function create(THREE, game) {
-        var {
+        const {
             S, scene, camera, renderer, atmosphere, terrain, places, sights, wildlife, sky, worldEdits,
             boundCode, togglePerf, teleportTo, startGame, saveGame, refreshHUD, groundH, waterDepthAt, rendererName
         } = game;
-        var $ = function (id) {
+        const $ = function (id) {
             return document.getElementById(id);
         };
-        var pictures = [], measured = null, stalls = [], skipNext = true, drawnCount = 0, held = null, started = performance.now();
+        let pictures = [], measured = null;
+        const stalls = [];
+        let skipNext = true, drawnCount = 0, held = null;
+        const started = performance.now();
         document.addEventListener("visibilitychange", function () {
             skipNext = true;
         });
@@ -69,7 +72,7 @@
         }
         /** Until the game has moved on by two pictures; a slow computer gets time for it. */
         async function settled() {
-            var from = drawnCount, until = performance.now() + 20000;
+            const from = drawnCount, until = performance.now() + 20000;
             await pause(150);
             while (drawnCount < from + 2 && !document.hidden && performance.now() < until) {
                 await pause(50);
@@ -89,8 +92,8 @@
 
         /* ---------- Looking ---------- */
         function place() {
-            var out = { x: round(S.px), y: round(S.py), z: round(S.pz), heading: headingOf(S.yaw), lookingDown: round(S.pitch / DEG, 0), ground: round(groundH(S.px, S.pz)) };
-            var cave = places.caveAt(S.px, S.pz, S.py);
+            const out = { x: round(S.px), y: round(S.py), z: round(S.pz), heading: headingOf(S.yaw), lookingDown: round(S.pitch / DEG, 0), ground: round(groundH(S.px, S.pz)) };
+            const cave = places.caveAt(S.px, S.pz, S.py);
             if (cave) {
                 out.inside = cave.place.id;
             }
@@ -110,7 +113,7 @@
                 }).join("\n").slice(0, 4000);
         }
         function graphics() {
-            var c = renderer.domElement, webgpu = InselAdventure.WebGpu.active, chip = webgpu && renderer.backend.device.adapterInfo;
+            const c = renderer.domElement, webgpu = InselAdventure.WebGpu.active, chip = webgpu && renderer.backend.device.adapterInfo;
             return {
                 renderer: webgpu ? "webgpu" : "webgl", chip: chip ? [chip.vendor, chip.architecture, chip.description].filter(Boolean).join(" ") : rendererName,
                 quality: atmosphere.quality, qualityFixed: !!atmosphere.fixedQuality, drawnPixels: atmosphere.drawnSize().toArray().join("x"), canvasPixels: c.width + "x" + c.height,
@@ -118,7 +121,7 @@
             };
         }
         function state() {
-            var inv = {}, w = sky.weatherNow;
+            const inv = {}, w = sky.weatherNow;
             Object.keys(S.inv).forEach(function (k) {
                 if (S.inv[k]) {
                     inv[k] = S.inv[k];
@@ -145,12 +148,12 @@
         function screenshot(input) {
             mustRun();
             return new Promise(function (resolve, reject) {
-                var timer = setTimeout(function () {
+                const timer = setTimeout(function () {
                     pictures = pictures.filter(function (p) {
                         return p !== want;
                     }); reject(new Error("No picture was drawn within 10 seconds."));
                 }, 10000);
-                var want = { width: limit(input.width, 200, 1920, 1280), done: function (image) {
+                const want = { width: limit(input.width, 200, 1920, 1280), done: function (image) {
                     clearTimeout(timer); resolve(Object.assign({ image: image }, { place: place(), hour: round(S.hour, 2) }));
                 }, failed: reject };
                 pictures.push(want);
@@ -162,11 +165,11 @@
          * WebGPU canvas is black.
          */
         async function photograph(width) {
-            var from = renderer.domElement, full = from.toDataURL("image/jpeg", 0.92);
+            const from = renderer.domElement, full = from.toDataURL("image/jpeg", 0.92);
             if (from.width <= width) {
                 return full;
             }
-            var image = new Image(), to = document.createElement("canvas");
+            const image = new Image(), to = document.createElement("canvas");
             image.src = full;
             await image.decode();
             to.width = width; to.height = Math.max(1, Math.round(width * from.height / from.width));
@@ -174,9 +177,9 @@
             return to.toDataURL("image/jpeg", 0.85);
         }
         function around(input) {
-            var radius = limit(input.radius, 1, 200, 20), found = [];
+            const radius = limit(input.radius, 1, 200, 20), found = [];
             function add(what, x, z, more) {
-                var d = Math.hypot(x - S.px, z - S.pz);
+                const d = Math.hypot(x - S.px, z - S.pz);
                 if (d <= radius) {
                     found.push(Object.assign({ what: what, distance: round(d), heading: wayTo(x - S.px, z - S.pz), x: round(x), z: round(z) }, more));
                 }
@@ -197,14 +200,15 @@
                 return a.distance - b.distance;
             });
             /* A dense forest must not push the few other things out of the list. */
-            var trees = 0, list = found.filter(function (f) {
+            let trees = 0;
+            const list = found.filter(function (f) {
                 return !/tree/.test(f.what) || ++trees <= MOST_NEAR / 2;
             });
             return { from: place(), waterDepth: round(waterDepthAt(S.px, S.pz), 2), slope: round(terrain.slopeAt(S.px, S.pz), 2), found: list.slice(0, MOST_NEAR), leftOut: found.length - Math.min(list.length, MOST_NEAR) };
         }
         function named(o) {
-            var names = [];
-            for (var at = o; at && at !== scene; at = at.parent) {
+            const names = [];
+            for (let at = o; at && at !== scene; at = at.parent) {
                 if (at.name || at === o) {
                     names.unshift(at.name || at.type);
                 }
@@ -235,7 +239,7 @@
                 }).slice(0, 6);
         }
         function point(input) {
-            var ray = new THREE.Raycaster(), hits = [];
+            const ray = new THREE.Raycaster(), hits = [];
             camera.updateMatrixWorld();
             ray.setFromCamera(new THREE.Vector2(limit(input.u, 0, 1, 0.5) * 2 - 1, 1 - limit(input.v, 0, 1, 0.5) * 2), camera);
             ray.camera = camera;
@@ -250,11 +254,11 @@
             hits.sort(function (a, b) {
                 return a.distance - b.distance;
             });
-            var first = hits.filter(function (h) {
+            const first = hits.filter(function (h) {
                 return h.distance < 200;
             })[0];
             return { from: place(), nearTheFirst: first ? closest(first.point.x, first.point.z) : [], hits: hits.slice(0, 6).map(function (h) {
-                var m = Array.isArray(h.object.material) ? h.object.material[h.face ? h.face.materialIndex : 0] : h.object.material, p = h.object.geometry.attributes.position;
+                const m = Array.isArray(h.object.material) ? h.object.material[h.face ? h.face.materialIndex : 0] : h.object.material, p = h.object.geometry.attributes.position;
                 return {
                     distance: round(h.distance, 2), x: round(h.point.x, 2), y: round(h.point.y, 2), z: round(h.point.z, 2), object: named(h.object), madeBy: madeBy(h.object), instance: h.instanceId,
                     material: m && { name: m.name || m.type, color: m.color ? "#" + m.color.getHexString() : null, transparent: m.transparent }, corners: p && p.count, data: Object.keys(h.object.userData)
@@ -263,7 +267,7 @@
         }
         /** After every drawn picture: how long since the last one, and the processor's time in ms. */
         function frame(gap, logic, draw) {
-            var info = renderer.info;
+            const info = renderer.info;
             drawnCount++;
             pictures.splice(0).forEach(function (want) {
                 photograph(want.width).then(want.done, want.failed);
@@ -290,7 +294,8 @@
             if (measured) {
                 throw new Error("A measurement is already running.");
             }
-            var kept = renderer.info.autoReset, out, now;
+            const kept = renderer.info.autoReset;
+            let out;
             measured = { frames: [], calls: 0, triangles: 0 };
             renderer.info.autoReset = false;   // whole pictures, not single passes
             renderer.info.reset();
@@ -299,13 +304,13 @@
             } finally {
                 out = measured; measured = null; renderer.info.autoReset = kept;
             }
-            now = performance.now();
-            var memory = performance.memory;
-            var report = Object.assign(timing(out.frames), {
+            const now = performance.now();
+            const memory = performance.memory;
+            const report = Object.assign(timing(out.frames), {
                 drawCalls: out.calls, triangles: out.triangles, graphics: graphics(), place: place(),
                 computer: { processors: navigator.hardwareConcurrency, heapMegabytes: memory ? round(memory.usedJSHeapSize / 1048576, 0) : null },
                 loadedMinutes: round((now - started) / 60000), stalls: stalls.map(function (s) {
-                    var t = Object.assign({ secondsAgo: round((now - s.at) / 1000, 0) }, s); delete t.at; return t;
+                    const t = Object.assign({ secondsAgo: round((now - s.at) / 1000, 0) }, s); delete t.at; return t;
                 })
             });
             if (input.parts) {
@@ -315,7 +320,7 @@
         }
         async function measureParts() {
             mustPlay();
-            var open = !!(game.perfMeter && game.perfMeter.open), until = performance.now() + 220000;
+            const open = !!(game.perfMeter && game.perfMeter.open), until = performance.now() + 220000;
             if (!open) {
                 togglePerf();
             }
@@ -333,9 +338,9 @@
         }
 
         /* ---------- Playing ---------- */
-        var FIXED = { escape: "Escape", enter: "Enter" };
+        const FIXED = { escape: "Escape", enter: "Enter" };
         function codeOf(action) {
-            var code = FIXED[action] || (/^[0-9]$/.test(action) ? "Digit" + action : boundCode(action));
+            const code = FIXED[action] || (/^[0-9]$/.test(action) ? "Digit" + action : boundCode(action));
             if (!code) {
                 throw new Error("No key belongs to '" + action + "'.");
             }
@@ -348,7 +353,7 @@
             if (!held) {
                 return;
             }
-            var was = held;
+            const was = held;
             held = null;
             was.codes.forEach(function (code) {
                 key("keyup", code);
@@ -372,12 +377,12 @@
             if (held) {
                 throw new Error("Keys are already being held.");
             }
-            var codes = (Array.isArray(input.actions) ? input.actions : []).map(codeOf), from = place(), x = S.px, z = S.pz;
+            const codes = (Array.isArray(input.actions) ? input.actions : []).map(codeOf), from = place(), x = S.px, z = S.pz;
             if (!codes.length) {
                 throw new Error("Name at least one action.");
             }
             show(phrase("claude.playing", { who: who || link.who }));
-            var ended = await new Promise(function (resolve) {
+            const ended = await new Promise(function (resolve) {
                 held = { codes: codes, done: resolve };
                 codes.forEach(function (code) {
                     key("keydown", code);
@@ -404,12 +409,12 @@
             return place();
         }
         function placeNamed(text) {
-            var all = sights.map(function (s) {
+            const all = sights.map(function (s) {
                     return { name: s.name, x: s.x, z: s.z };
                 }).concat(terrain.places.list.map(function (p) {
                     return { name: p.id, x: p.x + (p.ux || 0) * 4, z: p.z + (p.uz || 0) * 4 };   // in front of the mouth or door
                 })), want = text.toLowerCase();
-            var hit = all.filter(function (p) {
+            const hit = all.filter(function (p) {
                 return p.name.toLowerCase() === want;
             })[0] || all.filter(function (p) {
                 return p.name.toLowerCase().indexOf(want) >= 0;
@@ -424,11 +429,11 @@
         /** @param {any} input @param {string} [who] name of the helper */
         function teleport(input, who) {
             mustPlay();
-            var to = input.place ? placeNamed(String(input.place)) : { x: Number(input.x), z: Number(input.z) };
+            const to = input.place ? placeNamed(String(input.place)) : { x: Number(input.x), z: Number(input.z) };
             if (!isFinite(to.x) || !isFinite(to.z)) {
                 throw new Error("Give x and z, or the name of a place.");
             }
-            var y = Number(input.y), deep = input.y != null && places.caveAt(to.x, to.z, y);
+            const y = Number(input.y), deep = input.y != null && places.caveAt(to.x, to.z, y);
             if (input.y != null && !deep) {
                 throw new Error("There is no open cave at this height. Without y the ground counts.");
             }
@@ -452,7 +457,7 @@
                 if (S.sleeping) {
                     throw new Error("The player is asleep.");
                 }
-                var hour = limit(input.hour, 0, 23.99, S.hour);
+                const hour = limit(input.hour, 0, 23.99, S.hour);
                 /* Time only goes forward: crops, fires and work count on it. */
                 if (hour < S.hour) {
                     S.day++;
@@ -463,7 +468,7 @@
                 sky.forced = input.weather === "natural" ? null : input.weather;
             }
             if (input.quality) {
-                var button = document.querySelector('[data-quality="' + ["auto", "low", "medium", "high"].filter(function (q) {
+                const button = document.querySelector('[data-quality="' + ["auto", "low", "medium", "high"].filter(function (q) {
                     return q === input.quality;
                 })[0] + '"]');
                 if (!button) {
@@ -473,13 +478,13 @@
             }
             refreshHUD();
             return settled().then(function () {
-                var s = state(); return { clock: s.clock, weather: s.weather, graphics: s.graphics };
+                const s = state(); return { clock: s.clock, weather: s.weather, graphics: s.graphics };
             });
         }
         /** @param {any} input @param {string} [who] name of the helper */
         function edit(input, who) {
             mustPlay();
-            var out = worldEdits.change(input.changes, input.why, who || link.who);
+            const out = worldEdits.change(input.changes, input.why, who || link.who);
             skipNext = true;
             return settled().then(function () {
                 return out;
@@ -491,7 +496,7 @@
             if (input.list) {
                 return { backups: worldEdits.listed() };
             }
-            var out = worldEdits.undo(input.backup, input.anyway === true, who || link.who);
+            const out = worldEdits.undo(input.backup, input.anyway === true, who || link.who);
             skipNext = true;
             return settled().then(function () {
                 return out;
@@ -508,7 +513,7 @@
             return state();
         }
         function reload(input) {
-            var mp = game.multiplayer, playing = S.mode === "playing";
+            const mp = game.multiplayer, playing = S.mode === "playing";
             if (mp && mp.role) {
                 throw new Error("Not during a game with others.");
             }
@@ -516,7 +521,7 @@
                 throw new Error("The game could not be saved, so the page was not loaded again.");
             }
             setTimeout(function () {
-                var other = input.renderer && document.querySelector('[data-renderer="' + (input.renderer === "webgpu" ? "webgpu" : "webgl") + '"]');
+                const other = input.renderer && document.querySelector('[data-renderer="' + (input.renderer === "webgpu" ? "webgpu" : "webgl") + '"]');
                 if (other && (input.renderer === "webgpu") !== InselAdventure.WebGpu.active) {
                     other.click();
                 } else {
@@ -532,9 +537,9 @@
          * @param {string[]} names
          */
         function listed(names) {
-            var /** @type {{ name: string, times: number }[]} */ counted = [];
+            const /** @type {{ name: string, times: number }[]} */ counted = [];
             names.forEach(function (name) {
-                var at = counted.filter(function (one) {
+                const at = counted.filter(function (one) {
                     return one.name === name;
                 })[0];
                 if (at) {
@@ -552,11 +557,11 @@
          * @param {string} [text]
          */
         function show(text) {
-            var plate = $("claudeNote"), names = link.names;
+            const plate = $("claudeNote"), names = link.names;
             plate.hidden = !link.connected;
             plate.textContent = text || (names.length > 1 ? phrase("claude.hereMany", { who: listed(names) }) : phrase("claude.here", { who: listed(names) }));
         }
-        var TOOLS = {
+        const TOOLS = {
             game_state: state, game_screenshot: screenshot, game_around: around, game_point: point, game_performance: measure,
             game_errors: function () {
                 return { notes: InselAdventure.ClaudeLink.notes.map(function (n) {
@@ -565,7 +570,7 @@
             },
             game_press: press, game_look: look, game_teleport: teleport, game_set: change, game_change: edit, game_undo: undo, game_start: begin, game_reload: reload
         };
-        var link = new InselAdventure.ClaudeLink({
+        const link = new InselAdventure.ClaudeLink({
             /* Not while the island is loading, unless something went wrong there. */
             wanted: function () {
                 return game.debug && (!game.beginning || InselAdventure.ClaudeLink.notes.some(function (n) {

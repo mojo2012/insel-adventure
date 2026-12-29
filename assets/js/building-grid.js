@@ -16,24 +16,24 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     if (typeof require === "function" && !InselAdventure.Catalogs) {
         require("./catalogs.js");
     }
-    var Pieces = InselAdventure.Pieces, { Slot, Bears, Deck, Slopes } = InselAdventure.PieceAbilities;
-    var { CELL, STOREY, LEVELS, MAX_DROP, DIRS, edgeOf, cellsOf, mod4 } = InselAdventure.PieceGrid;
-    var REACH = 1;   // cells a floor or roof goes beyond what carries it
+    const Pieces = InselAdventure.Pieces, { Slot, Bears, Deck, Slopes } = InselAdventure.PieceAbilities;
+    const { CELL, STOREY, LEVELS, MAX_DROP, DIRS, edgeOf, cellsOf, mod4 } = InselAdventure.PieceGrid;
+    const REACH = 1;   // cells a floor or roof goes beyond what carries it
 
     /* The materials, named as in TIERS of piece.js. */
-    var TIERS = [
+    const TIERS = [
         { label: phrase("buildingGrid.branchesReeds"), short: phrase("buildingGrid.branches") },
         { label: phrase("buildingGrid.planks"), short: phrase("buildingGrid.planks") },
         { label: phrase("buildingGrid.stoneBrick"), short: phrase("buildingGrid.stone") }
     ];
 
-    var REASONS = {
+    const REASONS = {
         taken: phrase("buildingGrid.somethingAlreadyStanding"),
         noBase: phrase("buildingGrid.needsFoundationFirst"),
         noFloor: phrase("buildingGrid.needsFoundationFloorUnderneath"),
@@ -61,11 +61,11 @@
             return { x: this.x + lx * this.cos + lz * this.sin, z: this.z - lx * this.sin + lz * this.cos };
         }
         toLocal(x, z) {
-            var dx = x - this.x, dz = z - this.z;
+            const dx = x - this.x, dz = z - this.z;
             return { x: dx * this.cos - dz * this.sin, z: dx * this.sin + dz * this.cos };
         }
         cellAt(x, z) {
-            var p = this.toLocal(x, z);
+            const p = this.toLocal(x, z);
             return { i: Math.round(p.x / CELL), k: Math.round(p.z / CELL) };
         }
         /** A piece that is not part of the base yet. @param {string} kind @param {any} at see Piece @returns {any} */
@@ -94,12 +94,12 @@
         }
         /** Something with a flat top one can stand on. */
         ground(i, k, l) {
-            var c = this.cover(i, k, l); return !!c && c.has(Deck);
+            const c = this.cover(i, k, l); return !!c && c.has(Deck);
         }
         /** Any cover above feet at height y (world)? */
         covered(x, z, y) {
-            var c = this.cellAt(x, z), h = y - this.y + 1;
-            for (var l = Math.max(1, Math.ceil(h / STOREY)); l <= LEVELS; l++) {
+            const c = this.cellAt(x, z), h = y - this.y + 1;
+            for (let l = Math.max(1, Math.ceil(h / STOREY)); l <= LEVELS; l++) {
                 if (this.cover(c.i, c.k, l)) {
                     return true;
                 }
@@ -109,13 +109,14 @@
 
         /** Heights of the roof line over an edge from its low to its high end. */
         gableLine(a, i, k, l) {
-            var self = this, best = null;
+            const self = this;
+            let best = null;
             cellsOf(a, i, k).forEach(function (cell, side) {
-                var c = self.cover(cell[0], cell[1], l), slope = c && c.get(Slopes);
+                const c = self.cover(cell[0], cell[1], l), slope = c && c.get(Slopes);
                 if (!slope) {
                     return;
                 }
-                var s = side ? 1 : -1, line = a ? [slope.height(s, -1), slope.height(s, 1)] : [slope.height(-1, s), slope.height(1, s)];
+                const s = side ? 1 : -1, line = a ? [slope.height(s, -1), slope.height(s, 1)] : [slope.height(-1, s), slope.height(1, s)];
                 if (!best || line[0] + line[1] > best[0] + best[1]) {
                     best = line;
                 }
@@ -125,20 +126,20 @@
 
         /** Everything that rests on the ground through other pieces. @param {any} [without] a piece that is taken away @returns {Set<any>} */
         supported(without) {
-            var self = this, ok = new Set(), /** @type {any[][]} */ byLevel = [];
+            const self = this, ok = new Set(), /** @type {any[][]} */ byLevel = [];
             this.pieces.forEach(function (p) {
                 if (p !== without) {
                     (byLevel[p.l] = byLevel[p.l] || []).push(p);
                 }
             });
-            for (var l = 0; l < byLevel.length; l++) {
+            for (let l = 0; l < byLevel.length; l++) {
                 /* Covers first, then what stands on them, then what is in that. */
-                var /** @type {any[][]} */ here = [[], [], []];
+                const /** @type {any[][]} */ here = [[], [], []];
                 (byLevel[l] || []).forEach(function (p) {
                     /** @type {any[]} */ (here[p.slot.order]).push(p);
                 });
                 here.forEach(function (list, order) {
-                    var held = list.filter(function (p) {
+                    let held = list.filter(function (p) {
                         return p.slot.held(ok);
                     });
                     held.forEach(function (p) {
@@ -147,8 +148,8 @@
                     if (order) {
                         return;
                     }
-                    for (var step = 0; step < REACH; step++) {
-                        var front = new Set(held);
+                    for (let step = 0; step < REACH; step++) {
+                        const front = new Set(held);
                         held = list.filter(function (p) {
                             return !ok.has(p) && DIRS.some(function (d) {
                                 return front.has(self.cover(p.i + d[0], p.k + d[1], p.l));
@@ -164,7 +165,7 @@
         }
         /** Pieces that would lose their hold without this one. */
         dependents(piece) {
-            var ok = this.supported(piece);
+            const ok = this.supported(piece);
             return this.list().filter(function (p) {
                 return p !== piece && !ok.has(p);
             });
@@ -172,7 +173,7 @@
         /** Would it stay up in its free slot? Tried out: whatever is not held then would hang in the air. */
         wouldHold(piece) {
             this.add(piece);
-            var held = this.supported().has(piece);
+            const held = this.supported().has(piece);
             this.remove(piece);
             return held;
         }
@@ -193,16 +194,17 @@
         }
         /** Do steps lead over this cell? */
         stepsOver(i, k) {
-            var self = this;
+            const self = this;
             return [0, 1, 2, 3].some(function (d) {
-                var e = edgeOf(i, k, d);
+                const e = edgeOf(i, k, d);
                 return self.pieces.has("steps:" + e.a + "," + e.i + "," + e.k + ",0");
             });
         }
         /** Steps reach as far out as the ground is low. */
         stepsShape(p, ground) {
-            var at = p.place(), d = DIRS[p.d], length = 0.8, /** @type {any} */ foot, h, drop;
-            for (var n = 0; n < 6; n++) {
+            const at = p.place(), d = DIRS[p.d];
+            let length = 0.8, /** @type {any} */ foot, h, drop;
+            for (let n = 0; n < 6; n++) {
                 foot = this.toWorld(at.x - d[0] * length, at.z - d[1] * length);
                 h = ground(foot.x, foot.z);
                 drop = Math.max(0.1, this.y - h);
@@ -220,12 +222,12 @@
 
         /** Boxes for walking and bumping, for Interiors.SolidBoxes, each with its piece; see PieceAbility.boxes. */
         solids(ground) {
-            var self = this, /** @type {any[]} */ list = [];
+            const self = this, /** @type {any[]} */ list = [];
             this.pieces.forEach(function (p) {
-                var at = p.place(), y = p.y, c = Math.cos(at.turn), s = Math.sin(at.turn);
+                const at = p.place(), y = p.y, c = Math.cos(at.turn), s = Math.sin(at.turn);
                 /** @param {number} x @param {number} z @param {number} hx @param {number} hz @param {number} from @param {number} to @param {number | null} [end] @param {any} [more] */
                 function add(x, z, hx, hz, from, to, end, more) {
-                    var w = self.toWorld(at.x + x * c + z * s, at.z - x * s + z * c), /** @type {any} */ b = { x: w.x, z: w.z, hx: hx, hz: hz, rot: p.rot, y0: y + from, y1: y + to, piece: p, base: self };
+                    const w = self.toWorld(at.x + x * c + z * s, at.z - x * s + z * c), /** @type {any} */ b = { x: w.x, z: w.z, hx: hx, hz: hz, rot: p.rot, y0: y + from, y1: y + to, piece: p, base: self };
                     if (end != null) {
                         b.y2 = y + end;
                     }
@@ -244,7 +246,7 @@
                 return Math.round(v * 1000) / 1000;
             }
             return [r(this.x), r(this.z), r(this.y), r(this.rot), this.list().map(function (p) {
-                var states = p.savers().map(function (/** @type {any} */ ability) {
+                const states = p.savers().map(function (/** @type {any} */ ability) {
                     return ability.save();
                 });
                 return [p.constructor.number, p.tier, p.l, p.i, p.k, p.a, p.d].concat(states.length ? states : 0);
@@ -258,7 +260,7 @@
             if (Math.abs(data[0]) > 7000 || Math.abs(data[1]) > 7000) {
                 return null;
             }
-            var base = new Base(data[0], data[1], data[2], data[3]), /** @type {Record<number, any>} */ kinds = {};
+            const base = new Base(data[0], data[1], data[2], data[3]), /** @type {Record<number, any>} */ kinds = {};
             Pieces.all().forEach(function (Kind) {
                 kinds[Kind.number] = Kind;
             });
@@ -269,12 +271,12 @@
                 if (!TIERS[e[1]] || e[2] < 0 || e[2] > LEVELS || Math.abs(e[3]) > 200 || Math.abs(e[4]) > 200) {
                     return;
                 }
-                var p = new kinds[e[0]](base, { tier: e[1], l: e[2], i: e[3], k: e[4], a: e[5] ? 1 : 0, d: mod4(e[6]), saved: e.slice(7) });
+                const p = new kinds[e[0]](base, { tier: e[1], l: e[2], i: e[3], k: e[4], a: e[5] ? 1 : 0, d: mod4(e[6]), saved: e.slice(7) });
                 if (p.slot.level(p.l)) {
                     base.add(p);
                 }
             });
-            var held = base.supported();
+            const held = base.supported();
             base.list().forEach(function (p) {
                 if (!held.has(p)) {
                     base.remove(p);
@@ -287,15 +289,16 @@
     /* ---------- Aiming ---------- */
     /** Every free slot of a base where a piece of this kind could belong, near a point. @returns {any[]} */
     function slots(base, kind, x, z, radius) {
-        var c = base.cellAt(x, z), n = Math.ceil(radius / CELL), slot = Pieces.ability(kind, Slot), /** @type {any[]} */ list = [], top = 0;
+        const c = base.cellAt(x, z), n = Math.ceil(radius / CELL), slot = Pieces.ability(kind, Slot), /** @type {any[]} */ list = [];
+        let top = 0;
         base.pieces.forEach(function (p) {
             top = Math.max(top, p.l + (p.has(Bears) ? 1 : 0));
         });
-        for (var i = c.i - n; i <= c.i + n; i++) {
-            for (var k = c.k - n; k <= c.k + n; k++) {
-                for (var l = 0; l <= Math.min(LEVELS, top); l++) {
+        for (let i = c.i - n; i <= c.i + n; i++) {
+            for (let k = c.k - n; k <= c.k + n; k++) {
+                for (let l = 0; l <= Math.min(LEVELS, top); l++) {
                     slot.offers(base, i, k, l).forEach(function (/** @type {number} */ a) {
-                        var p = base.make(kind, { i: i, k: k, l: l, a: a });
+                        const p = base.make(kind, { i: i, k: k, l: l, a: a });
                         if (!base.pieces.has(p.key)) {
                             list.push(p);
                         }
@@ -310,14 +313,14 @@
      * reach. Returns { base, piece } or null.
      */
     function aim(bases, kind, ray, spread) {
-        var best = null, bestScore = spread;
+        let best = null, bestScore = spread;
         bases.forEach(function (base) {
             slots(base, kind, ray.x, ray.z, ray.reach + CELL).forEach(function (p) {
-                var c = p.centre();
-                var vx = c.x - ray.x, vy = c.y - ray.y, vz = c.z - ray.z;
-                var t = Math.max(0.3, Math.min(ray.reach, vx * ray.dx + vy * ray.dy + vz * ray.dz));
+                const c = p.centre();
+                const vx = c.x - ray.x, vy = c.y - ray.y, vz = c.z - ray.z;
+                const t = Math.max(0.3, Math.min(ray.reach, vx * ray.dx + vy * ray.dy + vz * ray.dz));
                 /* Judge heights less strictly: the view from behind looks down. */
-                var score = Math.hypot(vx - ray.dx * t, (vy - ray.dy * t) * 0.8, vz - ray.dz * t) + t * 0.10;
+                const score = Math.hypot(vx - ray.dx * t, (vy - ray.dy * t) * 0.8, vz - ray.dz * t) + t * 0.10;
                 if (score < bestScore) {
                     bestScore = score; best = { base: base, piece: p };
                 }
@@ -331,10 +334,11 @@
     }
     /** Height of the first foundation: just clear of the ground and the water. */
     function firstHeight(x, z, rot, world) {
-        var probe = new Base(x, z, 0, rot), top = -Infinity;
-        for (var u = -2; u <= 2; u++) {
-            for (var v = -2; v <= 2; v++) {
-                var w = probe.toWorld(u / 4 * CELL, v / 4 * CELL), h = world.ground(w.x, w.z), water = world.water(w.x, w.z);
+        const probe = new Base(x, z, 0, rot);
+        let top = -Infinity;
+        for (let u = -2; u <= 2; u++) {
+            for (let v = -2; v <= 2; v++) {
+                const w = probe.toWorld(u / 4 * CELL, v / 4 * CELL), h = world.ground(w.x, w.z), water = world.water(w.x, w.z);
                 top = Math.max(top, h + 0.3, water > h ? water + 0.6 : -Infinity);
             }
         }
@@ -342,9 +346,9 @@
     }
     /** Does a cell of one base reach into a foundation of another? */
     function overlaps(a, i, k, b) {
-        for (var u = -2; u <= 2; u++) {
-            for (var v = -2; v <= 2; v++) {
-                var w = a.toWorld((i + u * 0.25) * CELL, (k + v * 0.25) * CELL), c = b.cellAt(w.x, w.z);
+        for (let u = -2; u <= 2; u++) {
+            for (let v = -2; v <= 2; v++) {
+                const w = a.toWorld((i + u * 0.25) * CELL, (k + v * 0.25) * CELL), c = b.cellAt(w.x, w.z);
                 if (b.cover(c.i, c.k, 0)) {
                     return true;
                 }

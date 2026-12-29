@@ -10,11 +10,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Animals) {
         require("../animal.js");
     }
-    var { Nature } = InselAdventure.AnimalAbilities, f = InselAdventure.fields, TAU = Math.PI * 2;
+    const { Nature } = InselAdventure.AnimalAbilities, f = InselAdventure.fields, TAU = Math.PI * 2;
 
     /** The same angle between -PI and PI. @param {number} a */
     function wrap(a) {
@@ -44,21 +44,23 @@
         random = Math.random;
         /** @param {any} birth */
         born(birth) {
-            var random = this.random = birth.random, animal = this.entity;
+            const random = this.random = birth.random, animal = this.entity;
             animal.x = animal.home.x + (random() - 0.5) * 16; animal.z = animal.home.z + (random() - 0.5) * 16; animal.y = -1.5;
             animal.heading = random() * TAU; animal.speed = this.settings.speed; animal.pace = { walk: this.settings.speed, run: this.settings.fast };
             animal.state = "swim"; this.side = random() < 0.5 ? -1 : 1; this.goal = animal.home;
         }
         /** @param {number} dt @param {number} _t */
         act(dt, _t) {
-            var r = this.settings, animal = this.entity, water = this.game.depth, p = this.game.player, random = this.random, dx = p.x - animal.x, dz = p.z - animal.z, d = Math.hypot(dx, dz), want = r.speed, depth = water(animal.x, animal.z);
+            const r = this.settings, animal = this.entity, water = this.game.depth, p = this.game.player, random = this.random, dx = p.x - animal.x, dz = p.z - animal.z, d = Math.hypot(dx, dz);
+            let want = r.speed;
+            const depth = water(animal.x, animal.z);
             this.timer -= dt;
             if (this.timer <= 0 || Math.hypot(this.goal.x - animal.x, this.goal.z - animal.z) < 4) {
-                var a = random() * TAU, l = 8 + random() * r.far;
+                const a = random() * TAU, l = 8 + random() * r.far;
                 this.goal = { x: animal.home.x + Math.sin(a) * l, z: animal.home.z + Math.cos(a) * l };
                 this.timer = 18 + random() * 16; this.level = clamp(r.level + (random() - 0.5) * 0.8, 0.12, 0.9);
             }
-            var face = Math.atan2(this.goal.x - animal.x, this.goal.z - animal.z), high = -depth * this.level;
+            let face = Math.atan2(this.goal.x - animal.x, this.goal.z - animal.z), high = -depth * this.level;
             if (p.swimming && d < 32) {
                 if (d < r.keep) {
                     face = Math.atan2(-dx, -dz); want = r.fast;
@@ -72,20 +74,20 @@
             function ahead(/** @type {number} */ turned, /** @type {number} */ far) {
                 return water(animal.x + Math.sin(animal.heading + turned) * far, animal.z + Math.cos(animal.heading + turned) * far);
             }
-            var shallow = ahead(0, 5) < r.min;
+            const shallow = ahead(0, 5) < r.min;
             if (shallow) {
                 face = animal.heading + (ahead(0.9, 6) > ahead(-0.9, 6) ? 1.6 : -1.6);
             }
-            var turn = clamp(wrap(face - animal.heading) * 1.5, -r.turn, r.turn) * (shallow ? 2 : 1);
+            const turn = clamp(wrap(face - animal.heading) * 1.5, -r.turn, r.turn) * (shallow ? 2 : 1);
             animal.heading = wrap(animal.heading + turn * dt);
             animal.bank += (turn * 0.5 - animal.bank) * Math.min(1, dt * 2);
             animal.speed += (want - animal.speed) * Math.min(1, dt * 1.2);
-            var nx = animal.x + Math.sin(animal.heading) * animal.speed * dt, nz = animal.z + Math.cos(animal.heading) * animal.speed * dt;
+            const nx = animal.x + Math.sin(animal.heading) * animal.speed * dt, nz = animal.z + Math.cos(animal.heading) * animal.speed * dt;
             if (water(nx, nz) > Math.min(r.min * 0.6, depth)) {
                 animal.x = nx; animal.z = nz;
             }
             high = clamp(high, -depth + 0.6, -0.55);
-            var rise = clamp((high - animal.y) * 0.5, -0.5, 0.5);
+            const rise = clamp((high - animal.y) * 0.5, -0.5, 0.5);
             animal.y = clamp(animal.y + rise * dt, -depth + 0.4, -0.4);
             animal.pitch += (rise / animal.speed * 0.7 - animal.pitch) * Math.min(1, dt * 1.5);
         }
@@ -101,7 +103,7 @@
         }
         /** @param {number} dt @param {number} t */
         pose(dt, t) {
-            var animal = this.entity, root = animal.model.root;
+            const animal = this.entity, root = animal.model.root;
             this.phase += dt * animal.speed / animal.pace.walk;
             root.position.set(animal.x, animal.y, animal.z);
             root.rotation.set(-animal.pitch, animal.heading, -animal.bank * this.settings.leans, "YXZ");
@@ -114,7 +116,7 @@
     class Undulates extends SwimStroke {
     /** @param {any} bones @param {number} _t @override */
         stroke(bones, _t) {
-            for (var i = 0; i < 5; i++) {
+            for (let i = 0; i < 5; i++) {
                 bones[i].rotation.y = (i ? 0.055 + i * 0.045 : 0.05) * Math.sin(this.phase * 4.6 - i * 0.95) + (i ? -this.entity.bank * 0.22 : 0);
             }
         }
@@ -123,7 +125,7 @@
     class BeatsWings extends SwimStroke {
     /** @param {any} bones @param {number} t @override */
         stroke(bones, t) {
-            var w = this.phase * 1.7, glide = InselAdventure.MathUtils.smooth(-0.3, 0.4, Math.sin(t * 0.21 + this.entity.seed));
+            const w = this.phase * 1.7, glide = InselAdventure.MathUtils.smooth(-0.3, 0.4, Math.sin(t * 0.21 + this.entity.seed));
             bones[0].position.y = -0.06 * Math.sin(w) * glide;
             bones[1].rotation.z = 0.08 + 0.36 * Math.sin(w) * glide; bones[2].rotation.z = 0.10 + 0.45 * Math.sin(w - 0.9) * glide; bones[3].rotation.z = -bones[1].rotation.z; bones[4].rotation.z = -bones[2].rotation.z;
         }
@@ -132,7 +134,7 @@
     class Paddles extends SwimStroke {
     /** @param {any} bones @param {number} t @override */
         stroke(bones, t) {
-            var animal = this.entity, w = this.phase * 2.1, s = Math.sin(w), c = Math.cos(w);
+            const animal = this.entity, w = this.phase * 2.1, s = Math.sin(w), c = Math.cos(w);
             bones[1].rotation.set(0.25 * c, 0.24 * c - 0.05, 0.50 * s); bones[2].rotation.set(0.25 * c, -0.24 * c + 0.05, -0.50 * s);
             bones[3].rotation.y = 0.25 * Math.sin(w * 0.5); bones[4].rotation.y = 0.25 * Math.sin(w * 0.5); bones[5].rotation.x = 0.10 * Math.sin(t * 0.8 + animal.seed); bones[5].rotation.y = -animal.bank * 0.5;
             animal.model.body.position.y = 0.03 * s;

@@ -12,11 +12,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Animals) {
         require("../animal.js");
     }
-    var { Nature } = InselAdventure.AnimalAbilities, f = InselAdventure.fields, TAU = Math.PI * 2;
+    const { Nature } = InselAdventure.AnimalAbilities, f = InselAdventure.fields, TAU = Math.PI * 2;
 
     /** The same angle between -PI and PI. @param {number} a */
     function wrap(a) {
@@ -54,7 +54,7 @@
         habits = [];
         /** @param {any} birth */
         born(birth) {
-            var animal = this.entity, random = this.random = birth.random, home = animal.home, a = random() * TAU, d = random() * 5 + 0.8, self = this;
+            const animal = this.entity, random = this.random = birth.random, home = animal.home, a = random() * TAU, d = random() * 5 + 0.8, self = this;
             animal.x = home.x + Math.cos(a) * d; animal.z = home.z + Math.sin(a) * d;
             animal.heading = random() * TAU; animal.pace = { walk: this.settings.walk, run: this.settings.run };
             this.timer = 2 + random() * 9;
@@ -64,7 +64,7 @@
             animal.on("frightened", function (/** @type {any} */ from) {
                 self.startle(from);
             });
-            for (var i = 0; i < 12 && !this.free(animal.x, animal.z); i++) {
+            for (let i = 0; i < 12 && !this.free(animal.x, animal.z); i++) {
                 animal.x = animal.herd.home.x + (random() - 0.5) * 8; animal.z = animal.herd.home.z + (random() - 0.5) * 8;
             }
             animal.homeless = !this.free(animal.x, animal.z);
@@ -76,7 +76,7 @@
         }
         /** @param {{ x: number, z: number }} from */
         startle(from) {
-            var animal = this.entity;
+            const animal = this.entity;
             if (animal.state === "flee") {
                 return;
             }
@@ -85,9 +85,11 @@
         }
         /** @param {number} dt @param {number} _t */
         act(dt, _t) {
-            var r = this.settings, animal = this.entity, p = this.game.player, dx = p.x - animal.x, dz = p.z - animal.z, d = Math.hypot(dx, dz), self = this;
+            const r = this.settings, animal = this.entity, p = this.game.player, dx = p.x - animal.x, dz = p.z - animal.z, d = Math.hypot(dx, dz), self = this;
             /* Runners are heard from afar, someone standing still is hardly noticed. */
-            var loud = (p.speed > 5 ? 1.3 : p.speed < 0.3 ? 0.6 : 1) * (p.noise == null ? 1 : p.noise), want = 0, face = animal.heading, calm = d >= r.notice * loud;
+            const loud = (p.speed > 5 ? 1.3 : p.speed < 0.3 ? 0.6 : 1) * (p.noise == null ? 1 : p.noise);
+            let want = 0, face = animal.heading;
+            const calm = d >= r.notice * loud;
             this.timer -= dt;
             if (d < r.flee * loud && animal.state !== "flee") {
                 this.startle(p); animal.emit("alarm");
@@ -117,14 +119,14 @@
                     want = r.walk; face += Math.PI + 0.6 * Math.sin(this.timer);
                 }
             } else if (this.habit) {
-                var now = this.habit.does(this);
+                const now = this.habit.does(this);
                 want = now.speed; face = now.face;
             } else if (animal.state === "alert") {
                 if (this.timer <= 0) {
                     this.graze();
                 }
             } else if (this.goal) {
-                var gx = this.goal.x - animal.x, gz = this.goal.z - animal.z;
+                const gx = this.goal.x - animal.x, gz = this.goal.z - animal.z;
                 want = r.walk; face = Math.atan2(gx, gz);
                 if (Math.hypot(gx, gz) < 0.8 || this.timer <= 0) {
                     this.graze();
@@ -133,7 +135,7 @@
                 this.wander();
             }
 
-            var turn = wrap(face - animal.heading), most = r.turn * (animal.state === "flee" ? 2 : 1) * dt;
+            const turn = wrap(face - animal.heading), most = r.turn * (animal.state === "flee" ? 2 : 1) * dt;
             if (want > 0 || (animal.state === "alert" || this.habit) && Math.abs(turn) > 0.08) {
                 animal.heading = wrap(animal.heading + clamp(turn, -most, most));
             }
@@ -144,7 +146,7 @@
         }
         /** @param {number} dt */
         step(dt) {
-            var animal = this.entity, x = animal.x + Math.sin(animal.heading) * animal.speed * dt, z = animal.z + Math.cos(animal.heading) * animal.speed * dt;
+            const animal = this.entity, x = animal.x + Math.sin(animal.heading) * animal.speed * dt, z = animal.z + Math.cos(animal.heading) * animal.speed * dt;
             if (this.free(x, z)) {
                 animal.x = x; animal.z = z; this.stuck = 0; return;
             }
@@ -162,7 +164,7 @@
             this.entity.state = this.random() < 0.18 ? "rest" : "graze"; this.goal = null; this.habit = null; this.timer = time || 4 + this.random() * 10;
         }
         wander() {
-            var a = this.random() * TAU, d = Math.sqrt(this.random()) * this.settings.roam, home = this.entity.home;
+            const a = this.random() * TAU, d = Math.sqrt(this.random()) * this.settings.roam, home = this.entity.home;
             this.goal = { x: home.x + Math.sin(a) * d, z: home.z + Math.cos(a) * d };
             this.entity.state = "walk"; this.timer = 25;
         }
@@ -197,8 +199,8 @@
         }
         /** @param {any} birth */
         born(birth) {
-            var random = birth.random, bank;
-            this.thirst = 18 + random() * 55; bank = random() * TAU;
+            const random = birth.random;
+            this.thirst = 18 + random() * 55; const bank = random() * TAU;
             this.beside = { x: Math.cos(bank) * (0.8 + random() * 2.2), z: Math.sin(bank) * (0.8 + random() * 2.2) };
         }
         /** @param {any} herd @param {number} _dt */
@@ -224,7 +226,7 @@
         }
         /** @param {Roams} mind @override */
         does(mind) {
-            var animal = this.entity, drink = animal.herd.drink;
+            const animal = this.entity, drink = animal.herd.drink;
             if (animal.state === "drink") {
                 /* Head down at the water, facing it; then back to the grass. */
                 if (mind.timer <= 0) {
@@ -232,7 +234,7 @@
                 }
                 return { speed: 0, face: drink.face };
             }
-            var x = drink.x + this.beside.x - animal.x, z = drink.z + this.beside.z - animal.z, far = Math.hypot(x, z);
+            const x = drink.x + this.beside.x - animal.x, z = drink.z + this.beside.z - animal.z, far = Math.hypot(x, z);
             if (far < 1.5) {
                 animal.state = "drink"; mind.timer = 7 + mind.random() * 7;
             } else if (mind.timer <= 0 || mind.stuck > 50) {
@@ -252,11 +254,11 @@
         }
         /** @param {any} herd @param {number} dt */
         together(herd, dt) {
-            var random = herd.random, at = herd.anchor, first = herd.list[0].get(Roams);
+            const random = herd.random, at = herd.anchor, first = herd.list[0].get(Roams);
             if ((herd.movesIn -= dt) <= 0) {
                 herd.movesIn = 20 + random() * 25;
-                for (var i = 0; i < 6; i++) {
-                    var x = herd.home.x + (random() - 0.5) * 2 * this.settings.reach, z = herd.home.z + (random() - 0.5) * 2 * this.settings.reach;
+                for (let i = 0; i < 6; i++) {
+                    const x = herd.home.x + (random() - 0.5) * 2 * this.settings.reach, z = herd.home.z + (random() - 0.5) * 2 * this.settings.reach;
                     if (herd.suits(x, z) && first.free(x, z)) {
                         herd.next = { x: x, z: z }; break;
                     }

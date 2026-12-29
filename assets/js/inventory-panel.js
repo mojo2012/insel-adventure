@@ -5,21 +5,21 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(game) {
-        var {
+        const {
             ITEMS, S, TOOLS, TOOL_ORDER, initAudio, sfx, costText, equipTool
         } = game;
-        var Items = InselAdventure.Items, { Food, InBook, Lasting, Poisonous, Used } = InselAdventure.ItemAbilities;
-        var $ = function (id) {
+        const Items = InselAdventure.Items, { Food, InBook, Lasting, Poisonous, Used } = InselAdventure.ItemAbilities;
+        const $ = function (id) {
             return document.getElementById(id);
         };
 
 
         /* ================= HUD ================= */
-        var ICONS = {
+        const ICONS = {
             coconut: '<svg width="30" height="30" viewBox="0 0 32 32"><circle cx="16" cy="18" r="10" fill="#7a5a34"/><path d="M16 8c0-3 2-5 5-5-1 3-3 4.6-5 5z" fill="#4da653"/><circle cx="12.5" cy="15" r="1.6" fill="#4a3820"/><circle cx="19.5" cy="15" r="1.6" fill="#4a3820"/><circle cx="16" cy="20" r="1.6" fill="#4a3820"/></svg>',
             apple: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 10c-1.5-2.6-5-3.4-7.8-1.8C4.6 10.3 4 16 6 21.4c1.7 4.6 4.6 7 7 6.4 1-.3 2-.3 3 0 2.4.6 5.3-1.8 7-6.4C25 16 24.4 10.3 20.8 8.2 18 6.6 17.5 7.4 16 10z" fill="#d92323"/><path d="M16 10c-.2-2.6 1-4.6 3-6" stroke="#6d4c2f" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M17.5 6.5c1.8-1.8 4.4-2 6.4-1-.6 2.2-2.6 3.6-5 3.4-1.2-.1-1.8-1.2-1.4-2.4z" fill="#4da653"/><ellipse cx="11" cy="15" rx="2.2" ry="3.4" fill="#ff8a7a" opacity=".75" transform="rotate(-18 11 15)"/></svg>',
             pear: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 10c0-3 .6-5 2-7" stroke="#6d4c2f" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M17 7c2-3 5-4 8-3-1 3-4 5-8 3z" fill="#4da653"/><path d="M16 8c3 0 4 3 4.5 6 .7 3 4.5 5 4.5 9 0 4-4 6-9 6s-9-2-9-6c0-4 3.8-6 4.5-9C12 11 13 8 16 8z" fill="#c9c23a"/><ellipse cx="12" cy="21" rx="2" ry="3.6" fill="#eee98a" opacity=".8"/></svg>',
@@ -116,18 +116,18 @@
            explains itself: hover or focus shows name, key and short use on
            the tooltip slip, a touch long-press does the same without
            equipping, and title/aria-label carry the same words. */
-        var toolSlots = {};
-        var handSlot = null;
+        const toolSlots = {};
+        let handSlot = null;
         function toolKey(type) {
-            var idx = TOOL_ORDER.indexOf(type);
+            const idx = TOOL_ORDER.indexOf(type);
             return idx < 9 ? phrase("inventoryPanel.keyIdx", { idx: idx + 1 }) : phrase("inventoryPanel.keySwitchThroughInventory");
         }
         function toolTip(type) {
             if (type === "hand") {
                 return { title: phrase("inventoryPanel.handKey0"), text: InselAdventure.sentences(phrase("inventoryPanel.withoutToolGatherPick"), S.tools.equipped === "hand" ? phrase("inventoryPanel.handRightNow") : phrase("inventoryPanel.tapPutToolAway")) };
             }
-            var tool = TOOLS[type];
-            var status = !S.tools[type] && storedTool(type) ? phrase("inventoryPanel.cabinetChestTakeOut")
+            const tool = TOOLS[type];
+            const status = !S.tools[type] && storedTool(type) ? phrase("inventoryPanel.cabinetChestTakeOut")
                 : !S.tools[type] ? phrase("inventoryPanel.notMadeYetCost", { cost: costText(tool.cost) })
                     : S.tools.equipped === type ? phrase("inventoryPanel.handRightNow")
                         : S.tools.stowed === type ? phrase("inventoryPanel.putAwayWaterBack")
@@ -136,8 +136,8 @@
         }
         /** How many of this tool lie in chests and cabinets. */
         function storedTool(type) {
-            var n = 0;
-            var Container = InselAdventure.Abilities.Container;
+            let n = 0;
+            const Container = InselAdventure.Abilities.Container;
             game.entities.with(Container).forEach(function (/** @type {any} */ e) {
                 n += e.get(Container).storage.contents[type] || 0;
             });
@@ -145,7 +145,7 @@
         }
         function attachToolTip(el, type) {
             function show() {
-                var tip = toolTip(type), rect = el.getBoundingClientRect();
+                const tip = toolTip(type), rect = el.getBoundingClientRect();
                 InselAdventure.Tips.show(tip.title, tip.text, rect.left + rect.width / 2, rect.top);
             }
             el.addEventListener("mouseenter", show);
@@ -159,13 +159,13 @@
             return InselAdventure.Tips.longPress(el, show);
         }
         (function buildToolBelt() {
-            var belt = $("toolbelt");
-            var hb = document.createElement("button");
+            const belt = $("toolbelt");
+            const hb = document.createElement("button");
             hb.type = "button";
             hb.className = "toolSlot";
             hb.id = "tool-hand";
             hb.innerHTML = '<span class="tkey">0</span>' + ICONS.hand;
-            var swallowHand = attachToolTip(hb, "hand");
+            const swallowHand = attachToolTip(hb, "hand");
             hb.addEventListener("click", function () {
                 if (swallowHand()) {
                     return;
@@ -177,12 +177,12 @@
             belt.appendChild(hb);
             handSlot = hb;
             TOOL_ORDER.forEach(function (type, idx) {
-                var b = document.createElement("button");
+                const b = document.createElement("button");
                 b.type = "button";
                 b.className = "toolSlot";
                 b.id = "tool-" + type;
                 b.innerHTML = '<span class="tkey">' + (idx < 9 ? idx + 1 : "Q") + "</span>" + ICONS[type];
-                var swallow = attachToolTip(b, type);
+                const swallow = attachToolTip(b, type);
                 b.addEventListener("click", function () {
                     if (swallow()) {
                         return;
@@ -203,12 +203,12 @@
         function refreshToolBelt() {
             if (handSlot) {
                 handSlot.classList.toggle("equipped", S.tools.equipped === "hand");
-                var hand = toolTip("hand");
+                const hand = toolTip("hand");
                 handSlot.title = phrase("inventoryPanel.titleText", { title: hand.title, text: hand.text });
                 handSlot.setAttribute("aria-label", handSlot.title);
             }
             TOOL_ORDER.forEach(function (type) {
-                var el = toolSlots[type];
+                const el = toolSlots[type];
                 if (!el) {
                     return;
                 }
@@ -216,7 +216,7 @@
                 el.classList.toggle("locked", !S.tools[type]);
                 /* Stored away: off the belt, so no slot for it there. */
                 el.style.display = !S.tools[type] && storedTool(type) ? "none" : "";
-                var tip = toolTip(type);
+                const tip = toolTip(type);
                 el.title = phrase("inventoryPanel.titleText", { title: tip.title, text: tip.text });
                 el.setAttribute("aria-label", el.title);
                 if (S.tools.equipped === type && el.scrollIntoView) {
@@ -232,9 +232,9 @@
         /* Category tabs (Alle / Nahrung / Materialien / Werkzeuge /
            Baustoffe / Sonstiges). Unknown items - rare bonus materials
            and hunted meat - have no slot at all until first found. */
-        var INV_SLOTS = 48;
-        var invTab = "all";
-        var invSelected = "coconut";
+        const INV_SLOTS = 48;
+        let invTab = "all";
+        let invSelected = "coconut";
         function knownItems() {
             if (!Array.isArray(S.knownItems)) {
                 S.knownItems = InselAdventure.ItemCatalog.normalizeKnown(null, S.inv, []);
@@ -259,14 +259,14 @@
         /** Bank a rare bonus material: count, discovery, clear message. */
         function gainRare(type) {
             S.inv[type] = (S.inv[type] || 0) + 1;
-            var isNew = discoverItem(type);
+            const isNew = discoverItem(type);
             if (!isNew) {
                 game.hud.toast(phrase("inventoryPanel.rareFind1Label", { label: ITEMS[type].label, inv: S.inv[type] }));
             }
             game.hud.bumpChip(type);
         }
-        var invSignature = "";
-        var invSlotEls = {};
+        let invSignature = "";
+        let invSlotEls = {};
         /** Closes the inventory first. @param {() => void} work */
         function leaving(work) {
             return function () {
@@ -295,10 +295,10 @@
                 };
             }
             if (TOOLS[type]) {
-                var t = TOOLS[type];
-                var owned = !!S.tools[type];
-                var stored = storedTool(type);
-                var equipped = owned && S.tools.equipped === type;
+                const t = TOOLS[type];
+                const owned = !!S.tools[type];
+                const stored = storedTool(type);
+                const equipped = owned && S.tools.equipped === type;
                 return {
                     name: t.label, count: owned ? "1" : String(stored), owned: owned,
                     desc: owned ? equipped ? phrase("inventoryPanel.descEquippedRightNow", { desc: t.desc }) : S.tools.stowed === type ? phrase("inventoryPanel.descPutAwayWater", { desc: t.desc }) : phrase("inventoryPanel.descToolBelt", { desc: t.desc }) : stored ? phrase("inventoryPanel.descCabinetChestNot", { desc: t.desc }) : phrase("inventoryPanel.descNotMadeYet", { desc: t.desc, cost: costText(t.cost) }),
@@ -308,8 +308,8 @@
                     } : stored ? null : toBook("tools")
                 };
             }
-            var item = ITEMS[type], have = S.inv[type] > 0, food = Items.trait(type, Food), use = have && Items.trait(type, Used), sown = Items.trait(type, InselAdventure.ItemAbilities.Seed);
-            var craft = !use && !food && !(have && Items.trait(type, Lasting)) && Items.trait(type, InBook);
+            const item = ITEMS[type], have = S.inv[type] > 0, food = Items.trait(type, Food), use = have && Items.trait(type, Used), sown = Items.trait(type, InselAdventure.ItemAbilities.Seed);
+            const craft = !use && !food && !(have && Items.trait(type, Lasting)) && Items.trait(type, InBook);
             return {
                 name: item.plural, count: String(S.inv[type] || 0), owned: true,
                 desc: InselAdventure.fillText(item.desc, { hunger: food && food.settings.hunger, yield: sown && InselAdventure.Wilds.settings(sown.settings.grows, InselAdventure.WildAbilities.OnFields).gives }),
@@ -325,13 +325,13 @@
         /* Health, hunger, thirst and stamina in the book itself, updated on
            every HUD refresh while it is open - eating moves the bars at once,
            without rebuilding the grid. */
-        var invVitalsShown = "";
+        let invVitalsShown = "";
         function updateInvVitals() {
-            var values = [
+            const values = [
                 ["invHealth", S.health, 30], ["invHunger", S.hunger, 22],
                 ["invThirst", S.thirst, 22], ["invStamina", S.stamina, 20]
             ];
-            var sig = values.map(function (v) {
+            const sig = values.map(function (v) {
                 return Math.round(v[1]);
             }).join(",");
             if (sig === invVitalsShown) {
@@ -339,7 +339,7 @@
             }
             invVitalsShown = sig;
             values.forEach(function (v) {
-                var fill = $(v[0] + "Fill"), num = $(v[0] + "Num"), row = $(v[0] + "Row");
+                const fill = $(v[0] + "Fill"), num = $(v[0] + "Num"), row = $(v[0] + "Row");
                 if (!fill || !num || !row) {
                     return;
                 }
@@ -353,21 +353,21 @@
                 return;
             }
             updateInvVitals();
-            var visible = InselAdventure.ItemCatalog.visible(knownItems(), invTab);
+            const visible = InselAdventure.ItemCatalog.visible(knownItems(), invTab);
             if (visible.indexOf(invSelected) < 0) {
                 invSelected = visible[0] || "coconut";
             }
-            var sig = invTab + "|" + visible.map(function (type) {
+            const sig = invTab + "|" + visible.map(function (type) {
                 return type + ":" + invItemInfo(type).count;
             }).join(",") + "|" + S.tools.equipped + "|" + invSelected;
             if (!force && sig === invSignature) {
                 return;
             }
             invSignature = sig;
-            var tabsWrap = $("invTabs");
+            const tabsWrap = $("invTabs");
             tabsWrap.innerHTML = "";
             InselAdventure.ItemCatalog.CATEGORIES.forEach(function (cat) {
-                var b = document.createElement("button");
+                const b = document.createElement("button");
                 b.type = "button";
                 b.className = "invTab" + (cat.id === invTab ? " active" : "");
                 b.textContent = cat.label;
@@ -379,12 +379,12 @@
                 });
                 tabsWrap.appendChild(b);
             });
-            var grid = $("invGrid");
+            const grid = $("invGrid");
             grid.innerHTML = "";
             invSlotEls = {};
             visible.forEach(function (type) {
-                var info = invItemInfo(type);
-                var b = document.createElement("button");
+                const info = invItemInfo(type);
+                const b = document.createElement("button");
                 b.type = "button";
                 b.className = "invSlot" + (type === invSelected ? " selected" : "") +
           (info.owned ? "" : " notOwned");
@@ -399,19 +399,19 @@
                 grid.appendChild(b);
                 invSlotEls[type] = b;
             });
-            for (var i = visible.length; i < INV_SLOTS; i++) {
-                var empty = document.createElement("div");
+            for (let i = visible.length; i < INV_SLOTS; i++) {
+                const empty = document.createElement("div");
                 empty.className = "invSlot empty";
                 empty.setAttribute("aria-hidden", "true");
                 grid.appendChild(empty);
             }
-            var sel = invItemInfo(invSelected);
-            var detail = $("invDetail");
+            const sel = invItemInfo(invSelected);
+            const detail = $("invDetail");
             detail.innerHTML = '<span class="dIcon">' + ICONS[invSelected] + "</span>" +
         '<span class="dText"><b>' + sel.name + " · " + sel.count + "</b><span>" +
         sel.desc + "</span></span>";
             if (sel.action) {
-                var act = document.createElement("button");
+                const act = document.createElement("button");
                 act.type = "button";
                 act.id = "invAction";
                 act.textContent = sel.action;
@@ -424,7 +424,7 @@
         }
         function inventoryAction(type) {
             initAudio();
-            var run = invItemInfo(type).run;
+            const run = invItemInfo(type).run;
             if (run) {
                 run();
             }

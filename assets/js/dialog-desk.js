@@ -5,22 +5,22 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(game) {
-        var {
+        const {
             gameSettings, saveSettings, boundCode, atmosphere, setTreeLod, forestStreamer, groundDetail, grass, tallGrassView, seaLife, S, initAudio,
             refreshInventoryPanel
         } = game;
-        var $ = function (id) {
+        const $ = function (id) {
             return document.getElementById(id);
         };
 
         /* ================= One dialog at a time =================
            Whatever opens closes everything else, and the running craft jobs move into
            the build panel or step aside, so nothing ever lies on top of anything. */
-        var DIALOGS = {
+        const DIALOGS = {
             inventory: { shown: function () {
                 return S.inventoryOpen;
             }, close: function () {
@@ -80,7 +80,7 @@
             });
         }
         function dialogsChanged() {
-            var open = Object.keys(DIALOGS).filter(function (name) {
+            const open = Object.keys(DIALOGS).filter(function (name) {
                 return S && DIALOGS[name].shown();
             });
             if (open.length) {
@@ -88,7 +88,7 @@
             }   // a dialog ends a held repeat
             document.body.classList.toggle("dialogOpen", open.length > 0);
             document.body.dataset.dialog = open[0] || "";
-            var craft = $("craftPanel"), slot = open[0] === "build" ? $("buildJobs") : $("craftHome");
+            const craft = $("craftPanel"), slot = open[0] === "build" ? $("buildJobs") : $("craftHome");
             if (craft.parentNode !== slot) {
                 slot.appendChild(craft);
             }
@@ -97,9 +97,9 @@
         /* Help ("?" in the top menubar, or the ? key): the full controls list
            that used to overload the start screen. One dialog at a time like
            the others, and it works on the start screen too. */
-        var helpOpen = false;
+        let helpOpen = false;
         function toggleHelp(force) {
-            var open = force != null ? force : !helpOpen;
+            const open = force != null ? force : !helpOpen;
             if (open) {
                 closeOtherDialogs("help");
             }
@@ -130,12 +130,12 @@
         /* Settings (gear button in the top menubar): graphics quality, key
            bindings, help, restart and quitting back to the start menu. One
            dialog at a time like the others, on the start screen too. */
-        var settingsOpen = false;
-        var bindingCapture = null;   // action id waiting for its new key
-        var QUALITY_LABELS = { auto: phrase("dialogDesk.automatic"), low: phrase("dialogDesk.low"), medium: phrase("dialogDesk.medium"), high: phrase("dialogDesk.high") };
+        let settingsOpen = false;
+        let bindingCapture = null;   // action id waiting for its new key
+        const QUALITY_LABELS = { auto: phrase("dialogDesk.automatic"), low: phrase("dialogDesk.low"), medium: phrase("dialogDesk.medium"), high: phrase("dialogDesk.high") };
         function refreshHelpKeys() {
             document.querySelectorAll("#helpPanel [data-bind]").forEach(function (chip) {
-                var id = chip.getAttribute("data-bind");
+                const id = chip.getAttribute("data-bind");
                 if (id === "move") {
                     chip.textContent = ["forward", "left", "back", "right"]
                         .map(function (a) {
@@ -151,8 +151,8 @@
             [["btnRailBuild", "build", phrase("dialogDesk.buildCraft")],
                 ["btnRailInv", "inventory", phrase("dialogDesk.inventory")],
                 ["btnRailLogbook", "logbook", phrase("dialogDesk.logbook")]].forEach(function (rail) {
-                var btn = $(rail[0]), key = InselAdventure.GameSettings.label(boundCode(rail[1]));
-                var chip = btn.querySelector(".tkey");
+                const btn = $(rail[0]), key = InselAdventure.GameSettings.label(boundCode(rail[1]));
+                const chip = btn.querySelector(".tkey");
                 if (chip) {
                     chip.textContent = key;
                 }
@@ -169,9 +169,9 @@
             document.querySelectorAll("#languageRow .qualityBtn").forEach(function (btn) {
                 btn.setAttribute("aria-pressed", btn.getAttribute("data-language") === (gameSettings.language || "auto") ? "true" : "false");
             });
-            var active = InselAdventure.WebGpu.active ? "webgpu" : "webgl";
+            const active = InselAdventure.WebGpu.active ? "webgpu" : "webgl";
             document.querySelectorAll("#rendererRow .qualityBtn").forEach(function (btn) {
-                var id = btn.getAttribute("data-renderer");
+                const id = btn.getAttribute("data-renderer");
                 btn.setAttribute("aria-pressed", id === active ? "true" : "false");
                 btn.disabled = id === "webgpu" && !InselAdventure.WebGpu.possible;
             });
@@ -182,11 +182,11 @@
                     (btn.getAttribute("data-soft") === "on") === (gameSettings.softDistance !== false) ? "true" : "false");
             });
             [["ground", gameSettings.groundDetail], ["rock", gameSettings.rockDetail]].forEach(function (pair) {
-                var slider = document.getElementById(pair[0] + "Strength");
+                const slider = document.getElementById(pair[0] + "Strength");
                 if (slider) {
                     slider.value = Math.round((typeof pair[1] === "number" ? pair[1] : 1) * 100);
                 }
-                var label = document.getElementById(pair[0] + "StrengthValue");
+                const label = document.getElementById(pair[0] + "StrengthValue");
                 if (label) {
                     label.textContent = Math.round((typeof pair[1] === "number" ? pair[1] : 1) * 100) + " %";
                 }
@@ -195,23 +195,23 @@
                 btn.setAttribute("aria-pressed",
                     (btn.getAttribute("data-debug") === "on") === !!gameSettings.debug ? "true" : "false");
             });
-            var list = $("keyBindList");
+            const list = $("keyBindList");
             list.textContent = "";
-            var group = null;
+            let group = null;
             InselAdventure.GameSettings.ACTIONS.forEach(function (action) {
                 if (action.group !== group) {
                     group = action.group;
-                    var head = document.createElement("div");
+                    const head = document.createElement("div");
                     head.className = "bindGroupHead";
                     head.textContent = group;
                     list.appendChild(head);
                 }
-                var row = document.createElement("div");
+                const row = document.createElement("div");
                 row.className = "bindRow";
-                var label = document.createElement("span");
+                const label = document.createElement("span");
                 label.className = "bindLabel";
                 label.textContent = action.label;
-                var btn = document.createElement("button");
+                const btn = document.createElement("button");
                 btn.type = "button";
                 btn.className = "bindKey" + (bindingCapture === action.id ? " listening" : "");
                 btn.textContent = bindingCapture === action.id
@@ -228,7 +228,7 @@
                 row.appendChild(btn);
                 list.appendChild(row);
             });
-            var inGame = S && S.mode === "playing";
+            const inGame = S && S.mode === "playing";
             $("btnQuit").disabled = !inGame;
             $("quitNote").textContent = inGame
                 ? phrase("dialogDesk.quitGameSavesFirst")
@@ -293,19 +293,19 @@
             if (game.leavingPage || choice === (InselAdventure.WebGpu.active ? "webgpu" : "webgl")) {
                 return;
             }
-            var guest = !!(game.session && game.session.mp && game.session.mp.role === "guest");
+            const guest = !!(game.session && game.session.mp && game.session.mp.role === "guest");
             if (S.mode !== "menu" && !game.saving.saveGame("action") && !guest) {
                 return;
             }   // not saved: the toast says why
             gameSettings.renderer = choice;
-            var stored = saveSettings();
+            const stored = saveSettings();
             game.leavingPage = true;
             game.showLoading(8, (choice === "webgpu" ? phrase("dialogDesk.loadingIslandWebGpu") : phrase("dialogDesk.loadingIslandWebGl")));
             InselAdventure.WebGpu.change(choice, stored, S.mode === "playing" && !guest);   // a guest joins again by the address
         }
         /** So does another language: "auto" or a code of texts.js. */
         function switchLanguage(choice) {
-            var guest = !!(game.session && game.session.mp && game.session.mp.role === "guest");
+            const guest = !!(game.session && game.session.mp && game.session.mp.role === "guest");
             if (game.leavingPage || choice === (gameSettings.language || "auto")) {
                 return;
             }
@@ -318,14 +318,14 @@
             InselAdventure.WebGpu.reload(S.mode === "playing" && !guest);
         }
         function captureBinding(code) {
-            var id = bindingCapture;
+            const id = bindingCapture;
             bindingCapture = null;
             if (code === "Escape") {
                 $("keyBindStatus").textContent = phrase("dialogDesk.keyChangeCanceledNothing");
                 renderSettings();
                 return;
             }
-            var result = InselAdventure.GameSettings.assign(gameSettings.bindings, id, code);
+            const result = InselAdventure.GameSettings.assign(gameSettings.bindings, id, code);
             if (result.error) {
                 $("keyBindStatus").textContent = phrase("dialogDesk.keyReservedEscEnter");
                 renderSettings();
@@ -334,7 +334,7 @@
             gameSettings.bindings = result.bindings;
             saveSettings();
             refreshHelpKeys();
-            var action = InselAdventure.GameSettings.actionById(id);
+            const action = InselAdventure.GameSettings.actionById(id);
             $("keyBindStatus").textContent = InselAdventure.sentences(phrase("dialogDesk.labelNowLabel2", { label: action.label, key: InselAdventure.GameSettings.label(code) }), result.swappedWith && phrase("dialogDesk.labelGotOldKey", { label: InselAdventure.GameSettings.actionById(result.swappedWith).label, key: InselAdventure.GameSettings.label(boundCode(result.swappedWith)) }));
             renderSettings();
         }
@@ -377,7 +377,7 @@
             } catch (e) { /* focus is a nicety */ }
         }
         function toggleSettings(force) {
-            var open = force != null ? force : !settingsOpen;
+            const open = force != null ? force : !settingsOpen;
             if (open) {
                 closeOtherDialogs("settings");
             }
@@ -433,7 +433,7 @@
             });
         });
         /** @type {[string, (strength: number) => void][]} */ ([["groundStrength", applyGround], ["rockStrength", applyRock]]).forEach(function (pair) {
-            var slider = document.getElementById(pair[0]);
+            const slider = document.getElementById(pair[0]);
             if (slider) {
                 slider.addEventListener("input", function () {
                     pair[1](Number(slider.value) / 100);
@@ -441,7 +441,7 @@
             }
         });
         /* Settings tabs: general, graphics, key bindings. */
-        var /** @type {string | null} */ settingsTab = "general";
+        let /** @type {string | null} */ settingsTab = "general";
         /** @param {string | null} name */
         function showSettingsTab(name) {
             settingsTab = name;
@@ -473,7 +473,7 @@
         $("btnQuit").addEventListener("click", quitToMenu);
         refreshHelpKeys();
         function toggleInventory(force) {
-            var open = force != null ? force : !S.inventoryOpen;
+            const open = force != null ? force : !S.inventoryOpen;
             if (open && S.mode !== "playing") {
                 return;
             }

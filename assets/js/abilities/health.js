@@ -3,11 +3,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Abilities) {
         require("../abilities.js");
     }
-    var f = InselAdventure.fields;
+    const f = InselAdventure.fields;
 
     class Health extends InselAdventure.Ability {
         static fields = { life: f.number(1, 100000) };

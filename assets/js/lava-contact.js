@@ -10,7 +10,7 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.VolcanoLava) {
         require("./volcano-lava.js");
     }
@@ -18,15 +18,15 @@
         require("./campfire-model.js");
     }
 
-    var BURNS = InselAdventure.VolcanoLava.SCORCH;          // a plant this close to the edge of a stream is on fire
-    var SWALLOWED = -2.2;     // further inside nothing is left of it
-    var SIGHT = 260;          // metres at which fires and steam are kept up
-    var PUFFS = 9;            // puffs of smoke or steam in one slot
+    const BURNS = InselAdventure.VolcanoLava.SCORCH;          // a plant this close to the edge of a stream is on fire
+    const SWALLOWED = -2.2;     // further inside nothing is left of it
+    const SIGHT = 260;          // metres at which fires and steam are kept up
+    const PUFFS = 9;            // puffs of smoke or steam in one slot
 
     function mulberry(seed) {
         return function () {
             seed = (seed + 0x6D2B79F5) | 0;
-            var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+            let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
             t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
             return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
         };
@@ -43,12 +43,12 @@
         }
         /** Places along the streams where grass reaches the lava: { x, y, z, size, key }. */
         grassEdges() {
-            var plan = this.plan, world = this.world, random = mulberry(5512), out = [];
+            const plan = this.plan, world = this.world, random = mulberry(5512), out = [];
             plan.ways.forEach(function (way, n) {
-                for (var r = 4; r < way.length - 1; r += 2) {
-                    for (var side = -1; side <= 1; side += 2) {
-                        var p = way[r], q = way[r + 1], l = Math.hypot(q.x - p.x, q.z - p.z) || 1, off = plan.halfAt(way, r) + 0.2 + random() * 0.9, roll = random(), size = 0.35 + random() * 0.5;
-                        var x = p.x - (q.z - p.z) / l * off * side, z = p.z + (q.x - p.x) / l * off * side;
+                for (let r = 4; r < way.length - 1; r += 2) {
+                    for (let side = -1; side <= 1; side += 2) {
+                        const p = way[r], q = way[r + 1], l = Math.hypot(q.x - p.x, q.z - p.z) || 1, off = plan.halfAt(way, r) + 0.2 + random() * 0.9, roll = random(), size = 0.35 + random() * 0.5;
+                        const x = p.x - (q.z - p.z) / l * off * side, z = p.z + (q.x - p.x) / l * off * side;
                         if (plan.ash(x, z) || roll > 0.75 * world.grass(x, z) || world.water(x, z) > 0) {
                             continue;
                         }
@@ -60,14 +60,14 @@
         }
         /** Does a plant here burn? */
         burns(x, z) {
-            var edge = this.plan.edge(x, z); return edge < BURNS && edge > SWALLOWED;
+            const edge = this.plan.edge(x, z); return edge < BURNS && edge > SWALLOWED;
         }
         /**
          * What burns and steams within reach of a place, next first:
          * { flames: [{ x, y, z, size, key }], clouds: [{ x, y, z, size, white, height, spread, key }] }
          */
         around(x, z, rain) {
-            var self = this, plan = this.plan, world = this.world, flames = [], clouds = [];
+            const self = this, plan = this.plan, world = this.world, flames = [], clouds = [];
             function far(p) {
                 return Math.hypot(p.x - x, p.z - z);
             }
@@ -78,10 +78,10 @@
                 if (!self.burns(t.x, t.z)) {
                     return;
                 }
-                var key = "t" + Math.round(t.x * 10) + "/" + Math.round(t.z * 10), tall = t.felled ? 0 : t.height;
+                const key = "t" + Math.round(t.x * 10) + "/" + Math.round(t.z * 10), tall = t.felled ? 0 : t.height;
                 /* Around the foot, then winding up the trunk. */
-                for (var n = 0; n < (tall > 3 ? 8 : 3); n++) {
-                    var up = n < 3 ? 0.4 : (n - 2) * 0.1 * tall, turn = n * 2.4 + t.x, off = (t.r || 0.3) * (n < 3 ? 1.5 : 1.15 - 0.09 * n);
+                for (let n = 0; n < (tall > 3 ? 8 : 3); n++) {
+                    const up = n < 3 ? 0.4 : (n - 2) * 0.1 * tall, turn = n * 2.4 + t.x, off = (t.r || 0.3) * (n < 3 ? 1.5 : 1.15 - 0.09 * n);
                     flames.push({ x: t.x + Math.cos(turn) * off, y: t.y + up, z: t.z + Math.sin(turn) * off, size: (n < 3 ? 1 : 0.95 - 0.07 * n) * Math.min(1.7, 0.65 + tall * 0.07), key: key + "/" + n });
                 }
                 clouds.push({ x: t.x, y: t.y + tall * 0.6 + 1, z: t.z, size: 2, white: 0, height: 17, spread: 0.6, key: key });
@@ -96,12 +96,13 @@
                 }
             });
             plan.ways.forEach(function (way, n) {
-                for (var r = 3; r < way.length; r += 2) {
-                    var p = way[r], key = "w" + n + "/" + r;
+                for (let r = 3; r < way.length; r += 2) {
+                    const p = way[r], key = "w" + n + "/" + r;
                     if (far(p) > SIGHT) {
                         continue;
                     }
-                    var deep = world.water(p.x, p.z), next = way[Math.min(way.length - 1, r + 5)];
+                    let deep = world.water(p.x, p.z);
+                    const next = way[Math.min(way.length - 1, r + 5)];
                     /* It already steams a few steps before the edge of the water. */
                     if (!deep && world.water(next.x, next.z) > 0.03) {
                         deep = 0.04;
@@ -125,20 +126,20 @@
         }
         /** Where bubbles rise: { x, y, z, r, roam } with room for the bubble around it. */
         bubbles(lakeCount, streamStep) {
-            var plan = this.plan, world = this.world, random = mulberry(90417), out = [], cells = [], self = this;
+            const plan = this.plan, world = this.world, random = mulberry(90417), out = [], cells = [], self = this;
             plan.cells.forEach(function (cell) {
                 if (plan.level - cell.y > 1.4) {
                     cells.push(cell);
                 }
             });
-            for (var i = 0; i < lakeCount && cells.length; i++) {
-                var c = cells[Math.floor(random() * cells.length)], big = random();
+            for (let i = 0; i < lakeCount && cells.length; i++) {
+                const c = cells[Math.floor(random() * cells.length)], big = random();
                 out.push({ x: c.x, y: plan.level, z: c.z, r: 0.6 + 2.0 * big * big, roam: 2.2, lake: true, beat: /** @type {any} */ (null) });
             }
             plan.ways.forEach(function (way, n) {
-                for (var r = n ? 4 : 14; r < way.length * 0.9; r += streamStep) {
-                    var p = way[Math.floor(r)], half = plan.halfAt(way, r), off = (random() - 0.5) * half * 0.9, q = way[Math.floor(r) + 1];
-                    var l = Math.hypot(q.x - p.x, q.z - p.z) || 1, x = p.x - (q.z - p.z) / l * off, z = p.z + (q.x - p.x) / l * off;
+                for (let r = n ? 4 : 14; r < way.length * 0.9; r += streamStep) {
+                    const p = way[Math.floor(r)], half = plan.halfAt(way, r), off = (random() - 0.5) * half * 0.9, q = way[Math.floor(r) + 1];
+                    const l = Math.hypot(q.x - p.x, q.z - p.z) || 1, x = p.x - (q.z - p.z) / l * off, z = p.z + (q.x - p.x) / l * off;
                     if (self.world.water(x, z) > 0) {
                         continue;
                     }
@@ -150,7 +151,7 @@
     }
 
     /* Everything about one bubble at one moment: it swells, bursts at BURST and rests. */
-    var BEAT = [
+    const BEAT = [
         "attribute vec4 aSpot;",
         "attribute vec4 aBeat;",
         "uniform float uTime;",
@@ -158,7 +159,7 @@
         "vec3 spotOf(float beat) { float n = floor(beat) + aBeat.x * 91.0;",
         "  return aSpot.xyz + vec3(fract(sin(n * 12.99) * 437.58) - 0.5, 0.0, fract(sin(n * 78.23) * 437.58) - 0.5) * 2.0 * aBeat.z; }"
     ].join("\n");
-    var BUBBLE_VERTEX = [
+    const BUBBLE_VERTEX = [
         BEAT,
         "varying vec3 vSkin;",
         "varying float vThin;",
@@ -173,7 +174,7 @@
         "  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);",
         "}"
     ].join("\n");
-    var BUBBLE_FRAGMENT = [
+    const BUBBLE_FRAGMENT = [
         "uniform float uNight;",
         "varying vec3 vSkin;",
         "varying float vThin;",
@@ -193,7 +194,7 @@
         "}"
     ].join("\n");
     /* Drops thrown up by the burst; uv is the corner of the square they are drawn on. */
-    var DROP_VERTEX = [
+    const DROP_VERTEX = [
         BEAT,
         "attribute vec4 aThrow;",
         "varying vec2 vUv;",
@@ -207,7 +208,7 @@
         "  gl_Position = projectionMatrix * mv;",
         "}"
     ].join("\n");
-    var DROP_FRAGMENT = [
+    const DROP_FRAGMENT = [
         "varying vec2 vUv;",
         "varying float vLeft;",
         "void main() {",
@@ -218,7 +219,7 @@
         "#include <colorspace_fragment>",
         "}"
     ].join("\n");
-    var FLAME_VERTEX = [
+    const FLAME_VERTEX = [
         "attribute vec4 aSpot;",
         "attribute float aLayer;",
         "attribute float aPhase;",
@@ -237,7 +238,7 @@
         "  gl_Position = projectionMatrix * modelViewMatrix * vec4(aSpot.xyz + p * aSpot.w, 1.0);",
         "}"
     ].join("\n");
-    var CLOUD_VERTEX = [
+    const CLOUD_VERTEX = [
         "attribute vec4 aSpot;",
         "attribute vec4 aPuff;",
         "attribute vec3 aCloud;",
@@ -260,7 +261,7 @@
         "  gl_Position = projectionMatrix * mv;",
         "}"
     ].join("\n");
-    var CLOUD_FRAGMENT = [
+    const CLOUD_FRAGMENT = [
         "uniform float uTime;",
         "uniform float uNight;",
         "varying vec2 vUv;",
@@ -285,17 +286,18 @@
 
     /** The upper half of a ball with radius 1: { position, index }. */
     function dome(around, up) {
-        var position = [], index = [], a, u;
+        const position = [], index = [];
+        let a, u;
         for (u = 0; u < up; u++) {
             for (a = 0; a < around; a++) {
-                var high = u / up * Math.PI / 2, turn = a / around * Math.PI * 2;
+                const high = u / up * Math.PI / 2, turn = a / around * Math.PI * 2;
                 position.push([Math.cos(high) * Math.cos(turn), Math.sin(high), Math.cos(high) * Math.sin(turn)]);
             }
         }
         position.push([0, 1, 0]);
         for (u = 0; u < up; u++) {
             for (a = 0; a < around; a++) {
-                var b = (a + 1) % around, low = u * around, top = low + around;
+                const b = (a + 1) % around, low = u * around, top = low + around;
                 if (u === up - 1) {
                     index.push(low + a, position.length - 1, low + b);
                 } else {
@@ -319,13 +321,13 @@
     /** Places keep their slot as long as they are wanted, so nothing jumps. */
     class Slots {
         constructor(count) {
-            this.count = count; this.held = new Map(); this.free = []; for (var i = count - 1; i >= 0; i--) {
+            this.count = count; this.held = new Map(); this.free = []; for (let i = count - 1; i >= 0; i--) {
                 this.free.push(i);
             }
         }
         /** put(slot, place) for new places, put(slot, null) for emptied slots. */
         assign(places, put) {
-            var self = this, wanted = places.slice(0, this.count), keys = new Set(wanted.map(function (p) {
+            const self = this, wanted = places.slice(0, this.count), keys = new Set(wanted.map(function (p) {
                 return p.key;
             }));
             this.held.forEach(function (slot, key) {
@@ -334,7 +336,7 @@
                 }
             });
             wanted.forEach(function (p) {
-                var slot = self.held.get(p.key);
+                let slot = self.held.get(p.key);
                 if (slot === undefined) {
                     slot = self.free.pop(); self.held.set(p.key, slot);
                 }
@@ -345,20 +347,20 @@
 
     /** options: { plan, world, quality, software, clock, tone, noiseBurst } */
     function create(THREE, scene, options) {
-        var touch = new LavaTouch(options.plan, options.world), many = counts(options.quality, options.software), random = mulberry(3307);
-        var uniforms = {
+        const touch = new LavaTouch(options.plan, options.world), many = counts(options.quality, options.software), random = mulberry(3307);
+        const uniforms = {
             uTime: options.clock, uNight: { value: 0 }, uWind: { value: new THREE.Vector2(0.1, 0.05) },
             uSeed: { value: 0.37 }, uGlow: { value: 1.15 }, uFlicker: { value: 0.95 }
         };
-        var bubbles = touch.bubbles(many.lake, many.step), volcano = options.plan.volcano;
-        var region = new THREE.Sphere(new THREE.Vector3(volcano.x, options.plan.level / 2, volcano.z), volcano.r + 60);
+        const bubbles = touch.bubbles(many.lake, many.step), volcano = options.plan.volcano;
+        const region = new THREE.Sphere(new THREE.Vector3(volcano.x, options.plan.level / 2, volcano.z), volcano.r + 60);
 
         function buffer(name, size, list, geometry) {
             geometry.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
         }
         function add(geometry, material, order) {
             geometry.boundingSphere = region;
-            var mesh = new THREE.Mesh(geometry, material);
+            const mesh = new THREE.Mesh(geometry, material);
             mesh.matrixAutoUpdate = false; mesh.frustumCulled = true; mesh.renderOrder = order;
             scene.add(mesh);
             return mesh;
@@ -368,10 +370,10 @@
         }
 
         (function buildBubbles() {
-            var shape = dome(many.around, many.up), position = [], spot = [], beat = [], index = [];
-            var dropAt = [], dropUv = [], dropSpot = [], dropBeat = [], dropThrow = [], dropIndex = [];
+            const shape = dome(many.around, many.up), position = [], spot = [], beat = [], index = [];
+            const dropAt = [], dropUv = [], dropSpot = [], dropBeat = [], dropThrow = [], dropIndex = [];
             bubbles.forEach(function (b) {
-                var first = position.length / 3, own = [random(), (0.20 + random() * 0.16) / (0.7 + b.r * 0.5), b.roam, 1];
+                const first = position.length / 3, own = [random(), (0.20 + random() * 0.16) / (0.7 + b.r * 0.5), b.roam, 1];
                 b.beat = own;
                 shape.position.forEach(function (p) {
                     position.push(p[0], p[1], p[2]); spot.push(b.x, b.y, b.z, b.r); beat.push(own[0], own[1], own[2], own[3]);
@@ -379,8 +381,8 @@
                 shape.index.forEach(function (i) {
                     index.push(first + i);
                 });
-                for (var d = 0; d < many.drops; d++) {
-                    var turn = random() * Math.PI * 2, wide = (0.5 + random()) * (0.6 + b.r), high = (2.2 + random() * 2.6) * (0.6 + b.r * 0.5), size = (0.05 + random() * 0.09) * (0.7 + b.r), at = dropAt.length / 3;
+                for (let d = 0; d < many.drops; d++) {
+                    const turn = random() * Math.PI * 2, wide = (0.5 + random()) * (0.6 + b.r), high = (2.2 + random() * 2.6) * (0.6 + b.r * 0.5), size = (0.05 + random() * 0.09) * (0.7 + b.r), at = dropAt.length / 3;
                     [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(function (c) {
                         dropAt.push(0, 0, 0); dropUv.push(c[0], c[1]); dropSpot.push(b.x, b.y, b.z, b.r); dropBeat.push(own[0], own[1], own[2], own[3]);
                         dropThrow.push(Math.cos(turn) * wide, high, Math.sin(turn) * wide, size);
@@ -388,7 +390,7 @@
                     dropIndex.push(at, at + 1, at + 2, at, at + 2, at + 3);
                 }
             });
-            var geometry = new THREE.BufferGeometry();
+            let geometry = new THREE.BufferGeometry();
             buffer("position", 3, position, geometry); buffer("aSpot", 4, spot, geometry); buffer("aBeat", 4, beat, geometry);
             geometry.setIndex(index);
             add(geometry, shader(BUBBLE_VERTEX, BUBBLE_FRAGMENT, { side: THREE.DoubleSide }), 0);
@@ -399,11 +401,11 @@
             add(geometry, shader(DROP_VERTEX, DROP_FRAGMENT, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), 6);
         })();
 
-        var flames = (function buildFlames() {
-            var position = [], uv = [], layer = [], phase = [], index = [], planes = 3;
-            for (var s = 0; s < many.flames; s++) {
-                for (var k = 0; k < planes; k++) {
-                    var turn = k * Math.PI / 3 + s, wide = k === 2 ? 0.42 : 0.7, high = k === 2 ? 1.2 : 1.8, own = s * 0.618 % 1 * 5 + k * 0.37, at = position.length / 3;
+        const flames = (function buildFlames() {
+            const position = [], uv = [], layer = [], phase = [], index = [], planes = 3;
+            for (let s = 0; s < many.flames; s++) {
+                for (let k = 0; k < planes; k++) {
+                    const turn = k * Math.PI / 3 + s, wide = k === 2 ? 0.42 : 0.7, high = k === 2 ? 1.2 : 1.8, own = s * 0.618 % 1 * 5 + k * 0.37, at = position.length / 3;
                     /* Pointed below, so no flame ends in a straight line. */
                     [[-1, 0, 0.15], [1, 0, 0.15], [1, 0.22, 0.85], [-1, 0.22, 0.85], [1, 1, 1], [-1, 1, 1]].forEach(function (c) {
                         position.push(Math.cos(turn) * c[0] * c[2] * wide, c[1] * high - 0.12, Math.sin(turn) * c[0] * c[2] * wide);
@@ -412,45 +414,45 @@
                     index.push(at, at + 1, at + 2, at, at + 2, at + 3, at + 3, at + 2, at + 4, at + 3, at + 4, at + 5);
                 }
             }
-            var geometry = new THREE.BufferGeometry();
+            const geometry = new THREE.BufferGeometry();
             buffer("position", 3, position, geometry); buffer("uv", 2, uv, geometry); buffer("aLayer", 1, layer, geometry); buffer("aPhase", 1, phase, geometry);
             buffer("aSpot", 4, new Float32Array(position.length / 3 * 4), geometry);
             geometry.setIndex(index);
-            var mesh = add(geometry, shader(FLAME_VERTEX, InselAdventure.CampfireModel.FLAME_FRAGMENT,
+            const mesh = add(geometry, shader(FLAME_VERTEX, InselAdventure.CampfireModel.FLAME_FRAGMENT,
                 { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), 5);
             return { mesh: mesh, slots: new Slots(many.flames), each: planes * 6 };
         })();
 
-        var clouds = (function buildClouds() {
-            var position = [], uv = [], puff = [], index = [];
-            for (var s = 0; s < many.clouds; s++) {
-                for (var k = 0; k < PUFFS; k++) {
-                    var own = [(k + random() * 0.6) / PUFFS, 0.9 + (s % 5) * 0.06, random() * Math.PI * 2, Math.sqrt(random())], at = position.length / 3;
+        const clouds = (function buildClouds() {
+            const position = [], uv = [], puff = [], index = [];
+            for (let s = 0; s < many.clouds; s++) {
+                for (let k = 0; k < PUFFS; k++) {
+                    const own = [(k + random() * 0.6) / PUFFS, 0.9 + (s % 5) * 0.06, random() * Math.PI * 2, Math.sqrt(random())], at = position.length / 3;
                     [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(function (c) {
                         position.push(0, 0, 0); uv.push(c[0], c[1]); puff.push(own[0], own[1], own[2], own[3]);
                     });
                     index.push(at, at + 1, at + 2, at, at + 2, at + 3);
                 }
             }
-            var geometry = new THREE.BufferGeometry(), corners = position.length / 3;
+            const geometry = new THREE.BufferGeometry(), corners = position.length / 3;
             buffer("position", 3, position, geometry); buffer("uv", 2, uv, geometry); buffer("aPuff", 4, puff, geometry);
             buffer("aSpot", 4, new Float32Array(corners * 4), geometry); buffer("aCloud", 3, new Float32Array(corners * 3), geometry);
             geometry.setIndex(index);
-            var mesh = add(geometry, shader(CLOUD_VERTEX, CLOUD_FRAGMENT, { transparent: true, depthWrite: false }), 7);
+            const mesh = add(geometry, shader(CLOUD_VERTEX, CLOUD_FRAGMENT, { transparent: true, depthWrite: false }), 7);
             return { mesh: mesh, slots: new Slots(many.clouds), each: PUFFS * 4 };
         })();
 
         function fill(set, name, slot, values) {
-            var attribute = set.mesh.geometry.attributes[name], size = values.length;
-            for (var i = slot * set.each; i < (slot + 1) * set.each; i++) {
-                for (var k = 0; k < size; k++) {
+            const attribute = set.mesh.geometry.attributes[name], size = values.length;
+            for (let i = slot * set.each; i < (slot + 1) * set.each; i++) {
+                for (let k = 0; k < size; k++) {
                     attribute.array[i * size + k] = values[k];
                 }
             }
             attribute.needsUpdate = true;
         }
         function refresh(x, z, rain) {
-            var found = touch.around(x, z, rain);
+            const found = touch.around(x, z, rain);
             flames.slots.assign(found.flames, function (slot, p) {
                 fill(flames, "aSpot", slot, p ? [p.x, p.y, p.z, p.size] : [0, 0, 0, 0]);
             });
@@ -462,7 +464,7 @@
             return found;
         }
 
-        var wait = 0, hiss = 0, crackle = 0, near = { flames: /** @type {any[]} */ ([]), clouds: /** @type {any[]} */ ([]) }, before = -1;
+        let wait = 0, hiss = 0, crackle = 0, near = { flames: /** @type {any[]} */ ([]), clouds: /** @type {any[]} */ ([]) }, before = -1;
         /** env: { x, y, z, night, wind, windDir, rain, listening } */
         function update(dt, env) {
             uniforms.uNight.value = env.night;
@@ -478,28 +480,29 @@
         }
         /** Bursting bubbles, crackling fire and hissing steam next to the player. */
         function listen(dt, env) {
-            var now = uniforms.uTime.value, said = 0;
+            const now = uniforms.uTime.value;
+            let said = 0;
             if (Math.hypot(volcano.x - env.x, volcano.z - env.z) > volcano.r + 40) {
                 return;
             }
             if (before > 0 && now > before) {
-                for (var i = 0; i < bubbles.length && said < 2; i++) {
-                    var b = bubbles[i], away = Math.hypot(b.x - env.x, b.y - env.y, b.z - env.z), reach = b.lake ? 75 : 28;
+                for (let i = 0; i < bubbles.length && said < 2; i++) {
+                    const b = bubbles[i], away = Math.hypot(b.x - env.x, b.y - env.y, b.z - env.z), reach = b.lake ? 75 : 28;
                     if (away > reach) {
                         continue;
                     }
-                    var beat = now * b.beat[1] + b.beat[0] * 17 - 0.71, last = before * b.beat[1] + b.beat[0] * 17 - 0.71;
+                    const beat = now * b.beat[1] + b.beat[0] * 17 - 0.71, last = before * b.beat[1] + b.beat[0] * 17 - 0.71;
                     if (Math.floor(beat) === Math.floor(last)) {
                         continue;
                     }
-                    var loud = Math.pow(1 - away / reach, 2), low = 150 / (0.6 + b.r);
+                    const loud = Math.pow(1 - away / reach, 2), low = 150 / (0.6 + b.r);
                     options.tone(low, 0.16 + b.r * 0.06, "sine", low * 1.9, 0.20 * loud);
                     options.noiseBurst(0.12, 420, 0.16 * loud);
                     said++;
                 }
             }
             function next(list, white, reach) {
-                var best = 0;
+                let best = 0;
                 list.forEach(function (p) {
                     if (white === null || p.white === white) {
                         best = Math.max(best, 1 - Math.hypot(p.x - env.x, p.y - env.y, p.z - env.z) / reach);
@@ -510,14 +513,14 @@
             hiss -= dt; crackle -= dt;
             if (hiss <= 0) {
                 hiss = 0.45;
-                var steam = next(near.clouds, 1, 55);
+                const steam = next(near.clouds, 1, 55);
                 if (steam > 0) {
                     options.noiseBurst(0.95, 5200, 0.10 * steam * steam);
                 }
             }
             if (crackle <= 0) {
                 crackle = 0.06 + Math.random() * 0.22;
-                var fire = next(near.flames, null, 26);
+                const fire = next(near.flames, null, 26);
                 if (fire > 0) {
                     options.noiseBurst(0.03 + Math.random() * 0.04, 1500 + Math.random() * 2200, 0.16 * fire * fire);
                 }

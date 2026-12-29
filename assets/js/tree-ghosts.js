@@ -9,10 +9,10 @@
 (function (global) {
     "use strict";
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
-    var ORDER = 8.5;      // after flames, smoke and rain, before labels
-    var ROOM = 32;
+    const ORDER = 8.5;      // after flames, smoke and rain, before labels
+    const ROOM = 32;
 
     class TreeGhosts {
         constructor(THREE, scene, shareGeometry) {
@@ -23,7 +23,7 @@
         /** The two materials drawn one after the other; they follow the solid one. */
         static materials(material) {
             return [0, 1].map(function (pass) {
-                var ghost = material.clone();
+                const ghost = material.clone();
                 ghost.onBeforeCompile = function (shader, renderer) {
                     material.onBeforeCompile(shader, renderer);
                 };
@@ -38,11 +38,12 @@
             });
         }
         kind(material, geometry) {
-            var shapes = this.kinds.get(material), shape = geometry.attributes.position;
+            let shapes = this.kinds.get(material);
+            const shape = geometry.attributes.position;
             if (!shapes) {
                 this.kinds.set(material, shapes = new Map());
             }
-            var kind = shapes.get(shape);
+            let kind = shapes.get(shape);
             if (!kind) {
                 shapes.set(shape, kind = { material: material, geometry: this.share(geometry), looks: TreeGhosts.materials(material), meshes: null, room: 0, count: 0 });
                 this.grow(kind, ROOM);
@@ -50,9 +51,9 @@
             return kind;
         }
         grow(kind, room) {
-            var THREE = this.THREE, self = this, old = kind.meshes;
-            var matrix = new THREE.InstancedBufferAttribute(new Float32Array(room * 16), 16), colour = new THREE.InstancedBufferAttribute(new Float32Array(room * 3), 3);
-            var fade = new THREE.InstancedBufferAttribute(new Float32Array(room), 1), geometry = this.share(kind.geometry);
+            const THREE = this.THREE, self = this, old = kind.meshes;
+            const matrix = new THREE.InstancedBufferAttribute(new Float32Array(room * 16), 16), colour = new THREE.InstancedBufferAttribute(new Float32Array(room * 3), 3);
+            const fade = new THREE.InstancedBufferAttribute(new Float32Array(room), 1), geometry = this.share(kind.geometry);
             [matrix, colour, fade].forEach(function (a) {
                 a.setUsage(THREE.DynamicDrawUsage);
             });
@@ -61,7 +62,7 @@
             }
             geometry.setAttribute("aFade", fade);
             kind.meshes = kind.looks.map(function (look, pass) {
-                var mesh = new THREE.InstancedMesh(geometry, look, 1);
+                const mesh = new THREE.InstancedMesh(geometry, look, 1);
                 mesh.instanceMatrix = matrix; mesh.instanceColor = colour;
                 mesh.renderOrder = ORDER + pass * 0.1; mesh.receiveShadow = true;
                 mesh.frustumCulled = mesh.matrixAutoUpdate = mesh.visible = false;
@@ -88,21 +89,21 @@
             if (!geometry.attributes.position) {
                 return;
             }   // its part of the forest was just taken away
-            var kind = this.kind(material, geometry), n = kind.count++;
+            const kind = this.kind(material, geometry), n = kind.count++;
             if (n >= kind.room) {
                 this.grow(kind, kind.room * 2);
             }
-            var m = kind.meshes[0].instanceMatrix.array, c = kind.meshes[0].instanceColor.array;
-            for (var i = 0; i < 16; i++) {
+            const m = kind.meshes[0].instanceMatrix.array, c = kind.meshes[0].instanceColor.array;
+            for (let i = 0; i < 16; i++) {
                 m[n * 16 + i] = matrix[at + i];
             }
-            for (i = 0; i < 3; i++) {
+            for (let i = 0; i < 3; i++) {
                 c[n * 3 + i] = colour ? colour[from + i] : 1;
             }
             kind.fade.array[n] = fade;
         }
         end() {
-            var warm = this.warm > 0 && this.warm--;
+            const warm = this.warm > 0 && this.warm--;
             this.kinds.forEach(function (shapes) {
                 shapes.forEach(function (kind) {
                     kind.meshes.forEach(function (mesh) {

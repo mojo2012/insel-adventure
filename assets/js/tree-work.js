@@ -5,26 +5,26 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(THREE, game) {
-        var {
+        const {
             clamp, groundH, palmHabitatAt, scene, tire, forestStreamer, treeRegistry, reedBeds, nodes, setNodeScale, palmTrees, S, tone,
             noiseBurst, sfx, recordDiscovery, equipTool, toast, refreshHUD, bumpChip, showNuts, apples,
             beginAction, absHours, chipBurst, felling, showReeds, regrowTallGrass, models
         } = game;
-        var { WildAbilities: { OnBeach, Peels, treeCan } } = InselAdventure;
+        const { WildAbilities: { OnBeach, Peels, treeCan } } = InselAdventure;
 
-        var Tools = InselAdventure.Tools, { Fells, TakesBark } = InselAdventure.ToolAbilities;
+        const Tools = InselAdventure.Tools, { Fells, TakesBark } = InselAdventure.ToolAbilities;
 
         /** Cut one strip of bark from a living birch. */
         function cutBark(tree) {
-            var peelsOff = treeCan(tree, Peels);
+            const peelsOff = treeCan(tree, Peels);
             if (!peelsOff || tree.felled) {
                 return;
             }
-            var peels = Tools.choose(S, TakesBark);
+            const peels = Tools.choose(S, TakesBark);
             if (!peels) {
                 toast(phrase("treeWork.needKnifeBirchBark"));
                 sfx.denied();
@@ -44,12 +44,12 @@
                 equipTool(peels.tool, false);
             }
             beginAction("cut", { x: tree.x, z: tree.z, r: felling.trunkRadiusOf(tree) }, function () {
-                var key = felling.felledKey(tree);
-                var state = felling.barkCuts[key] || (felling.barkCuts[key] = {
+                const key = felling.felledKey(tree);
+                const state = felling.barkCuts[key] || (felling.barkCuts[key] = {
                     cuts: [], x: tree.x, z: tree.z, r: felling.trunkRadiusOf(tree),
                     angle: Math.atan2(S.px - tree.x, S.pz - tree.z)
                 });
-                var result = InselAdventure.BirchRules.cutBark({
+                const result = InselAdventure.BirchRules.cutBark({
                     birch: true, felled: tree.felled,
                     ageFactor: tree.ageFactor || 1, cuts: state.cuts
                 }, { knife: !!Tools.choose(S, TakesBark), stamina: S.stamina, now: absHours() });
@@ -57,7 +57,7 @@
                     return;
                 }
                 tire(result.stamina);
-                var { item } = peelsOff.settings;
+                const { item } = peelsOff.settings;
                 S.inv[item] = (S.inv[item] || 0) + result.bark;
                 bumpChip(item);
                 noiseBurst(0.16, 2400, 0.16);
@@ -80,14 +80,14 @@
             if (!tree || tree.felled) {
                 return;
             }
-            var done = 1 - Math.max(0, tree.hp) / Math.max(1, tree.maxHp || tree.hp);
+            const done = 1 - Math.max(0, tree.hp) / Math.max(1, tree.maxHp || tree.hp);
             if (!tree._notch) {
                 tree._notch = new THREE.Mesh(models.shapes("parts/cuts").notch, new THREE.MeshLambertMaterial({ vertexColors: true }));
                 scene.add(tree._notch);
             }
-            var fx = S.px - tree.x, fz = S.pz - tree.z;
-            var fl = Math.hypot(fx, fz) || 1;
-            var r = felling.trunkRadiusOf(tree);
+            const fx = S.px - tree.x, fz = S.pz - tree.z;
+            const fl = Math.hypot(fx, fz) || 1;
+            const r = felling.trunkRadiusOf(tree);
             tree._notch.position.set(tree.x + fx / fl * r * 0.92,
                 groundH(tree.x, tree.z) + 1.05, tree.z + fz / fl * r * 0.92);
             tree._notch.rotation.y = Math.atan2(fx, fz);
@@ -105,7 +105,7 @@
             if (!tree || tree.felled) {
                 return;
             }
-            var fells = Tools.held(S, Fells);
+            const fells = Tools.held(S, Fells);
             if (!fells || !fells.can(tree)) {
                 if (isGiantTree(tree)) {
                     giantReject(tree);
@@ -150,7 +150,7 @@
                 sfx.denied();
                 return;
             }
-            var spot = chopSpot(tree, tree.streamed
+            const spot = chopSpot(tree, tree.streamed
                 ? forestStreamer.trunkRadius(tree)
                 : (tree.collider ? tree.collider.r : 0.3));
             beginAction(fells.settings.move, spot, function () {
@@ -160,14 +160,14 @@
                 tire(fells.settings.stamina);
                 noiseBurst(0.5, 2600, 0.16);
                 tone(180, 0.4, "sawtooth", 140, 0.05);
-                var gy = groundH(tree.x, tree.z);
+                const gy = groundH(tree.x, tree.z);
                 chipBurst(game.playerAction.hitX, gy + 1.05, game.playerAction.hitZ, 0xd8b878, 22, 2.0, 1.6);
                 refreshGiantNotch(tree);
                 if (tree.streamed) {
                     tree.hp -= fells.settings.blows - 1;
                     if (forestStreamer.chop(tree, absHours())) {
                         clearGiantNotch(tree);
-                        var dir = felling.fallDirection(tree);
+                        const dir = felling.fallDirection(tree);
                         forestStreamer.felled.get(tree.id).dir = dir;
                         felling.initLogSegments(tree);
                         felling.layFelledTree(tree, dir, true);
@@ -209,10 +209,10 @@
                 tire(fells.settings.stamina);
                 tree.hp -= fells.settings.blows - 1;
                 sfx.chop();
-                var gy = groundH(tree.x, tree.z);
+                const gy = groundH(tree.x, tree.z);
                 chipBurst(game.playerAction.hitX, S.py + 1.08, game.playerAction.hitZ, 0xb08a64, 12, 2.4, 2.2);
                 if (forestStreamer.chop(tree, absHours())) {
-                    var dir = felling.fallDirection(tree);
+                    const dir = felling.fallDirection(tree);
                     forestStreamer.felled.get(tree.id).dir = dir;
                     felling.initLogSegments(tree);
                     felling.layFelledTree(tree, dir, true);
@@ -226,7 +226,7 @@
         }
         /* Felled trees regrow after three game days. */
         function regrowCheck() {
-            var now = absHours();
+            const now = absHours();
             felling.pruneBark();
             showReeds(reedBeds.regrown(absHours()));
             regrowTallGrass();

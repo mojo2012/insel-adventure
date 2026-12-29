@@ -3,11 +3,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !(InselAdventure.Abilities && InselAdventure.Abilities.CatchesFish)) {
         require("../abilities/catches-fish.js");
     }
-    var { CatchesFish, MapSign } = InselAdventure.Abilities;
+    const { CatchesFish, MapSign } = InselAdventure.Abilities;
 
     class FishTrap extends InselAdventure.Entity {
         static id = "fishTrap";

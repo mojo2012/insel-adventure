@@ -5,11 +5,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(game) {
-        var {
+        const {
             clamp, terrain, LAKES, riverInfo, waterLevelAt, groundH, trenches, riverCourses, logBridges, places, S, sfx, syncSwimTool, crafting, canAfford, toast,
             refreshHUD, beginAction, toggleBuild, saving
         } = game;
@@ -21,10 +21,10 @@
            (about 1.3 m for this character) the player wades upright, and
            only chest-deep water switches to swimming. A small hysteresis
            band keeps the state from flickering at the threshold. */
-        var SWIM_ENTER_DEPTH = 1.32;
-        var SWIM_EXIT_DEPTH = 1.18;
+        const SWIM_ENTER_DEPTH = 1.32;
+        const SWIM_EXIT_DEPTH = 1.18;
         function updateSwimState(depth) {
-            var wasSwimming = !!S.swimming;
+            const wasSwimming = !!S.swimming;
             S.swimming = S.swimming ? depth > SWIM_EXIT_DEPTH
                 : depth > SWIM_ENTER_DEPTH;
             S.wading = !S.swimming && depth > 0.25;
@@ -43,10 +43,10 @@
            once per explicit drink attempt - selecting the neutral context
            "Trinken" action (E / action button) or trying to drink/fill via
            the vessel action (R, inventory, build panel) with an empty vessel. */
-        var { WaterSource } = InselAdventure.Abilities;
+        const { WaterSource } = InselAdventure.Abilities;
         function freshWaterNear() {
-            var i, d;
-            var pool = places.poolNear(S.px, S.pz, S.py);
+            let i, d;
+            const pool = places.poolNear(S.px, S.pz, S.py);
             if (pool) {
                 return { kind: "water", place: "caveLake", x: S.px, z: S.pz };
             }
@@ -55,24 +55,24 @@
             })) {
                 return null;
             }
-            var source = WaterSource.near(game.entities);
+            const source = WaterSource.near(game.entities);
             if (source) {
                 return { kind: "source", place: source.get(WaterSource).endless ? "well" : "seep", source: source, x: source.x, z: source.z };
             }
-            var gH = groundH(S.px, S.pz);
-            var wl = waterLevelAt(S.px, S.pz);
+            const gH = groundH(S.px, S.pz);
+            const wl = waterLevelAt(S.px, S.pz);
             if (wl > 0.3 && wl - gH > 0.18) {
                 return { kind: "water", place: "water", x: S.px, z: S.pz };
             }
             if (trenches.wetNear(S.px, S.pz, 1.8) || riverCourses.inStream(S.px, S.pz, 1.5)) {
                 return { kind: "water", place: "trench", x: S.px, z: S.pz };
             }
-            var ri = riverInfo(S.px, S.pz);
+            const ri = riverInfo(S.px, S.pz);
             if (ri && !ri.dry && ri.bed > 0.35 && ri.dist < 15 && gH < ri.bed + 2.7 && (!riverCourses.changed || terrain.riverSurface.flowsNear(S.px, S.pz, 6))) {
                 return { kind: "river", place: "river", x: S.px, z: S.pz };
             }
             for (i = 0; i < LAKES.length; i++) {
-                var lk = LAKES[i];
+                const lk = LAKES[i];
                 d = Math.hypot(lk.x - S.px, lk.z - S.pz);
                 if (d < lk.r * 0.97 + 8 && gH < lk.level + 2.6) {
                     return { kind: "lake", place: "lake", x: S.px, z: S.pz };
@@ -81,7 +81,7 @@
             return null;
         }
         function saltWaterHere() {
-            var gH = groundH(S.px, S.pz);
+            const gH = groundH(S.px, S.pz);
             /* Only when really in the sea (wading, swimming or diving), not
                just walking along the beach. Fresh water nearby (river mouth)
                is not excluded here; DrinkRules gives it precedence. */
@@ -110,7 +110,7 @@
             if (S.thirst > 96) {
                 toast(phrase("drinking.notThirsty")); return;
             }
-            var well = src && src.source ? src.source.get(WaterSource) : null;
+            const well = src && src.source ? src.source.get(WaterSource) : null;
             if (well && well.sips() < 1) {
                 toast(well.says("nearlyEmpty"));
                 sfx.denied();
@@ -140,7 +140,7 @@
             if (S.vessel.water >= 3) {
                 toast(phrase("drinking.drinkingVesselAlreadyFull")); return;
             }
-            var well = src && src.source ? src.source.get(WaterSource) : null;
+            const well = src && src.source ? src.source.get(WaterSource) : null;
             if (well && well.sips() < 1) {
                 toast(well.says("nearlyEmpty"));
                 sfx.denied();
@@ -149,7 +149,7 @@
             beginAction("fill", null, function () {
                 if (well) {
                     /* Only as many whole sips as there are. */
-                    var sips = Math.min(3 - S.vessel.water, Math.floor(well.sips()));
+                    const sips = Math.min(3 - S.vessel.water, Math.floor(well.sips()));
                     if (!(sips >= 1)) {
                         return;
                     }
@@ -190,7 +190,7 @@
             if (S.mode !== "playing" || S.sleeping) {
                 return;
             }
-            var outcome = InselAdventure.DrinkRules.vesselOutcome(drinkContext());
+            const outcome = InselAdventure.DrinkRules.vesselOutcome(drinkContext());
             if (outcome === "standUp") {
                 game.resting.standUp(); return;
             }

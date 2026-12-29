@@ -1,6 +1,6 @@
 "use strict";
 /* The parts split off from game-app.js get what they need from it by name:
-   var saving = IA.SaveGame.create({ S, toast, get climb() {...} }). A wrong name
+   const saving = IA.SaveGame.create({ S, toast, get climb() {...} }). A wrong name
    would only show in the middle of a game, so every one is checked here. */
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -18,7 +18,7 @@ function names(literal) {
 }
 
 const app = code(read("assets/js/game-app.js"));
-const made = [...app.matchAll(/^ {8}var (\w+) = IA\.(\w+)\.create\((?:THREE, )?\{\n([\s\S]*?)\n {8}\}\);/gm)];
+const made = [...app.matchAll(/^ {8}(?:const |let )?(\w+) = IA\.(\w+)\.create\((?:THREE, )?\{\n([\s\S]*?)\n {8}\}\);/gm)];
 const modules = {};
 for (const file of require("./app-source.js").files) {
     const source = code(read(file)), name = (source.match(/InselAdventure\.(\w+) = \{[^{}]*\bcreate: create\b[^{}]*\}/) || [])[1];
@@ -35,7 +35,7 @@ test("the game is split into parts that know their needs", () => {
 
 for (const [variable, part] of Object.entries(modules)) {
     test(`${part.file} gets every name it uses`, () => {
-        const taken = part.source.match(/ {8}var \{\n([\s\S]*?)\n {8}\} = game;/)[1].split(",").map((name) => name.trim());
+        const taken = part.source.match(/ {8}const \{\n([\s\S]*?)\n {8}\} = game;/)[1].split(",").map((name) => name.trim());
         assert.deepEqual(taken.filter((name) => !part.given.read.has(name)), []);
         const used = [...part.source.matchAll(/(?<![\w$.])game\.(\w+)( = (?!=)| [-+*]= |\+\+|--)?/g)];
         assert.deepEqual(used.filter((m) => !part.given.read.has(m[1])).map((m) => m[1]), []);
@@ -43,10 +43,10 @@ for (const [variable, part] of Object.entries(modules)) {
     });
     /* What is made later is still undefined when the needs are taken apart. */
     test(`${part.file} asks for later parts only when it needs them`, () => {
-        const taken = part.source.match(/ {8}var \{\n([\s\S]*?)\n {8}\} = game;/)[1].split(",").map((name) => name.trim());
+        const taken = part.source.match(/ {8}const \{\n([\s\S]*?)\n {8}\} = game;/)[1].split(",").map((name) => name.trim());
         const at = made.find((m) => m[1] === variable), block = at[3];
         const late = taken.filter((name) => {
-            const from = block.match(new RegExp(`\\bget ${name}\\(\\) \\{\\s*return (\\w+)`)), made = from && app.search(new RegExp(`^ {8}(?:var|let|const) ${from[1]}\\b = `, "m"));
+            const from = block.match(new RegExp(`\\bget ${name}\\(\\) \\{\\s*return (\\w+)`)), made = from && app.search(new RegExp(`^ {8}(?:let |const )?${from[1]}\\b = `, "m"));
             return from && made > at.index;
         });
         assert.deepEqual(late, []);

@@ -15,13 +15,13 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
     /* ---------- Work movements ----------
        duration: whole movement in seconds; impact: when the tool or hand does
        its work; free: from here on walking breaks the movement off. */
-    var ACTIONS = {
+    const ACTIONS = {
         chop:   { duration: 1.50, impact: 0.86, free: 1.08 },
         smash:  { duration: 1.40, impact: 0.80, free: 1.00 },
         dig:    { duration: 2.50, impact: 1.62, free: 2.00 },
@@ -50,11 +50,11 @@
 
     /** Which poses a movement plays at a time, and where in them it is. @param {string} type @param {number} t @returns {[string, number]} */
     function playing(type, t) {
-        var a = /** @type {any} */ (ACTIONS)[type];
+        const a = /** @type {any} */ (ACTIONS)[type];
         if (!a || !a.like) {
             return [type, t];
         }
-        var whole = /** @type {any} */ (ACTIONS)[a.like].duration;
+        const whole = /** @type {any} */ (ACTIONS)[a.like].duration;
         return [a.like, t >= a.every * a.beats.length ? whole : t % a.every / a.every * whole];
     }
 
@@ -66,7 +66,7 @@
     function reachFor(type, r) {
         if (type === "chop") {
             /* The bit comes in from the right and stops in the near side. */
-            var x = 0.13 + r, z = 0.94;
+            const x = 0.13 + r, z = 0.94;
             return { distance: Math.hypot(x, z), turn: Math.atan2(x, z) };
         }
         if (type === "smash") {
@@ -104,24 +104,25 @@
     /* ---------- Gait ---------- */
     /** Stride length (two steps), ground contact share and running share. */
     function gait(speed) {
-        var run = smooth(2.1, 3.8, speed);
-        var stride = Math.min(4.7, mix(0.62 + 0.62 * speed, 0.75 + 0.5 * speed, run));
-        var contact = Math.min(mix(0.62, 0.36, run) * stride, mix(0.80, 0.86, run));
+        const run = smooth(2.1, 3.8, speed);
+        const stride = Math.min(4.7, mix(0.62 + 0.62 * speed, 0.75 + 0.5 * speed, run));
+        const contact = Math.min(mix(0.62, 0.36, run) * stride, mix(0.80, 0.86, run));
         return { stride: stride, duty: contact / stride, contact: contact, run: run };
     }
     function hermite(keys, t) {
     /* keys: [t, ...values] over one cycle, t in [0, 1); periodic. */
-        var n = keys.length, i = 0;
+        const n = keys.length;
+        let i = 0;
         while (i < n && keys[i][0] <= t) {
             i++;
         }
         function at(k) {
-            var turn = Math.floor(k / n), key = keys[k - turn * n]; return { t: key[0] + turn, v: key };
+            const turn = Math.floor(k / n), key = keys[k - turn * n]; return { t: key[0] + turn, v: key };
         }
-        var a = at(i - 2), b = at(i - 1), c = at(i), d = at(i + 1), w = c.t - b.t, u = (t - b.t) / w, out = [];
-        var u2 = u * u, u3 = u2 * u;
-        for (var k = 1; k < b.v.length; k++) {
-            var m0 = (c.v[k] - a.v[k]) / (c.t - a.t) * w, m1 = (d.v[k] - b.v[k]) / (d.t - b.t) * w;
+        const a = at(i - 2), b = at(i - 1), c = at(i), d = at(i + 1), w = c.t - b.t, u = (t - b.t) / w, out = [];
+        const u2 = u * u, u3 = u2 * u;
+        for (let k = 1; k < b.v.length; k++) {
+            const m0 = (c.v[k] - a.v[k]) / (c.t - a.t) * w, m1 = (d.v[k] - b.v[k]) / (d.t - b.t) * w;
             out.push((2 * u3 - 3 * u2 + 1) * b.v[k] + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * c.v[k] + (u3 - u2) * m1);
         }
         return out;
@@ -133,13 +134,13 @@
      */
     function footPath(g, phase) {
         phase -= Math.floor(phase);
-        var front = g.contact * 0.42, back = front - g.contact, d = g.duty, r = g.run;
+        const front = g.contact * 0.42, back = front - g.contact, d = g.duty, r = g.run;
         if (phase < d) {
-            var s = phase / d, off = smooth(0.55, 1, s);
+            const s = phase / d, off = smooth(0.55, 1, s);
             return { z: front - g.contact * s, y: off * mix(0.075, 0.095, r), pitch: -mix(0.28, 0.10, r) * (1 - smooth(0, 0.22, s)) + off * mix(0.52, 0.62, r), contact: true };
         }
-        var q = (phase - d) / (1 - d), up = 1 - d;
-        var v = hermite([
+        const q = (phase - d) / (1 - d), up = 1 - d;
+        const v = hermite([
             [0, back, mix(0.075, 0.095, r), mix(0.52, 0.62, r)],
             [0.20, back - mix(-0.06, 0.10, r), mix(0.15, 0.40, r), mix(0.75, 1.25, r)],
             [0.45, mix(0.02, -0.10, r), mix(0.13, 0.42, r), mix(0.25, 0.95, r)],
@@ -148,7 +149,7 @@
             [0.999, front, 0, -mix(0.28, 0.10, r)]
         ], Math.min(q, 0.998));
         /* Ease from the ground speed of the contact into the swing. */
-        var lead = Math.max(0, 1 - q / 0.12);
+        const lead = Math.max(0, 1 - q / 0.12);
         return { z: v[0] - lead * lead * q * up * g.stride * 0.3, y: Math.max(0, v[1]), pitch: v[2], contact: false };
     }
 
@@ -161,8 +162,8 @@
      * the current step has got.
      */
     function footwork() {
-        var yaw = null, stepping = null, last = "", quiet = 0;
-        var out = { l: 0, r: 0, liftL: 0, liftR: 0, step: 0 };
+        let yaw = null, stepping = null, last = "", quiet = 0;
+        const out = { l: 0, r: 0, liftL: 0, liftR: 0, step: 0 };
         function reset(face) {
             yaw = { l: face, r: face }; stepping = null; last = "";
         }
@@ -172,15 +173,15 @@
                 if (!yaw) {
                     reset(face);
                 }
-                var fast = Math.abs(rate);
+                const fast = Math.abs(rate);
                 if (!stepping) {
-                    var dl = MathUtils.turn(face, yaw.l), dr = MathUtils.turn(face, yaw.r), turning = fast > 0.2;
+                    const dl = MathUtils.turn(face, yaw.l), dr = MathUtils.turn(face, yaw.r), turning = fast > 0.2;
                     /* While the body turns only the foot left behind counts; at rest both draw level. */
-                    var needL = turning ? -dl * Math.sign(rate) : Math.abs(dl), needR = turning ? -dr * Math.sign(rate) : Math.abs(dr);
-                    var enough = turning ? mix(0.22, 0.12, smooth(2, 4, fast)) : 0.07;
+                    const needL = turning ? -dl * Math.sign(rate) : Math.abs(dl), needR = turning ? -dr * Math.sign(rate) : Math.abs(dr);
+                    const enough = turning ? mix(0.22, 0.12, smooth(2, 4, fast)) : 0.07;
                     if (Math.max(needL, needR) > enough) {
                         /* The foot on the side of the turn opens, then they take turns. */
-                        var foot = last ? (last === "l" ? "r" : "l") : Math.abs(needL - needR) < 0.04 ? (dl < 0 ? "l" : "r") : needL > needR ? "l" : "r";
+                        let foot = last ? (last === "l" ? "r" : "l") : Math.abs(needL - needR) < 0.04 ? (dl < 0 ? "l" : "r") : needL > needR ? "l" : "r";
                         if ((foot === "l" ? needL : needR) < 0.07) {
                             foot = foot === "l" ? "r" : "l";
                         }
@@ -197,7 +198,7 @@
                 if (stepping) {
                     stepping.t = Math.min(1, stepping.t + dt / stepping.time);
                     /* Set down a little ahead of the turn, where the body will be. */
-                    var goal = face + clamp(rate * stepping.time * 0.9, -0.5, 0.5);
+                    const goal = face + clamp(rate * stepping.time * 0.9, -0.5, 0.5);
                     yaw[stepping.foot] = stepping.from + MathUtils.turn(stepping.from, goal) * smooth(0, 1, stepping.t);
                     out[stepping.foot === "l" ? "liftL" : "liftR"] = Math.sin(Math.PI * stepping.t);
                     out.step = stepping.t;
@@ -215,7 +216,7 @@
 
     /* ---------- Poses ----------
        A pose is a flat object of numbers so that poses can be mixed. */
-    var REST = {
+    const REST = {
         hx: 0, hy: 0.954, hz: 0, hrx: 0, hry: 0, hrz: 0,          // pelvis
         srx: 0.02, sry: 0, srz: 0, nrx: 0, nry: 0, nrz: 0,        // spine, head
         lx: 0.105, ly: 0, lz: 0.02, lp: 0, lt: 0.16,              // left foot: place, pitch, turned out
@@ -230,38 +231,38 @@
         tilt: 0,                                                          // like lay, for somebody on the backside
         frog: 0, pl: 0, pr: 0                                             // knees exactly as far apart as kl, kr say, and ankles that turn only so far; left, right hand lies on the stone (palms)
     };
-    var KEYS = Object.keys(REST);
+    const KEYS = Object.keys(REST);
     function pose(values) {
-        var p = {};
-        for (var i = 0; i < KEYS.length; i++) {
+        const p = {};
+        for (let i = 0; i < KEYS.length; i++) {
             p[KEYS[i]] = REST[KEYS[i]];
         }
         if (values) {
-            for (var k in values) {
+            for (const k in values) {
                 p[k] = values[k];
             }
         }
         return p;
     }
     function blend(out, a, b, t) {
-        for (var i = 0; i < KEYS.length; i++) {
+        for (let i = 0; i < KEYS.length; i++) {
             out[KEYS[i]] = mix(a[KEYS[i]], b[KEYS[i]], t);
         }
         return out;
     }
     /** Pose along keys [time, {values}]; every value eases on its own. */
     function along(keys, t) {
-        var i = 1;
+        let i = 1;
         while (i < keys.length - 1 && keys[i][0] < t) {
             i++;
         }
-        var a = keys[i - 1], b = keys[i];
+        const a = keys[i - 1], b = keys[i];
         return blend({}, pose(a[1]), pose(b[1]), smooth(a[0], b[0], t));
     }
 
     /* Tool path: [time, hand, handle direction, edge direction, curve].
        curve 0 eases in and out, 1 accelerates into the hit. */
-    var TOOL = {
+    const TOOL = {
         chop: [
             [0.00, [-0.20, 0.98, 0.34], [0.35, 0.50, 0.80], [0.5, -0.8, 0.3], 0],
             [0.30, [-0.24, 1.22, 0.30], [0.10, 0.90, 0.30], [0.7, -0.3, 0.6], 0],
@@ -374,15 +375,15 @@
         ]
     };
     /* What the rest of the body does meanwhile. */
-    var STANCE = { lx: 0.17, lz: 0.20, rx: -0.17, rz: -0.20, rt: 0.45, hy: 0.905 };
+    const STANCE = { lx: 0.17, lz: 0.20, rx: -0.17, rz: -0.20, rt: 0.45, hy: 0.905 };
     function stance(values) {
-        var p = pose(STANCE);
-        for (var k in values) {
+        const p = pose(STANCE);
+        for (const k in values) {
             p[k] = values[k];
         }
         return p;
     }
-    var BODY = {
+    const BODY = {
         chop: [
             [0.00, stance({ srx: 0.14, nrx: -0.04 })],
             [0.62, stance({ hry: -0.38, sry: -0.52, srx: -0.02, srz: -0.10, hz: -0.07, hy: 0.915, nry: 0.72, lp: 0.12 })],
@@ -441,36 +442,36 @@
         ]
     };
     /* Kneeling on the right knee, for everything done at the ground. */
-    var KNEEL = { hy: 0.50, hz: -0.06, srx: 0.42, lx: 0.15, lz: 0.30, rx: -0.13, rz: -0.36, rp: 0.95, ry: 0.06, rt: 0.05, lt: 0.10, nrx: 0.16 };
+    const KNEEL = { hy: 0.50, hz: -0.06, srx: 0.42, lx: 0.15, lz: 0.30, rx: -0.13, rz: -0.36, rp: 0.95, ry: 0.06, rt: 0.05, lt: 0.10, nrx: 0.16 };
 
     /* Sneaking: deep in the knees, leaning forward, eyes ahead. */
-    var CROUCH = {
+    const CROUCH = {
         hy: 0.615, hz: -0.10, srx: 0.70, nrx: -0.54, lx: 0.13, lz: 0.20, rx: -0.14, rz: -0.24, rp: 0.50, lt: 0.14, rt: 0.22, kl: 0.22, kr: 0.28,
         alx: -0.62, alz: 0.20, el: -0.95, arx: -0.50, arz: -0.22, er: -1.05
     };
     /* Between crouching and lying: on hands and knees. */
-    var FOURS = {
+    const FOURS = {
         hy: 0.470, hz: -0.26, hrx: 0.95, srx: 0.30, nrx: -0.72, lx: 0.13, lz: -0.66, lp: 1.9, ly: 0.02, lt: 0, rx: -0.13, rz: -0.66, rp: 1.9, ry: 0.02, rt: 0,
         kl: 0.05, kr: 0.05, ihl: 1, hlx: 0.20, hly: 0.10, hlz: 0.36, ihr: 1, hrx_: -0.20, hry_: 0.10, hrz_: 0.36, wl: -0.9, wr: -0.9, lay: 0.6, stick: 0.4
     };
     /* Flat on the belly, propped on the forearms. */
-    var PRONE = {
+    const PRONE = {
         hy: 0.150, hz: -0.36, hrx: 1.50, srx: -0.20, nrx: -0.72, lx: 0.13, lz: -1.16, ly: -0.025, lp: 2.75, lt: 0.35, rx: -0.13, rz: -1.16, ry: -0.025, rp: 2.75, rt: 0.35,
         kl: 0.05, kr: 0.05, ihl: 1, hlx: 0.15, hly: 0.06, hlz: 0.52, ihr: 1, hrx_: -0.15, hry_: 0.06, hrz_: 0.52, wl: 0, wr: 0, lay: 1, stick: 0
     };
 
     /* Sliding down on the backside: leaning back, legs ahead, hands behind on the ground. */
-    var SLIDE = {
+    const SLIDE = {
         hy: 0.150, hz: -0.22, hrx: -0.42, srx: -0.10, nrx: 0.42, lx: 0.17, lz: 0.56, ly: 0.06, lp: -0.45, rx: -0.15, rz: 0.38, ry: 0.05, rp: -0.25, lt: 0.25, rt: 0.25,
         kl: 0.22, kr: 0.26, ihl: 1, hlx: 0.44, hly: 0.14, hlz: -0.50, ihr: 1, hrx_: -0.42, hry_: 0.16, hrz_: -0.46, wl: 0.9, wr: 0.9, tilt: 1, stick: 0
     };
     /* Rolled up, rolling head over heels; the limbs fly about on top of it. */
-    var TUMBLE = {
+    const TUMBLE = {
         hy: 0.50, hz: -0.10, hrx: 0.45, srx: 0.72, nrx: 0.45, lx: 0.16, ly: 0.12, lz: 0.22, lp: 0.6, rx: -0.15, ry: 0.02, rz: 0.10, rp: 0.7, kl: 0.30, kr: 0.34,
         alx: -1.3, alz: 0.45, el: -1.2, arx: -1.1, arz: -0.5, er: -1.3, stick: 0
     };
     /* Getting back on the feet after a tumble, after a slide. */
-    var RISE = {
+    const RISE = {
         tumble: [
             [0.00, PRONE], [0.45, PRONE],
             [0.95, FOURS],
@@ -490,28 +491,28 @@
     });
 
     /* Sitting on the ground, knees up, forearms on the knees. */
-    var SIT = {
+    const SIT = {
         hy: 0.150, hz: -0.24, hrx: -0.18, srx: 0.46, nrx: -0.10,
         lx: 0.15, lz: 0.27, rx: -0.15, rz: 0.22, lt: 0.22, rt: 0.22, kl: 0.20, kr: 0.20,
         ihl: 1, hlx: 0.10, hly: 0.45, hlz: 0.31, ihr: 1, hrx_: -0.13, hry_: 0.44, hrz_: 0.27, wl: -0.5, wr: -0.45, stick: 1
     };
     function sit(values) {
-        var p = pose(SIT);
-        for (var k in values) {
+        const p = pose(SIT);
+        for (const k in values) {
             p[k] = values[k];
         }
         return p;
     }
-    var SIT_DOWN = [
+    const SIT_DOWN = [
         [0.00, pose()],
         [0.45, pose({ lz: 0.24, rz: 0.10, hy: 0.80, hz: -0.02, srx: 0.40, nrx: 0.12, alx: -0.30, arx: -0.25, el: -0.5, er: -0.5 })],
         [0.95, sit({ hy: 0.46, hz: -0.16, hrx: 0.05, srx: 0.62, nrx: 0.0, ihl: 0.8, hlx: 0.17, hly: 0.58, hlz: 0.24, ihr: 1, hrx_: -0.32, hry_: 0.16, hrz_: -0.36, wr: 0.6, wl: 0 })],
         [1.40, sit({ hy: 0.165, hrx: -0.24, srx: 0.30, ihl: 0.9, hlx: 0.15, hly: 0.50, hlz: 0.24, hrx_: -0.32, hry_: 0.09, hrz_: -0.46, wr: 0.9, sry: -0.16 })],
         [2.00, sit()]
     ];
-    var SIT_TIME = 2.0, STAND_TIME = 1.5, LIE_TIME = 2.4;
+    const SIT_TIME = 2.0, STAND_TIME = 1.5, LIE_TIME = 2.4;
     /* Upper side of what one sits or lies on, above the feet. */
-    var MAT_TOP = 0.05, BED_TOP = 0.88;
+    const MAT_TOP = 0.05, BED_TOP = 0.88;
     /** A pose lifted by h, feet and hands included. */
     function lifted(p, h) {
         ["hy", "ly", "ry", "hly", "hry_"].forEach(function (key) {
@@ -520,11 +521,11 @@
         return p;
     }
     /* On the edge of a bed, the feet dangling, hands beside the hips. */
-    var EDGE = {
+    const EDGE = {
         hy: BED_TOP + 0.13, hz: -0.32, hrx: -0.10, srx: 0.20, nrx: 0.08, lx: 0.13, ly: 0.42, lz: 0.16, lp: 0.25, rx: -0.13, ry: 0.40, rz: 0.13, rp: 0.25, kl: 0.12, kr: 0.12,
         ihl: 1, hlx: 0.36, hly: BED_TOP + 0.09, hlz: -0.24, ihr: 1, hrx_: -0.36, hry_: BED_TOP + 0.09, hrz_: -0.24, wl: -0.9, wr: -0.9, stick: 0
     };
-    var SIT_ON_BED = [
+    const SIT_ON_BED = [
         [0.00, pose()],
         [0.60, pose({ hy: 0.86, hz: -0.14, hrx: 0.10, srx: 0.42, nrx: 0.05, lz: 0.10, rz: 0.04, ihl: 0.9, hlx: 0.36, hly: BED_TOP + 0.10, hlz: -0.26, ihr: 0.9, hrx_: -0.36, hry_: BED_TOP + 0.10, hrz_: -0.26, wl: -0.8, wr: -0.8 })],
         [1.20, pose(Object.assign({}, EDGE, { hy: BED_TOP + 0.15, hz: -0.24, srx: 0.34, ly: 0.20, lz: 0.10, ry: 0.16, rz: 0.06 }))],
@@ -545,34 +546,36 @@
             return [key[0], lifted(pose(key[1]), h)];
         }));
     }
-    var RESTS = {
+    const RESTS = {
         ground: { sit: SIT_DOWN, lie: lieDown(0, sit()), top: 0 },
         flat: { sit: SIT_DOWN, lie: lieDown(MAT_TOP, sit()), top: MAT_TOP },
         edge: { sit: SIT_ON_BED, lie: lieDown(BED_TOP, pose(EDGE)), top: BED_TOP }
     };
 
-    var timing = {
+    const timing = {
         ACTIONS: ACTIONS, playing: playing, SIT_TIME: SIT_TIME, STAND_TIME: STAND_TIME, LIE_TIME: LIE_TIME, RESTS: RESTS,
         reachFor: reachFor, gait: gait, footPath: footPath, footwork: footwork
     };
 
     /* ---------- Figure ---------- */
     function create(THREE, parts, options) {
-        var reduced = options && options.reducedMotion;
-        var UPPER_ARM = -parts.elbowL.position.y, FOREARM = -parts.handL.position.y;
-        var THIGH = -parts.kneeL.position.y, SHIN = -parts.footL.position.y;
-        var ANKLE = 0.095, HAND = 0.108;   // ankle above the sole, wrist to the middle of the grip
-        var V = THREE.Vector3, Q = THREE.Quaternion;
-        var current = pose(), from = pose();
-        var fade = 1, fadeTime = 0.2, state = "", phase = 0, speed = 0, lean = 0, turn = 0, lastFace = null;
-        var dip = 0, dipSpeed = 0, tool = { w: 0, p: new V(), q: new Q() };
-        var toolRest = {}, slope = 0, across = 0, clock = 0;
+        const reduced = options && options.reducedMotion;
+        const UPPER_ARM = -parts.elbowL.position.y, FOREARM = -parts.handL.position.y;
+        const THIGH = -parts.kneeL.position.y, SHIN = -parts.footL.position.y;
+        const ANKLE = 0.095, HAND = 0.108;   // ankle above the sole, wrist to the middle of the grip
+        const V = THREE.Vector3, Q = THREE.Quaternion;
+        const current = pose(), from = pose();
+        let fade = 1, fadeTime = 0.2, state = "", phase = 0, speed = 0, lean = 0, turn = 0, lastFace = null;
+        let dip = 0, dipSpeed = 0;
+        const tool = { w: 0, p: new V(), q: new Q() };
+        const toolRest = {};
+        let slope = 0, across = 0, clock = 0;
         Object.keys(parts.handTools).forEach(function (type) {
             toolRest[type] = parts.handTools[type].rotation.x;
         });
 
-        var v1 = new V(), v2 = new V(), v3 = new V(), axisX = new V(), axisY = new V(), axisZ = new V();
-        var q1 = new Q(), q2 = new Q(), q3 = new Q(), qa = new Q(), e1 = new THREE.Euler(), m1 = new THREE.Matrix4();
+        const v1 = new V(), v2 = new V(), v3 = new V(), axisX = new V(), axisY = new V(), axisZ = new V();
+        const q1 = new Q(), q2 = new Q(), q3 = new Q(), qa = new Q(), e1 = new THREE.Euler(), m1 = new THREE.Matrix4();
 
         /**
          * Two-part limb: turns the upper and lower joint so that the end reaches
@@ -582,10 +585,10 @@
          */
         function limb(upper, lower, l1, l2, to, bend, sign, weight) {
             v1.copy(to).sub(upper.position);
-            var d = clamp(v1.length(), Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.002);
+            const d = clamp(v1.length(), Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.002);
             v1.normalize();
-            var a = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
-            var b = Math.PI - Math.acos(clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
+            const a = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
+            const b = Math.PI - Math.acos(clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
             v2.copy(bend).addScaledVector(v1, -bend.dot(v1));
             if (v2.lengthSq() < 1e-6) {
                 v2.set(0, 0, sign);
@@ -603,8 +606,8 @@
         }
 
         function idle(t, input) {
-            var b = Math.sin(t * 1.6), shift = Math.sin(t * 0.31) + 0.4 * Math.sin(t * 0.83);
-            var look = Math.sin(t * 0.23) + 0.6 * Math.sin(t * 0.57 + 1);
+            const b = Math.sin(t * 1.6), shift = Math.sin(t * 0.31) + 0.4 * Math.sin(t * 0.83);
+            const look = Math.sin(t * 0.23) + 0.6 * Math.sin(t * 0.57 + 1);
             return pose({
                 hx: shift * 0.016, hy: 0.954 - Math.abs(shift) * 0.004, hrz: shift * 0.022, hry: shift * 0.03,
                 srx: 0.03 + b * 0.008, srz: -shift * 0.026, sry: -shift * 0.02 + look * 0.03,
@@ -616,12 +619,12 @@
         }
 
         function moving(input, g) {
-            var b = input.brake || 0;
+            const b = input.brake || 0;
             /* Braking downhill: short steps, the feet longer on the ground. */
             if (b > 0) {
-                var share = 1 - 0.38 * b, duty = mix(g.duty, 0.52, b); g = { stride: g.stride * share, duty: duty, contact: g.stride * share * duty, run: g.run * (1 - 0.65 * b) };
+                const share = 1 - 0.38 * b, duty = mix(g.duty, 0.52, b); g = { stride: g.stride * share, duty: duty, contact: g.stride * share * duty, run: g.run * (1 - 0.65 * b) };
             }
-            var p = striding(input, g);
+            const p = striding(input, g);
             if (b > 0) {
                 leanBack(p, b);
             }
@@ -642,12 +645,12 @@
         }
         /** Arms circling on the way to losing balance. */
         function flail(p, w) {
-            var c = clock * 11;
+            const c = clock * 11;
             p.alx += Math.sin(c) * 0.75 * w; p.alz += (0.45 + Math.cos(c) * 0.35) * w; p.arx += Math.sin(c + 2.2) * 0.75 * w; p.arz -= (0.45 + Math.cos(c + 2.2) * 0.35) * w;
             p.srz += Math.sin(clock * 6.5) * 0.14 * w; p.srx += Math.sin(clock * 5.1) * 0.10 * w;
         }
         function sliding(t) {
-            var p = pose(SLIDE), a = Math.sin(t * 17), b = Math.sin(t * 11 + 1);
+            const p = pose(SLIDE), a = Math.sin(t * 17), b = Math.sin(t * 11 + 1);
             p.hy += Math.abs(a) * 0.012; p.srx += b * 0.05; p.srz = Math.sin(t * 4.3) * 0.12; p.hrz = -p.srz * 0.4;
             p.ly += Math.max(0, a) * 0.05; p.ry += Math.max(0, -a) * 0.05; p.lz += b * 0.04; p.rz -= b * 0.05;
             /* One arm keeps up in the air now and then. */
@@ -655,17 +658,17 @@
             return p;
         }
         function tumbling(t) {
-            var p = pose(TUMBLE), a = Math.sin(t * 7.3), b = Math.sin(t * 9.1 + 1.3), c = Math.sin(t * 5.7 + 2);
+            const p = pose(TUMBLE), a = Math.sin(t * 7.3), b = Math.sin(t * 9.1 + 1.3), c = Math.sin(t * 5.7 + 2);
             p.lz += a * 0.20; p.ly += b * 0.10; p.rz -= b * 0.22; p.ry += a * 0.10; p.srz = c * 0.22; p.sry = a * 0.25; p.hry = -a * 0.12;
             p.alx += b * 0.9; p.alz += Math.max(0, c) * 0.9; p.arx += c * 0.9; p.arz -= Math.max(0, a) * 0.9; p.el += c * 0.6; p.er += a * 0.6;
             return p;
         }
         function striding(input, g) {
-            var l = footPath(g, phase), r = footPath(g, phase + 0.5), c = 2 * Math.PI * phase, run = g.run;
-            var fast = smooth(6.5, 9.2, speed), wade = input.wading ? 1 : 0;
+            const l = footPath(g, phase), r = footPath(g, phase + 0.5), c = 2 * Math.PI * phase, run = g.run;
+            const fast = smooth(6.5, 9.2, speed), wade = input.wading ? 1 : 0;
             /* The left leg is in front at phase 0. */
-            var swing = Math.cos(c - 0.25), bob = Math.cos(2 * c + mix(-0.5, 0.35 - g.duty * 2 * Math.PI, run));
-            var side = Math.sin(c + 0.4), arm = mix(0.42, 0.72 + fast * 0.25, run), carry = input.carrying ? 0.55 : 1;
+            const swing = Math.cos(c - 0.25), bob = Math.cos(2 * c + mix(-0.5, 0.35 - g.duty * 2 * Math.PI, run));
+            const side = Math.sin(c + 0.4), arm = mix(0.42, 0.72 + fast * 0.25, run), carry = input.carrying ? 0.55 : 1;
             return pose({
                 hy: mix(0.915, 0.885, run) + bob * mix(-0.018, -0.034, run) - Math.abs(slope) * 0.05,
                 hx: side * mix(0.020, 0.008, run), hz: 0,
@@ -683,12 +686,12 @@
             });
         }
 
-        var feet = footwork();
+        const feet = footwork();
         /** Turning on the spot: the head leads, the feet step after the body. */
         function steppingAround(p, dt, face, w) {
-            var f = feet.update(dt, face, turn), middle = (f.l + f.r) / 2, lead = clamp(turn * 0.11, -0.5, 0.5) * w;
+            const f = feet.update(dt, face, turn), middle = (f.l + f.r) / 2, lead = clamp(turn * 0.11, -0.5, 0.5) * w;
             function around(name, angle) {
-                var c = Math.cos(angle * w), s = Math.sin(angle * w), x = p[name + "x"], z = p[name + "z"];
+                const c = Math.cos(angle * w), s = Math.sin(angle * w), x = p[name + "x"], z = p[name + "z"];
                 p[name + "x"] = x * c + z * s; p[name + "z"] = z * c - x * s;
             }
             around("l", f.l); around("r", f.r);
@@ -707,7 +710,7 @@
             return low > 1.5 ? { stride: 0.95, duty: 0.6, contact: 0.57, run: 0 } : { stride: 1.45, duty: 0.60, contact: 0.87, run: 0 };
         }
         function crouched(t, input, walking) {
-            var b = Math.sin(t * 1.7), look = Math.sin(t * 0.43) + 0.6 * Math.sin(t * 0.91 + 1), p = pose(CROUCH);
+            const b = Math.sin(t * 1.7), look = Math.sin(t * 0.43) + 0.6 * Math.sin(t * 0.91 + 1), p = pose(CROUCH);
             p.srx += b * 0.012; p.nry = look * 0.24; p.breath = b;
             if (input.carrying) {
                 p.arx = -0.34; p.er = -0.85;
@@ -715,8 +718,8 @@
             if (walking <= 0) {
                 return p;
             }
-            var g = lowGait(1), l = footPath(g, phase), r = footPath(g, phase + 0.5), c = 2 * Math.PI * phase, swing = Math.cos(c - 0.25), side = Math.sin(c + 0.4);
-            var q = pose(CROUCH);
+            const g = lowGait(1), l = footPath(g, phase), r = footPath(g, phase + 0.5), c = 2 * Math.PI * phase, swing = Math.cos(c - 0.25), side = Math.sin(c + 0.4);
+            const q = pose(CROUCH);
             q.hy = 0.675 + Math.cos(2 * c - 0.5) * 0.012; q.hx = side * 0.028; q.hry = -swing * 0.13; q.hrz = side * 0.04;
             q.srx = 0.78 + slope * 0.2; q.sry = swing * 0.17; q.srz = -side * 0.04 - lean; q.nry = -swing * 0.04 + look * 0.10; q.nrx = -0.60;
             /* Placed softly: toes first, lifted higher than in a stroll. */
@@ -726,7 +729,7 @@
             return blend({}, p, q, walking);
         }
         function lying(t, _input, walking) {
-            var b = Math.sin(t * 1.4), look = Math.sin(t * 0.37) + 0.6 * Math.sin(t * 0.83 + 2), p = pose(PRONE);
+            const b = Math.sin(t * 1.4), look = Math.sin(t * 0.37) + 0.6 * Math.sin(t * 0.83 + 2), p = pose(PRONE);
             p.srx += b * 0.010; p.nry = look * 0.26; p.breath = b;
             if (walking <= 0) {
                 return p;
@@ -737,10 +740,10 @@
                 if (k < 0.6) {
                     return { along: 1 - k / 0.6, up: 0 };
                 }
-                var u = (k - 0.6) / 0.4;
+                const u = (k - 0.6) / 0.4;
                 return { along: u * u * (3 - 2 * u), up: Math.sin(u * Math.PI) };
             }
-            var a = limbAt(phase), o = limbAt(phase + 0.5), sway = a.along - o.along, q = pose(PRONE);
+            const a = limbAt(phase), o = limbAt(phase + 0.5), sway = a.along - o.along, q = pose(PRONE);
             q.hx = -sway * 0.025; q.hrz = sway * 0.10; q.hry = -sway * 0.10; q.hy = 0.158 + (a.up + o.up) * 0.008; q.sry = sway * 0.10; q.srz = -sway * 0.16; q.nrz = sway * 0.08; q.nry = look * 0.10;
             q.hlx = 0.16 + a.up * 0.04; q.hlz = 0.10 + a.along * 0.56; q.hly = 0.06 + a.up * 0.07;
             q.hrx_ = -0.16 - o.up * 0.04; q.hrz_ = 0.10 + o.along * 0.56; q.hry_ = 0.06 + o.up * 0.07;
@@ -750,7 +753,7 @@
         }
         /** From upright (0) over crouched (1) and hands and knees to lying (2). */
         function lowered(p, low, t, input, pace) {
-            var walking = smooth(0.05, 0.6, pace);
+            const walking = smooth(0.05, 0.6, pace);
             if (low <= 1) {
                 return blend({}, p, crouched(t, input, walking), smooth(0, 1, low));
             }
@@ -761,7 +764,7 @@
         }
 
         function airborne(vy) {
-            var up = smooth(-3, 5, vy);
+            const up = smooth(-3, 5, vy);
             return pose({
                 hy: 0.96, srx: mix(0.16, 0.02, up), hrx: mix(0.10, -0.04, up), nrx: mix(0.22, -0.08, up),
                 lx: 0.11, ly: mix(0.10, 0.34, up), lz: mix(0.16, 0.26, up), lp: mix(0.25, 0.35, up),
@@ -777,9 +780,9 @@
             p[name + "x"] = v1.x; p[name + "y"] = v1.y - ANKLE; p[name + "z"] = v1.z; p[name + "p"] = pitch + p.hrx;
         }
         function swimming(t, input) {
-            var forward = smooth(0.4, 2.2, speed), dive = input.diving ? 1 : 0;
+            const forward = smooth(0.4, 2.2, speed), dive = input.diving ? 1 : 0;
             /* Upright: treading water with sculling hands and a slow cycling kick. */
-            var a = t * 3.6, up = pose({
+            const a = t * 3.6, up = pose({
                 hy: 0.50 + Math.sin(t * 1.9) * 0.02, hz: -0.06, hrx: 0.20, srx: 0.06, nrx: -0.24, hry: Math.sin(a * 0.5) * 0.06,
                 alx: -0.95 + Math.sin(a) * 0.14, alz: 0.95 + Math.cos(a) * 0.35, aly: 0.35, el: -0.75 + Math.sin(a) * 0.12,
                 arx: -0.95 + Math.sin(a + 0.4) * 0.14, arz: -0.95 - Math.cos(a + 0.4) * 0.35, ary: -0.35, er: -0.75 + Math.sin(a + 0.4) * 0.12,
@@ -788,8 +791,8 @@
             kickFoot(up, "l", 0.16, -0.68 + Math.sin(a) * 0.12, 0.10 + Math.cos(a) * 0.20, 0.5 + Math.sin(a) * 0.3);
             kickFoot(up, "r", -0.16, -0.68 - Math.sin(a) * 0.12, 0.10 - Math.cos(a) * 0.20, 0.5 - Math.sin(a) * 0.3);
             /* Forward: crawl at the surface, a wide breaststroke below it. */
-            var c = t * 4.4, kick = Math.sin(t * 13) * 0.13, roll = Math.sin(c) * 0.36 * (1 - dive);
-            var flat = pose({
+            const c = t * 4.4, kick = Math.sin(t * 13) * 0.13, roll = Math.sin(c) * 0.36 * (1 - dive);
+            const flat = pose({
                 hy: mix(0.80, 0.95, dive), hz: -0.10, hrx: mix(1.42, 1.48 - clamp(input.vy * 0.28, -0.6, 0.6), dive), hrz: 0, hry: roll,
                 srx: -0.10, nrx: mix(-0.50, -0.42, dive), nry: Math.max(0, Math.sin(c + 0.6)) * 0.75 * (1 - dive), stick: 0, kl: 0.02, kr: 0.02
             });
@@ -797,13 +800,13 @@
             kickFoot(flat, "r", -0.09, -0.80, -kick, 1.05);
             function crawl(p, arm, elbow, side, s) {
                 /* One turn of the arm: reach ahead, pull under the body, over the water. */
-                var k = s / (2 * Math.PI), f = k - Math.floor(k), over = smooth(0.55, 0.70, f) * (1 - smooth(0.86, 1, f));
+                const k = s / (2 * Math.PI), f = k - Math.floor(k), over = smooth(0.55, 0.70, f) * (1 - smooth(0.86, 1, f));
                 p[arm + "x"] = -Math.PI + 0.10 + 2 * Math.PI * (f < 0.55 ? f / 0.55 * 0.5 : 0.5 + (f - 0.55) / 0.45 * 0.5) * 1;
                 p[arm + "z"] = side * (0.10 + over * 0.55);
                 p[elbow] = f < 0.55 ? -Math.sin(f / 0.55 * Math.PI) * 0.95 : -over * 1.35 - 0.08;
             }
             if (dive) {
-                var s = (t * 0.62) % 1, pull = smooth(0.30, 0.62, s) - smooth(0.70, 1, s), glide = 1 - pull;
+                const s = (t * 0.62) % 1, pull = smooth(0.30, 0.62, s) - smooth(0.70, 1, s), glide = 1 - pull;
                 flat.alx = -mix(1.0, 3.0, glide); flat.arx = flat.alx;
                 flat.alz = mix(0.55, 0.12, glide) + Math.sin(pull * Math.PI) * 0.65; flat.arz = -flat.alz;
                 flat.el = flat.er = -0.12 - Math.sin(pull * Math.PI) * 0.7;
@@ -823,19 +826,19 @@
             function hold(k) {
                 /* 0..1 down the hold (0.68 of the stride), then up again off the wall. */
                 k -= Math.floor(k);
-                var free = smooth(0.68, 1, k);
+                const free = smooth(0.68, 1, k);
                 return { y: k < 0.68 ? 1 - k / 0.68 : free, off: Math.sin(free * Math.PI) };
             }
-            var k = climb.way / 0.84 + Math.abs(climb.side) / 1.1, a = hold(k), b = hold(k + 0.5), sway = (a.y - b.y), breath = Math.sin(t * 2.1);
-            var hand = 0.24, foot = 0.17, handZ = 0.20, footZ = 0.10;
+            const k = climb.way / 0.84 + Math.abs(climb.side) / 1.1, a = hold(k), b = hold(k + 0.5), sway = (a.y - b.y), breath = Math.sin(t * 2.1);
+            let hand = 0.24, foot = 0.17, handZ = 0.20, footZ = 0.10;
             if (climb.radius) {
-                var r = climb.radius;
+                const r = climb.radius;
                 hand = Math.min(hand, r * 0.95 + 0.02); foot = Math.min(foot, r * 0.8 + 0.05);
                 handZ = 0.27 + r - Math.sqrt(Math.max(0, r * r - hand * hand));
                 footZ = 0.14 + Math.min(0.12, r - Math.sqrt(Math.max(0, r * r - foot * foot)));
             }
             /* The right hand picks something above. */
-            var pick = climb.pick ? Math.sin(Math.PI * clamp(climb.pick.t, 0, 1)) : 0;
+            const pick = climb.pick ? Math.sin(Math.PI * clamp(climb.pick.t, 0, 1)) : 0;
             if (holds) {
                 return holdingOn(holds, breath, pick, torch);
             }
@@ -850,20 +853,22 @@
         }
 
         /** Knees keep this far from the stone, metres; how far apart they go at least and at most, and how much of that the toes follow. */
-        var KNEE = 0.10, APART = { least: 0.32, most: 1.2 }, TOES = 0.6;
+        const KNEE = 0.10, APART = { least: 0.32, most: 1.2 }, TOES = 0.6;
         /**
          * A leg on the rock: the knee forward as far as the stone lets it, the rest of the bend to the side, the toes after the knee.
          * @param {any} hold from ClimbHolds @param {number} side 1 left @param {number} hx @param {number} hy @param {number} hz the hips
          */
         function footOn(hold, side, hx, hy, hz) {
-            var rays = InselAdventure.HoldRays, at = hold.at, apart = 0.68, hip = parts.legL.position;
+            const rays = InselAdventure.HoldRays, at = hold.at;
+            let apart = 0.68;
+            const hip = parts.legL.position;
             if (hold.room != null) {
-                var dx = at.x - hx - side * Math.abs(hip.x), dy = at.y - hy - hip.y, dz = at.z - hz, d = clamp(Math.hypot(dx, dy, dz), 0.1, THIGH + SHIN - 0.002);
-                var cos = clamp((THIGH * THIGH + d * d - SHIN * SHIN) / (2 * THIGH * d), -1, 1), bend = THIGH * Math.sqrt(1 - cos * cos);
+                const dx = at.x - hx - side * Math.abs(hip.x), dy = at.y - hy - hip.y, dz = at.z - hz, d = clamp(Math.hypot(dx, dy, dz), 0.1, THIGH + SHIN - 0.002);
+                const cos = clamp((THIGH * THIGH + d * d - SHIN * SHIN) / (2 * THIGH * d), -1, 1), bend = THIGH * Math.sqrt(1 - cos * cos);
                 /* The knee is on a circle around the line from hip to ankle. */
                 apart = Math.acos(clamp((hold.room - KNEE - hz - dz / d * THIGH * cos) / Math.max(bend, 0.02), Math.cos(APART.most), Math.cos(APART.least)));
             }
-            var turn = apart * TOES;
+            const turn = apart * TOES;
             /* The ball of the foot stays where it stands. */
             return { knee: apart, turn: turn, x: at.x - (hold.n ? side * rays.BALL * Math.sin(turn) : 0), z: at.z + (hold.n ? rays.BALL * (1 - Math.cos(turn)) : 0), pitch: hold.n ? rays.pitch(hold.n) : hold.room != null ? rays.HANGS : -0.10 };
         }
@@ -873,8 +878,8 @@
          * @param {any} holds @param {number} breath @param {number} pick @param {boolean} [torch] in the left hand
          */
         function holdingOn(holds, breath, pick, torch) {
-            var a = holds.handL, b = holds.handR, l = holds.footL, r = holds.footR, sway = clamp(a.at.y - b.at.y, -0.5, 0.5), feet = clamp((l.at.y + r.at.y) / 2 - 0.30, -0.12, 0.14);
-            var hy = 0.96 + feet * 0.4, hx = clamp((l.at.x + r.at.x) * 0.25, -0.06, 0.06) - sway * 0.035, left = footOn(l, 1, hx, hy, holds.hips), right = footOn(r, -1, hx, hy, holds.hips);
+            const a = holds.handL, b = holds.handR, l = holds.footL, r = holds.footR, sway = clamp(a.at.y - b.at.y, -0.5, 0.5), feet = clamp((l.at.y + r.at.y) / 2 - 0.30, -0.12, 0.14);
+            const hy = 0.96 + feet * 0.4, hx = clamp((l.at.x + r.at.x) * 0.25, -0.06, 0.06) - sway * 0.035, left = footOn(l, 1, hx, hy, holds.hips), right = footOn(r, -1, hx, hy, holds.hips);
             if (a.n) {
                 palms.L.copy(a.n);
             }
@@ -899,10 +904,10 @@
          * grips: where hands and feet find the edge (LedgePull.grips) in the space of the body; without them it is straight.
          */
         function pullingUp(/** @type {any} */ pull, /** @type {any} */ grips) {
-            var h = pull.h, d = pull.d, propped = smooth(1.25, 0.90, h), step = smooth(0.96, 0.66, h), follow = smooth(0.40, 0.04, h);
-            var bent = propped * smooth(-0.05, 0.40, h), kick = Math.sin(h * 9) * (1 - step), hands = smooth(0.22, 0.60, h);
-            var a = grips ? grips.handL : { x: 0.23, y: h, z: d }, b = grips ? grips.handR : { x: -0.23, y: h, z: d };
-            var left = Math.max(grips ? grips.footL.y : h, 0), right = Math.max(grips ? grips.footR.y : h, 0), up = grips ? 0 : mix(-0.05, 0.08, propped), over = grips ? 0 : mix(-0.03, 0.08, propped);
+            const h = pull.h, d = pull.d, propped = smooth(1.25, 0.90, h), step = smooth(0.96, 0.66, h), follow = smooth(0.40, 0.04, h);
+            const bent = propped * smooth(-0.05, 0.40, h), kick = Math.sin(h * 9) * (1 - step), hands = smooth(0.22, 0.60, h);
+            const a = grips ? grips.handL : { x: 0.23, y: h, z: d }, b = grips ? grips.handR : { x: -0.23, y: h, z: d };
+            const left = Math.max(grips ? grips.footL.y : h, 0), right = Math.max(grips ? grips.footR.y : h, 0), up = grips ? 0 : mix(-0.05, 0.08, propped), over = grips ? 0 : mix(-0.03, 0.08, propped);
             if (grips) {
                 palms.L.copy(grips.up); palms.R.copy(grips.up);
             }
@@ -920,12 +925,14 @@
         }
 
         function sitting(rest, t) {
-            var b = Math.sin(t * 1.3), p, look = Math.sin(t * 0.19) + 0.6 * Math.sin(t * 0.47 + 2);
-            var way = RESTS[rest.on] || RESTS.ground;
+            const b = Math.sin(t * 1.3);
+            let p;
+            const look = Math.sin(t * 0.19) + 0.6 * Math.sin(t * 0.47 + 2);
+            const way = RESTS[rest.on] || RESTS.ground;
             if (rest.lay > 0) {
                 /* Lying: the chest rises and falls, the head sinks to one side in sleep. */
                 p = along(way.lie, rest.lay);
-                var still = smooth(0.8, 1, rest.lay);
+                const still = smooth(0.8, 1, rest.lay);
                 p.hly += b * 0.008 * still; p.nry += rest.asleep * 0.38 * still;
                 p.breath = b * (1 + still);
                 return p;
@@ -935,7 +942,7 @@
             } else {
                 p = along(way.sit, Math.min(rest.t, SIT_TIME));
             }
-            var calm = rest.leaving ? 0 : smooth(SIT_TIME - 0.5, SIT_TIME + 1, rest.t);
+            const calm = rest.leaving ? 0 : smooth(SIT_TIME - 0.5, SIT_TIME + 1, rest.t);
             p.srx += b * 0.014 * calm; p.hly += b * 0.006 * calm; p.hry_ += b * 0.006 * calm;
             p.nry += look * 0.26 * calm * (1 - rest.asleep); p.nrx += calm * (Math.sin(t * 0.37) * 0.05 + rest.asleep * 0.55);
             p.srx += rest.asleep * 0.22 * calm;
@@ -945,11 +952,11 @@
 
         /** Work at the ground or at hand height; h: height of the thing. */
         function handWork(action, t) {
-            var a = ACTIONS[action.type], h = action.height == null ? 0.05 : action.height, p;
-            var reach = smooth(0, a.impact * 0.85, t) * (1 - smooth(Math.max(a.free, a.impact + 0.1), a.duration, t));
-            var low = 1 - smooth(0.35, 1.0, h);
-            p = blend({}, pose({ srx: 0.10 }), blend({}, pose({ srx: 0.12, lz: 0.14, rz: -0.12, hy: 0.93, nrx: -0.05 }), pose(KNEEL), low), reach);
-            var z = clamp(action.distance == null ? 0.52 : action.distance, 0.34, 0.60), grab = smooth(a.impact * 0.45, a.impact, t) * (1 - smooth(a.impact + 0.12, a.duration * 0.92, t));
+            const a = ACTIONS[action.type], h = action.height == null ? 0.05 : action.height;
+            const reach = smooth(0, a.impact * 0.85, t) * (1 - smooth(Math.max(a.free, a.impact + 0.1), a.duration, t));
+            const low = 1 - smooth(0.35, 1.0, h);
+            const p = blend({}, pose({ srx: 0.10 }), blend({}, pose({ srx: 0.12, lz: 0.14, rz: -0.12, hy: 0.93, nrx: -0.05 }), pose(KNEEL), low), reach);
+            const z = clamp(action.distance == null ? 0.52 : action.distance, 0.34, 0.60), grab = smooth(a.impact * 0.45, a.impact, t) * (1 - smooth(a.impact + 0.12, a.duration * 0.92, t));
             p.ihr = grab; p.hrx_ = -0.06; p.hry_ = clamp(h + 0.10, 0.10, 1.85); p.hrz_ = z;
             p.wr = -0.25;
             p.nrx += 0.12 * reach * low - (1 - low) * 0.15 * reach * smooth(1.3, 1.8, h);
@@ -957,7 +964,7 @@
                 p.ihl = grab; p.hlx = 0.08; p.hly = p.hry_; p.hlz = z;
                 /* Pressing the soil down with both hands. */
                 if (action.type === "plant" && t > a.impact) {
-                    var press = Math.sin((t - a.impact) * 15) * 0.025; p.hly += press; p.hry_ -= press;
+                    const press = Math.sin((t - a.impact) * 15) * 0.025; p.hly += press; p.hry_ -= press;
                 }
             } else {
                 /* The free hand rests on the raised knee. */
@@ -965,7 +972,7 @@
             }
             if (action.type === "scoop") {
                 /* Both hands to the mouth. */
-                var sip = smooth(1.02, 1.42, t) * (1 - smooth(1.95, 2.25, t)), dipped = grab;
+                const sip = smooth(1.02, 1.42, t) * (1 - smooth(1.95, 2.25, t)), dipped = grab;
                 p.ihl = p.ihr = Math.max(dipped, sip);
                 p.hly = p.hry_ = mix(p.hry_, 1.00, sip); p.hlz = p.hrz_ = mix(z, 0.42, sip);
                 p.hlx = mix(0.07, 0.045, sip); p.hrx_ = -p.hlx; p.wl = p.wr = -0.5 * sip;
@@ -976,12 +983,12 @@
 
         /** Hand to the mouth on top of whatever the legs do. */
         function handToMouth(p, action, t) {
-            var a = ACTIONS[action.type], w = smooth(0, 0.45, t) * (1 - smooth(a.duration - 0.5, a.duration, t));
-            var tilt = action.type === "drink" ? smooth(0.55, 1.0, t) * (1 - smooth(1.35, 1.6, t)) : 0;
-            var chew = action.type === "eat" ? Math.sin(t * 13) * 0.02 : 0;
+            const a = ACTIONS[action.type], w = smooth(0, 0.45, t) * (1 - smooth(a.duration - 0.5, a.duration, t));
+            const tilt = action.type === "drink" ? smooth(0.55, 1.0, t) * (1 - smooth(1.35, 1.6, t)) : 0;
+            const chew = action.type === "eat" ? Math.sin(t * 13) * 0.02 : 0;
             /* With a tool in the right hand the left one is used. */
-            var left = action.left, sway = p.sry;
-            var x = (left ? 1 : -1) * 0.045 + Math.sin(sway + p.hry) * 0.15, y = p.hy + 0.585 * Math.cos(Math.max(0, p.srx - 0.2)) + tilt * 0.03, z = p.hz + 0.20 + Math.sin(p.srx + p.hrx) * 0.6;
+            const left = action.left, sway = p.sry;
+            const x = (left ? 1 : -1) * 0.045 + Math.sin(sway + p.hry) * 0.15, y = p.hy + 0.585 * Math.cos(Math.max(0, p.srx - 0.2)) + tilt * 0.03, z = p.hz + 0.20 + Math.sin(p.srx + p.hrx) * 0.6;
             if (left) {
                 p.ihl = w; p.hlx = x; p.hly = y; p.hlz = z; p.wl = -0.5 * w;
             } else {
@@ -991,11 +998,12 @@
         }
 
         function toolAt(keys, t, outP, outQ) {
-            var i = 1;
+            let i = 1;
             while (i < keys.length - 1 && keys[i][0] < t) {
                 i++;
             }
-            var a = keys[i - 1], b = keys[i], u = clamp((t - a[0]) / (b[0] - a[0]), 0, 1);
+            const a = keys[i - 1], b = keys[i];
+            let u = clamp((t - a[0]) / (b[0] - a[0]), 0, 1);
             u = b[4] === 2 ? u : b[4] === 1 ? u * u : u * u * (3 - 2 * u);
             outP.set(mix(a[1][0], b[1][0], u), mix(a[1][1], b[1][1], u), mix(a[1][2], b[1][2], u));
             frame(a, qa); frame(b, outQ);
@@ -1008,10 +1016,11 @@
             out.setFromRotationMatrix(m1.makeBasis(axisX, axisY, axisZ));
         }
 
-        var roll = 0, skidding = null, skidTime = 0, ROLL_CENTRE = 0.52;
+        let roll = 0, skidding = null, skidTime = 0;
+        const ROLL_CENTRE = 0.52;
         /** Keeps track of sliding, tumbling and getting up; the roll ends upright. */
         function followSkid(dt, input) {
-            var skid = input.skid || null;
+            const skid = input.skid || null;
             if (skid !== skidding) {
                 if (skid === "up") {
                     risen = skidding === "tumble" ? "tumble" : "slide"; roll = MathUtils.turn(0, roll);
@@ -1025,8 +1034,8 @@
                 roll = MathUtils.turn(0, roll); roll -= clamp(roll, -dt * 9, dt * 9);
             }
         }
-        var risen = "slide";
-        var hipsQ = new Q(), spineQ = new Q(), ground = [0, 0];
+        let risen = "slide";
+        const hipsQ = new Q(), spineQ = new Q(), ground = [0, 0];
         /** Writes a pose to the joints. */
         function apply(p, input, dt) {
             /* Whoever lies rests on the slope with the whole body. */
@@ -1037,11 +1046,11 @@
                 parts.body.rotation.x += roll; parts.body.rotation.z += Math.sin(roll * 0.5) * 0.45;
                 parts.body.position.set(0, ROLL_CENTRE, 0).sub(v1.set(0, ROLL_CENTRE, 0).applyEuler(parts.body.rotation));
             }
-            var gl = p.stick * clamp(input.ground(p.lx, p.lz), -0.45, 0.45), gr = p.stick * clamp(input.ground(p.rx, p.rz), -0.45, 0.45);
-            var follow = 1 - Math.exp(-dt * 18);
+            let gl = p.stick * clamp(input.ground(p.lx, p.lz), -0.45, 0.45), gr = p.stick * clamp(input.ground(p.rx, p.rz), -0.45, 0.45);
+            const follow = 1 - Math.exp(-dt * 18);
             ground[0] += (gl - ground[0]) * follow; ground[1] += (gr - ground[1]) * follow;
             gl = ground[0]; gr = ground[1];
-            var lower = Math.min(0, gl + p.ly, gr + p.ry) * (1 - p.lay);
+            const lower = Math.min(0, gl + p.ly, gr + p.ry) * (1 - p.lay);
             parts.hips.position.set(p.hx, p.hy + lower * 0.9 - dip, p.hz);
             parts.hips.rotation.set(p.hrx, p.hry, p.hrz);
             parts.spine.rotation.set(p.srx, p.sry, p.srz);
@@ -1071,16 +1080,16 @@
             }
         }
         /** Which way the stone under the hands faces, in the space of the body. */
-        var palms = { L: new V(0, 0, -1), R: new V(0, 0, -1) }, PALM_TURN = 1.35;
+        const palms = { L: new V(0, 0, -1), R: new V(0, 0, -1) }, PALM_TURN = 1.35;
         /** Turns a hand so that its palm lies on the stone, as far as a wrist turns. */
         function layHand(/** @type {any} */ upper, /** @type {any} */ lower, /** @type {any} */ hand, /** @type {any} */ n, /** @type {number} */ side, /** @type {number} */ weight) {
-            var f = InselAdventure.HoldRays.fingers(n);
+            const f = InselAdventure.HoldRays.fingers(n);
             axisY.set(-f.x, -f.y, -f.z); axisX.copy(n).multiplyScalar(side); axisZ.crossVectors(axisX, axisY);
             q1.copy(spineQ).multiply(upper.quaternion).multiply(lower.quaternion).invert().multiply(q2.setFromRotationMatrix(m1.makeBasis(axisX, axisY, axisZ)));
-            var far = 2 * Math.acos(Math.min(1, Math.abs(q1.w)));
+            const far = 2 * Math.acos(Math.min(1, Math.abs(q1.w)));
             hand.quaternion.slerp(q1, weight * Math.min(1, PALM_TURN / Math.max(far, 1e-3)));
         }
-        var v3b = new V(), pole = new V(), end = new V(), ANKLE_TURN = 0.95;
+        const v3b = new V(), pole = new V(), end = new V(), ANKLE_TURN = 0.95;
         function leg(upper, lower, foot, x, y, z, pitch, out, apart, lay, stick, /** @type {number} */ frog) {
             end.set(x, y + ANKLE, z).sub(parts.hips.position).applyQuaternion(hipsQ);
             limb(upper, lower, THIGH, SHIN, end, pole.set(Math.sin(apart), 0, 1 - lay * 1.15 - frog * (1 - Math.cos(apart))), 1, 1);
@@ -1089,7 +1098,7 @@
             q2.setFromEuler(e1.set(pitch - Math.atan(slope) * stick * 0.9, out, 0, "YXZ"));
             foot.quaternion.copy(q1).multiply(q2);
             /* On rock only as far as an ankle turns. */
-            var far = 2 * Math.acos(Math.min(1, Math.abs(foot.quaternion.w)));
+            const far = 2 * Math.acos(Math.min(1, Math.abs(foot.quaternion.w)));
             if (frog > 0 && far > ANKLE_TURN) {
                 foot.quaternion.slerp(q1.identity(), frog * (1 - ANKLE_TURN / far));
             }
@@ -1105,11 +1114,12 @@
          * as it can so that the wrist stays straight; slide moves the fist along it.
          */
         function holdTool(type, weight, both, slide) {
-            var held = parts.handTools[type], range = InselAdventure.Tools.get(type).grip, middle = (range[0] + range[1]) / 2, theta = toolRest[type];
+            const held = parts.handTools[type], range = InselAdventure.Tools.get(type).grip, middle = (range[0] + range[1]) / 2;
+            let theta = toolRest[type];
             if (!held) {
                 return;
             }
-            for (var round = 0; round < 3; round++) {
+            for (let round = 0; round < 3; round++) {
                 q2.copy(tool.q).multiply(q3.setFromAxisAngle(v3.set(1, 0, 0), -theta));
                 v3b.set(0, -HAND, 0).applyQuaternion(q2);
                 v3b.subVectors(tool.p, v3b);
@@ -1131,7 +1141,7 @@
                 q1.set(-q1.x, -q1.y, -q1.z, -q1.w);
             }
             /* No wrist turns further than this. */
-            var limit = 1.2, angle = 2 * Math.acos(clamp(q1.w, 0, 1));
+            const limit = 1.2, angle = 2 * Math.acos(clamp(q1.w, 0, 1));
             if (angle > limit) {
                 q1.slerp(q2.identity(), 1 - limit / angle);
             }
@@ -1152,7 +1162,7 @@
             v3b.addScaledVector(v2, -HAND * 0.8);
             arm(parts.armL, parts.elbowL, v3b, 1, weight);
         }
-        var keepArm = new Q(), keepElbow = new Q();
+        const keepArm = new Q(), keepElbow = new Q();
 
         /**
          * input: time, speed, face, grounded, vy, wading, swimming, diving,
@@ -1162,20 +1172,20 @@
          * brake and wobble (0..1, going down steep ground), skid (null, "slide", "tumble", "up"), fishing (rod in use), landed (fall speed).
          */
         function update(dt, input) {
-            var t = input.time * (reduced ? 0.6 : 1), action = input.action, spec = action && ACTIONS[action.type];
+            const t = input.time * (reduced ? 0.6 : 1), action = input.action, spec = action && ACTIONS[action.type];
             clock = t;
             speed += (input.speed - speed) * (1 - Math.exp(-dt * 9));
             if (lastFace == null) {
                 lastFace = input.face;
             }
-            var df = MathUtils.turn(lastFace, input.face);
+            const df = MathUtils.turn(lastFace, input.face);
             lastFace = input.face;
             turn += (clamp(df / Math.max(dt, 0.001), -5, 5) - turn) * (1 - Math.exp(-dt * 7));
             lean = clamp(turn * speed * 0.006, -0.22, 0.22);
-            var rise = (input.ground(0, 0.55) - input.ground(0, -0.55)) / 1.1;
-            var most = input.skid ? 1.4 : 0.75;
+            const rise = (input.ground(0, 0.55) - input.ground(0, -0.55)) / 1.1;
+            const most = input.skid ? 1.4 : 0.75;
             slope += (clamp(rise, -most, most) - slope) * (1 - Math.exp(-dt * 10));
-            var low = input.low || 0;
+            const low = input.low || 0;
             if (low > 1) {
                 across += (clamp((input.ground(0.4, 0) - input.ground(-0.4, 0)) / 0.8, -0.75, 0.75) - across) * (1 - Math.exp(-dt * 10));
             }
@@ -1189,19 +1199,19 @@
 
             followSkid(dt, input);
 
-            var full = spec && !spec.upper, played = full ? playing(action.type, action.t) : ["", 0];
+            const full = spec && !spec.upper, played = full ? playing(action.type, action.t) : ["", 0];
             if (state !== "walk") {
                 feet.reset(input.face);
             }
-            var next = input.swimming ? "swim" : input.climb ? (input.climb.ledge ? "pull" : input.holds ? "hold" : "climb") : skidding ? "skid:" + skidding : input.rest ? "rest" : full ? "act:" + action.type : !input.grounded ? "air" : "walk";
+            const next = input.swimming ? "swim" : input.climb ? (input.climb.ledge ? "pull" : input.holds ? "hold" : "climb") : skidding ? "skid:" + skidding : input.rest ? "rest" : full ? "act:" + action.type : !input.grounded ? "air" : "walk";
             if (next !== state) {
-                for (var i = 0; i < KEYS.length; i++) {
+                for (let i = 0; i < KEYS.length; i++) {
                     from[KEYS[i]] = current[KEYS[i]];
                 }
                 fadeTime = !state ? 0 : next === "air" ? 0.12 : state === "air" ? (next === "climb" || next === "hold" || next === "pull" ? 0.12 : 0.16) : next === "swim" || state === "swim" ? 0.45 : next === "skid:tumble" ? 0.18 : 0.28;
                 fade = 0; state = next;
             }
-            var p;
+            let p;
             if (state === "swim") {
                 p = swimming(t, input);
             } else if (state === "climb" || state === "hold") {
@@ -1219,19 +1229,19 @@
             } else {
                 p = idle(t, input);
                 if (speed > 0.12) {
-                    var g = low > 0.5 ? lowGait(low) : gait(Math.max(speed, 0.8));
+                    const g = low > 0.5 ? lowGait(low) : gait(Math.max(speed, 0.8));
                     phase = (phase + dt * speed / (g.stride * (1 - 0.38 * (input.brake || 0)))) % 1;
                     p = blend({}, p, moving(input, g), smooth(0.12, 1.1, speed));
                 }
                 /* Whoever lies turns by crawling around. */
-                var pivot = low > 1.3 ? Math.abs(turn) * 0.35 : 0;
+                const pivot = low > 1.3 ? Math.abs(turn) * 0.35 : 0;
                 if (pivot > speed) {
                     phase = (phase + dt * pivot / lowGait(low).stride) % 1;
                 }
                 if (low > 0) {
                     p = lowered(p, low, t, input, Math.max(speed, pivot));
                 }
-                var still = (1 - smooth(0.12, 1.1, speed)) * (1 - smooth(1, 1.3, low));
+                const still = (1 - smooth(0.12, 1.1, speed)) * (1 - smooth(1, 1.3, low));
                 if (still > 0) {
                     steppingAround(p, dt, input.face, still);
                 } else {
@@ -1253,7 +1263,9 @@
             apply(current, input, dt);
 
             /* Tools are placed by the path of the tool itself. */
-            var path = full && TOOL[played[0]], want = 0, both = null, type = input.carrying;
+            const path = full && TOOL[played[0]];
+            let want = 0, both = null;
+            const type = input.carrying;
             if (path && type) {
                 toolAt(path, played[1], tool.p, tool.q);
                 want = 1;
@@ -1264,7 +1276,7 @@
                 want = 1;
             } else if (input.fishing && InselAdventure.Tools.skill(type, InselAdventure.ToolAbilities.Fishes) && state === "walk") {
                 tool.p.set(-0.12, 1.02 + Math.sin(t * 1.3) * 0.006, 0.34);
-                var lift = input.reeling ? 0.95 + Math.sin(t * 5) * 0.10 : input.bite ? 0.70 + Math.sin(t * 21) * 0.03 : 0.52;
+                const lift = input.reeling ? 0.95 + Math.sin(t * 5) * 0.10 : input.bite ? 0.70 + Math.sin(t * 21) * 0.03 : 0.52;
                 frame([0, 0, [0.04, Math.sin(lift), Math.cos(lift)], [0, -Math.cos(lift), Math.sin(lift)]], tool.q);
                 want = 1;
                 both = input.reeling ? [0.06, -0.13 + Math.sin(t * 14) * 0.035, -0.075 + Math.cos(t * 14) * 0.035] : [0.03, -0.27, 0];
@@ -1277,15 +1289,15 @@
             }
         }
 
-        var BUILD_TOOL = [
+        const BUILD_TOOL = [
             [0.00, [-0.18, 0.62, 0.42], [0.05, 0.62, 0.78], [0, -0.78, 0.62], 0],
             [0.26, [-0.22, 0.92, 0.26], [0.05, 0.95, -0.25], [0, 0.25, 0.95], 0],
             [0.42, [-0.16, 0.52, 0.46], [0.05, 0.22, 0.97], [0, -0.97, 0.22], 2],
             [0.60, [-0.18, 0.62, 0.42], [0.05, 0.62, 0.78], [0, -0.78, 0.62], 0]
         ];
         function building(action) {
-            var hit = Math.cos((action.t % 0.6 - 0.42) / 0.6 * 2 * Math.PI);
-            var p = pose(KNEEL);
+            const hit = Math.cos((action.t % 0.6 - 0.42) / 0.6 * 2 * Math.PI);
+            const p = pose(KNEEL);
             p.srx += hit * 0.07; p.sry = hit * 0.10;
             p.ihl = 1; p.hlx = 0.12; p.hly = 0.42; p.hlz = 0.50;
             return p;

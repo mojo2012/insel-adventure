@@ -10,16 +10,16 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     /* Values upright, crouched and lying. */
-    var PACE = [1, 0.42, 0.17];
-    var HEIGHT = [1.65, 1.12, 0.52];
-    var EYE = [1.62, 1.10, 0.38];
-    var NOISE = [1, 0.5, 0.3];
-    var WIND = [1, 0.6, 0.2];
+    const PACE = [1, 0.42, 0.17];
+    const HEIGHT = [1.65, 1.12, 0.52];
+    const EYE = [1.62, 1.10, 0.38];
+    const NOISE = [1, 0.5, 0.3];
+    const WIND = [1, 0.6, 0.2];
     /** Seconds from upright to crouched and from crouched to lying. */
-    var TIME = [0.40, 0.90];
+    const TIME = [0.40, 0.90];
 
     class Stance {
         constructor() {
@@ -39,10 +39,11 @@
         }
         /** Moves towards the wanted stance; room: free height above the feet. */
         step(dt, room) {
-            var goal = Math.max(this.want, Stance.needed(room == null ? Infinity : room)), left = dt;
+            const goal = Math.max(this.want, Stance.needed(room == null ? Infinity : room));
+            let left = dt;
             while (left > 1e-6 && this.low !== goal) {
-                var down = goal > this.low, part = down ? Math.floor(this.low) : Math.ceil(this.low) - 1;
-                var end = down ? Math.min(goal, part + 1) : Math.max(goal, part), need = Math.abs(end - this.low) * TIME[part];
+                const down = goal > this.low, part = down ? Math.floor(this.low) : Math.ceil(this.low) - 1;
+                const end = down ? Math.min(goal, part + 1) : Math.max(goal, part), need = Math.abs(end - this.low) * TIME[part];
                 if (need <= left) {
                     this.low = end; left -= need;
                 } else {
@@ -51,7 +52,7 @@
             }
         }
         static at(values, low) {
-            var i = low < 1 ? 0 : 1; return values[i] + (values[i + 1] - values[i]) * (low - i);
+            const i = low < 1 ? 0 : 1; return values[i] + (values[i + 1] - values[i]) * (low - i);
         }
         get pace() {
             return Stance.at(PACE, this.low);

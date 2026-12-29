@@ -12,24 +12,26 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     /** Tiling texture, RGBA bytes: slope x, slope y, foam lace, cloudy noise. */
     function lace(size) {
-        var random = InselAdventure.SeededRandom.source(4711), tables = {}, x, y, i;
+        const random = InselAdventure.SeededRandom.source(4711), tables = {};
+        let x, y, i;
         function table(cells, slot) {
-            var key = cells + ":" + slot;
+            const key = cells + ":" + slot;
             if (!tables[key]) {
-                tables[key] = new Float32Array(cells * cells); for (var k = 0; k < cells * cells; k++) {
+                tables[key] = new Float32Array(cells * cells); for (let k = 0; k < cells * cells; k++) {
                     tables[key][k] = random();
                 }
             }
             return tables[key];
         }
         function noise(u, v, cells, slot) {
-            var t = table(cells, slot), gx = u * cells, gy = v * cells, ix = Math.floor(gx), iy = Math.floor(gy), fx = gx - ix, fy = gy - iy;
+            const t = table(cells, slot), gx = u * cells, gy = v * cells, ix = Math.floor(gx), iy = Math.floor(gy);
+            let fx = gx - ix, fy = gy - iy;
             fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
-            var x0 = (ix % cells + cells) % cells, x1 = (x0 + 1) % cells, y0 = (iy % cells + cells) % cells * cells, y1 = (y0 + cells) % (cells * cells);
+            const x0 = (ix % cells + cells) % cells, x1 = (x0 + 1) % cells, y0 = (iy % cells + cells) % cells * cells, y1 = (y0 + cells) % (cells * cells);
             return (t[y0 + x0] * (1 - fx) + t[y0 + x1] * fx) * (1 - fy) + (t[y1 + x0] * (1 - fx) + t[y1 + x1] * fx) * fy;
         }
         function cloudy(u, v, cells, slot) {
@@ -37,11 +39,12 @@
         }
         /* Distance to the border between the two nearest bubbles. */
         function border(u, v, cells) {
-            var px = table(cells, 8), py = table(cells, 9), gx = u * cells, gy = v * cells, ix = Math.floor(gx), iy = Math.floor(gy), a = 9, b = 9;
-            for (var dy = -1; dy <= 1; dy++) {
-                for (var dx = -1; dx <= 1; dx++) {
-                    var c = ((iy + dy) % cells + cells) % cells * cells + ((ix + dx) % cells + cells) % cells;
-                    var d = Math.hypot(ix + dx + px[c] - gx, iy + dy + py[c] - gy);
+            const px = table(cells, 8), py = table(cells, 9), gx = u * cells, gy = v * cells, ix = Math.floor(gx), iy = Math.floor(gy);
+            let a = 9, b = 9;
+            for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                    const c = ((iy + dy) % cells + cells) % cells * cells + ((ix + dx) % cells + cells) % cells;
+                    const d = Math.hypot(ix + dx + px[c] - gx, iy + dy + py[c] - gy);
                     if (d < a) {
                         b = a; a = d;
                     } else if (d < b) {
@@ -51,14 +54,14 @@
             }
             return b - a;
         }
-        var height = new Float32Array(size * size), data = new Uint8Array(size * size * 4);
+        const height = new Float32Array(size * size), data = new Uint8Array(size * size * 4);
         for (y = 0; y < size; y++) {
             for (x = 0; x < size; x++) {
-                var u = x / size, v = y / size, wu = u + 0.05 * noise(u, v, 6, 3) + 0.022 * noise(u, v, 19, 10), wv = v + 0.05 * noise(u, v, 6, 4) + 0.022 * noise(u, v, 19, 11);
+                const u = x / size, v = y / size, wu = u + 0.05 * noise(u, v, 6, 3) + 0.022 * noise(u, v, 19, 10), wv = v + 0.05 * noise(u, v, 6, 4) + 0.022 * noise(u, v, 19, 11);
                 i = y * size + x;
                 /* Sharp crests, round troughs. */
                 height[i] = (1 - Math.abs(2 * noise(wu, wv, 7, 0) - 1)) * 0.5 + (1 - Math.abs(2 * noise(wu, wv, 15, 1) - 1)) * 0.28 + noise(u, v, 31, 2) * 0.16;
-                var web = Math.max(1 - border(wu, wv, 11) * 2.1, (1 - border(wu + 0.37, wv, 23) * 2.2) * 0.8, 0), thick = cloudy(u, v, 5, 5);
+                const web = Math.max(1 - border(wu, wv, 11) * 2.1, (1 - border(wu + 0.37, wv, 23) * 2.2) * 0.8, 0), thick = cloudy(u, v, 5, 5);
                 /* Lace only in patches, froth in between: a whole net looks like cracked ice. */
                 data[i * 4 + 2] = 255 * Math.min(1, web * web * 0.75 * Math.max(0, Math.min(1, (thick - 0.36) * 4)) + thick * 0.62);
                 data[i * 4 + 3] = 255 * Math.min(1, Math.max(0, (cloudy(u, v, 6, 6) - 0.5) * 1.7 + 0.5));
@@ -67,8 +70,8 @@
         for (y = 0; y < size; y++) {
             for (x = 0; x < size; x++) {
                 i = y * size + x;
-                var sx = height[y * size + (x + 1) % size] - height[y * size + (x + size - 1) % size];
-                var sy = height[(y + 1) % size * size + x] - height[(y + size - 1) % size * size + x];
+                const sx = height[y * size + (x + 1) % size] - height[y * size + (x + size - 1) % size];
+                const sy = height[(y + 1) % size * size + x] - height[(y + size - 1) % size * size + x];
                 data[i * 4] = 128 + 127 * Math.max(-1, Math.min(1, sx * 5.5));
                 data[i * 4 + 1] = 128 + 127 * Math.max(-1, Math.min(1, sy * 5.5));
             }
@@ -83,29 +86,31 @@
      * rivers: [{ stations, sink, limit }] as in RiverSurface.
      */
     function coverOf(rivers, land, out) {
-        var row = land.segments + 1, step = land.size / land.segments, LAST = 8;
+        const row = land.segments + 1, step = land.size / land.segments, LAST = 8;
         out = out || new Uint8Array(row * row);
         out.fill(0);
         rivers.forEach(function (river) {
-            var list = river.stations, last = list.length - 1;
+            const list = river.stations, last = list.length - 1;
             if (river.sink > 0.05) {
                 return;
             }
-            for (var i = last; i >= 0 && list[i].level < 3; i--) {
-                var p = list[i], share = Math.min(1, (last - i) / LAST), reach = Math.max(p.left.d, p.right.d) + step;
+            for (let i = last; i >= 0 && list[i].level < 3; i--) {
+                const p = list[i];
+                let share = Math.min(1, (last - i) / LAST);
+                const reach = Math.max(p.left.d, p.right.d) + step;
                 if (i > river.limit || p.level < 0 || p.lake) {
                     continue;
                 }
                 share = Math.round(255 * share * share * (3 - 2 * share));
-                var x0 = Math.max(0, Math.ceil((p.x - reach + land.size / 2) / step)), x1 = Math.min(row - 1, Math.floor((p.x + reach + land.size / 2) / step));
-                var z0 = Math.max(0, Math.ceil((p.z - reach + land.size / 2) / step)), z1 = Math.min(row - 1, Math.floor((p.z + reach + land.size / 2) / step));
-                for (var gz = z0; gz <= z1; gz++) {
-                    for (var gx = x0; gx <= x1; gx++) {
-                        var dx = gx * step - land.size / 2 - p.x, dz = gz * step - land.size / 2 - p.z, along = dx * p.tx + dz * p.tz, off = dz * p.tx - dx * p.tz;
+                const x0 = Math.max(0, Math.ceil((p.x - reach + land.size / 2) / step)), x1 = Math.min(row - 1, Math.floor((p.x + reach + land.size / 2) / step));
+                const z0 = Math.max(0, Math.ceil((p.z - reach + land.size / 2) / step)), z1 = Math.min(row - 1, Math.floor((p.z + reach + land.size / 2) / step));
+                for (let gz = z0; gz <= z1; gz++) {
+                    for (let gx = x0; gx <= x1; gx++) {
+                        const dx = gx * step - land.size / 2 - p.x, dz = gz * step - land.size / 2 - p.z, along = dx * p.tx + dz * p.tz, off = dz * p.tx - dx * p.tz;
                         if (Math.abs(along) > step * 0.75 || off > p.right.d + step * 0.5 || -off > p.left.d + step * 0.5) {
                             continue;
                         }
-                        var at = gz * row + gx;
+                        const at = gz * row + gx;
                         if (share > out[at]) {
                             out[at] = share;
                         }
@@ -118,9 +123,9 @@
 
     /* Sunlight behind mountains: aSun holds the sun angles between which a
        place is lit (see Waterfall.daylight); white water would glow otherwise. */
-    var SUN_GLSL = "float sunReaches(vec2 lit, float angle) { return smoothstep(lit.x - 0.05, lit.x + 0.05, angle) * (1.0 - smoothstep(lit.y - 0.05, lit.y + 0.05, angle)); }";
+    const SUN_GLSL = "float sunReaches(vec2 lit, float angle) { return smoothstep(lit.x - 0.05, lit.x + 0.05, angle) * (1.0 - smoothstep(lit.y - 0.05, lit.y + 0.05, angle)); }";
 
-    var VERTEX = [
+    const VERTEX = [
         "#include <fog_pars_vertex>",
         "varying vec3 vWorld;",
         "varying vec2 vUv;",
@@ -153,7 +158,7 @@
         "}"
     ].join("\n");
 
-    var FRAGMENT = [
+    const FRAGMENT = [
         "#include <fog_pars_fragment>",
         "uniform float uTime;",
         "uniform vec3 uSunDir, uDeep, uShallow, uSky, uSunColor, uAmbient;",
@@ -332,7 +337,7 @@
         "}"
     ].join("\n");
 
-    var COLORS = { sea: [0x0b3a48, 0x3d8288], lake: [0x0e3436, 0x3d6a58], river: [0x15302a, 0x47694f] };
+    const COLORS = { sea: [0x0b3a48, 0x3d8288], lake: [0x0e3436, 0x3d6a58], river: [0x15302a, 0x47694f] };
 
     /**
      * Materials of one island. land: { heights, segments, size } of the terrain
@@ -340,16 +345,16 @@
      * trenches (ditch) and new river courses (stream) bring their depth along as aDepth.
      */
     function create(THREE, land) {
-        var lookup = new THREE.DataTexture(land.heights, land.segments + 1, land.segments + 1, THREE.RedFormat, THREE.FloatType);
+        const lookup = new THREE.DataTexture(land.heights, land.segments + 1, land.segments + 1, THREE.RedFormat, THREE.FloatType);
         lookup.unpackAlignment = 4;
         lookup.needsUpdate = true;
-        var size = 256, laceMap = new THREE.DataTexture(lace(size), size, size);
+        const size = 256, laceMap = new THREE.DataTexture(lace(size), size, size);
         laceMap.wrapS = laceMap.wrapT = THREE.RepeatWrapping;
         laceMap.magFilter = THREE.LinearFilter; laceMap.minFilter = THREE.LinearMipmapLinearFilter;
         laceMap.generateMipmaps = true; laceMap.anisotropy = 4;
         laceMap.needsUpdate = true;
         function material(kind, defines) {
-            var made = new THREE.ShaderMaterial({
+            const made = new THREE.ShaderMaterial({
                 transparent: true, depthWrite: false, fog: true, side: defines.RIVER ? THREE.DoubleSide : THREE.FrontSide,
                 defines: defines, vertexShader: VERTEX, fragmentShader: FRAGMENT,
                 uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
@@ -363,9 +368,9 @@
             made.uniforms.uGround = { value: lookup };
             return made;
         }
-        var all = { sea: material("sea", { SEA: 1 }), lake: material("lake", { LAKE: 1 }), basin: material("lake", { LAKE: 1, BASIN: 1 }), river: material("river", { RIVER: 1 }),
+        const all = { sea: material("sea", { SEA: 1 }), lake: material("lake", { LAKE: 1 }), basin: material("lake", { LAKE: 1, BASIN: 1 }), river: material("river", { RIVER: 1 }),
             ditch: material("river", { LAKE: 1, DITCH: 1 }), stream: material("river", { RIVER: 1, DITCH: 1 }) };
-        var covered = new THREE.DataTexture(new Uint8Array((land.segments + 1) * (land.segments + 1)), land.segments + 1, land.segments + 1, THREE.RedFormat, THREE.UnsignedByteType);
+        const covered = new THREE.DataTexture(new Uint8Array((land.segments + 1) * (land.segments + 1)), land.segments + 1, land.segments + 1, THREE.RedFormat, THREE.UnsignedByteType);
         covered.unpackAlignment = 1;
         covered.magFilter = covered.minFilter = THREE.LinearFilter;
         covered.needsUpdate = true;
@@ -379,12 +384,12 @@
             lookup.needsUpdate = true;
         };
         all.basin.userData.built = { surface: "water" };   // its name in a model file
-        var list = [all.sea, all.lake, all.basin, all.river, all.ditch, all.stream];
+        const list = [all.sea, all.lake, all.basin, all.river, all.ditch, all.stream];
         all.lace = laceMap;
         /** Take over time and light; atmosphere: see atmosphere.js. */
         all.update = function (seconds, atmosphere) {
             list.forEach(function (m) {
-                var u = m.uniforms;
+                const u = m.uniforms;
                 u.uTime.value = seconds;
                 u.uSunDir.value.copy(atmosphere.sunDir);
                 u.uSunAngle.value = sunAngle(atmosphere.sunDir);

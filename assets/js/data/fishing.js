@@ -9,8 +9,8 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var data = InselAdventure.GameData || (InselAdventure.GameData = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.fishing = {
     /* Fish within so many metres of the float or trap count. */

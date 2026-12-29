@@ -6,15 +6,15 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(THREE, game) {
-        var {
+        const {
             config, waterDepthAt, groundH, scene, tire, treeGeo, writeEntry, appleTrees, S, noiseBurst, sfx, recordDiscovery, toast, refreshHUD, gainItem,
             beginAction, absHours, chipBurst
         } = game;
-        var { WildAbilities: { Shaken, treeCan } } = InselAdventure;
+        const { WildAbilities: { Shaken, treeCan } } = InselAdventure;
 
         /* Apples on wild and planted apple trees (rules in apple-trees.js).
            A target is either a registered wild tree or the pseudo-tree of a
@@ -22,17 +22,17 @@
            size. Shaking drops a diminishing few as pickable fallen apples and
            never the reserve; climbing into the crown and pressing E picks
            every apple that is still hanging. */
-        var appleCrop = new InselAdventure.AppleCrop();
+        const appleCrop = new InselAdventure.AppleCrop();
         /** Growth of the planted trees that sway. */
-        var shakingHoles = new Set();
+        const shakingHoles = new Set();
         function isPlantedAppleHole(hole) {
-            var form = hole && InselAdventure.FruitTrees.KINDS[hole.get(InselAdventure.Abilities.Growth).fruit];
+            const form = hole && InselAdventure.FruitTrees.KINDS[hole.get(InselAdventure.Abilities.Growth).fruit];
             return !!form && !!treeCan(form, Shaken);
         }
-        var /** @type {WeakMap<any, any>} */ appleTreesOf = new WeakMap();
+        const /** @type {WeakMap<any, any>} */ appleTreesOf = new WeakMap();
         /** The planted apple tree of a pit as a climbable, shakeable target. */
         function plantedAppleTree(hole) {
-            var tree = appleTreesOf.get(hole);
+            let tree = appleTreesOf.get(hole);
             if (!tree) {
                 appleTreesOf.set(hole, tree = {
                     kind: InselAdventure.FruitTrees.KINDS[hole.get(InselAdventure.Abilities.Growth).fruit].kind, planted: true, hole: hole, label: phrase("appleHarvest.appleTree")
@@ -47,7 +47,7 @@
             if (!target.planted) {
                 return target.id;
             }
-            var hole = target.hole;
+            const hole = target.hole;
             /* Rounded like the save file, so the key survives saving. */
             return "p" + (Math.round(hole.x * 10) / 10) + "," + (Math.round(hole.z * 10) / 10);
         }
@@ -78,7 +78,7 @@
             if (!target) {
                 return;
             }
-            var present = {};
+            const present = {};
             appleCrop.present(appleKeyOf(target), appleCapacity(target), absHours())
                 .forEach(function (index) {
                     present[index] = true;
@@ -90,7 +90,7 @@
                 return;
             }
             appleEntriesOf(target).forEach(function (entry, index) {
-                var gone = !present[index];
+                const gone = !present[index];
                 if (!!entry.gone === gone) {
                     return;
                 }
@@ -110,7 +110,7 @@
         /** Where the hanging apples of a tree are, by apple index. */
         function applePositions(target) {
             if (target.planted) {
-                var at = new THREE.Vector3(), size = new THREE.Vector3();
+                const at = new THREE.Vector3(), size = new THREE.Vector3();
                 return target.hole.get(InselAdventure.Abilities.Growth).apples.map(function (mesh) {
                     mesh.getWorldPosition(at);
                     mesh.getWorldScale(size);
@@ -124,8 +124,8 @@
 
         /* Fallen apples: they drop out of the crown, bounce, roll a little
            and then lie under their tree until they are picked up. */
-        var fallenApples = [];
-        var fallenAppleMat = null;
+        const fallenApples = [];
+        let fallenAppleMat = null;
         function spawnFallenApple(at, fromX, fromZ, delay, landed) {
             if (!fallenAppleMat) {
                 fallenAppleMat = game.PARTS.apple.material.clone();
@@ -133,20 +133,20 @@
             }
             /* Never let fallen fruit pile up without bound. */
             while (fallenApples.length >= 120) {
-                var old = fallenApples.findIndex(function (a) {
+                const old = fallenApples.findIndex(function (a) {
                     return a.landed;
                 });
                 removeFallenApple(fallenApples[old >= 0 ? old : 0]);
             }
-            var mesh = new THREE.Mesh(treeGeo.apple, fallenAppleMat);
+            const mesh = new THREE.Mesh(treeGeo.apple, fallenAppleMat);
             mesh.scale.setScalar(at.scale || 1.05);
             mesh.position.set(at.x, at.y, at.z);
             mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
             mesh.castShadow = true;
             scene.add(mesh);
-            var dx = at.x - fromX, dz = at.z - fromZ, d = Math.hypot(dx, dz) || 1;
-            var out = 0.35 + Math.random() * 0.85;
-            var apple = {
+            const dx = at.x - fromX, dz = at.z - fromZ, d = Math.hypot(dx, dz) || 1;
+            const out = 0.35 + Math.random() * 0.85;
+            const apple = {
                 mesh: mesh, x: at.x, y: at.y, z: at.z, scale: at.scale || 1.05,
                 radius: 0.09 * (at.scale || 1.05),
                 vx: dx / d * out + (Math.random() - 0.5) * 0.5, vy: 0,
@@ -164,7 +164,7 @@
             return apple;
         }
         function removeFallenApple(apple) {
-            var at = fallenApples.indexOf(apple);
+            const at = fallenApples.indexOf(apple);
             if (at >= 0) {
                 fallenApples.splice(at, 1);
             }
@@ -174,15 +174,15 @@
             fallenApples.slice().forEach(removeFallenApple);
         }
         function updateFallenApples(dt) {
-            for (var i = fallenApples.length - 1; i >= 0; i--) {
-                var a = fallenApples[i];
+            for (let i = fallenApples.length - 1; i >= 0; i--) {
+                const a = fallenApples[i];
                 if (a.delay > 0) {
                     a.delay -= dt; continue;
                 }
                 if (a.landed) {
                     if (a.rollSpeed > 0.04) {
-                        var nx = a.x + Math.sin(a.rollDir) * a.rollSpeed * dt;
-                        var nz = a.z + Math.cos(a.rollDir) * a.rollSpeed * dt;
+                        const nx = a.x + Math.sin(a.rollDir) * a.rollSpeed * dt;
+                        const nz = a.z + Math.cos(a.rollDir) * a.rollSpeed * dt;
                         if (waterDepthAt(nx, nz) > 0.12) {
                             a.rollSpeed = 0;
                         } else {
@@ -198,7 +198,7 @@
                     a.vy -= 12 * dt;
                     a.x += a.vx * dt; a.y += a.vy * dt; a.z += a.vz * dt;
                     a.mesh.rotateOnWorldAxis(a.spinAxis, a.spin * dt);
-                    var floor = groundH(a.x, a.z) + a.radius;
+                    const floor = groundH(a.x, a.z) + a.radius;
                     if (a.y <= floor) {
                         a.y = floor;
                         if (Math.abs(a.vy) > 1.3 && a.bounces < 3) {
@@ -211,7 +211,7 @@
                         } else {
                             a.landed = true;
                             a.vy = 0;
-                            var speed = Math.hypot(a.vx, a.vz);
+                            const speed = Math.hypot(a.vx, a.vz);
                             a.rollDir = speed > 0.05 ? Math.atan2(a.vx, a.vz)
                                 : Math.random() * Math.PI * 2;
                             a.rollSpeed = speed * 0.8 + Math.random() * 0.35;
@@ -225,12 +225,12 @@
             }
         }
         function nearestFallenApple(maxDist) {
-            var best = null, bestD = maxDist;
+            let best = null, bestD = maxDist;
             fallenApples.forEach(function (a) {
                 if (!a.landed) {
                     return;
                 }
-                var d = Math.hypot(a.x - S.px, a.z - S.pz);
+                const d = Math.hypot(a.x - S.px, a.z - S.pz);
                 if (d < bestD) {
                     bestD = d; best = a;
                 }
@@ -264,9 +264,9 @@
                 if (!Array.isArray(entry) || !isFinite(entry[0]) || !isFinite(entry[2])) {
                     return;
                 }
-                var scale = game.saving.saveNum(entry[3], 1.05, 0.4, 2.5);
-                var ground = groundH(entry[0], entry[2]) + 0.09 * scale;
-                var y = isFinite(entry[1]) ? Math.max(entry[1], ground) : ground;
+                const scale = game.saving.saveNum(entry[3], 1.05, 0.4, 2.5);
+                const ground = groundH(entry[0], entry[2]) + 0.09 * scale;
+                const y = isFinite(entry[1]) ? Math.max(entry[1], ground) : ground;
                 spawnFallenApple({ x: entry[0], y: y, z: entry[2], scale: scale },
                     entry[0], entry[2], 0, y <= ground + 0.05);
             });
@@ -277,7 +277,7 @@
             if (!target || target.felled) {
                 return false;
             }
-            var left = applesLeft(target);
+            const left = applesLeft(target);
             if (left <= appleReserve(target)) {
                 toast(left > 0
                     ? phrase("appleHarvest.applesLeftLeftThey", { left })
@@ -295,15 +295,15 @@
                     if (target.felled) {
                         return;
                     }
-                    var positions = applePositions(target);
-                    var present = appleCrop.present(appleKeyOf(target),
+                    const positions = applePositions(target);
+                    const present = appleCrop.present(appleKeyOf(target),
                         appleCapacity(target), absHours());
                     /* The lowest apples let go first, with a little chance mixed in. */
-                    var ordered = present.slice().sort(function (a, b) {
+                    const ordered = present.slice().sort(function (a, b) {
                         return (positions[a].y + Math.random() * 1.4) -
               (positions[b].y + Math.random() * 1.4);
                     });
-                    var taken = appleCrop.shake(appleKeyOf(target),
+                    const taken = appleCrop.shake(appleKeyOf(target),
                         appleCapacity(target), absHours(), Math.random(), ordered);
                     if (!taken.length) {
                         toast(phrase("appleHarvest.noAppleFallsRest"));
@@ -312,7 +312,7 @@
                     }
                     tire(2);
                     if (target.planted) {
-                        var growth = target.hole.get(InselAdventure.Abilities.Growth);
+                        const growth = target.hole.get(InselAdventure.Abilities.Growth);
                         growth.lastHarvest = absHours();
                         growth.shake = 1.6;
                         shakingHoles.add(growth);
@@ -322,13 +322,13 @@
                         game.shakingTrees.add(target);
                     }
                     showApples(target);
-                    var crownY = groundH(target.x, target.z) + (target.height || 6) * 0.68;
+                    const crownY = groundH(target.x, target.z) + (target.height || 6) * 0.68;
                     noiseBurst(0.45, 2400, 0.20);
                     chipBurst(target.x, crownY, target.z, 0x5da24e, 18, 3.2, 1.2);
                     taken.forEach(function (index, order) {
                         spawnFallenApple(positions[index], target.x, target.z, order * 0.13);
                     });
-                    var rest = applesLeft(target);
+                    const rest = applesLeft(target);
                     toast(InselAdventure.sentences(phrase("appleHarvest.countCountDownPick", { count: taken.length }), rest <= appleReserve(target) ? phrase("appleHarvest.remainingRestHangToo", { rest }) : phrase("appleHarvest.applesStillHangingUp", { rest })));
                     recordDiscovery("milestone", "appleShake", phrase("logbook.milestones.appleShake"));
                     refreshHUD();
@@ -338,7 +338,7 @@
         }
         /** Pick every remaining apple from up in the crown. */
         function pickAllApples(target) {
-            var taken = appleCrop.takeAll(appleKeyOf(target),
+            const taken = appleCrop.takeAll(appleKeyOf(target),
                 appleCapacity(target), absHours());
             if (!taken.length) {
                 return false;

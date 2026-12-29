@@ -9,11 +9,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Wilds) {
         require("../wild.js");
     }
-    var { Ability, Wilds, fields: f } = InselAdventure;
+    const { Ability, Wilds, fields: f } = InselAdventure;
 
     /* ---------- Where it lies ---------- */
     /** One such ability each; share: how often among those of the same place. */
@@ -21,7 +21,7 @@
         static fields = { share: f.number(0, 1000) };
         /** The kind for a roll of 0 to 1; asked on LiesInWoods or LiesUnderPalms. @param {number} roll @returns {string | null} */
         static kindFor(roll) {
-            var kinds = Wilds.able(this);
+            const kinds = Wilds.able(this);
             return kinds.length ? Wilds.pick(kinds, function (/** @type {any} */ one) {
                 return one.ability.settings.share;
             }, roll).kind : null;

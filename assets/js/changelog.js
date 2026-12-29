@@ -10,15 +10,15 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.news)) {
         require("./data/news.js");
     }
-    var ENTRIES = InselAdventure.GameData.news;
+    const ENTRIES = InselAdventure.GameData.news;
 
     /* The tags in English; "Build 127" and the like stay. */
-    var TAGS = {
+    const TAGS = {
         Anzeige: "Display", Aussehen: "Look", Behoben: "Fixed", Einstellungen: "Settings", Insel: "Island", Jagd: "Hunting", Kamera: "Camera",
         Karte: "Map", Klettern: "Climbing", Landschaft: "Landscape", Leistung: "Performance", Neu: "New", Spiel: "Game", Spielstand: "Saves",
         Start: "Start", Steuerung: "Controls", Testen: "Testing", Verbessert: "Improved", Welt: "World"
@@ -36,7 +36,7 @@
 
     /** The words of an entry in the language of the game; German where nobody translated it. */
     function wordsOf(entry, language) {
-        var words = language !== "de" && entry[language] || entry;
+        const words = language !== "de" && entry[language] || entry;
         return { tag: language !== "de" && TAGS[entry.tag] || entry.tag, title: words.title, text: words.text };
     }
 
@@ -44,14 +44,14 @@
         ENTRIES.map(function (entry) {
             return wordsOf(entry, InselAdventure.Texts ? InselAdventure.Texts.language : "de");
         }).forEach(function (entry) {
-            var item = document.createElement("li");
-            var tag = document.createElement("span");
+            const item = document.createElement("li");
+            const tag = document.createElement("span");
             tag.className = "newsTag";
             tag.textContent = entry.tag;
-            var title = document.createElement("b");
+            const title = document.createElement("b");
             title.className = "newsTitle";
             title.textContent = entry.title;
-            var text = document.createElement("span");
+            const text = document.createElement("span");
             text.className = "newsText";
             text.textContent = entry.text;
             item.appendChild(tag);
@@ -62,9 +62,9 @@
     }
 
     function start(document) {
-        var button = document.getElementById("btnNews");
-        var panel = document.getElementById("newsPanel");
-        var list = document.getElementById("newsList");
+        const button = document.getElementById("btnNews");
+        const panel = document.getElementById("newsPanel");
+        const list = document.getElementById("newsList");
         if (!button || !panel || !list) {
             return;
         }

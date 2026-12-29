@@ -7,14 +7,14 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     function create(_THREE, game) {
-        var {
+        const {
             shoreDistance, bankedGroundH, wrecks, raisedFloorAt, stoneFloorAt,
             places, S
         } = game;
-        var House = InselAdventure.Abilities.House;
+        const House = InselAdventure.Abilities.House;
 
         /** The house the player is in, or null. */
         function playerInHut() {
@@ -31,12 +31,13 @@
         /* What the player's feet stand on: ground, pits and their heaps, house floors
            and the sand inside a stranded boat. */
         function standingHeight(x, z, y) {
-            var h = bankedGroundH(x, z), inside = y == null ? null : places.floorAt(x, z, y);
+            let h = bankedGroundH(x, z);
+            const inside = y == null ? null : places.floorAt(x, z, y);
             /* A cave floor lies below the terrain, a deck above it. */
             if (inside !== null && (inside > h || places.caveAt(x, z, y))) {
                 return inside;
             }
-            var rockTop = y == null ? null : raisedFloorAt(x, z, y);
+            const rockTop = y == null ? null : raisedFloorAt(x, z, y);
             if (rockTop !== null) {
                 return Math.max(h, rockTop);
             }
@@ -46,7 +47,7 @@
             wrecks.forEach(function (w) {
                 h = Math.max(h, w.floorAt(x, z));
             });
-            var stone = y == null ? null : stoneFloorAt(x, z, y);
+            const stone = y == null ? null : stoneFloorAt(x, z, y);
             return Math.max(h, hutGroundAt(x, z, y), stone === null ? h : stone);
         }
         /** Close enough to the sea to fetch seawater for the salt pan. */
@@ -61,7 +62,7 @@
         /* Everything that can be built, the classes of entities/. at: { x, z, rot, y },
            y only for furniture on a floor. model: made, but not standing there yet (also
            the preview of a site); build: puts it up; list: all that stand. */
-        var /** @type {Record<string, any>} */ KINDS = {};
+        const /** @type {Record<string, any>} */ KINDS = {};
         InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) {
             KINDS[Kind.id] = { model: function (at) {
                 return game.entities.make(Kind.id, at);

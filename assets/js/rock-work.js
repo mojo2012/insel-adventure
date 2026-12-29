@@ -5,11 +5,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(THREE, game) {
-        var {
+        const {
             terrain, waterDepthAt, groundH, scene, tire, writeEntry, rockNear, raisedFloorAt, controlHeading, places, S, parts, noiseBurst, sfx, gainRare,
             toast, refreshHUD, bumpChip, absHours, chipBurst
         } = game;
@@ -23,26 +23,27 @@
            machete join the belt (7/8/9, then Q cycles to trowel/machete);
            tall grass slows walking until cut, branches prune off living
            trees without felling them. */
-        var Tools = InselAdventure.Tools, { Breaks, Mines } = InselAdventure.ToolAbilities;
-        var Wilds = InselAdventure.Wilds, { Vein } = InselAdventure.WildAbilities;
-        var mineSpots = [];
-        var crackMeshes = new Map();
-        var mineCooldownUntil = 0;
+        const Tools = InselAdventure.Tools, { Breaks, Mines } = InselAdventure.ToolAbilities;
+        const Wilds = InselAdventure.Wilds, { Vein } = InselAdventure.WildAbilities;
+        let mineSpots = [];
+        const crackMeshes = new Map();
+        let mineCooldownUntil = 0;
         function crackGeometry(spot) {
-            var hits = Math.max(1, Math.min(10, spot.hits || 1));
-            var rnd = InselAdventure.SeededRandom.source(Math.floor((spot.seed || 0.5) * 1e6) + 7);
-            var pos = [];
-            var branches = 2 + hits;
-            for (var b = 0; b < branches; b++) {
-                var ang = (b / branches) * Math.PI * 2 + rnd() * 0.7;
-                var len = 0.25 + hits * 0.09 + rnd() * 0.2;
-                var x = 0, y = 0, steps = 3 + Math.floor(rnd() * 3);
-                for (var i = 0; i < steps; i++) {
-                    var nx = x + Math.cos(ang) * len / steps;
-                    var ny = y + Math.sin(ang) * len / steps;
+            const hits = Math.max(1, Math.min(10, spot.hits || 1));
+            const rnd = InselAdventure.SeededRandom.source(Math.floor((spot.seed || 0.5) * 1e6) + 7);
+            const pos = [];
+            const branches = 2 + hits;
+            for (let b = 0; b < branches; b++) {
+                let ang = (b / branches) * Math.PI * 2 + rnd() * 0.7;
+                const len = 0.25 + hits * 0.09 + rnd() * 0.2;
+                let x = 0, y = 0;
+                const steps = 3 + Math.floor(rnd() * 3);
+                for (let i = 0; i < steps; i++) {
+                    const nx = x + Math.cos(ang) * len / steps;
+                    const ny = y + Math.sin(ang) * len / steps;
                     pos.push(x, y, 0, nx, ny, 0);
                     if (hits >= 4 && rnd() < 0.55) {
-                        var bang = ang + (rnd() < 0.5 ? 0.8 : -0.8);
+                        const bang = ang + (rnd() < 0.5 ? 0.8 : -0.8);
                         pos.push(nx, ny, 0, nx + Math.cos(bang) * len * 0.35,
                             ny + Math.sin(bang) * len * 0.35, 0);
                     }
@@ -50,18 +51,18 @@
                     ang += (rnd() - 0.5) * 0.55;
                 }
             }
-            var geo = new THREE.BufferGeometry();
+            const geo = new THREE.BufferGeometry();
             geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
             return geo;
         }
         function refreshCrack(spot) {
-            var old = crackMeshes.get(spot);
+            const old = crackMeshes.get(spot);
             if (old) {
                 scene.remove(old);
                 old.geometry.dispose();
                 old.material.dispose();
             }
-            var mesh = new THREE.LineSegments(crackGeometry(spot),
+            const mesh = new THREE.LineSegments(crackGeometry(spot),
                 new THREE.LineBasicMaterial({ color: 0x1e1a16, transparent: true, opacity: 0.88 }));
             mesh.position.set(spot.x + (spot.nx || 0) * 0.07, spot.y,
                 spot.z + (spot.nz || 0) * 0.07);
@@ -90,7 +91,7 @@
                 return null;
             }
             /* Veins and the fall of rock underground. */
-            var work = Tools.skill(breaks.tool, Mines) && places.workHere(S.px, S.py, S.pz, controlHeading());
+            const work = Tools.skill(breaks.tool, Mines) && places.workHere(S.px, S.py, S.pz, controlHeading());
             if (work) {
                 return work;
             }
@@ -107,13 +108,13 @@
             if (waterDepthAt(S.px, S.pz) > 0.25) {
                 return null;
             }
-            var heading = controlHeading(), fx = Math.sin(heading), fz = Math.cos(heading);
-            var h0 = groundH(S.px, S.pz);
-            var hNear = groundH(S.px + fx * 1.6, S.pz + fz * 1.6);
-            var hFar = groundH(S.px + fx * 4.2, S.pz + fz * 4.2);
-            var grad = terrain.slopeVectorAt(S.px + fx * 2.2, S.pz + fz * 2.2);
-            var gl = Math.hypot(grad.x, grad.z) || 1;
-            var sample = {
+            const heading = controlHeading(), fx = Math.sin(heading), fz = Math.cos(heading);
+            const h0 = groundH(S.px, S.pz);
+            const hNear = groundH(S.px + fx * 1.6, S.pz + fz * 1.6);
+            const hFar = groundH(S.px + fx * 4.2, S.pz + fz * 4.2);
+            const grad = terrain.slopeVectorAt(S.px + fx * 2.2, S.pz + fz * 2.2);
+            const gl = Math.hypot(grad.x, grad.z) || 1;
+            const sample = {
                 slopeAhead: (hFar - hNear) / 2.6,
                 rise: hFar - h0,
                 facing: (grad.x * fx + grad.z * fz) / gl,
@@ -129,7 +130,7 @@
         }
         /** A blow at a vein or at the fall of rock in the great mine. */
         function strikeVein(face) {
-            var now = absHours(), rules = InselAdventure.MiningRules, vein = Wilds.ability(face.kind, Vein);   // none at the fall of rock
+            const now = absHours(), rules = InselAdventure.MiningRules, vein = Wilds.ability(face.kind, Vein);   // none at the fall of rock
             tire(1.8);
             sfx.smash();
             chipBurst(face.x, face.y, face.z, vein ? vein.settings.chips : 0x8d8a80, 16, 3.0, 2.4);
@@ -139,12 +140,12 @@
                 if (places.clearFall(1)) {
                     sfx.fell(); sfx.fanfare(); toast(phrase("rockWork.lastBoulderRollsAway"));
                 } else {
-                    var left = face.left - 1;
+                    const left = face.left - 1;
                     toast(phrase("rockWork.n1StoneLeftLeft", { left }));
                 }
             } else {
-                var tired = rules.exhausted(rules.spotNear(mineSpots, face.x, face.y, face.z), now);
-                var got = vein.blow(tired, Math.random(), Math.random());
+                const tired = rules.exhausted(rules.spotNear(mineSpots, face.x, face.y, face.z), now);
+                const got = vein.blow(tired, Math.random(), Math.random());
                 refreshCrack(rules.recordHit(mineSpots, face, now));
                 if (got.stone) {
                     S.inv.stone += 1; S.totals.stone += 1; bumpChip("stone");
@@ -161,7 +162,7 @@
             game.saving.saveGame("action");
         }
         function mineRock(face) {
-            var breaks = Tools.held(S, Breaks);
+            const breaks = Tools.held(S, Breaks);
             if (!face || !breaks) {
                 return;
             }
@@ -178,9 +179,9 @@
                 if (face.ore || face.fall) {
                     strikeVein(face); return;
                 }
-                var now = absHours();
-                var spot = InselAdventure.MiningRules.spotNear(mineSpots, face.x, face.y, face.z);
-                var result = InselAdventure.MiningRules.yieldFor(spot, now, Math.random(), Math.random());
+                const now = absHours();
+                let spot = InselAdventure.MiningRules.spotNear(mineSpots, face.x, face.y, face.z);
+                const result = InselAdventure.MiningRules.yieldFor(spot, now, Math.random(), Math.random());
                 if (result.stone > 0) {
                     result.stone += breaks.settings.extra;
                 }
@@ -195,7 +196,7 @@
                     S.totals.stone += result.stone;
                     bumpChip("stone");
                 }
-                var tired = InselAdventure.MiningRules.exhausted(spot, now);
+                const tired = InselAdventure.MiningRules.exhausted(spot, now);
                 if (result.rare) {
                     gainRare(result.rare);
                     if (result.stone > 0) {
@@ -216,7 +217,7 @@
         /* Tall grass itself lives in tall-grass.js (fields that can be
            mown, cut state and regrowth); a tool with CutsGrass cuts it. */
         /* ---------- Pruning branches ---------- */
-        var pruneCuts = {};
+        let pruneCuts = {};
         function pruneLeft(tree) {
             return InselAdventure.GrowthRules.pruneLeft(pruneCuts[game.felling.felledKey(tree)], absHours());
         }
@@ -224,8 +225,8 @@
             if (!tree || tree.streamed || !tree.entries) {
                 return;
             }
-            var active = InselAdventure.GrowthRules.PRUNE_MAX - pruneLeft(tree);
-            var factor = 1 - 0.08 * active;
+            const active = InselAdventure.GrowthRules.PRUNE_MAX - pruneLeft(tree);
+            const factor = 1 - 0.08 * active;
             tree.entries.forEach(function (e) {
                 if (!/canopy|frond|pine/i.test(e.part)) {
                     return;
@@ -259,16 +260,16 @@
                 if (tree.felled || pruneLeft(tree) < 1) {
                     return;
                 }
-                var key = game.felling.felledKey(tree);
+                const key = game.felling.felledKey(tree);
                 (pruneCuts[key] = pruneCuts[key] || []).push(absHours());
                 refreshPruneVisual(tree);
                 tire(2);
-                var branches = InselAdventure.GrowthRules.PRUNE_BRANCHES;
+                const branches = InselAdventure.GrowthRules.PRUNE_BRANCHES;
                 S.inv.branch = (S.inv.branch || 0) + branches;
                 bumpChip("branch");
                 noiseBurst(0.18, 2400, 0.16);
                 chipBurst(tree.x, groundH(tree.x, tree.z) + 2.2, tree.z, 0x6fae4e, 14, 2.0, 1.4);
-                var left = pruneLeft(tree);
+                const left = pruneLeft(tree);
                 toast((left > 0 ? phrase("rockWork.branchesBranchesCutLabel", { branches, label: tree.label, left }) : phrase("rockWork.branchesBranchesCutLabelWithout", { branches, label: tree.label })));
                 refreshHUD();
                 game.saving.saveGame("action");

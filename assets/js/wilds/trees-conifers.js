@@ -3,18 +3,18 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Wilds) {
         require("../wild.js");
     }
     if (typeof require === "function") {
         require("../abilities/trees.js");
     }
-    var { Wild, Wilds } = InselAdventure;
-    var { Conifer, Timber } = InselAdventure.WildAbilities;
+    const { Wild, Wilds } = InselAdventure;
+    const { Conifer, Timber } = InselAdventure.WildAbilities;
 
-    var TIERS = ["nature/pine-trunk", "nature/pine-crown"], LIMBS = ["nature/pine-trunk", "nature/tree-limb", "nature/tree-crown"], WOOD = { hits: 8, wood: 12 };
-    var SILVER = [[1.05, 1.08, 1.10], [0.92, 0.95, 0.97]], RED = [[1.45, 0.92, 0.62], [1.30, 0.86, 0.62]];   // bark
+    const TIERS = ["nature/pine-trunk", "nature/pine-crown"], LIMBS = ["nature/pine-trunk", "nature/tree-limb", "nature/tree-crown"], WOOD = { hits: 8, wood: 12 };
+    const SILVER = [[1.05, 1.08, 1.10], [0.92, 0.95, 0.97]], RED = [[1.45, 0.92, 0.62], [1.30, 0.86, 0.62]];   // bark
 
     /* Spruce, the plain conifer: cool, moist slopes. */
     Wilds.add(class Spruce extends Wild {

@@ -5,13 +5,13 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     function create(game) {
-        var {
+        const {
             terrain, S, parts, sfx, closeOtherDialogs, dialogsChanged, refreshRail, crafting, buildMenu, stopPlacing, hunting, findOpen
         } = game;
-        var $ = function (id) {
+        const $ = function (id) {
             return document.getElementById(id);
         };
 
@@ -25,10 +25,10 @@
            Started by a click (act("mouse")) the player only turns, no step.
            target: { x, z, r radius, height above the feet, stay, beat: called at the
            beats of a movement that has some }. */
-        var MOVES = InselAdventure.PlayerAnimation.ACTIONS;
-        var playerAction = null;
+        const MOVES = InselAdventure.PlayerAnimation.ACTIONS;
+        let playerAction = null;
         /* A click works from where the player stands; E steps up to the target. */
-        var stay = false;
+        let stay = false;
         /** One press of E; source "mouse" never moves the player. */
         function act(source) {
             stay = source === "mouse";
@@ -60,7 +60,7 @@
             if (game.input && game.input.stance && game.input.stance.want === 2) {
                 game.input.stance.set(1);
             }   // nobody works lying down
-            var reach = InselAdventure.PlayerAnimation.reachFor(type, target && target.r || 0);
+            const reach = InselAdventure.PlayerAnimation.reachFor(type, target && target.r || 0);
             playerAction = {
                 type: type, t: 0, target: target, reach: reach, onImpact: onImpact, done: false, again: false, beats: 0,
                 walk: target && !target.stay && !stay ? 2.6 : 0, source: stay ? "mouse" : undefined, turned: 0, stuck: 0, pace: 0, wantHeld: null, distance: reach.distance,
@@ -87,7 +87,7 @@
            a denied repeat (exhausted, target gone) latches off until the
            next press, so stamina and target checks stay the actions' own.
            The bow keeps its hold-draw and never repeats. See hold-action.js. */
-        var holdState = InselAdventure.HoldAction.create();
+        const holdState = InselAdventure.HoldAction.create();
         function holdPress(source) {
             InselAdventure.HoldAction.press(holdState, source);
         }
@@ -103,7 +103,7 @@
             if (!holdState.latched) {
                 return;
             }
-            var blocked = S.mode !== "playing" || S.sleeping || !!game.climbing.climb || !!S.skid || S.resting ||
+            const blocked = S.mode !== "playing" || S.sleeping || !!game.climbing.climb || !!S.skid || S.resting ||
         document.body.classList.contains("dialogOpen") || game.menus.choiceMenuOpen() ||
         !!game.storage.openCabinet || findOpen() || wanting ||
         hunting.bowDrawing();
@@ -112,7 +112,7 @@
                 return;
             }
             if (playerAction) {
-                var move = MOVES[playerAction.type];
+                const move = MOVES[playerAction.type];
                 /* The movement's own pace is the cooldown: chain at its free
                    point, exactly like tapping the button again would. */
                 if (move.upper || playerAction.type === "build" ||
@@ -123,7 +123,7 @@
                 game.prompt.nearestInteract();
             }
             /* Collecting from a stone pile keeps its kind under the hammer. */
-            var nearKind = S.nearAction && S.nearAction.kind === "smashStonePile" &&
+            const nearKind = S.nearAction && S.nearAction.kind === "smashStonePile" &&
         holdState.kind === "collect" ? "collect"
                 : S.nearAction && S.nearAction.kind;
             if (!InselAdventure.HoldAction.canRepeat(holdState, {
@@ -132,7 +132,7 @@
             })) {
                 InselAdventure.HoldAction.stop(holdState); return;
             }
-            var kind = holdState.kind;
+            const kind = holdState.kind;
             repeatAct(holdState.sources.mouse ? "mouse" : undefined);
             /* Denied (stamina, target spent) or turned into something else:
                stop instead of retrying every frame. */
@@ -142,11 +142,11 @@
         }
         /** Advances the movement; wanting: the player wants to walk. */
         function stepAction(dt, wanting) {
-            var a = playerAction;
+            const a = playerAction;
             if (!a) {
                 return;
             }
-            var move = MOVES[a.type];
+            const move = MOVES[a.type];
             if (S.swimming || (!S.grounded && !move.upper)) {
                 playerAction = null; return;
             }
@@ -167,14 +167,14 @@
                 }
             }
             if (a.target) {
-                var dx = a.target.x - S.px, dz = a.target.z - S.pz, d = Math.hypot(dx, dz) || 1, need = a.reach.distance;
-                var gap = d - need, walking = a.walk > 0 && Math.abs(gap) > (a.reach.slack || 0.14);
-                var face = Math.atan2(dx, dz) - (walking && gap > 0 ? 0 : a.reach.turn), diff = InselAdventure.MathUtils.turn(S.face, face);
+                const dx = a.target.x - S.px, dz = a.target.z - S.pz, d = Math.hypot(dx, dz) || 1, need = a.reach.distance;
+                const gap = d - need, walking = a.walk > 0 && Math.abs(gap) > (a.reach.slack || 0.14);
+                const face = Math.atan2(dx, dz) - (walking && gap > 0 ? 0 : a.reach.turn), diff = InselAdventure.MathUtils.turn(S.face, face);
                 /* Turn the way looking around turns the figure: quick at first,
                    gently to a stop, never a snap. The feet step after it in
                    player-animation.js, so the turn rate stays human. */
                 if (d > 0.05) {
-                    var turnStep = diff * (1 - Math.exp(-dt * 6));
+                    const turnStep = diff * (1 - Math.exp(-dt * 6));
                     S.face += Math.max(-3.4 * dt, Math.min(3.4 * dt, turnStep));
                 }
                 if (walking) {
@@ -182,13 +182,13 @@
                        out at the standing point, slower while still turning to it
                        or backing away, but not longer than it can take. The gait
                        follows the real pace, so the feet do not slide. */
-                    var wanted = Math.max(0.5, Math.min(gap > 0 ? 2.3 : 1.1, Math.abs(gap) * 2.4));
+                    let wanted = Math.max(0.5, Math.min(gap > 0 ? 2.3 : 1.1, Math.abs(gap) * 2.4));
                     if (Math.abs(diff) > 0.9) {
                         wanted = Math.min(wanted, 0.7);
                     }
                     a.pace += (wanted - a.pace) * Math.min(1, dt * 7);
-                    var step = Math.min(Math.abs(gap), a.pace * dt) * (gap > 0 ? 1 : -1);
-                    var at = game.movement.movePlayer(S.px + dx / d * step, S.pz + dz / d * step, dt), gone = Math.hypot(at.x - S.px, at.z - S.pz);
+                    const step = Math.min(Math.abs(gap), a.pace * dt) * (gap > 0 ? 1 : -1);
+                    const at = game.movement.movePlayer(S.px + dx / d * step, S.pz + dz / d * step, dt), gone = Math.hypot(at.x - S.px, at.z - S.pz);
                     a.stuck = gone < Math.abs(step) * 0.35 ? a.stuck + dt : 0;
                     if (Math.abs(terrain.slopeAt(at.x, at.z)) < 1.6) {
                         S.px = at.x; S.pz = at.z;
@@ -211,7 +211,7 @@
                 }
                 a.distance = d - (a.target.r || 0);
                 /* Point the tool or hand meets the target. */
-                var near = (a.target.r || 0) * 0.95, side = a.type === "chop" ? a.reach.turn : 0;
+                const near = (a.target.r || 0) * 0.95, side = a.type === "chop" ? a.reach.turn : 0;
                 a.hitX = a.target.x - Math.sin(face + side + side * 0.9) * near; a.hitZ = a.target.z - Math.cos(face + side + side * 0.9) * near;
             }
             a.t += dt;

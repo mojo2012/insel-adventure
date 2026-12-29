@@ -5,8 +5,8 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
     if (typeof require === "function" && !InselAdventure.Catalogs) {
         require("./catalogs.js");
     }
@@ -15,22 +15,22 @@
     function shapeOf(kind) {
         return InselAdventure.Abilities.SleepingPlace.of(kind);
     }
-    var ALONG = [0.15, 0.7, -0.4];   // places along a side to put the feet, best first
-    var ROOM = 8;   // free places of 0.4 m that make more than a gap next to a bed
+    const ALONG = [0.15, 0.7, -0.4];   // places along a side to put the feet, best first
+    const ROOM = 8;   // free places of 0.4 m that make more than a gap next to a bed
 
     /** Point beside a bed: x to its left side, z towards the foot end. side: 1, -1 or 0 (elsewhere). */
     function near(bed, x, z, side) {
-        var c = Math.cos(bed.rot), s = Math.sin(bed.rot);
+        const c = Math.cos(bed.rot), s = Math.sin(bed.rot);
         return { x: bed.x + c * x + s * z, z: bed.z - s * x + c * z, side: side };
     }
     /** Is a body at this point in the way of a bed? */
     function onBed(bed, at) {
-        var c = Math.cos(bed.rot), s = Math.sin(bed.rot), dx = at.x - bed.x, dz = at.z - bed.z;
+        const c = Math.cos(bed.rot), s = Math.sin(bed.rot), dx = at.x - bed.x, dz = at.z - bed.z;
         return Math.abs(dx * c - dz * s) < 1.3 && Math.abs(dx * s + dz * c) < 1.9;
     }
     /** Places to stand next to the long sides of a bed or mat. */
     function sidePlaces(bed, kind) {
-        var list = [];
+        const list = [];
         ALONG.forEach(function (z) {
             [1, -1].forEach(function (side) {
                 list.push(near(bed, side * shapeOf(kind).stand, z, side));
@@ -52,10 +52,11 @@
             }
             return list.find(clear);
         }
-        var foot = shapeOf(kind).foot, spot = nearest(sidePlaces(bed, kind)) || nearest([near(bed, 0, foot, 0), near(bed, 0.6, foot, 0), near(bed, -0.6, foot, 0)]);
-        for (var r = 2.3; !spot && r < 6.5; r += 0.6) {
-            var ring = [];
-            for (var i = 0; i < 16; i++) {
+        const foot = shapeOf(kind).foot;
+        let spot = nearest(sidePlaces(bed, kind)) || nearest([near(bed, 0, foot, 0), near(bed, 0.6, foot, 0), near(bed, -0.6, foot, 0)]);
+        for (let r = 2.3; !spot && r < 6.5; r += 0.6) {
+            const ring = [];
+            for (let i = 0; i < 16; i++) {
                 ring.push(near(bed, Math.sin(i * Math.PI / 8) * r, Math.cos(i * Math.PI / 8) * r, 0));
             }
             spot = nearest(ring);
@@ -64,17 +65,17 @@
     }
 
     function create(game) {
-        var {
+        const {
             clamp, lerp, smooth, groundH, groundSlope, S, parts, sameLevel, home, sfx, toast, refreshHUD, nearestSleepSpot, input
         } = game;
-        var TIMES = InselAdventure.PlayerAnimation, WALK = 1.9, TURN = 0.35;   // speed to and from the bed, seconds to turn around there
+        const TIMES = InselAdventure.PlayerAnimation, WALK = 1.9, TURN = 0.35;   // speed to and from the bed, seconds to turn around there
 
         /* ================= Sitting down and resting ================= */
         /* The way down or up. walk: { t, time, from, to, face, turn } on the feet to
            or from the bed, t: sitting down or getting up, lay: 0 sitting .. 1 lying. */
-        var restMove = null;
+        let restMove = null;
         /* The bed or mat below: { x, z, rot, y, kind, side: where the legs hang down }. */
-        var bed = null;
+        let bed = null;
 
         function bedOf(spot) {
             return { x: spot.x, z: spot.z, rot: spot.ref.rot, y: spot.ref.y != null ? spot.ref.y : groundH(spot.x, spot.z), indoors: spot.ref.y != null, kind: spot.kind, side: 1 };
@@ -87,7 +88,7 @@
                 return leadsTo(bed, spot, bed.y, bed.indoors);
             }
             /* Better no niche that leads nowhere. */
-            var out = besideBed(bed, bed.kind, from, function (spot) {
+            const out = besideBed(bed, bed.kind, from, function (spot) {
                 return clear(spot) && roomFrom(spot, bed.y);
             });
             return clear(out) ? out : besideBed(bed, bed.kind, from, clear);
@@ -98,19 +99,19 @@
         }
         /** Can one walk about from here? Feels its way in steps of 0.4 m until there is room enough. planned: a bed that will stand there. */
         function roomFrom(spot, y, planned) {
-            var seen = { "0,0": true }, open = [[0, 0]];
-            for (var i = 0; i < open.length; i++) {
+            const seen = { "0,0": true }, open = [[0, 0]];
+            for (let i = 0; i < open.length; i++) {
                 if (open.length >= ROOM) {
                     return true;
                 }
-                var at = open[i], here = { x: spot.x + at[0] * 0.4, z: spot.z + at[1] * 0.4 };
+                const at = open[i], here = { x: spot.x + at[0] * 0.4, z: spot.z + at[1] * 0.4 };
                 [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
-                    var i2 = at[0] + d[0], k2 = at[1] + d[1], key = i2 + "," + k2;
+                    const i2 = at[0] + d[0], k2 = at[1] + d[1], key = i2 + "," + k2;
                     if (seen[key]) {
                         return;
                     }
                     seen[key] = true;
-                    var next = { x: spot.x + i2 * 0.4, z: spot.z + k2 * 0.4 };
+                    const next = { x: spot.x + i2 * 0.4, z: spot.z + k2 * 0.4 };
                     if (!(planned && onBed(planned, next)) && game.movement.wayIsClear(here, next, y)) {
                         open.push([i2, k2]);
                     }
@@ -125,12 +126,12 @@
             });
         }
         function sideTowards(from) {
-            var out = wayOut(from), c = Math.cos(bed.rot), s = Math.sin(bed.rot);
+            const out = wayOut(from), c = Math.cos(bed.rot), s = Math.sin(bed.rot);
             return out.side || ((out.x - bed.x) * c - (out.z - bed.z) * s < 0 ? -1 : 1);
         }
         /** Sitting on the edge of a bed one looks away from it, on a mat towards the foot end. */
         function seat() {
-            var shape = shapeOf(bed.kind), at = near(bed, bed.side * shape.seat, shape.seatZ, 0);
+            const shape = shapeOf(bed.kind), at = near(bed, bed.side * shape.seat, shape.seatZ, 0);
             at.face = bed.rot + (shape.seat ? bed.side * Math.PI / 2 : 0);
             return at;
         }
@@ -147,7 +148,7 @@
         }
         /** A few steps from one place to another, then a turn. */
         function steps(from, to, face) {
-            var dx = to.x - from.x, dz = to.z - from.z, way = Math.hypot(dx, dz);
+            const dx = to.x - from.x, dz = to.z - from.z, way = Math.hypot(dx, dz);
             return { t: 0, time: Math.min(way / WALK, 1.6), way: way, from: { x: from.x, z: from.z }, to: to, start: S.face, ahead: way > 0.1 ? Math.atan2(dx, dz) : S.face, face: face };
         }
         function sitDownAt(spot) {
@@ -155,7 +156,7 @@
                 bed = bedOf(spot);
                 bed.side = sideTowards({ x: S.px, z: S.pz });
                 begin(spot.kind);
-                var to = seat();
+                const to = seat();
                 restMove = moved({ walk: steps({ x: S.px, z: S.pz }, to, to.face) });
             } else {
                 bed = null;
@@ -184,15 +185,15 @@
             if (!bed) {
                 return;
             }
-            var at = seat(), over = smooth(0.12, 0.8, m.lay);
+            const at = seat(), over = smooth(0.12, 0.8, m.lay);
             S.px = lerp(at.x, bed.x, over); S.pz = lerp(at.z, bed.z, over); S.py = bed.y;
             S.face = at.face + InselAdventure.MathUtils.turn(at.face, bed.rot) * smooth(0.08, 0.85, m.lay);
         }
         /** On the feet; true once there. */
         function stepWalk(m, dt) {
-            var w = m.walk, turn = InselAdventure.MathUtils.turn;
+            const w = m.walk, turn = InselAdventure.MathUtils.turn;
             w.t += dt;
-            var f = w.time ? clamp(w.t / w.time, 0, 1) : 1;
+            const f = w.time ? clamp(w.t / w.time, 0, 1) : 1;
             S.px = lerp(w.from.x, w.to.x, f); S.pz = lerp(w.from.z, w.to.z, f);
             S.py = lerp(home.standingHeight(S.px, S.pz, S.restY), S.restY, smooth(0.5, 1, m.leaving ? 1 - f : f));
             S.speedNow = f < 1 ? w.way / w.time : 0;
@@ -204,7 +205,7 @@
         }
         /** Player position while sitting down, sitting, lying and getting up. */
         function stepResting(dt) {
-            var m = restMove;
+            let m = restMove;
             if (!S.resting) {
                 restMove = null; return;
             }
@@ -223,7 +224,7 @@
                     endResting(); return;
                 }
             }
-            var wants = (S.sleeping || m.dreaming) && !m.leaving;
+            const wants = (S.sleeping || m.dreaming) && !m.leaving;
             if (m.leaving) {
                 if (m.lay > 0) {
                     m.lay = Math.max(0, m.lay - dt / TIMES.LIE_TIME);
@@ -265,7 +266,7 @@
             if (!S.resting) {
                 return;
             }
-            var cart = S.restingOn === "cart";
+            const cart = S.restingOn === "cart";
             S.resting = false; S.restingOn = null; restMove = null; bed = null;
             S.py = home.standingHeight(S.px, S.pz, cart ? S.py : S.restY || 0);
             S.vy = 0; S.grounded = true;
@@ -284,7 +285,7 @@
             if (!S.grounded) {
                 return;
             }
-            var spot = nearestSleepSpot();
+            const spot = nearestSleepSpot();
             if (!isBed(spot) && groundSlope(S.px, S.pz) > 0.9 && !parts.deckAt(S.px, S.pz, S.py)) {
                 toast(phrase("resting.tooSteepSitDown"));
                 sfx.denied();
@@ -297,7 +298,7 @@
             if (S.restingOn === "cart") {
                 game.mineCart.leave(); return;
             }
-            var m = restMove;
+            const m = restMove;
             if (!S.resting || m && m.leaving) {
                 return;
             }
@@ -322,23 +323,23 @@
             if (!S.resting || !bed) {
                 return { x: S.px, y: S.py, z: S.pz };
             }
-            var to = restMove && restMove.leaving ? restMove.to : wayOut(near(bed, bed.side * 3, 0, 0));
+            const to = restMove && restMove.leaving ? restMove.to : wayOut(near(bed, bed.side * 3, 0, 0));
             return { x: to.x, y: home.standingHeight(to.x, to.z, bed.y), z: to.z };
         }
         /** Somebody stuck between a bed and the wall gets out on the free side. */
         function freeFromBed() {
-            var at = { x: S.px, z: S.pz };
+            const at = { x: S.px, z: S.pz };
             if (S.resting) {
                 return;
             }
-            var stuck = game.entities.with(InselAdventure.Abilities.SleepingPlace).filter(function (b) {
+            const stuck = game.entities.with(InselAdventure.Abilities.SleepingPlace).filter(function (b) {
                 return b.has(InselAdventure.Abilities.Solid) && Math.hypot(b.x - S.px, b.z - S.pz) < 2.4 && sameLevel(b);
             })[0];
             if (!stuck || game.movement.wayIsClear(at, at, S.py) && roomFrom(at, S.py)) {
                 return;
             }
             bed = bedOf({ kind: stuck.kind, x: stuck.x, z: stuck.z, ref: stuck });
-            var to = wayOut(at);
+            const to = wayOut(at);
             S.px = to.x; S.pz = to.z; S.py = home.standingHeight(to.x, to.z, bed.y);
             bed = null;
         }

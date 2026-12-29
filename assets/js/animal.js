@@ -28,7 +28,7 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Ability) {
         require("./entity.js");
     }
@@ -38,7 +38,7 @@
     if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.animals)) {
         require("./data/animals.js");
     }
-    var { Ability, Entity, About, fields: f } = InselAdventure;
+    const { Ability, Entity, About, fields: f } = InselAdventure;
 
     /**
      * @typedef {{ key: string, kind: string, home: { x: number, z: number }, anchor: { x: number, z: number }, list: any[], random: () => number,
@@ -147,13 +147,13 @@
         }
         /** @param {Birth} birth @override */
         born(birth) {
-            var set = this.settings, animal = this.entity;
+            const set = this.settings, animal = this.entity;
             animal.male = birth.i === 0 && (set.male === 1 || birth.random() < set.male);
             animal.size = this.sizeOf(birth, animal.male);
         }
         /** @param {Birth} birth @param {boolean} male @returns {number} */
         sizeOf(birth, male) {
-            var set = this.settings;
+            const set = this.settings;
             return (set.bigger ? male ? set.bigger.male : set.bigger.female : 1) * between(set.sizes, birth.random()) * (birth.i > 2 ? set.young : 1);
         }
     }
@@ -171,7 +171,7 @@
         static fields = { coats: f.list({ name: f.text(), share: f.number(0, 1) }) };
         /** @param {Birth} birth @override */
         born(birth) {
-            var roll = birth.random();
+            let roll = birth.random();
             this.entity.coat = (this.settings.coats.find(function (/** @type {any} */ coat) {
                 roll -= coat.share; return roll < 0;
             }) || this.settings.coats[0]).name;
@@ -196,11 +196,11 @@
         }
         /** Which kind lives at a spot, or null; roll 0..1 decides among those that fit. @param {any} spot @param {number} roll @returns {string | null} */
         static at(spot, roll) {
-            var rule = InselAdventure.GameData.animals.onLand;
+            const rule = InselAdventure.GameData.animals.onLand;
             if (spot.height < rule.height || spot.slope > rule.slope || spot.water) {
                 return null;
             }
-            var found = Animals.able(LivesOnLand).find(function (/** @type {any} */ one) {
+            const found = Animals.able(LivesOnLand).find(function (/** @type {any} */ one) {
                 return one.ability.chances(spot).some(function (/** @type {number} */ chance) {
                     roll -= chance; return roll < 0;
                 });
@@ -213,7 +213,7 @@
         static fields = { upTo: f.number(0, 1), depth: f.optional(f.metres(0, 200), 0) };
         /** @param {number} depth metres @param {number} roll 0..1 @returns {string | null} */
         static at(depth, roll) {
-            var found = Animals.able(LivesInSea).find(function (/** @type {any} */ one) {
+            const found = Animals.able(LivesInSea).find(function (/** @type {any} */ one) {
                 return roll < one.ability.settings.upTo && depth > one.ability.settings.depth;
             });
             return found ? found.kind : null;
@@ -264,7 +264,7 @@
         });
         /** Open grass, gentle, away from the beach, a river within walking distance. @param {any} spot @override */
         suits(spot) {
-            var m = this.settings;
+            const m = this.settings;
             return !spot.water && inside(spot.height, m.height) && spot.slope < m.slope && spot.forest < m.forest && spot.shore > m.shore &&
         spot.river != null && inside(spot.river, m.river) && (spot.moisture == null || spot.moisture > m.moist);
         }
@@ -273,8 +273,8 @@
             if (square.spot.river == null || square.spot.river >= this.settings.near || square.random() >= this.settings.chance) {
                 return null;
             }
-            for (var i = 0; i < 8; i++) {
-                var at = i ? square.any() : { x: square.x, z: square.z };
+            for (let i = 0; i < 8; i++) {
+                const at = i ? square.any() : { x: square.x, z: square.z };
                 if (square.near(at.x, at.z) && this.suits(i ? square.look(at.x, at.z) : square.spot)) {
                     return at;
                 }
@@ -285,7 +285,7 @@
 
     /* ----- What one hears and notices ----- */
     /** A sound out of notes. at: seconds after the first; hz: pitch, to: where it glides; loud: 0 to 1. */
-    var NOTES = f.list({ at: f.optional(f.number(0, 5), 0), shape: f.oneOf(["noise", "sine", "triangle", "sawtooth"]), hz: f.number(20, 12000), to: f.optional(f.number(20, 12000)), seconds: f.number(0.01, 3), loud: f.number(0, 1) });
+    const NOTES = f.list({ at: f.optional(f.number(0, 5), 0), shape: f.oneOf(["noise", "sine", "triangle", "sawtooth"]), hz: f.number(20, 12000), to: f.optional(f.number(20, 12000)), seconds: f.number(0.01, 3), loud: f.number(0, 1) });
     /** Calls now and then, and when it takes fright or falls. */
     class Voice extends Nature {
         static fields = { call: f.optional(NOTES), alarm: f.optional(NOTES) };
@@ -315,9 +315,9 @@
         static fields = { running: f.metres(1, 200), walking: f.metres(1, 200), step: NOTES };
         /** @param {Birth} _birth @override */
         born(_birth) {
-            var self = this;
+            const self = this;
             this.entity.on("step", function () {
-                var animal = self.entity;
+                const animal = self.entity;
                 if (animal.speed > 1 && animal.away < (animal.state === "flee" ? self.settings.running : self.settings.walking)) {
                     self.game.play(self.settings.step, animal.away);
                 }
@@ -356,11 +356,11 @@
         fallen = 0;
         /** @param {number} dt */
         lie(dt) {
-            var animal = this.entity, low = this.fallen = Math.min(1, this.fallen + dt / 0.7), f = low * low * (3 - 2 * low), model = animal.model;
+            const animal = this.entity, low = this.fallen = Math.min(1, this.fallen + dt / 0.7), f = low * low * (3 - 2 * low), model = animal.model;
             model.root.position.set(animal.x, this.game.ground(animal.x, animal.z) + this.settings.wide * (this.settings.wide > 0 ? animal.size : 1) * f, animal.z);
             model.root.rotation.set(animal.pitch * (1 - f), animal.facing, this.settings.turned * f, "YXZ");
             if (low < 1) {
-                for (var i = 2; i < 6; i++) {
+                for (let i = 2; i < 6; i++) {
                     model.bones[i].rotation.x += (0.15 - model.bones[i].rotation.x) * f;
                 }
             }
@@ -373,12 +373,12 @@
     }
 
     /* ---------- All animals ---------- */
-    var kinds = InselAdventure.kindsOf(Animal, "Animals", { id: About.id, model: About.model, middle: f.metres(0, 10), seen: f.metres(10, 2000) });
-    var /** @type {Map<string, Animal>} */ specimens = new Map();
-    var Animals = Object.assign(kinds, {
+    const kinds = InselAdventure.kindsOf(Animal, "Animals", { id: About.id, model: About.model, middle: f.metres(0, 10), seen: f.metres(10, 2000) });
+    const /** @type {Map<string, Animal>} */ specimens = new Map();
+    const Animals = Object.assign(kinds, {
     /** What a kind can do, with its words, or null: for those that come in swarms. @param {string} id @param {typeof Ability} Skill @returns {any} */
         trait: function (id, Skill) {
-            var made = specimens.get(id);
+            let made = specimens.get(id);
             if (!made) {
                 specimens.set(id, made = new (kinds.get(id))({ game: null }, { x: 0, z: 0 }));
             }

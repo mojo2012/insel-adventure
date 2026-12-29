@@ -14,14 +14,14 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, smooth = MathUtils.smooth, lerp = MathUtils.lerp;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, smooth = MathUtils.smooth, lerp = MathUtils.lerp;
 
     /**
      * grip: hold of the soles, 0..1; rub: friction of a body sliding over it;
      * hard: how much a tumble hurts, 1 is bare rock; wet: grip left in the rain.
      */
-    var GROUNDS = {
+    const GROUNDS = {
         grass:  { grip: 0.75, rub: 0.55, hard: 0.50, wet: 0.65 },
         forest: { grip: 0.78, rub: 0.62, hard: 0.42, wet: 0.80 },
         sand:   { grip: 0.80, rub: 0.85, hard: 0.22, wet: 1.00 },
@@ -32,10 +32,10 @@
         rock:   { grip: 0.70, rub: 0.50, hard: 1.00, wet: 0.70 }
     };
     /** Seconds to get back on the feet after sliding and after tumbling. */
-    var UP = { slide: 0.75, tumble: 1.6 };
+    const UP = { slide: 0.75, tumble: 1.6 };
     /** Gentler ways down are walked as ever. */
-    var STEEP = 0.4;
-    var TOP_SPEED = 13;
+    const STEEP = 0.4;
+    const TOP_SPEED = 13;
 
     /**
      * Which ground it is. at: { stone (standing on rock or stones), soft (id of
@@ -66,7 +66,7 @@
         return at.grit > 0.4 ? "gravel" : "earth";
     }
     function gripOf(kind, wet) {
-        var ground = GROUNDS[kind];
+        const ground = GROUNDS[kind];
         return ground.grip * lerp(1, ground.wet, clamp(wet || 0, 0, 1));
     }
     /** How much somebody leans back and brakes on this way down, 0..1. */
@@ -83,7 +83,7 @@
     }
     /** Balance lost so far, 0..1: grows while too fast, comes back otherwise. */
     function lose(lost, speed, safe, dt) {
-        var over = speed / safe - 1;
+        const over = speed / safe - 1;
         return over > 0 ? Math.min(1, lost + (0.25 + over * 1.5) * dt) : Math.max(0, lost - 0.9 * dt);
     }
     /** Sliding turns into tumbling from this speed on, the sooner the steeper it is. */
@@ -95,9 +95,9 @@
      * vector { x, z } with its length as slope; rub: friction.
      */
     function glide(v, slope, rub, dt) {
-        var s2 = slope.x * slope.x + slope.z * slope.z, cos2 = 1 / (1 + s2);
-        var x = v.x - slope.x * 9.8 * cos2 * dt, z = v.z - slope.z * 9.8 * cos2 * dt;
-        var speed = Math.hypot(x, z), kept = speed > 0 ? clamp(speed - (rub * 9.8 * cos2 + 0.02 * speed * speed) * dt, 0, TOP_SPEED) / speed : 0;
+        const s2 = slope.x * slope.x + slope.z * slope.z, cos2 = 1 / (1 + s2);
+        const x = v.x - slope.x * 9.8 * cos2 * dt, z = v.z - slope.z * 9.8 * cos2 * dt;
+        const speed = Math.hypot(x, z), kept = speed > 0 ? clamp(speed - (rub * 9.8 * cos2 + 0.02 * speed * speed) * dt, 0, TOP_SPEED) / speed : 0;
         return { x: x * kept, z: z * kept };
     }
     /** Health lost per second of tumbling. */

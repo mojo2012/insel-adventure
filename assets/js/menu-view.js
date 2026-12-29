@@ -10,19 +10,19 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var FAR = 54, RISE = 15, SWAY = 26, CLEAR = 3, HEAD = 2.5, DIRECTIONS = 16, SWINGS = [-1, -0.5, 0, 0.5, 1];
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const FAR = 54, RISE = 15, SWAY = 26, CLEAR = 3, HEAD = 2.5, DIRECTIONS = 16, SWINGS = [-1, -0.5, 0, 0.5, 1];
 
     /** Where the camera stands at a point of its swing, -1 to 1; never in the ground. */
     function place(view, at, swing, top) {
-        var size = view.dist / FAR, side = swing * SWAY * size;
-        var x = at.x + view.x * view.dist + view.z * side, z = at.z + view.z * view.dist - view.x * side;
+        const size = view.dist / FAR, side = swing * SWAY * size;
+        const x = at.x + view.x * view.dist + view.z * side, z = at.z + view.z * view.dist - view.x * side;
         return { x: x, y: Math.max(at.y + RISE * size, top(x, z) + CLEAR), z: z };
     }
     /** Does the ground leave the way between two points free? */
     function overGround(from, to, top) {
-        for (var i = 1; i < 12; i++) {
-            var f = i / 12;
+        for (let i = 1; i < 12; i++) {
+            const f = i / 12;
             if (from.y + (to.y - from.y) * f < top(from.x + (to.x - from.x) * f, from.z + (to.z - from.z) * f) + 0.4) {
                 return false;
             }
@@ -34,14 +34,16 @@
      * free(from, to) no rock between, crowded(x, y, z) in the leaves of a tree.
      */
     function choose(at, world) {
-        var head = { x: at.x, y: Math.max(at.y, world.top(at.x, at.z)) + HEAD, z: at.z }, best = null, most = -1;
+        const head = { x: at.x, y: Math.max(at.y, world.top(at.x, at.z)) + HEAD, z: at.z };
+        let best = null, most = -1;
         [1, 0.65, 0.4, 0.2].forEach(function (size, step) {
-            for (var k = 0; k < DIRECTIONS && most < SWINGS.length; k++) {
+            for (let k = 0; k < DIRECTIONS && most < SWINGS.length; k++) {
                 /* From the south first, then further round on both sides. */
-                var angle = (k % 2 ? 1 : -1) * Math.ceil(k / 2) / DIRECTIONS * Math.PI * 2;
-                var view = { x: Math.sin(angle), z: Math.cos(angle), dist: FAR * size }, good = -step * 0.1;
+                const angle = (k % 2 ? 1 : -1) * Math.ceil(k / 2) / DIRECTIONS * Math.PI * 2;
+                const view = { x: Math.sin(angle), z: Math.cos(angle), dist: FAR * size };
+                let good = -step * 0.1;
                 SWINGS.forEach(function (swing) {
-                    var eye = place(view, at, swing, world.top);
+                    const eye = place(view, at, swing, world.top);
                     /* Lifted high over a slope it would only look down on hair. */
                     if (eye.y - at.y > RISE * size + view.dist * 0.5) {
                         return;

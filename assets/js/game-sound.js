@@ -5,17 +5,17 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     function create(game) {
-        var {
+        const {
             S
         } = game;
 
         /* ================= Game state ================= */
 
         /* ================= Sound ================= */
-        var AC = null, masterGain = null, weatherSound = null;
+        let AC = null, masterGain = null, weatherSound = null;
         function initAudio() {
             if (AC) {
                 if (AC.resume) {
@@ -27,31 +27,31 @@
                 masterGain = AC.createGain(); masterGain.gain.value = 0.5;
                 masterGain.connect(AC.destination);
                 /* Wave noise. */
-                var len = AC.sampleRate * 3;
-                var buf = AC.createBuffer(1, len, AC.sampleRate);
-                var data = buf.getChannelData(0);
-                var last = 0;
-                for (var k = 0; k < len; k++) {
-                    var w = Math.random() * 2 - 1; last = (last + 0.03 * w) / 1.03; data[k] = last * 3.2;
+                const len = AC.sampleRate * 3;
+                const buf = AC.createBuffer(1, len, AC.sampleRate);
+                const data = buf.getChannelData(0);
+                let last = 0;
+                for (let k = 0; k < len; k++) {
+                    const w = Math.random() * 2 - 1; last = (last + 0.03 * w) / 1.03; data[k] = last * 3.2;
                 }
-                var src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
-                var lp = AC.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 520;
-                var wg = AC.createGain(); wg.gain.value = 0.16;
-                var lfo = AC.createOscillator(); lfo.frequency.value = 0.09;
-                var lfoG = AC.createGain(); lfoG.gain.value = 0.07;
+                const src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
+                const lp = AC.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 520;
+                const wg = AC.createGain(); wg.gain.value = 0.16;
+                const lfo = AC.createOscillator(); lfo.frequency.value = 0.09;
+                const lfoG = AC.createGain(); lfoG.gain.value = 0.07;
                 lfo.connect(lfoG); lfoG.connect(wg.gain);
                 src.connect(lp); lp.connect(wg); wg.connect(masterGain);
                 src.start(); lfo.start();
                 /* Rain is bright noise, wind the same noise much lower. */
-                var hiss = AC.createBuffer(1, len, AC.sampleRate), hissData = hiss.getChannelData(0);
-                for (k = 0; k < len; k++) {
+                const hiss = AC.createBuffer(1, len, AC.sampleRate), hissData = hiss.getChannelData(0);
+                for (let k = 0; k < len; k++) {
                     hissData[k] = (Math.random() * 2 - 1) * 0.5;
                 }
-                var hissSource = AC.createBufferSource(); hissSource.buffer = hiss; hissSource.loop = true;
-                var high = AC.createBiquadFilter(); high.type = "highpass"; high.frequency.value = 750;
-                var tone = AC.createBiquadFilter(); tone.type = "lowpass"; tone.frequency.value = 5200;
-                var band = AC.createBiquadFilter(); band.type = "bandpass"; band.frequency.value = 330; band.Q.value = 0.8;
-                var rainGain = AC.createGain(), windGain = AC.createGain(), gust = AC.createOscillator(), gustDepth = AC.createGain();
+                const hissSource = AC.createBufferSource(); hissSource.buffer = hiss; hissSource.loop = true;
+                const high = AC.createBiquadFilter(); high.type = "highpass"; high.frequency.value = 750;
+                const tone = AC.createBiquadFilter(); tone.type = "lowpass"; tone.frequency.value = 5200;
+                const band = AC.createBiquadFilter(); band.type = "bandpass"; band.frequency.value = 330; band.Q.value = 0.8;
+                const rainGain = AC.createGain(), windGain = AC.createGain(), gust = AC.createOscillator(), gustDepth = AC.createGain();
                 rainGain.gain.value = windGain.gain.value = 0;
                 gust.frequency.value = 0.16; gustDepth.gain.value = 130;
                 gust.connect(gustDepth); gustDepth.connect(band.frequency);
@@ -67,7 +67,7 @@
             if (!AC) {
                 return;
             }
-            var o = AC.createOscillator(), g = AC.createGain();
+            const o = AC.createOscillator(), g = AC.createGain();
             o.type = type || "sine"; o.frequency.value = freq;
             if (slideTo) {
                 o.frequency.exponentialRampToValueAtTime(slideTo, AC.currentTime + dur);
@@ -81,29 +81,31 @@
             if (!AC) {
                 return;
             }
-            var len = Math.floor(AC.sampleRate * dur);
-            var buf = AC.createBuffer(1, len, AC.sampleRate);
-            var d = buf.getChannelData(0);
-            for (var k = 0; k < len; k++) {
+            const len = Math.floor(AC.sampleRate * dur);
+            const buf = AC.createBuffer(1, len, AC.sampleRate);
+            const d = buf.getChannelData(0);
+            for (let k = 0; k < len; k++) {
                 d[k] = (Math.random() * 2 - 1) * (1 - k / len);
             }
-            var src = AC.createBufferSource(); src.buffer = buf;
-            var f = AC.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = freq;
-            var g = AC.createGain(); g.gain.value = vol || 0.3;
+            const src = AC.createBufferSource(); src.buffer = buf;
+            const f = AC.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = freq;
+            const g = AC.createGain(); g.gain.value = vol || 0.3;
             src.connect(f); f.connect(g); g.connect(masterGain);
             src.start();
         }
-        var sfx = {
+        const sfx = {
             /** Rolling thunder after the delay the distance asks for. */
             thunder: function (delay, strength) {
                 if (!AC || S.mode !== "playing") {
                     return;
                 }
-                var dur = 4.5, n = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, n, AC.sampleRate), d = buf.getChannelData(0), low = 0;
-                var rolls = [0, 0.35 + Math.random() * 0.4, 0.9 + Math.random() * 0.7, 1.9 + Math.random()];
-                for (var i = 0; i < n; i++) {
-                    var t = i / AC.sampleRate, e = 0;
-                    for (var r = 0; r < rolls.length; r++) {
+                const dur = 4.5, n = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, n, AC.sampleRate), d = buf.getChannelData(0);
+                let low = 0;
+                const rolls = [0, 0.35 + Math.random() * 0.4, 0.9 + Math.random() * 0.7, 1.9 + Math.random()];
+                for (let i = 0; i < n; i++) {
+                    const t = i / AC.sampleRate;
+                    let e = 0;
+                    for (let r = 0; r < rolls.length; r++) {
                         if (t > rolls[r]) {
                             e += Math.exp(-(t - rolls[r]) * (r ? 1.7 : 3.2)) * (1 - r * 0.18) * Math.min(1, (t - rolls[r]) * 30);
                         }
@@ -111,7 +113,7 @@
                     low += 0.045 * (Math.random() * 2 - 1 - low);
                     d[i] = low * e * 3.4 * Math.min(1, (dur - t) * 2);
                 }
-                var src = AC.createBufferSource(), g = AC.createGain(), f = AC.createBiquadFilter();
+                const src = AC.createBufferSource(), g = AC.createGain(), f = AC.createBiquadFilter();
                 src.buffer = buf; f.type = "lowpass"; f.frequency.value = 180 + strength * 900; g.gain.value = 0.35 + strength * 0.8;
                 src.connect(f); f.connect(g); g.connect(masterGain);
                 src.start(AC.currentTime + delay);
@@ -180,8 +182,8 @@
             },
             croak: function (near, tone01) {
                 /* Two or three rattling calls. */
-                for (var call = 0; call < 2 + Math.round(tone01); call++) {
-                    for (var k = 0; k < 5; k++) {
+                for (let call = 0; call < 2 + Math.round(tone01); call++) {
+                    for (let k = 0; k < 5; k++) {
                         setTimeout(function () {
                             tone(230 + tone01 * 140, 0.035, "sawtooth", 170 + tone01 * 90, 0.07 * near * near);
                         }, call * 330 + k * 38);

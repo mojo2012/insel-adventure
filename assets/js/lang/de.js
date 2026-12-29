@@ -23,8 +23,8 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var languages = InselAdventure.Languages || (InselAdventure.Languages = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const languages = InselAdventure.Languages || (InselAdventure.Languages = {});
 
     languages.de = {
         items: {

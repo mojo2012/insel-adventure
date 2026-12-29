@@ -18,14 +18,14 @@
 (function (global) {
     "use strict";
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
-    var PARTS = 4;
+    const PARTS = 4;
     /* Farther than this from where the still map was made (metres), or with the
        light turned by more than this (radians), it is made anew in one go. */
-    var MAX_SHIFT = 12, MAX_TURN = 0.02;
+    const MAX_SHIFT = 12, MAX_TURN = 0.02;
     /* The window around the player: half its width (metres), and about the share of the map it is drawn in. */
-    var CLOSE_HALF = 2.4, CLOSE_SHARE = 1 / 6;
+    const CLOSE_HALF = 2.4, CLOSE_SHARE = 1 / 6;
 
     /** Plan of the shares: which are drawn next, and is the still map replaced after them? Pure logic. */
     class ShadowPlan {
@@ -43,7 +43,7 @@
                     return i;
                 }), swap: true };
             }
-            var share = this.next;
+            const share = this.next;
             this.next = (share + 1) % PARTS;
             return { start: share === 0, shares: [share], swap: share === PARTS - 1 };
         }
@@ -55,8 +55,8 @@
             list.length = 0;
         });
         moving.length = 0;
-        for (var i = 0; i < children.length; i++) {
-            var o = children[i], share = o.userData.shadowShare;
+        for (let i = 0; i < children.length; i++) {
+            const o = children[i], share = o.userData.shadowShare;
             if (!o.visible || o.isLight || o === figure) {
                 continue;
             }
@@ -78,7 +78,7 @@
     class SunShadow {
     /** Takes over drawing the shadow map of this light. */
         constructor(THREE, renderer, scene, sun, close) {
-            var self = this, shadows = renderer.shadowMap, draw = shadows.render;
+            const self = this, shadows = renderer.shadowMap, draw = shadows.render;
             this.THREE = THREE; this.renderer = renderer; this.scene = scene; this.sun = sun;
             this.plan = new ShadowPlan();
             /** Where the light should be: set it every frame, the sun follows when its map is ready. */
@@ -100,7 +100,7 @@
             shadows.render = function (lights, from, camera) {
                 if (from === scene) {
                     self.draw(function (light, children, clear) {
-                        var wipe = renderer.clear;
+                        const wipe = renderer.clear;
                         self.root.children = children;
                         light.shadow.needsUpdate = true;
                         if (!clear) {
@@ -122,21 +122,21 @@
         }
         /** A light with a map of the same kind; it is never part of the scene. */
         twin() {
-            var from = this.sun.shadow, light = new this.THREE.DirectionalLight(), to = light.shadow;
+            const from = this.sun.shadow, light = new this.THREE.DirectionalLight(), to = light.shadow;
             to.camera.copy(from.camera);
             to.mapSize.copy(from.mapSize);
             to.autoUpdate = false;
             return light;
         }
         fits() {
-            var sun = this.sun, wanted = this.wanted, a = this.tmpA || (this.tmpA = new this.THREE.Vector3()), b = this.tmpB || (this.tmpB = new this.THREE.Vector3());
+            const sun = this.sun, wanted = this.wanted, a = this.tmpA || (this.tmpA = new this.THREE.Vector3()), b = this.tmpB || (this.tmpB = new this.THREE.Vector3());
             if (sun.target.position.distanceTo(wanted.target) > MAX_SHIFT) {
                 return false;
             }
             return a.subVectors(sun.position, sun.target.position).angleTo(b.subVectors(wanted.position, wanted.target)) < MAX_TURN;
         }
         draw(drawMap) {
-            var renderer = this.renderer, sun = this.sun;
+            const renderer = this.renderer, sun = this.sun;
             if (!renderer.shadowMap.enabled || this.mode !== "shared") {
                 moveLight(sun, this.wanted);
                 this.plan.reset();
@@ -152,9 +152,9 @@
             if (!this.building) {
                 this.building = this.twin(); this.still = this.twin();
             }
-            var figure = this.figure && this.figure.visible ? this.figure : null;
+            const figure = this.figure && this.figure.visible ? this.figure : null;
             sortCasters(this.scene.children, this.shares, this.moving, figure);
-            var step = this.plan.step(!this.fits()), self = this;
+            const step = this.plan.step(!this.fits()), self = this;
             if (step.start) {
                 moveLight(this.building, this.wanted);
             }
@@ -162,7 +162,7 @@
                 drawMap(self.building, self.shares[share], step.start && !i);
             });
             if (step.swap) {
-                var done = this.building;
+                const done = this.building;
                 this.building = this.still; this.still = done;
                 moveLight(sun, { position: done.position, target: done.target.position });
             }
@@ -178,22 +178,23 @@
         }
         /** The figure through a narrow window of the same light, into the corner of the map. */
         drawClose(drawMap, figure) {
-            var THREE = this.THREE, renderer = this.renderer, from = this.sun.shadow, size = from.mapSize.x, light = this.closeLight;
+            const THREE = this.THREE, renderer = this.renderer, from = this.sun.shadow, size = from.mapSize.x;
+            let light = this.closeLight;
             if (!light) {
                 light = this.closeLight = this.twin();
                 this.middle = new THREE.Vector3(); this.corner = new THREE.Vector4();
             }
-            var cells = Math.floor(size * CLOSE_SHARE), wide = from.camera.right - from.camera.left, texel = 2 * CLOSE_HALF / cells, camera = light.shadow.camera;
+            const cells = Math.floor(size * CLOSE_SHARE), wide = from.camera.right - from.camera.left, texel = 2 * CLOSE_HALF / cells, camera = light.shadow.camera;
             light.shadow.getViewport(0).set(0, 0, cells / size, cells / size);
             this.middle.copy(figure.position); this.middle.y += 0.95;
             this.middle.applyMatrix4(from.camera.matrixWorldInverse);
-            var x = Math.round(this.middle.x / texel) * texel, y = Math.round(this.middle.y / texel) * texel;
+            const x = Math.round(this.middle.x / texel) * texel, y = Math.round(this.middle.y / texel) * texel;
             camera.left = x - CLOSE_HALF; camera.right = x + CLOSE_HALF;
             camera.bottom = y - CLOSE_HALF; camera.top = y + CLOSE_HALF;
             camera.updateProjectionMatrix();
             moveLight(light, { position: this.sun.position, target: this.sun.target.position });
             light.shadow.map = from.map;
-            var corner = this.corner.set(0, 0, cells + 4, cells + 4);
+            const corner = this.corner.set(0, 0, cells + 4, cells + 4);
             drawMap(light, [figure], function (wipe) {
                 renderer.state.setScissorTest(true);
                 renderer.state.scissor(corner);

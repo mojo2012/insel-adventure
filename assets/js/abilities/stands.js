@@ -9,13 +9,13 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Wilds) {
         require("../wild.js");
     }
-    var { Ability, Wilds, fields: f } = InselAdventure;
+    const { Ability, Wilds, fields: f } = InselAdventure;
 
-    var colour = f.whole(0, 0xffffff);
+    const colour = f.whole(0, 0xffffff);
 
     /** Tufts in the shallows and on the banks; which kind stands where say the shares. */
     class InClumps extends Ability {
@@ -70,7 +70,7 @@
 
     /** Always the same number for a place, 0 to 1; taken from no list of random numbers, so nothing else moves. @param {number} x @param {number} z */
     function roll(x, z) {
-        var n = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return n - Math.floor(n);
+        const n = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return n - Math.floor(n);
     }
     /** Which of the kinds that can do this stands at a place. @param {typeof Ability} Skill one with a share @param {number} x @param {number} z @returns {string} */
     function kindAt(Skill, x, z) {

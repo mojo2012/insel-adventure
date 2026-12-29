@@ -11,11 +11,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Animals) {
         require("../animal.js");
     }
-    var { Nature, range } = InselAdventure.AnimalAbilities, f = InselAdventure.fields;
+    const { Nature, range } = InselAdventure.AnimalAbilities, f = InselAdventure.fields;
 
     /** By quality of the graphics. @param {any} one */
     function byQuality(one) {

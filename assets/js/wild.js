@@ -25,14 +25,14 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Ability) {
         require("./entity.js");
     }
     if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.finds)) {
         require("./data/finds.js");
     }
-    var { Ability, Entity, About, fields: f } = InselAdventure;
+    const { Ability, Entity, About, fields: f } = InselAdventure;
 
     class Wild extends Entity {}
     /** Files in assets/models, without .glb; false when it is drawn without one. @type {string[] | false} */
@@ -45,7 +45,7 @@
 
     /** @param {number[]} pair @param {number} roll 0 to 1 */
     function between(pair, roll) {
-        var from = /** @type {number} */ (pair[0]); return from + roll * (/** @type {number} */ (pair[1]) - from);
+        const from = /** @type {number} */ (pair[0]); return from + roll * (/** @type {number} */ (pair[1]) - from);
     }
 
     /* ---------- Where it is ---------- */
@@ -76,7 +76,7 @@
         }
         /** @param {Spot} spot @param {(height: number) => number} scaled @override */
         static suits(spot, scaled) {
-            var like = this.place;
+            const like = this.place;
             return spot.height >= like.height[0] && spot.height <= scaled(like.height[1]) && !spot.lake && spot.coast <= like.coast && spot.river >= like.river &&
         spot.forest >= like.forest && spot.moisture > like.moist && spot.slope < like.slope;
         }
@@ -113,7 +113,7 @@
     }
 
     /* ---------- All kinds ---------- */
-    var kinds = InselAdventure.kindsOf(Wild, "Wilds", { id: About.id, models: { what: "a list of files", take: function (/** @type {any} */ value, /** @type {string} */ where) {
+    const kinds = InselAdventure.kindsOf(Wild, "Wilds", { id: About.id, models: { what: "a list of files", take: function (/** @type {any} */ value, /** @type {string} */ where) {
         if (value === false) {
             return [];
         }
@@ -121,7 +121,7 @@
             return About.model.take(name, where + "[" + i + "]");
         });
     } } });
-    var Wilds = Object.assign(kinds, {
+    const Wilds = Object.assign(kinds, {
     /** Every kind that can do this, in the order they were added. @param {typeof Ability} Skill @returns {{ kind: string, ability: any }[]} */
         able: function (Skill) {
             return kinds.all().map(function (/** @type {any} */ Kind) {
@@ -137,9 +137,10 @@
         },
         /** One of a list by their shares. @template T @param {T[]} list @param {(one: T) => number} share @param {number} roll 0 to 1 @returns {T} */
         pick: function (list, share, roll) {
-            var left = roll * list.reduce(function (sum, one) {
-                    return sum + share(one);
-                }, 0), last = list[list.length - 1];
+            let left = roll * list.reduce(function (sum, one) {
+                return sum + share(one);
+            }, 0);
+            const last = list[list.length - 1];
             return /** @type {T} */ (list.find(function (one) {
                 return (left -= share(one)) < 0;
             }) || last);

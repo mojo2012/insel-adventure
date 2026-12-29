@@ -12,8 +12,8 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var data = InselAdventure.GameData || (InselAdventure.GameData = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.finds = {
     /* What lies in piles and grows back. What they are, how many of each kind and where are the classes in wilds/piles.js;

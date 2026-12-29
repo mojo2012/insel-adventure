@@ -5,16 +5,16 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(THREE, game) {
-        var {
+        const {
             reducedMotion, models, _up, pParts, places, S, initAudio, noiseBurst, sfx, closeOtherDialogs, dialogsChanged, recordDiscovery, toast,
             refreshHUD, bumpChip, isNight
         } = game;
-        var Items = InselAdventure.Items, { GivesLight } = InselAdventure.ItemAbilities, { Tells, KnowsFires, Shines } = InselAdventure.RelicAbilities;
-        var $ = function (id) {
+        const Items = InselAdventure.Items, { GivesLight } = InselAdventure.ItemAbilities, { Tells, KnowsFires, Shines } = InselAdventure.RelicAbilities;
+        const $ = function (id) {
             return document.getElementById(id);
         };
 
@@ -38,7 +38,7 @@
             return $("findOverlay").classList.contains("open");
         }
         function takeFind(find) {
-            var relic = find.relic;
+            const relic = find.relic;
             if (places.log.has(relic.id)) {
                 return;
             }
@@ -52,7 +52,7 @@
                 lightFire(find); return;
             }
             if (find.gate) {
-                var { found: discs, all } = places.log.keys(relic.id);
+                const { found: discs, all } = places.log.keys(relic.id);
                 if (discs < all) {
                     sfx.denied(); toast(phrase("findsAndTorch.threeRoundHollowsEach", { discs, all })); return;
                 }
@@ -86,7 +86,7 @@
             if (!(S.torch > 0)) {
                 sfx.denied(); toast(phrase("findsAndTorch.stillSomeOldCoal")); return;
             }
-            var result = places.lightBowl(find.fire);
+            const result = places.lightBowl(find.fire);
             noiseBurst(0.7, 900, 0.22);
             if (result === "wrong") {
                 sfx.denied();
@@ -101,14 +101,14 @@
             }
         }
         function refreshFinds() {
-            var log = places.log, list = $("findsList");
+            const log = places.log, list = $("findsList");
             $("findsTitle").textContent = phrase("findsAndTorch.findsCountTotal", { count: log.count(), total: log.total() });
             list.innerHTML = log.count() ? "" : phrase("findsAndTorch.nothingFoundYetOld");
             InselAdventure.Relics.able(Tells).forEach(function (/** @type {any} */ relic) {
                 if (!log.has(relic.id)) {
                     return;
                 }
-                var b = document.createElement("button");
+                const b = document.createElement("button");
                 b.type = "button"; b.className = "findItem"; b.textContent = relic.title;
                 b.addEventListener("click", function () {
                     showFind(relic);
@@ -119,10 +119,10 @@
         $("btnFindClose").addEventListener("click", closeFind);
 
         /* A crafted torch in the left hand burns for as long as its item says. */
-        var TORCH_SECONDS = Math.max.apply(null, Items.able(GivesLight).map(function (/** @type {any} */ light) {
+        const TORCH_SECONDS = Math.max.apply(null, Items.able(GivesLight).map(function (/** @type {any} */ light) {
                 return light.settings.seconds;
             })), torchModel = (function () {
-                var made = models.piece("tools/torch"), g = made.group, flame = InselAdventure.TorchFlame.create(THREE, { reducedMotion: reducedMotion });
+                const made = models.piece("tools/torch"), g = made.group, flame = InselAdventure.TorchFlame.create(THREE, { reducedMotion: reducedMotion });
                 made.part("flame").add(flame.mesh);
                 g.position.set(-0.022, -0.108, 0);   // in the fist
                 g.visible = false;
@@ -131,8 +131,8 @@
                 return g;
             })();
         /* Whatever Shines (the carbide lamp from the great mine) takes the place of all torches. */
-        var lampModel = (function () {
-            var made = models.piece("tools/lamp"), g = made.group;
+        const lampModel = (function () {
+            const made = models.piece("tools/lamp"), g = made.group;
             g.userData.light = made.part("light");
             g.position.set(-0.022, -0.128, 0);
             g.visible = false;
@@ -143,7 +143,7 @@
             return places.log.can(Shines);
         }
         function setTorch(on) {
-            var lamp = on && lampOwned();
+            const lamp = on && lampOwned();
             S.torch = on ? TORCH_SECONDS : 0;
             if (on) {
                 torchModel.userData.flame.reset();
@@ -166,7 +166,7 @@
             if (lampOwned()) {
                 setTorch(true); noiseBurst(0.22, 2600, 0.08); refreshHUD(); return;
             }
-            var torch = Items.carried(S, GivesLight);
+            const torch = Items.carried(S, GivesLight);
             if (!torch) {
                 sfx.denied();
                 toast(phrase("findsAndTorch.haveNoTorchMake"));
@@ -181,8 +181,9 @@
         $("btnTorch").addEventListener("click", function () {
             initAudio(); toggleTorch();
         });
-        var torchAt = new THREE.Vector3(), darkHint = false;
-        var TORCH_LEAN = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.10, 0, -0.14)), torchHand = new THREE.Quaternion(), torchBody = new THREE.Quaternion();
+        const torchAt = new THREE.Vector3();
+        let darkHint = false;
+        const TORCH_LEAN = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.10, 0, -0.14)), torchHand = new THREE.Quaternion(), torchBody = new THREE.Quaternion();
         /** Whatever the arm does, the torch points up, leaning a little away from the face. */
         function holdTorchUpright(torchModel) {
             torchModel.parent.updateWorldMatrix(true, false);
@@ -190,7 +191,7 @@
             torchModel.quaternion.copy(torchHand).multiply(torchBody.setFromAxisAngle(_up, S.face)).multiply(TORCH_LEAN);
         }
         function updateTorch(dt, tNow) {
-            var out = InselAdventure.Atmosphere.torch;
+            const out = InselAdventure.Atmosphere.torch;
             if (S.torch > 0) {
                 if (!lampModel.visible) {
                     S.torch -= dt;
@@ -209,14 +210,14 @@
             } else if (S.torch > 0) {
                 holdTorchUpright(torchModel);
                 /* Under the ground there is no wind; the last seconds burn low. */
-                var flame = torchModel.userData.flame, day = places.daylight(), wind = 0.13 * game.sky.weatherNow.wind * Math.min(1, day * 2), power = Math.min(1, S.torch / 20 + 0.35);
-                var flicker = flame.update(dt, { power: power, night: isNight() ? 1 : 1 - day, windX: game.sky.windDir.x * wind, windZ: game.sky.windDir.z * wind });
+                const flame = torchModel.userData.flame, day = places.daylight(), wind = 0.13 * game.sky.weatherNow.wind * Math.min(1, day * 2), power = Math.min(1, S.torch / 20 + 0.35);
+                const flicker = flame.update(dt, { power: power, night: isNight() ? 1 : 1 - day, windX: game.sky.windDir.x * wind, windZ: game.sky.windDir.z * wind });
                 flame.mesh.getWorldPosition(torchAt);
                 out[0] = torchAt.x; out[1] = torchAt.y + 0.2; out[2] = torchAt.z; out[3] = 3.4 * flicker * power;
             } else {
                 out[3] = 0;
             }
-            var dark = places.daylight() < 0.16;
+            const dark = places.daylight() < 0.16;
             if (dark && !darkHint && !(S.torch > 0)) {
                 toast(lampOwned() ? phrase("findsAndTorch.pitchDarkPressLight") : Items.carried(S, GivesLight)
                     ? phrase("findsAndTorch.pitchDarkPressLightOne", { torch: Items.count(S, GivesLight) })

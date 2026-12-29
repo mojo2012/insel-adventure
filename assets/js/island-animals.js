@@ -8,11 +8,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(THREE, game) {
-        var {
+        const {
             scene, models, S, terrain, groundH, instancing, rockNear, places, cliffs, quality
         } = game;
 
@@ -21,7 +21,7 @@
             if (S.mode !== "playing" || distance >= 70) {
                 return;
             }
-            var near = Math.pow(1 - distance / 70, 1.6);
+            const near = Math.pow(1 - distance / 70, 1.6);
             function sound(/** @type {any} */ note) {
                 if (note.shape === "noise") {
                     game.sound.noiseBurst(note.seconds, note.hz, note.loud * near);
@@ -37,19 +37,19 @@
                 }
             });
         }
-        var hunt = new InselAdventure.Hunt();
-        var wildlife = InselAdventure.Wildlife.create(THREE, {
+        const hunt = new InselAdventure.Hunt();
+        const wildlife = InselAdventure.Wildlife.create(THREE, {
             models,
             ground: groundH,
             depth: function (x, z) {
-                var ship = terrain.places.find("ship")[0];
+                const ship = terrain.places.find("ship")[0];
                 if (ship && Math.hypot(x - ship.x, z - ship.z) < 15 || instancing.rockWithin(x, z, 1.4)) {
                     return 0;
                 }
                 return terrain.waterDepthAt(x, z);
             },
             spot: function (x, z) {
-                var river = terrain.riverInfo(x, z);
+                const river = terrain.riverInfo(x, z);
                 return {
                     height: groundH(x, z), slope: terrain.slopeAt(x, z), shore: terrain.shoreDistance(x, z), forest: terrain.forestMaskAt(x, z),
                     water: terrain.waterDepthAt(x, z) > 0.05,
@@ -62,24 +62,24 @@
             /* The place at the bank where a herd drinks: shallow edge, gentle
                ground, no rock in the way, facing the deeper water. */
             drinkSpot: function (pasture) {
-                var /** @type {any} */ best = null, bestScore = Infinity;
+                let /** @type {any} */ best = null, bestScore = Infinity;
                 /* Shallow and gentle first; if the bank offers nothing like that, a
                    second, wider pass takes deeper water further away, so a meadow
                    does not stay without its herd over a steep bank. */
-                for (var pass = 0; pass < 2 && !best; pass++) {
-                    var mostRing = pass ? 135 : 100, mostDepth = pass ? 0.55 : 0.30, leastGround = pass ? 0.15 : 0.4;
-                    for (var ring = 6; ring <= mostRing; ring += 5) {
-                        for (var i = 0; i < 28; i++) {
-                            var a = i / 28 * Math.PI * 2 + ring * 0.37, x = pasture.x + Math.cos(a) * ring, z = pasture.z + Math.sin(a) * ring;
-                            var depth = terrain.waterDepthAt(x, z);
+                for (let pass = 0; pass < 2 && !best; pass++) {
+                    const mostRing = pass ? 135 : 100, mostDepth = pass ? 0.55 : 0.30, leastGround = pass ? 0.15 : 0.4;
+                    for (let ring = 6; ring <= mostRing; ring += 5) {
+                        for (let i = 0; i < 28; i++) {
+                            const a = i / 28 * Math.PI * 2 + ring * 0.37, x = pasture.x + Math.cos(a) * ring, z = pasture.z + Math.sin(a) * ring;
+                            const depth = terrain.waterDepthAt(x, z);
                             if (depth < 0.02 || depth > mostDepth || groundH(x, z) < leastGround) {
                                 continue;
                             }
-                            var slope = terrain.slopeAt(x, z);
+                            const slope = terrain.slopeAt(x, z);
                             if (slope > 0.55 || rockNear(x, z, 0.9)) {
                                 continue;
                             }
-                            var score = ring + depth * 45 + slope * 22;
+                            const score = ring + depth * 45 + slope * 22;
                             if (score < bestScore) {
                                 bestScore = score; best = { x: x, z: z, depth: depth, face: 0 };
                             }
@@ -92,8 +92,8 @@
                 if (!best) {
                     return null;
                 }
-                var gx = terrain.waterDepthAt(best.x + 2.5, best.z) - terrain.waterDepthAt(best.x - 2.5, best.z);
-                var gz = terrain.waterDepthAt(best.x, best.z + 2.5) - terrain.waterDepthAt(best.x, best.z - 2.5);
+                const gx = terrain.waterDepthAt(best.x + 2.5, best.z) - terrain.waterDepthAt(best.x - 2.5, best.z);
+                const gz = terrain.waterDepthAt(best.x, best.z + 2.5) - terrain.waterDepthAt(best.x, best.z - 2.5);
                 best.face = Math.atan2(gx, gz);
                 return best;
             },
@@ -107,7 +107,8 @@
             },
             /* needs: { radius, slope } */
             passable: function (x, z, animal, needs) {
-                var free = true, h = groundH(x, z);
+                let free = true;
+                const h = groundH(x, z);
                 if (h < 0.5 || terrain.waterDepthAt(x, z) > 0.25 || terrain.slopeAt(x, z) > needs.slope && Math.abs(h - groundH(animal.x, animal.z)) > 0.02) {
                     return false;
                 }
@@ -124,7 +125,7 @@
                     if (c.soft || !free) {
                         return;
                     }
-                    var d = InselAdventure.CollisionGrid.distance(c, x, z);
+                    const d = InselAdventure.CollisionGrid.distance(c, x, z);
                     if (d < needs.radius && d < InselAdventure.CollisionGrid.distance(c, animal.x, animal.z)) {
                         free = false;
                     }
@@ -142,9 +143,9 @@
         wildlife.prepare();
         /** Some places are never without their animals. */
         function animalHomes() {
-            var /** @type {any[]} */ list = [];
+            const /** @type {any[]} */ list = [];
             InselAdventure.GameData.animals.homes.forEach(function (home) {
-                var place = terrain.places.find(home[1])[0], x = home[2], z = home[3];
+                const place = terrain.places.find(home[1])[0], x = home[2], z = home[3];
                 if (place) {
                     list.push({ kind: home[0], x: place.x + x * place.uz + z * place.ux, z: place.z - x * place.ux + z * place.uz, count: home[4] });
                 }

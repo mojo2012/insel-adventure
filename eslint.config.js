@@ -17,7 +17,7 @@ const MORE = (
   "no-undef-init no-unexpected-multiline no-unneeded-ternary no-unreachable-loop no-unsafe-optional-chaining no-unused-labels " +
   "no-unused-private-class-members no-useless-backreference no-useless-call no-useless-catch no-useless-computed-key " +
   "no-useless-concat no-useless-constructor no-useless-escape no-useless-rename no-useless-return no-with default-case-last " +
-  "default-param-last grouped-accessor-pairs prefer-const prefer-promise-reject-errors radix require-yield symbol-description"
+  "default-param-last grouped-accessor-pairs prefer-promise-reject-errors radix require-yield symbol-description"
 ).split(" ");
 
 /** @type {Record<string, any>} */
@@ -49,6 +49,9 @@ const RULES = {
     "getter-return": "error",
     "use-isnan": "error",
     "valid-typeof": "error",
+    /* const wherever it can be; let only for what changes, or for what others ask for before it is there. */
+    "no-var": "error",
+    "prefer-const": ["error", { ignoreReadBeforeAssign: true }],
     "eqeqeq": ["error", "always", { null: "ignore" }],
     /* Blocks are always formatted blocks, never one-liners. */
     "curly": ["error", "all"],

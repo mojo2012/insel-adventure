@@ -3,15 +3,15 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Wilds) {
         require("../wild.js");
     }
     if (typeof require === "function") {
         require("../abilities/piles.js");
     }
-    var { Wild, Wilds } = InselAdventure;
-    var { UnderPalms, BesideTrees, InTheOpen, FallenFruit, BerryBush, Branches, LooseStones, Shatters, Burns, Gives } = InselAdventure.WildAbilities;
+    const { Wild, Wilds } = InselAdventure;
+    const { UnderPalms, BesideTrees, InTheOpen, FallenFruit, BerryBush, Branches, LooseStones, Shatters, Burns, Gives } = InselAdventure.WildAbilities;
 
     /* In this order they are strewn, and the save game knows what was gathered by its number in that
        order: whoever changes a number here, or adds a kind, makes old saves miss other piles than before. */

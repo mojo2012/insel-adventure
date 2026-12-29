@@ -25,7 +25,7 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     /* ---------- Fields ---------- */
     /**
@@ -48,7 +48,7 @@
      * @param {FieldList} list @param {any} values @param {string} where
      */
     function checked(list, values, where) {
-        var /** @type {Record<string, any>} */ out = {};
+        const /** @type {Record<string, any>} */ out = {};
         if (!values || typeof values !== "object" || Array.isArray(values)) {
             wrong(where, "a group of fields", values);
         }
@@ -58,7 +58,7 @@
             }
         });
         Object.keys(list).forEach(function (name) {
-            var one = /** @type {Field} */ (list[name]);
+            const one = /** @type {Field} */ (list[name]);
             if (values[name] === undefined && one.optional) {
                 if (one.otherwise !== undefined) {
                     out[name] = one.otherwise;
@@ -69,7 +69,7 @@
         return Object.freeze(out);
     }
     /** Kinds of fields for `static fields` of an ability. */
-    var fields = Object.freeze({
+    const fields = Object.freeze({
     /** @param {number} least @param {number} most */
         number: function (least, most) {
             return field("a number from " + least + " to " + most, function (v) {
@@ -230,7 +230,7 @@
 
     /* ---------- Things ---------- */
     /** What a class of things says about itself, besides its abilities. */
-    var ABOUT = {
+    const ABOUT = {
         id: field("a short name of letters and digits", function (v) {
             return /^[a-z][A-Za-z0-9]*$/.test(v);
         }),
@@ -249,7 +249,7 @@
     class Entity {
     /** @param {any} world EntityWorld @param {{ x: number, z: number, rot?: number, y?: number, saved?: any[] }} at y only on the floor of a base; saved: states of its abilities, see Entities.savers */
         constructor(world, at) {
-            var self = this, Kind = /** @type {typeof Entity} */ (this.constructor);
+            const self = this, Kind = /** @type {typeof Entity} */ (this.constructor);
             this.world = world;
             this.x = at.x; this.z = at.z; this.rot = at.rot || 0;
             /** Height of the floor it stands on, or undefined on the ground. */
@@ -265,7 +265,7 @@
             /** @type {Record<string, ((detail?: any) => void)[]>} */
             this.listeners = {};
             this.abilities = Kind.abilities.map(function (ability) {
-                var own = new (/** @type {typeof Ability} */ (ability.constructor))(ability.settings);
+                const own = new (/** @type {typeof Ability} */ (ability.constructor))(ability.settings);
                 own.entity = self;
                 return own;
             });
@@ -315,7 +315,7 @@
         }
         /** Its line in the save game: [x, z, rot, ...states of its abilities, (floor)]. @returns {any[]} */
         entry() {
-            var /** @type {any[]} */ entry = [round(this.x, 100), round(this.z, 100), round(this.rot, 1000)];
+            const /** @type {any[]} */ entry = [round(this.x, 100), round(this.z, 100), round(this.rot, 1000)];
             this.savers().forEach(function (ability) {
                 entry.push(ability.save());
             });
@@ -329,7 +329,7 @@
             if (!Array.isArray(entry) || !isFinite(entry[0]) || !isFinite(entry[1])) {
                 return null;
             }
-            var turned = Number.isFinite(entry[2]) ? Math.min(20, Math.max(-20, entry[2])) : 0, floor = 3 + Entities.savers(this).length;
+            const turned = Number.isFinite(entry[2]) ? Math.min(20, Math.max(-20, entry[2])) : 0, floor = 3 + Entities.savers(this).length;
             return { x: entry[0], z: entry[1], rot: turned, y: Number.isFinite(entry[floor]) ? entry[floor] : undefined, saved: entry.slice(3, floor) };
         }
         /** Brings what older saves say about its kind into today's form, in the data itself. @param {any} _data the save game */
@@ -369,14 +369,14 @@
      * @param {string} [savedAs] the field of `about` the save game knows a kind by; no two are the same
      */
     function kindsOf(Family, name, about, savedAs) {
-        var /** @type {Map<string, typeof Entity>} */ kinds = new Map();
-        var list = {
+        const /** @type {Map<string, typeof Entity>} */ kinds = new Map();
+        const list = {
             /** Checks a class of things and takes it into the game. @param {any} Kind */
             add: function (Kind) {
                 if (typeof Kind !== "function" || !(Kind.prototype instanceof Family)) {
                     throw new Error(name + ".add wants a class that extends " + Family.name + ".");
                 }
-                var who = "Thing \"" + (Kind.id || Kind.name) + "\"", seen = /** @type {any[]} */ ([]);
+                const who = "Thing \"" + (Kind.id || Kind.name) + "\"", seen = /** @type {any[]} */ ([]);
                 about.id.take(Kind.id, who + ": id");
                 if (kinds.has(Kind.id)) {
                     throw new Error(who + " is there twice.");
@@ -406,7 +406,7 @@
                     if (!(ability instanceof Ability)) {
                         wrong(who + ": abilities", "a list of abilities, new Solid({ ... })", ability);
                     }
-                    var Skill = /** @type {typeof Ability} */ (ability.constructor);
+                    const Skill = /** @type {typeof Ability} */ (ability.constructor);
                     if (seen.indexOf(Skill) >= 0) {
                         throw new Error(who + " has the ability " + Skill.name + " twice.");
                     }
@@ -430,14 +430,14 @@
             },
             /** The ability as the class has it, without a thing it belongs to, or null. @param {string | null | undefined} id @param {typeof Ability} Skill @returns {any} */
             ability: function (id, Skill) {
-                var Kind = id && kinds.get(id);
+                const Kind = id && kinds.get(id);
                 return Kind && Kind.abilities.find(function (a) {
                     return a instanceof Skill;
                 }) || null;
             },
             /** What a kind of thing is told about an ability, or null when it has none. @param {string | null | undefined} id @param {typeof Ability} Skill @returns {any} */
             settings: function (id, Skill) {
-                var ability = list.ability(id, Skill); return ability ? ability.settings : null;
+                const ability = list.ability(id, Skill); return ability ? ability.settings : null;
             },
             /** The abilities of a kind with something to save. Their states follow place and turn: [x, z, rot, state, ..., (floor)]. @param {any} Kind @returns {Ability[]} */
             savers: function (Kind) {
@@ -453,7 +453,7 @@
         return list;
     }
     /** The kinds of things that stand in the world by themselves. */
-    var Entities = kindsOf(Entity, "Entities", ABOUT, "saveAs");
+    const Entities = kindsOf(Entity, "Entities", ABOUT, "saveAs");
 
     /* ---------- What stands in the world ---------- */
     /** @param {number} value @param {number} factor */
@@ -476,11 +476,11 @@
         }
         /** A thing with its model that does not stand in the world, for a preview. @param {string} id @param {any} at @returns {Entity} */
         make(id, at) {
-            var Kind = Entities.get(id);
+            const Kind = Entities.get(id);
             if (!Kind) {
                 throw new Error("There is no thing \"" + id + "\".");
             }
-            var made = new Kind(this, at);
+            const made = new Kind(this, at);
             this.game.shape(made);
             made.abilities.forEach(function (/** @type {Ability} */ ability) {
                 ability.shaped();
@@ -489,7 +489,7 @@
         }
         /** Puts a new thing into the world. @param {string} id @param {any} at */
         place(id, at) {
-            var made = this.make(id, at);
+            const made = this.make(id, at);
             this.game.show(made);
             this.list.push(made);
             this.able.clear();
@@ -500,7 +500,7 @@
         }
         /** Takes a thing away; false when it is gone already. @param {any} entity */
         remove(entity) {
-            var at = this.list.indexOf(entity);
+            const at = this.list.indexOf(entity);
             if (at < 0) {
                 return false;
             }
@@ -542,9 +542,9 @@
          * @param {typeof Ability} Skill @param {{ x: number, z: number }} from @param {(ability: any) => number} reach metres
          */
         nearest(Skill, from, reach) {
-            var /** @type {any} */ best = null, bestD = Infinity;
+            let /** @type {any} */ best = null, bestD = Infinity;
             this.with(Skill).forEach(function (/** @type {any} */ e) {
-                var d = Math.hypot(e.x - from.x, e.z - from.z);
+                const d = Math.hypot(e.x - from.x, e.z - from.z);
                 if (d < bestD && d < reach(e.get(Skill))) {
                     bestD = d; best = e;
                 }
@@ -553,7 +553,7 @@
         }
         /** All that can do this; the list belongs to the world and is not to be changed. @param {typeof Ability} Skill */
         with(Skill) {
-            var found = this.able.get(Skill);
+            let found = this.able.get(Skill);
             if (!found) {
                 this.able.set(Skill, found = this.list.filter(function (e) {
                     return e.has(Skill);
@@ -564,7 +564,7 @@
 
         /** The lists for the save game: { beds: [[x, z, rot] or [x, z, rot, floor]] }, with the states of the abilities after rot. */
         save() {
-            var /** @type {Record<string, any[][]>} */ out = {};
+            const /** @type {Record<string, any[][]>} */ out = {};
             Entities.all().forEach(function (Kind) {
                 out[Kind.saveAs] = [];
             });

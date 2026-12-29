@@ -13,16 +13,16 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
-    var GRID = 4, SEARCH = 9000;
+    const GRID = 4, SEARCH = 9000;
     /* Height of a step on easy ground and on a steep hill, shortest tread, hence
        the steepest flight; higher banks than HOLDS have slid down the hill. */
-    var RISE = 0.17, HIGH = 0.24, TREAD = 0.30, STEEPEST = HIGH / TREAD, TILT = 0.03, HOLDS = 1.7;
+    const RISE = 0.17, HIGH = 0.24, TREAD = 0.30, STEEPEST = HIGH / TREAD, TILT = 0.03, HOLDS = 1.7;
     /* Level ground beside the paving, longest bank down to the old ground. */
-    var SHOULDER = 0.25, BANK = 2.8;
-    var AROUND = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1], [2, 1], [1, 2], [-1, 2], [-2, 1], [-2, -1], [-1, -2], [1, -2], [2, -1]];
+    const SHOULDER = 0.25, BANK = 2.8;
+    const AROUND = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1], [2, 1], [1, 2], [-1, 2], [-2, 1], [-2, -1], [-1, -2], [1, -2], [2, -1]];
 
     /** Smallest cost first. */
     class Heap {
@@ -30,9 +30,10 @@
             this.list = [];
         }
         push(node) {
-            var a = this.list, i = a.push(node) - 1;
+            const a = this.list;
+            let i = a.push(node) - 1;
             while (i > 0) {
-                var up = (i - 1) >> 1;
+                const up = (i - 1) >> 1;
                 if (a[up].f <= node.f) {
                     break;
                 }
@@ -41,12 +42,14 @@
             a[i] = node;
         }
         pop() {
-            var a = this.list, first = a[0], last = a.pop(), i = 0, n = a.length;
+            const a = this.list, first = a[0], last = a.pop();
+            let i = 0;
+            const n = a.length;
             if (!n) {
                 return first;
             }
             for (;;) {
-                var k = 2 * i + 1;
+                let k = 2 * i + 1;
                 if (k >= n) {
                     break;
                 }
@@ -65,8 +68,8 @@
 
     /** Effort of a straight piece: climbing and a hillside to be walled up cost. */
     function toil(land, ax, az, bx, bz, ha, hb) {
-        var way = Math.hypot(bx - ax, bz - az), climb = (hb - ha) / way, nx = (bz - az) / way * 1.5, nz = -(bx - ax) / way * 1.5, x = (ax + bx) / 2, z = (az + bz) / 2;
-        var across = (land.height(x + nx, z + nz) - land.height(x - nx, z - nz)) / 3;
+        const way = Math.hypot(bx - ax, bz - az), climb = (hb - ha) / way, nx = (bz - az) / way * 1.5, nz = -(bx - ax) / way * 1.5, x = (ax + bx) / 2, z = (az + bz) / 2;
+        const across = (land.height(x + nx, z + nz) - land.height(x - nx, z - nz)) / 3;
         return Math.abs(climb) > STEEPEST || Math.abs(across) > 0.7 ? Infinity : way * (1 + 5 * climb * climb + 24 * across * across);
     }
     /**
@@ -76,27 +79,29 @@
      * leads all the way, the way ends at the closest point reached.
      */
     function route(land, from, to) {
-        var nodes = {}, known = {}, heap = new Heap(), best = null, seen = 0;
+        const nodes = {}, known = {}, heap = new Heap();
+        let best = null, seen = 0;
         /* Asked for the same spots again and again; i and k may be halves. */
         function effort(i, k) {
-            var key = i + "," + k, x = from[0] + i * GRID, z = from[1] + k * GRID;
+            const key = i + "," + k, x = from[0] + i * GRID, z = from[1] + k * GRID;
             if (known[key] === undefined) {
                 known[key] = land.open(x, z) ? land.ease(x, z) : 0;
             }
             return known[key];
         }
         function visit(i, k, g, before) {
-            var key = i + "," + k, node = nodes[key];
+            const key = i + "," + k;
+            let node = nodes[key];
             if (node && (node.done || node.g <= g)) {
                 return;
             }
-            var x = from[0] + i * GRID, z = from[1] + k * GRID, left = to.length ? Math.hypot(to[0] - x, to[1] - z) : Math.max(0, to - Math.hypot(x - from[0], z - from[1]));
+            const x = from[0] + i * GRID, z = from[1] + k * GRID, left = to.length ? Math.hypot(to[0] - x, to[1] - z) : Math.max(0, to - Math.hypot(x - from[0], z - from[1]));
             node = nodes[key] = { i: i, k: k, x: x, z: z, g: g, left: left, f: g + left * 0.6, h: node ? node.h : land.height(x, z), before: before, done: false };
             heap.push(node);
         }
         visit(0, 0, 0, null);
         while (heap.list.length && seen++ < SEARCH) {
-            var at = heap.pop();
+            const at = heap.pop();
             if (at.done) {
                 continue;
             }
@@ -107,23 +112,23 @@
             if (at.left < GRID) {
                 break;
             }
-            for (var n = 0; n < AROUND.length; n++) {
-                var d = AROUND[n], i = at.i + d[0], k = at.k + d[1], way = Math.hypot(d[0], d[1]) * GRID, node = nodes[i + "," + k];
+            for (let n = 0; n < AROUND.length; n++) {
+                const d = AROUND[n], i = at.i + d[0], k = at.k + d[1], way = Math.hypot(d[0], d[1]) * GRID, node = nodes[i + "," + k];
                 if (node && node.done) {
                     continue;
                 }
-                var ease = effort(i, k);
+                const ease = effort(i, k);
                 if (!ease || way > GRID * 1.5 && !effort(at.i + d[0] / 2, at.k + d[1] / 2)) {
                     continue;
                 }
-                var x = from[0] + i * GRID, z = from[1] + k * GRID, cost = toil(land, at.x, at.z, x, z, at.h, node ? node.h : land.height(x, z));
+                const x = from[0] + i * GRID, z = from[1] + k * GRID, cost = toil(land, at.x, at.z, x, z, at.h, node ? node.h : land.height(x, z));
                 if (cost < Infinity) {
                     visit(i, k, at.g + cost * ease, at);
                 }
             }
         }
-        var points = [];
-        for (var p = best; p; p = p.before) {
+        const points = [];
+        for (let p = best; p; p = p.before) {
             points.unshift([p.x, p.z]);
         }
         return points;
@@ -133,19 +138,21 @@
     function straightened(land, points) {
     /** Effort of a straight line in short pieces, Infinity where it is closed. */
         function direct(a, b) {
-            var n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / GRID)), sum = 0, x = a[0], z = a[1], h = land.height(x, z);
-            for (var i = 1; i <= n && sum < Infinity; i++) {
-                var x1 = mix(a[0], b[0], i / n), z1 = mix(a[1], b[1], i / n), h1 = land.height(x1, z1);
+            const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / GRID));
+            let sum = 0, x = a[0], z = a[1], h = land.height(x, z);
+            for (let i = 1; i <= n && sum < Infinity; i++) {
+                const x1 = mix(a[0], b[0], i / n), z1 = mix(a[1], b[1], i / n), h1 = land.height(x1, z1);
                 sum += land.open(x1, z1) && land.open((x + x1) / 2, (z + z1) / 2) ? toil(land, x, z, x1, z1, h, h1) * land.ease(x1, z1) : Infinity;
                 x = x1; z = z1; h = h1;
             }
             return sum;
         }
-        var out = [points[0]], at = 0;
+        const out = [points[0]];
+        let at = 0;
         while (at < points.length - 1) {
-            var next = at + 1, along = 0;
-            for (var i = at + 1; i < points.length && i <= at + 24; i++) {
-                var short = direct(points[at], points[i]);
+            let next = at + 1, along = 0;
+            for (let i = at + 1; i < points.length && i <= at + 24; i++) {
+                const short = direct(points[at], points[i]);
                 along += direct(points[i - 1], points[i]);
                 if (short < Infinity && short <= along * 1.12) {
                     next = i;
@@ -161,12 +168,12 @@
     function smoothed(points, step, length) {
     /* Only the corners themselves are rounded, the runs between stay straight. */
         points = points.reduce(function (list, p, i) {
-            var before = points[i - 1], after = points[i + 1];
+            const before = points[i - 1], after = points[i + 1];
             if (!before || !after) {
                 return list.concat([p]);
             }
             [before, after].forEach(function (q, k) {
-                var l = Math.hypot(q[0] - p[0], q[1] - p[1]), t = Math.min(0.45, 3 / l), near = [mix(p[0], q[0], t), mix(p[1], q[1], t)];
+                const l = Math.hypot(q[0] - p[0], q[1] - p[1]), t = Math.min(0.45, 3 / l), near = [mix(p[0], q[0], t), mix(p[1], q[1], t)];
                 if (k) {
                     list.push(p);
                 }
@@ -174,18 +181,19 @@
             });
             return list;
         }, []);
-        for (var n = 0; n < 3; n++) {
-            var next = [points[0]];
-            for (var i = 0; i + 1 < points.length; i++) {
-                var a = points[i], b = points[i + 1];
+        for (let n = 0; n < 3; n++) {
+            const next = [points[0]];
+            for (let i = 0; i + 1 < points.length; i++) {
+                const a = points[i], b = points[i + 1];
                 next.push([mix(a[0], b[0], 0.25), mix(a[1], b[1], 0.25)], [mix(a[0], b[0], 0.75), mix(a[1], b[1], 0.75)]);
             }
             next.push(points[points.length - 1]);
             points = next;
         }
-        var out = [], at = 0, wanted = 0;
-        for (i = 0; i + 1 < points.length; i++) {
-            var dx = points[i + 1][0] - points[i][0], dz = points[i + 1][1] - points[i][1], l = Math.hypot(dx, dz);
+        const out = [];
+        let at = 0, wanted = 0;
+        for (let i = 0; i + 1 < points.length; i++) {
+            const dx = points[i + 1][0] - points[i][0], dz = points[i + 1][1] - points[i][1], l = Math.hypot(dx, dz);
             while (l > 0 && wanted <= at + l && wanted <= length) {
                 out.push({ x: points[i][0] + dx * (wanted - at) / l, z: points[i][1] + dz * (wanted - at) / l, s: wanted, tx: 0, tz: 0, top: 0 });
                 wanted += step;
@@ -193,7 +201,7 @@
             at += l;
         }
         out.forEach(function (p, i) {
-            var a = out[Math.max(0, i - 1)], b = out[Math.min(out.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+            const a = out[Math.max(0, i - 1)], b = out[Math.min(out.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
             p.tx = (b.x - a.x) / l; p.tz = (b.z - a.z) / l;
         });
         return out;
@@ -203,11 +211,12 @@
     function grade(land, line, half, step) {
         line.forEach(function (p) {
             p.top = -Infinity;
-            for (var i = -2; i <= 2; i++) {
+            for (let i = -2; i <= 2; i++) {
                 p.top = Math.max(p.top, land.height(p.x + p.tz * half * i / 2, p.z - p.tx * half * i / 2) + 0.05);
             }
         });
-        var most = STEEPEST * step, i;
+        const most = STEEPEST * step;
+        let i;
         for (i = 1; i < line.length; i++) {
             line[i].top = Math.max(line[i].top, line[i - 1].top - most);
         }
@@ -240,10 +249,10 @@
         }
 
         lay(way, r) {
-            var land = this.land, self = this, STEP = 0.2, line = smoothed(straightened(land, route(land, way.from, way.to)), STEP, way.length);
-            var path = { id: way.id, half: way.half, line: line, length: line.length ? line[line.length - 1].s : 0, stones: /** @type {any[]} */ ([]), rows: /** @type {any[]} */ ([]), shrubs: /** @type {any[]} */ ([]) };
-            var s = 0, post = 6 + r() * 6;
-            var loose = [];
+            const land = this.land, self = this, STEP = 0.2, line = smoothed(straightened(land, route(land, way.from, way.to)), STEP, way.length);
+            const path = { id: way.id, half: way.half, line: line, length: line.length ? line[line.length - 1].s : 0, stones: /** @type {any[]} */ ([]), rows: /** @type {any[]} */ ([]), shrubs: /** @type {any[]} */ ([]) };
+            let s = 0, post = 6 + r() * 6;
+            const loose = [];
             function add(p, side, along, stone) {
                 /* side points to the left of the way, along it lies the length. */
                 stone.x = p.x + p.tz * side + p.tx * along; stone.z = p.z - p.tx * side + p.tz * along;
@@ -261,17 +270,21 @@
             }
             /** Lowest ground under one end of a row. */
             function footAt(p, d, depth) {
-                var x = p.x + p.tz * d * way.half, z = p.z - p.tx * d * way.half, dx = p.tx * depth / 2, dz = p.tz * depth / 2;
+                const x = p.x + p.tz * d * way.half, z = p.z - p.tx * d * way.half, dx = p.tx * depth / 2, dz = p.tz * depth / 2;
                 return Math.min(land.height(x, z), land.height(x + dx, z + dz), land.height(x - dx, z - dz));
             }
             grade(land, line, way.half, STEP);
-            var level = line.length ? line[0].top : 0;
+            let level = line.length ? line[0].top : 0;
             while (s < path.length) {
-                var from = Math.round(s / STEP), p = line[Math.min(line.length - 1, from + 2)], ahead = line[Math.min(line.length - 1, from + 6)];
-                var climb = Math.abs(ahead.top - line[Math.min(line.length - 1, from)].top) / (6 * STEP), steep = climb > RISE / 0.9, rise = climb > 0.45 ? HIGH : RISE;
-                var depth = steep ? clamp(rise / climb, TREAD, 0.9) : 0.55 + r() * 0.38, wanted = -Infinity, i;
+                const from = Math.round(s / STEP);
+                let p = line[Math.min(line.length - 1, from + 2)];
+                const ahead = line[Math.min(line.length - 1, from + 6)];
+                const climb = Math.abs(ahead.top - line[Math.min(line.length - 1, from)].top) / (6 * STEP);
+                let steep = climb > RISE / 0.9;
+                const rise = climb > 0.45 ? HIGH : RISE;
+                let depth = steep ? clamp(rise / climb, TREAD, 0.9) : 0.55 + r() * 0.38, wanted = -Infinity, i;
                 for (i = from; i <= Math.round((s + depth) / STEP); i++) {
-                    var need = line[Math.min(line.length - 1, i)].top;
+                    const need = line[Math.min(line.length - 1, i)].top;
                     /* Rather a shorter tread than two steps at once. */
                     if (need > level + rise + 0.02 && (i - from) * STEP > TREAD) {
                         depth = (i - from) * STEP; steep = true; break;
@@ -285,34 +298,34 @@
                 } else if (level - wanted > rise) {
                     level -= rise * Math.floor((level - wanted) / rise);
                 }
-                var fallen = this.decay({ s: s, whole: way.whole }, path.length, p.x, p.z), worn = fallen * fallen, half = way.half, stone;
-                var row = { s: p.s, x: p.x, z: p.z, rot: Math.atan2(p.tx, p.tz), half: half, depth: depth, top: level, fallen: fallen, tx: p.tx, tz: p.tz, drop: 0, drops: [0, 0], lost: false };
+                const fallen = this.decay({ s: s, whole: way.whole }, path.length, p.x, p.z), worn = fallen * fallen, half = way.half;
+                const row = { s: p.s, x: p.x, z: p.z, rot: Math.atan2(p.tx, p.tz), half: half, depth: depth, top: level, fallen: fallen, tx: p.tx, tz: p.tz, drop: 0, drops: [0, 0], lost: false };
                 path.rows.push(row);
                 [-1, 1].forEach(function (d) {
-                    var drop = row.drops[d < 0 ? 0 : 1] = Math.max(0, level - footAt(p, d, depth));
+                    const drop = row.drops[d < 0 ? 0 : 1] = Math.max(0, level - footAt(p, d, depth));
                     row.drop = Math.max(row.drop, drop);
                 });
                 if (row.drop > HOLDS) {
                     row.lost = true;
                 }
                 /* One course across the way: two to four stones, the outer ones go first. */
-                var parts = Math.max(2, Math.round(half * 2 / (0.62 + r() * 0.35))), cuts = [0];
+                const parts = Math.max(2, Math.round(half * 2 / (0.62 + r() * 0.35))), cuts = [0];
                 for (i = 1; i < parts; i++) {
                     cuts.push((i + (r() - 0.5) * 0.45) / parts);
                 }
                 cuts.push(1);
                 for (i = 0; i < parts; i++) {
-                    var a = mix(-half, half, cuts[i]), b = mix(-half, half, cuts[i + 1]), edge = i === 0 || i === parts - 1;
-                    var lost = Math.pow(fallen, 1.25) * (edge ? 1.06 : 0.90) * (steep ? 0.7 : 1), size = { hx: (b - a) / 2 - 0.02 - r() * 0.02, hz: depth / 2 - 0.012 - r() * 0.012 };
+                    const a = mix(-half, half, cuts[i]), b = mix(-half, half, cuts[i + 1]), edge = i === 0 || i === parts - 1;
+                    const lost = Math.pow(fallen, 1.25) * (edge ? 1.06 : 0.90) * (steep ? 0.7 : 1), size = { hx: (b - a) / 2 - 0.02 - r() * 0.02, hz: depth / 2 - 0.012 - r() * 0.012 };
                     if (r() < lost || row.lost) {
                         continue;
                     }
                     /* Settled a little, never aslant. */
-                    var hy = steep ? 0.16 : 0.09;
-                    stone = add(p, (a + b) / 2, 0, { kind: steep ? "step" : "flag", hx: size.hx, hz: size.hz, hy: hy, turn: (r() - 0.5) * worn * 0.12, fallen: fallen, y: level - hy - r() * worn * 0.02, tiltX: (r() - 0.5) * TILT * worn, tiltZ: (r() - 0.5) * TILT * worn });
+                    const hy = steep ? 0.16 : 0.09;
+                    const stone = add(p, (a + b) / 2, 0, { kind: steep ? "step" : "flag", hx: size.hx, hz: size.hz, hy: hy, turn: (r() - 0.5) * worn * 0.12, fallen: fallen, y: level - hy - r() * worn * 0.02, tiltX: (r() - 0.5) * TILT * worn, tiltZ: (r() - 0.5) * TILT * worn });
                     /* A cracked flag lies in two pieces. */
                     if (stone && !steep && stone.hx > 0.3 && r() < 0.16 + fallen * 0.25) {
-                        var part = stone.hx * (0.35 + r() * 0.3), whole = stone.hx, other = Object.assign({}, stone), c = Math.cos(stone.rot), q = Math.sin(stone.rot);
+                        const part = stone.hx * (0.35 + r() * 0.3), whole = stone.hx, other = Object.assign({}, stone), c = Math.cos(stone.rot), q = Math.sin(stone.rot);
                         stone.hx = part - 0.012; other.hx = whole - part - 0.012;
                         stone.x -= c * (whole - part); stone.z += q * (whole - part); other.x += c * part; other.z -= q * part;
                         other.y -= r() * 0.015;
@@ -324,7 +337,7 @@
                     if (!row.lost && r() < 0.62 - fallen * 0.75) {
                         add(p, d * (half + 0.11), 0, { kind: "kerb", hx: 0.10 + r() * 0.02, hz: depth / 2 - 0.02, hy: 0.14, y: level + 0.025 - 0.14, tiltX: 0, tiltZ: 0, fallen: fallen });
                     } else if (r() < (row.lost ? 0.5 : 0.10 * fallen)) {
-                        var lump = 0.10 + r() * 0.16;
+                        const lump = 0.10 + r() * 0.16;
                         add(p, d * (half + 0.3 + r() * 1.6), (r() - 0.5) * depth, { kind: "rubble", hx: lump, hz: lump * 0.8, hy: lump * 0.6, turn: r() * 3, tiltX: (r() - 0.5) * 0.7, tiltZ: (r() - 0.5) * 0.7, top: lump * (0.3 + r() * 0.5), fallen: fallen });
                     }
                     if (r() < 0.05 + fallen * 0.05) {
@@ -333,8 +346,8 @@
                 });
                 /* Waymarks with carvings, every third one has come down. */
                 if (s > post && s < path.length * 0.92) {
-                    var side = r() < 0.5 ? -1 : 1, down = r() < 0.35, straight = !down && fallen < 0.55;
-                    stone = add(p, side * (way.half + 0.85), 0, { kind: "post", hx: 0.24, hz: 0.19, hy: 0.62 + r() * 0.15, turn: (r() - 0.5) * 0.2, top: down ? 0.62 : 1.05, fallen: fallen, down: down, carved: straight });
+                    const side = r() < 0.5 ? -1 : 1, down = r() < 0.35, straight = !down && fallen < 0.55;
+                    const stone = add(p, side * (way.half + 0.85), 0, { kind: "post", hx: 0.24, hz: 0.19, hy: 0.62 + r() * 0.15, turn: (r() - 0.5) * 0.2, top: down ? 0.62 : 1.05, fallen: fallen, down: down, carved: straight });
                     if (stone) {
                         stone.tiltX = down ? 1.45 : straight ? 0 : (r() - 0.5) * 0.16; stone.tiltZ = straight ? 0 : (r() - 0.5) * (down ? 0.1 : 0.26);
                     }
@@ -359,9 +372,9 @@
             if (row.lost) {
                 return;
             }
-            var reach = row.half + SHOULDER + BANK;
-            for (var i = Math.floor((row.x - reach) / 4); i <= Math.floor((row.x + reach) / 4); i++) {
-                for (var k = Math.floor((row.z - reach) / 4); k <= Math.floor((row.z + reach) / 4); k++) {
+            const reach = row.half + SHOULDER + BANK;
+            for (let i = Math.floor((row.x - reach) / 4); i <= Math.floor((row.x + reach) / 4); i++) {
+                for (let k = Math.floor((row.z - reach) / 4); k <= Math.floor((row.z + reach) / 4); k++) {
                     (this.beds[i + "," + k] = this.beds[i + "," + k] || []).push(row);
                 }
             }
@@ -375,22 +388,23 @@
          * paving lies bedded in it; earth, and much more so snow, covers parts.
          */
         surface(row, u, v) {
-            var land = this.land, x = row.x + row.tz * v + row.tx * u, z = row.z - row.tx * v + row.tz * u, edge = row.half + SHOULDER, off = Math.abs(v);
-            var drift = 0.5 + 0.38 * land.noise(x * 0.8, z * 0.8) + 0.17 * land.noise(x * 2.3 + 9, z * 2.3), snow = land.snow ? land.snow(x, z) : 0;
+            const land = this.land, x = row.x + row.tz * v + row.tx * u, z = row.z - row.tx * v + row.tz * u, edge = row.half + SHOULDER, off = Math.abs(v);
+            const drift = 0.5 + 0.38 * land.noise(x * 0.8, z * 0.8) + 0.17 * land.noise(x * 2.3 + 9, z * 2.3), snow = land.snow ? land.snow(x, z) : 0;
             /* Trodden free in the middle, buried from the edges. */
-            var share = mix(0.10 + 0.45 * row.fallen, 0.47, snow) + 0.22 * smooth(row.half * 0.35, row.half, off);
-            var top = row.top - 0.018 + mix(0.035, 0.085, snow) * smooth(1.06 - share, 1.30 - share, drift + 0.12);
+            const share = mix(0.10 + 0.45 * row.fallen, 0.47, snow) + 0.22 * smooth(row.half * 0.35, row.half, off);
+            const top = row.top - 0.018 + mix(0.035, 0.085, snow) * smooth(1.06 - share, 1.30 - share, drift + 0.12);
             if (off <= edge) {
                 return top;
             }
-            var t = (off - edge) / (this.reach(row, v) - edge);
+            const t = (off - edge) / (this.reach(row, v) - edge);
             return t >= 1 ? land.height(x, z) - 0.06 : mix(top, land.height(x, z) - 0.06, smooth(0, 1, t));
         }
         /** Height of the ground with the banks of the paths, or the bare ground. */
         groundAt(x, z) {
-            var best = this.land.height(x, z), list = this.beds[Math.floor(x / 4) + "," + Math.floor(z / 4)];
-            for (var i = 0; list && i < list.length; i++) {
-                var row = list[i], dx = x - row.x, dz = z - row.z, u = dx * row.tx + dz * row.tz, v = dx * row.tz - dz * row.tx;
+            let best = this.land.height(x, z);
+            const list = this.beds[Math.floor(x / 4) + "," + Math.floor(z / 4)];
+            for (let i = 0; list && i < list.length; i++) {
+                const row = list[i], dx = x - row.x, dz = z - row.z, u = dx * row.tx + dz * row.tz, v = dx * row.tz - dz * row.tx;
                 if (Math.abs(u) <= row.depth / 2 + 0.04 && Math.abs(v) < this.reach(row, v)) {
                     best = Math.max(best, this.surface(row, u, v));
                 }
@@ -399,7 +413,7 @@
         }
 
         mark(p, way, length) {
-            var key = Math.floor(p.x / 4) + "," + Math.floor(p.z / 4);
+            const key = Math.floor(p.x / 4) + "," + Math.floor(p.z / 4);
             (this.cells[key] = this.cells[key] || []).push({ x: p.x, z: p.z, half: way.half, kept: 1 - this.decay({ s: p.s, whole: way.whole }, length, p.x, p.z) });
         }
 
@@ -409,12 +423,13 @@
         }
         /** Share of the ground still held by the paving, 0..1. */
         cover(x, z) {
-            var i = Math.floor(x / 4), k = Math.floor(z / 4), best = 0;
-            for (var a = i - 1; a <= i + 1; a++) {
-                for (var b = k - 1; b <= k + 1; b++) {
-                    var list = this.cells[a + "," + b];
-                    for (var n = 0; list && n < list.length; n++) {
-                        var q = list[n], d = Math.hypot(q.x - x, q.z - z);
+            const i = Math.floor(x / 4), k = Math.floor(z / 4);
+            let best = 0;
+            for (let a = i - 1; a <= i + 1; a++) {
+                for (let b = k - 1; b <= k + 1; b++) {
+                    const list = this.cells[a + "," + b];
+                    for (let n = 0; list && n < list.length; n++) {
+                        const q = list[n], d = Math.hypot(q.x - x, q.z - z);
                         best = Math.max(best, q.kept * clamp((q.half + 0.9 - d) / 0.6, 0, 1));
                     }
                 }
@@ -424,14 +439,14 @@
 
         /** The paths of an island. free(x, z, r) is false at trunks and rocks, snow(x, z) says how white it is. */
         static onIsland(terrain, free, snow) {
-            var places = terrain.places, temple = places.find("temple")[0], fortress = places.find("fortress")[0], circle = terrain.landmarks[2], scale = Math.min(1, terrain.config.scale);
+            const places = terrain.places, temple = places.find("temple")[0], fortress = places.find("fortress")[0], circle = terrain.landmarks[2], scale = Math.min(1, terrain.config.scale);
             function front(place, z) {
                 return [place.x + place.ux * z, place.z + place.uz * z];
             }
             function towards(from, to, r) {
-                var d = Math.hypot(to.x - from.x, to.z - from.z) || 1; return [from.x + (to.x - from.x) / d * r, from.z + (to.z - from.z) / d * r];
+                const d = Math.hypot(to.x - from.x, to.z - from.z) || 1; return [from.x + (to.x - from.x) / d * r, from.z + (to.z - from.z) / d * r];
             }
-            var land = {
+            const land = {
                 height: function (x, z) {
                     return terrain.groundHeightAt(x, z);
                 },
@@ -458,14 +473,14 @@
             };
             /** Within the walls of a place: half its width, to its back and its front. */
             function walled(place, x, z, half, back, before) {
-                var dx = x - place.x, dz = z - place.z;
+                const dx = x - place.x, dz = z - place.z;
                 if (dx * dx + dz * dz > 2500) {
                     return false;
                 }
-                var u = dx * place.ux + dz * place.uz;
+                const u = dx * place.ux + dz * place.uz;
                 return u > -back && u < before && Math.abs(dx * place.uz - dz * place.ux) < half;
             }
-            var trail = terrain.trails[3], meet = trail[trail.length - 3];
+            const trail = terrain.trails[3], meet = trail[trail.length - 3];
             return new OldPaths(land, [
                 { id: "temple", from: front(temple, 36), to: meet, length: 260 * scale + 40, half: 1.55, whole: 0.97 },
                 { id: "circle", from: front(temple, 37), to: towards(temple, circle, 200 * scale + 60), length: 170 * scale + 30, half: 1.2, whole: 0.80 },

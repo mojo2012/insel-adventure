@@ -6,8 +6,8 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     /** What kind of element an event met, like "INPUT"; undefined for the page itself. */
     function tagOf(/** @type {any} */ e) {
@@ -15,7 +15,7 @@
     }
 
     function create(game) {
-        var {
+        const {
             holdState, holdPress, holdRelease, armHold, clamp, camera, renderer, isBound, gameSettings, atmosphere, hungerBy, updateChunkVisibility, refreshLocalGround, player, setInputMode, places, S, parts,
             TOOLS, TOOL_ORDER, initAudio, noiseBurst, sfx, toggleHelp, captureBinding, toggleSettings, toggleInventory, toggleLogbook,
             costText, inDeepWater, equipTool, toast, openBuildTab, pickBuildEntry, runBuildEntry, stopPlacing, takeTool, drawMinimap, toggleMap, zoomMap, setWaypoint, mapClick, teleportToWaypoint, teleportTo,
@@ -24,12 +24,12 @@
             MOVES, toggleBuild, closeStorage, footing, choiceMenuOpen, openActionMenu, closeChoiceMenu, interact, collect, startGame, togglePerf, openRestartDialog,
             closeRestartDialog, vesselAction, toggleRest, standUp
         } = game;
-        var $ = function (id) {
+        const $ = function (id) {
             return document.getElementById(id);
         };
 
         /* ================= Input ================= */
-        var keys = {};
+        let keys = {};
         window.addEventListener("keydown", function (e) {
             if (game.bindingCapture) {
                 e.preventDefault();
@@ -48,11 +48,11 @@
                 if (e.repeat || S.mode !== "playing" || game.siting) {
                     return;
                 }
-                var f12Tag = tagOf(e);
+                const f12Tag = tagOf(e);
                 if (f12Tag === "SELECT" || f12Tag === "INPUT" || f12Tag === "TEXTAREA") {
                     return;
                 }
-                var openDialog = document.body.dataset.dialog;
+                const openDialog = document.body.dataset.dialog;
                 if (openDialog && openDialog !== "map") {
                     return;
                 }
@@ -81,7 +81,7 @@
                 }
                 return;
             }
-            var tag = tagOf(e);
+            const tag = tagOf(e);
             /* Esc leaves the logbook even from the notes field; every other
                key typed into the notes is just text, never a game shortcut. */
             if (S.logbookOpen && e.code === "Escape") {
@@ -157,7 +157,7 @@
                 if (e.code === "Escape" || isBound("interact", e.code)) {
                     closeChoiceMenu();
                 } else if (/^Digit[1-9]$/.test(e.code)) {
-                    var run = game.menuChoices[Number(e.code.slice(5)) - 1];
+                    const run = game.menuChoices[Number(e.code.slice(5)) - 1];
                     if (run) {
                         closeChoiceMenu(); run();
                     }
@@ -202,19 +202,19 @@
             } else if (S.buildOpen && /^Digit[1-9]$/.test(e.code)) {
                 pickBuildEntry(Number(e.code.slice(5)) - 1);
             } else if (/^Digit[1-9]$/.test(e.code) && TOOL_ORDER[Number(e.code.slice(5)) - 1]) {
-                var toolType = TOOL_ORDER[Number(e.code.slice(5)) - 1];
+                const toolType = TOOL_ORDER[Number(e.code.slice(5)) - 1];
                 if (S.tools[toolType]) {
                     takeTool(toolType);
                 } else {
                     toast(phrase("playerInput.labelDontHaveOne", { label: TOOLS[toolType].label, cost: costText(TOOLS[toolType].cost) }));
                 }
             } else if (isBound("toolCycle", e.code)) {
-                var owned = TOOL_ORDER.filter(function (t) {
+                const owned = TOOL_ORDER.filter(function (t) {
                     return S.tools[t];
                 });
                 if (owned.length > 1) {
-                    var current = inDeepWater() && S.tools.stowed ? S.tools.stowed : S.tools.equipped;
-                    var next = owned[(owned.indexOf(current) + 1) % owned.length];
+                    const current = inDeepWater() && S.tools.stowed ? S.tools.stowed : S.tools.equipped;
+                    const next = owned[(owned.indexOf(current) + 1) % owned.length];
                     equipTool(next, true);
                 }
             } else if (isBound("jump", e.code)) {
@@ -250,7 +250,7 @@
         });
 
         /* ================= Crouching and lying ================= */
-        var stance = new InselAdventure.Stance();
+        const stance = new InselAdventure.Stance();
         /** 1 crouches, 2 lies down; the same again gets up. */
         function lowerStance(want) {
             if (S.mode !== "playing" || S.sleeping || game.climbing.climb || S.skid || S.swimming || !S.grounded) {
@@ -286,8 +286,8 @@
         }
         /** Free height above the feet. */
         function roomAbove() {
-            var above = places.boxes.ceilingAt(S.px, S.pz, S.py + 0.3);
-            var top = S.py + stance.height + InselAdventure.Capsule.HAIR, rock = InselAdventure.Capsule.rise(game.crags, S.px, top, S.pz) - InselAdventure.Capsule.HAIR;
+            const above = places.boxes.ceilingAt(S.px, S.pz, S.py + 0.3);
+            const top = S.py + stance.height + InselAdventure.Capsule.HAIR, rock = InselAdventure.Capsule.rise(game.crags, S.px, top, S.pz) - InselAdventure.Capsule.HAIR;
             return Math.min(above === null ? Infinity : above, rock) - S.py;
         }
         function stepStance(dt) {
@@ -349,9 +349,9 @@
 
         /* Look around by dragging, or without holding a button while the mouse is
            captured (middle click). */
-        var lookPointer = null, lookLast = { x: 0, y: 0 };
-        var cvs = renderer.domElement;
-        var turnToView = false;   // looked aside: the figure turns after the camera
+        let lookPointer = null, lookLast = { x: 0, y: 0 };
+        const cvs = renderer.domElement;
+        let turnToView = false;   // looked aside: the figure turns after the camera
         function look(dx, dy) {
             S.yaw -= dx * 0.0052;
             if (dx) {
@@ -363,11 +363,11 @@
                 bowAim.elevation = clamp(bowAim.elevation - dy * 0.0042, -0.6, 1.0);
                 return;
             }
-            var eyes = game.ownEyes.on;
+            const eyes = game.ownEyes.on;
             S.pitch = clamp(S.pitch + dy * 0.0042, eyes ? -1.25 : -0.55, eyes ? 1.25 : 1.15);
         }
         /* The player's wish; dialogs only suspend it. */
-        var mouseWanted = false;
+        let mouseWanted = false;
         function mouseCaptured() {
             return document.pointerLockElement === cvs;
         }
@@ -375,7 +375,7 @@
             if (!cvs.requestPointerLock) {
                 return;
             }
-            var asked = cvs.requestPointerLock();
+            const asked = cvs.requestPointerLock();
             /* Browsers refuse for a moment after Esc; dragging still works then. */
             if (asked && asked.catch) {
                 asked.catch(function () {
@@ -410,8 +410,8 @@
            press counts at once. Otherwise the same button also looks around by
            dragging: a click counts when let go, and kept still it starts the
            work that goes on while held. */
-        var CLICK_REACH = 6, CLICK_HOLD = 260;   // pixels it may move, milliseconds
-        var press = null, lastPointer = "mouse";
+        const CLICK_REACH = 6, CLICK_HOLD = 260;   // pixels it may move, milliseconds
+        let press = null, lastPointer = "mouse";
         function mouseAct() {
             initAudio();
             if (S.mode !== "playing" || document.body.classList.contains("dialogOpen")) {
@@ -519,7 +519,7 @@
                 endPress();
             }
             setInputMode(e.pointerType === "mouse" ? "mouseLook" : "touch");
-            var dx = e.clientX - lookLast.x, dy = e.clientY - lookLast.y;
+            const dx = e.clientX - lookLast.x, dy = e.clientY - lookLast.y;
             lookLast = { x: e.clientX, y: e.clientY };
             look(dx, dy);
         });
@@ -562,14 +562,17 @@
            collects (F), B jumps, X opens the choice (G), Y eats, LB/RB
            cycle the tools.
            Any gamepad activity switches to autofocus, like keys and touch. */
-        var padVec = { x: 0, y: 0 }, padButtons = [];
+        const padVec = { x: 0, y: 0 };
+        let padButtons = [];
         function pollGamepad(dt) {
             padVec.x = 0; padVec.y = 0;
             if (!navigator.getGamepads || S.mode !== "playing") {
                 holdRelease("pad"); holdRelease("collectPad"); return;
             }
-            var pad = null, /** @type {any} */ pads = navigator.getGamepads();
-            for (var i = 0; i < pads.length; i++) {
+            let pad = null;
+            /** @type {any} */
+            const pads = navigator.getGamepads();
+            for (let i = 0; i < pads.length; i++) {
                 if (pads[i] && pads[i].connected) {
                     pad = pads[i]; break;
                 }
@@ -578,11 +581,11 @@
                 holdRelease("pad"); holdRelease("collectPad"); return;
             }
             function axis(n) {
-                var v = pad.axes[n] || 0;
+                const v = pad.axes[n] || 0;
                 return Math.abs(v) < 0.18 ? 0 : v;
             }
-            var lx = axis(0), ly = axis(1), rx = axis(2), ry = axis(3);
-            var pressed = pad.buttons.map(function (b) {
+            const lx = axis(0), ly = axis(1), rx = axis(2), ry = axis(3);
+            const pressed = pad.buttons.map(function (b) {
                 return !!(b && b.pressed);
             });
             if (lx || ly || rx || ry || pressed.some(Boolean)) {
@@ -637,12 +640,12 @@
             } else if (tapped(11)) {
                 game.ownEyes.toggle();
             } else if (tapped(4) || tapped(5)) {
-                var owned = TOOL_ORDER.filter(function (t) {
+                const owned = TOOL_ORDER.filter(function (t) {
                     return S.tools[t];
                 });
                 if (owned.length > 1) {
-                    var current = inDeepWater() && S.tools.stowed ? S.tools.stowed : S.tools.equipped;
-                    var step = tapped(5) ? 1 : owned.length - 1;
+                    const current = inDeepWater() && S.tools.stowed ? S.tools.stowed : S.tools.equipped;
+                    const step = tapped(5) ? 1 : owned.length - 1;
                     equipTool(owned[(owned.indexOf(current) + step) % owned.length], true);
                 }
             }
@@ -650,14 +653,15 @@
         }
 
         /* Joystick. */
-        var joyVec = { x: 0, y: 0 }, joyPointer = null;
-        var joyEl = $("joy"), knobEl = $("joyKnob");
+        const joyVec = { x: 0, y: 0 };
+        let joyPointer = null;
+        const joyEl = $("joy"), knobEl = $("joyKnob");
         function joyUpdate(e) {
-            var r = joyEl.getBoundingClientRect();
-            var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-            var dx = e.clientX - cx, dy = e.clientY - cy;
-            var max = r.width / 2 - 8;
-            var len = Math.hypot(dx, dy);
+            const r = joyEl.getBoundingClientRect();
+            const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+            let dx = e.clientX - cx, dy = e.clientY - cy;
+            const max = r.width / 2 - 8;
+            const len = Math.hypot(dx, dy);
             if (len > max) {
                 dx = dx / len * max; dy = dy / len * max;
             }
@@ -706,7 +710,7 @@
             openRestartDialog();
             initAudio();
         });
-        var btnActHandled = false;   // pointerdown acted; the click is spent
+        let btnActHandled = false;   // pointerdown acted; the click is spent
         $("btnAct").addEventListener("pointerdown", function (e) {
             initAudio();
             btnActHandled = true;
@@ -745,7 +749,7 @@
         });
         /* The collect button, apart from the action button: it only picks up
            what lies there, and keeping it down repeats the gathering. */
-        var btnCollectHandled = false;
+        let btnCollectHandled = false;
         $("btnCollect").addEventListener("pointerdown", function (e) {
             initAudio();
             btnCollectHandled = true;
@@ -781,14 +785,14 @@
         $("btnMore").addEventListener("click", function () {
             initAudio(); openActionMenu();
         });
-        var diveTouch = false, riseTouch = false;
+        let diveTouch = false, riseTouch = false;
         [["btnDive", function (v) {
             diveTouch = v;
         }],
         ["btnRise", function (v) {
             riseTouch = v;
         }]].forEach(function (/** @type {any} */ cfg) {
-            var el = $(cfg[0]);
+            const el = $(cfg[0]);
             if (!el) {
                 return;
             }
@@ -874,7 +878,7 @@
             if (!gameSettings.debug) {
                 return;
             }
-            var place = InselAdventure.MapRules.parsePlace($("mapPlace").value);
+            const place = InselAdventure.MapRules.parsePlace($("mapPlace").value);
             if (!place) {
                 toast(phrase("playerInput.typeTwoNumbersExample")); return;
             }

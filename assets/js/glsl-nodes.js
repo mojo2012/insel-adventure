@@ -13,24 +13,24 @@
 (function (global) {
     "use strict";
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     /* ---------- Text to tree ---------- */
-    var TYPE = /^(void|float|int|uint|bool|[iub]?vec[234]|mat[234]|sampler2D|sampler2DShadow|samplerCube)$/;
-    var QUALIFIER = /^(uniform|attribute|varying|const|flat|in|out|inout|highp|mediump|lowp)$/;
-    var TOKEN = /\s*(\d+\.\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?|\d+[eE][-+]?\d+|\d+u?|[A-Za-z_]\w*|\+\+|--|[-+*/]=|[<>=!]=|&&|\|\||\^\^|[-+*/%<>=!?:;,.(){}[\]&|])/y;
+    const TYPE = /^(void|float|int|uint|bool|[iub]?vec[234]|mat[234]|sampler2D|sampler2DShadow|samplerCube)$/;
+    const QUALIFIER = /^(uniform|attribute|varying|const|flat|in|out|inout|highp|mediump|lowp)$/;
+    const TOKEN = /\s*(\d+\.\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?|\d+[eE][-+]?\d+|\d+u?|[A-Za-z_]\w*|\+\+|--|[-+*/]=|[<>=!]=|&&|\|\||\^\^|[-+*/%<>=!?:;,.(){}[\]&|])/y;
 
     function expand(line, macros, busy) {
         return line.replace(/[A-Za-z_]\w*/g, function (word, at) {
             if (/[\w.]/.test(line[at - 1] || " ") || !Object.prototype.hasOwnProperty.call(macros, word) || (busy && busy[word])) {
                 return word;
             }
-            var inside = Object.assign({}, busy); inside[word] = true;
+            const inside = Object.assign({}, busy); inside[word] = true;
             return expand(String(macros[word]), macros, inside);
         });
     }
     function holds(condition, macros) {
-        var text = condition.replace(/defined\s*(?:\(\s*(\w+)\s*\)|(\w+))/g, function (_, a, b) {
+        let text = condition.replace(/defined\s*(?:\(\s*(\w+)\s*\)|(\w+))/g, function (_, a, b) {
             return Object.prototype.hasOwnProperty.call(macros, a || b) ? "1" : "0";
         });
         text = expand(text, macros).replace(/[A-Za-z_]\w*/g, "0");
@@ -47,14 +47,14 @@
         if (e.k !== "binary") {
             throw new Error("#if with " + e.k);
         }
-        var a = worth(e.a), b = worth(e.b);
+        const a = worth(e.a), b = worth(e.b);
         return Number({ "||": a || b, "&&": a && b, "==": a === b, "!=": a !== b, "<": a < b, ">": a > b, "<=": a <= b, ">=": a >= b, "+": a + b, "-": a - b, "*": a * b, "/": a / b }[e.op]);
     }
     /** Leaves out comments and what #if rules out, and writes macros out. */
     function preprocess(source, defines) {
-        var macros = Object.assign({}, defines), stack = [], out = [];
+        const macros = Object.assign({}, defines), stack = [], out = [];
         source.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, "").split("\n").forEach(function (line) {
-            var on = stack.every(function (s) {
+            const on = stack.every(function (s) {
                     return s.on;
                 }), m = /^\s*#\s*(\w+)\s*(.*)$/.exec(line);
             if (!m) {
@@ -62,13 +62,13 @@
                     out.push(expand(line, macros));
                 } return;
             }
-            var word = m[1], rest = m[2].trim(), top = stack[stack.length - 1], has = Object.prototype.hasOwnProperty.call(macros, rest);
+            const word = m[1], rest = m[2].trim(), top = stack[stack.length - 1], has = Object.prototype.hasOwnProperty.call(macros, rest);
             if (word === "ifdef") {
                 stack.push({ on: has, done: has });
             } else if (word === "ifndef") {
                 stack.push({ on: !has, done: !has });
             } else if (word === "if") {
-                var yes = on && holds(rest, macros); stack.push({ on: yes, done: yes });
+                const yes = on && holds(rest, macros); stack.push({ on: yes, done: yes });
             } else if (word === "elif") {
                 top.on = !top.done && holds(rest, macros); top.done = top.done || top.on;
             } else if (word === "else") {
@@ -76,7 +76,7 @@
             } else if (word === "endif") {
                 stack.pop();
             } else if (word === "define" && on) {
-                var /** @type {any} */ d = /^(\w+)\s*(.*)$/.exec(rest); macros[d[1]] = d[2];
+                const /** @type {any} */ d = /^(\w+)\s*(.*)$/.exec(rest); macros[d[1]] = d[2];
             } else if (word === "undef" && on) {
                 delete macros[rest];
             } else if (word === "include") {
@@ -86,10 +86,11 @@
         return out.join("\n");
     }
     function tokens(text) {
-        var list = [], end = text.trimEnd().length, m;
+        const list = [], end = text.trimEnd().length;
+        let m;
         TOKEN.lastIndex = 0;
         while (TOKEN.lastIndex < end) {
-            var at = TOKEN.lastIndex;
+            const at = TOKEN.lastIndex;
             if (!(m = TOKEN.exec(text))) {
                 throw new Error("GLSL not understood: " + text.slice(at, at + 60));
             }
@@ -98,10 +99,12 @@
         return list;
     }
 
-    var BINARY = [["||"], ["^^"], ["&&"], ["|"], ["&"], ["==", "!="], ["<", ">", "<=", ">="], ["+", "-"], ["*", "/", "%"]];
+    const BINARY = [["||"], ["^^"], ["&&"], ["|"], ["&"], ["==", "!="], ["<", ">", "<=", ">="], ["+", "-"], ["*", "/", "%"]];
     /** Returns { globals: [declarations], functions: { name: [{ type, params, body }] } }. */
     function parse(source, defines) {
-        var t = tokens(preprocess(source, defines)), i = 0, globals = [], functions = {};
+        const t = tokens(preprocess(source, defines));
+        let i = 0;
+        const globals = [], functions = {};
         function is(x) {
             return t[i] === x;
         }
@@ -117,7 +120,8 @@
         }
 
         function primary() {
-            var w = t[i++], e;
+            const w = t[i++];
+            let e;
             if (w === "(") {
                 e = expression(); take(")");
             } else if (/^[\d.]/.test(w)) {
@@ -152,10 +156,10 @@
         }
         function unary() {
             if (is("-") || is("!") || is("+")) {
-                var op = t[i++], a = unary(); return op === "+" ? a : { k: "unary", op: op, a: a };
+                const op = t[i++], a = unary(); return op === "+" ? a : { k: "unary", op: op, a: a };
             }
             if (is("++") || is("--")) {
-                var step = t[i++][0]; return { k: "assign", op: step + "=", to: unary(), value: { k: "number", value: 1, int: true } };
+                const step = t[i++][0]; return { k: "assign", op: step + "=", to: unary(), value: { k: "number", value: 1, int: true } };
             }
             return primary();
         }
@@ -163,19 +167,19 @@
             if (level === BINARY.length) {
                 return unary();
             }
-            var a = binary(level + 1);
+            let a = binary(level + 1);
             while (BINARY[level].indexOf(t[i]) >= 0) {
-                var op = t[i++]; a = { k: "binary", op: op, a: a, b: binary(level + 1) };
+                const op = t[i++]; a = { k: "binary", op: op, a: a, b: binary(level + 1) };
             }
             return a;
         }
         function assignment() {
-            var a = binary(0);
+            const a = binary(0);
             if (may("?")) {
-                var yes = assignment(); take(":"); return { k: "choice", test: a, yes: yes, no: assignment() };
+                const yes = assignment(); take(":"); return { k: "choice", test: a, yes: yes, no: assignment() };
             }
             if (/^[-+*/]?=$/.test(t[i] || "")) {
-                var op = t[i++]; return { k: "assign", op: op, to: a, value: assignment() };
+                const op = t[i++]; return { k: "assign", op: op, to: a, value: assignment() };
             }
             return a;
         }
@@ -184,15 +188,15 @@
         }
 
         function qualifiers() {
-            var q = {}; while (QUALIFIER.test(t[i])) {
+            const q = {}; while (QUALIFIER.test(t[i])) {
                 q[t[i++]] = true;
             } return q;
         }
         /** Everything after the type of a declaration. */
         function names(type, q) {
-            var list = [];
+            const list = [];
             do {
-                var d = { name: t[i++], type: type, q: q, size: null, init: null };
+                const d = { name: t[i++], type: type, q: q, size: null, init: null };
                 if (may("[")) {
                     d.size = expression(); take("]");
                 }
@@ -205,7 +209,7 @@
             return { k: "declare", list: list };
         }
         function block() {
-            var list = []; take("{"); while (!may("}")) {
+            const list = []; take("{"); while (!may("}")) {
                 list.push(statement());
             } return { k: "block", list: list };
         }
@@ -217,24 +221,24 @@
                 return { k: "block", list: [] };
             }
             if (may("if")) {
-                take("("); var test = expression(); take(")");
-                var yes = statement(), no = may("else") ? statement() : null;
+                take("("); const test = expression(); take(")");
+                const yes = statement(), no = may("else") ? statement() : null;
                 return { k: "if", test: test, yes: yes, no: no };
             }
             if (may("for")) {
-                take("("); var start = statement(), until = expression(); take(";"); var step = expression(); take(")");
+                take("("); const start = statement(), until = expression(); take(";"); const step = expression(); take(")");
                 return { k: "for", start: start, until: until, step: step, body: statement() };
             }
             if (may("return")) {
-                var value = is(";") ? null : expression(); take(";"); return { k: "return", value: value };
+                const value = is(";") ? null : expression(); take(";"); return { k: "return", value: value };
             }
             if (is("discard") || is("continue") || is("break")) {
-                var word = t[i++]; take(";"); return { k: word };
+                const word = t[i++]; take(";"); return { k: word };
             }
             if (QUALIFIER.test(t[i]) || TYPE.test(t[i]) && t[i + 1] !== "(") {
-                var q = qualifiers(); return names(t[i++], q);
+                const q = qualifiers(); return names(t[i++], q);
             }
-            var e = expression(); take(";");
+            const e = expression(); take(";");
             return { k: "do", e: e };
         }
 
@@ -245,18 +249,18 @@
             if (may("precision")) {
                 i += 2; take(";"); continue;
             }
-            var q = qualifiers(), type = t[i++];
+            const q = qualifiers(), type = t[i++];
             if (!TYPE.test(type)) {
                 throw new Error("GLSL: no type: " + type);
             }
             if (t[i + 1] !== "(") {
                 Array.prototype.push.apply(globals, names(type, q).list); continue;
             }
-            var f = { type: type, name: t[i], params: /** @type {any[]} */ ([]), body: null };
+            const f = { type: type, name: t[i], params: /** @type {any[]} */ ([]), body: null };
             i += 2;
             if (!may(")")) {
                 do {
-                    var pq = qualifiers(), pt = t[i++];
+                    const pq = qualifiers(), pt = t[i++];
                     if (pt !== "void") {
                         f.params.push({ q: pq, type: pt, name: t[i++] });
                     }
@@ -292,14 +296,16 @@
     }
 
     /* ---------- Tree to nodes ---------- */
-    var OPS = { "+": "add", "-": "sub", "*": "mul", "/": "div", "<": "lessThan", ">": "greaterThan", "<=": "lessThanEqual", ">=": "greaterThanEqual", "==": "equal", "!=": "notEqual", "&&": "and", "||": "or", "^^": "xor", "&": "bitAnd", "|": "bitOr" };
-    var SAME = ["sin", "cos", "tan", "asin", "acos", "exp", "exp2", "log", "log2", "sqrt", "abs", "sign", "floor", "ceil", "fract", "min", "max", "clamp", "mix", "step", "length", "distance", "dot", "cross", "normalize", "reflect", "refract", "pow", "atan", "dFdx", "dFdy", "fwidth", "transpose", "inverse", "radians"];
-    var WIDTH = { mat2: 2, mat3: 3, mat4: 4 };
+    const OPS = { "+": "add", "-": "sub", "*": "mul", "/": "div", "<": "lessThan", ">": "greaterThan", "<=": "lessThanEqual", ">=": "greaterThanEqual", "==": "equal", "!=": "notEqual", "&&": "and", "||": "or", "^^": "xor", "&": "bitAnd", "|": "bitOr" };
+    const SAME = ["sin", "cos", "tan", "asin", "acos", "exp", "exp2", "log", "log2", "sqrt", "abs", "sign", "floor", "ceil", "fract", "min", "max", "clamp", "mix", "step", "length", "distance", "dot", "cross", "normalize", "reflect", "refract", "pow", "atan", "dFdx", "dFdy", "fwidth", "transpose", "inverse", "radians"];
+    const WIDTH = { mat2: 2, mat3: 3, mat4: 4 };
 
     /** Nodes for uniforms { value } that several materials share. */
-    var linked = new WeakMap();
+    const linked = new WeakMap();
     function link(THREE, holder, type, size) {
-        var T = THREE.TSL, node = linked.get(holder), v = holder.value;
+        const T = THREE.TSL;
+        let node = linked.get(holder);
+        const v = holder.value;
         if (node) {
             return node;
         }
@@ -308,11 +314,11 @@
         }
         if (size) {
             if (/vec/.test(type) && ArrayBuffer.isView(v)) {
-                var wide = Number(type.slice(-1)), Vector = THREE["Vector" + wide];
+                const wide = Number(type.slice(-1)), Vector = THREE["Vector" + wide];
                 node = [];
-                for (var i = 0; i < size; i++) {
+                for (let i = 0; i < size; i++) {
                     (function (at) {
-                        var part = new Vector();
+                        const part = new Vector();
                         node.push(live(part, function () {
                             part.fromArray(holder.value, at);
                         }));
@@ -322,7 +328,7 @@
                 node = T.uniformArray(v, type).setGroup(T.renderGroup);
             }   // or things that do not move, like the ground, keep the first values
         } else if (/^vec/.test(type) && ArrayBuffer.isView(v)) {
-            var whole = new THREE["Vector" + type.slice(-1)]();
+            const whole = new THREE["Vector" + type.slice(-1)]();
             node = live(whole, function () {
                 whole.fromArray(holder.value);
             });
@@ -388,9 +394,9 @@
             });
         }
         global(d) {
-            var size = d.size && d.size.value;
+            const size = d.size && d.size.value;
             if (d.q.uniform) {
-                var holder = this.uniforms[d.name];
+                const holder = this.uniforms[d.name];
                 if (holder) {
                     this.scope[d.name] = link(this.THREE, holder, d.type, size);
                 } else if (!(d.name in this.names)) {
@@ -414,9 +420,9 @@
             return type === "vec4" ? this.T.vec4(0, 0, 0, 1) : this.T[type](0);   // as in WebGL
         }
         varying(name, type, flat) {
-            var node = this.T.varyingProperty(type, name);
+            const node = this.T.varyingProperty(type, name);
             if (flat) {
-                var write = node.generate;
+                const write = node.generate;
                 node.generate = function (builder) {
                     builder.getVaryingFromNode(node, name, type, "flat", "either"); return write.apply(node, arguments);
                 };
@@ -431,13 +437,13 @@
             return this.T.property(type, this.unique(name));
         }
         keep(type, value) {
-            var v = this.variable("t", type); v.assign(value); return v;
+            const v = this.variable("t", type); v.assign(value); return v;
         }
         declare(d, scope) {
             if (d.size) {
                 throw new Error("GLSL: no local arrays: " + d.name);
             }
-            var value = d.init ? this.evaluate(d.init, scope) : null, node = this.variable(d.name, d.type);
+            const value = d.init ? this.evaluate(d.init, scope) : null, node = this.variable(d.name, d.type);
             if (value) {
                 node.assign(value);
             }
@@ -446,9 +452,9 @@
 
         /** Statements from number i on; call: the function they belong to. */
         list(list, scope, call, i) {
-            var self = this;
+            const self = this;
             for (; i < list.length; i++) {
-                var s = list[i];
+                const s = list[i];
                 if (s.k === "return") {
                     if (s.value) {
                         call.result.assign(this.evaluate(s.value, scope));
@@ -459,8 +465,8 @@
                 }
                 if (s.k === "if" && returns(s)) {
                     /* What follows belongs to the ways that have not returned. */
-                    var rest = list.slice(i + 1), no = s.no ? [s.no] : [];
-                    var branch = this.T.If(this.evaluate(s.test, scope), function () {
+                    const rest = list.slice(i + 1), no = s.no ? [s.no] : [];
+                    const branch = this.T.If(this.evaluate(s.test, scope), function () {
                         self.list([s.yes].concat(self.ends(s.yes) ? [] : rest), Object.create(scope), call, 0);
                     });
                     if (no.length || rest.length) {
@@ -477,7 +483,7 @@
             return s.k === "return" || (s.k === "block" && s.list.some(this.ends, this)) || (s.k === "if" && !!s.no && this.ends(s.yes) && this.ends(s.no));
         }
         run(s, scope, call) {
-            var T = this.T, self = this;
+            const T = this.T, self = this;
             if (s.k === "declare") {
                 s.list.forEach((d) => {
                     this.declare(d, scope);
@@ -487,7 +493,7 @@
             } else if (s.k === "block") {
                 this.list(s.list, Object.create(scope), call, 0);
             } else if (s.k === "if") {
-                var branch = T.If(this.evaluate(s.test, scope), function () {
+                const branch = T.If(this.evaluate(s.test, scope), function () {
                     self.run(s.yes, Object.create(scope), call);
                 });
                 if (s.no) {
@@ -508,16 +514,16 @@
             }
         }
         loop(s, scope, call) {
-            var d = s.start.k === "declare" && s.start.list[0], u = s.until, self = this;
+            const d = s.start.k === "declare" && s.start.list[0], u = s.until, self = this;
             if (returns(s.body)) {
                 throw new Error("GLSL: return inside a loop");
             }
             if (!d || u.k !== "binary" || u.a.name !== d.name || s.step.k !== "assign" || s.step.op !== "+=" || !s.step.value.value) {
                 throw new Error("GLSL: only for (int i = a; i < b; i += c)");
             }
-            var name = this.unique(d.name);
+            const name = this.unique(d.name);
             this.T.Loop({ start: this.evaluate(d.init, scope), end: this.evaluate(u.b, scope), type: d.type, condition: u.op, update: s.step.value.value, name: name }, function (at) {
-                var inside = Object.create(scope);
+                const inside = Object.create(scope);
                 inside[d.name] = at[name];
                 self.run(s.body, inside, call);
             });
@@ -528,12 +534,13 @@
                 return scope[name];
             }
             if (name in this.names) {
-                var v = this.names[name]; return typeof v === "function" && !v.isNode ? v() : v;
+                const v = this.names[name]; return typeof v === "function" && !v.isNode ? v() : v;
             }
             throw new Error("GLSL: unknown name " + name);
         }
         evaluate(e, scope) {
-            var T = this.T, a, b;
+            const T = this.T;
+            let a, b;
             if (e.k === "number") {
                 return e.int ? T.int(e.value) : T.float(e.value);
             }
@@ -578,7 +585,7 @@
             return this.call(e, scope);
         }
         call(e, scope) {
-            var T = this.T, name = e.name, self = this;
+            const T = this.T, name = e.name, self = this;
             if (this.hooks[name]) {
                 return this.hooks[name]();
             }
@@ -588,14 +595,15 @@
             if (/^texture|^texel/.test(name)) {
                 return this.sample(e, scope);
             }
-            var args = e.args.map(function (a) {
+            const args = e.args.map(function (a) {
                 return self.evaluate(a, scope);
             });
             if (name in WIDTH && args.length > 1) {
-                var n = WIDTH[name], columns = args;
+                const n = WIDTH[name];
+                let columns = args;
                 /* Column by column, as GLSL has it. */
                 if (args.length === n * n) {
-                    columns = []; for (var i = 0; i < n; i++) {
+                    columns = []; for (let i = 0; i < n; i++) {
                         columns.push(T["vec" + n].apply(T, args.slice(i * n, i * n + n)));
                     }
                 }
@@ -609,13 +617,13 @@
             }
             if (name === "smoothstep") {
                 /* GLSL lets the first edge be the larger one, WGSL does not. */
-                var t = e.args.slice(0, 2).map(function (a) {
+                const t = e.args.slice(0, 2).map(function (a) {
                     return a.k === "number" ? a.value : a.k === "unary" && a.a.k === "number" ? -a.a.value : NaN;
                 });
                 if (t[0] < t[1]) {
                     return T.smoothstep(args[0], args[1], args[2]);
                 }
-                var x = args[2].sub(args[0]).div(args[1].sub(args[0])).clamp(0, 1);
+                const x = args[2].sub(args[0]).div(args[1].sub(args[0])).clamp(0, 1);
                 return x.mul(x).mul(T.float(3).sub(x.mul(2)));
             }
             if (name === "saturate") {
@@ -630,9 +638,11 @@
             return T[name].apply(T, args);
         }
         sample(e, scope) {
-            var T = this.T, map = this.evaluate(e.args[0], scope), at = e.args[1] && this.evaluate(e.args[1], scope), third = e.args[2] && this.evaluate(e.args[2], scope);
+            const T = this.T, map = this.evaluate(e.args[0], scope);
+            let at = e.args[1] && this.evaluate(e.args[1], scope);
+            const third = e.args[2] && this.evaluate(e.args[2], scope);
             /* WebGPU stores pictures it has drawn from the top down. */
-            var drawn = map.value.isRenderTargetTexture || map.value.isDepthTexture, turned = drawn && this.topDown;
+            const drawn = map.value.isRenderTargetTexture || map.value.isDepthTexture, turned = drawn && this.topDown;
             if (e.name === "textureSize") {
                 return T.textureSize(this.follow(T.textureLoad(map.value), map), third || at);
             }
@@ -656,7 +666,7 @@
          * picture; so the node keeps its wish to be asked every time.
          */
         follow(/** @type {any} */ node, map) {
-            var holder = map.holder, update = node.update;
+            const holder = map.holder, update = node.update;
             if (!holder) {
                 return node;
             }
@@ -674,7 +684,7 @@
             return node;
         }
         inline(e, scope) {
-            var self = this, f = this.tree.functions[e.name].find(function (g) {
+            const self = this, f = this.tree.functions[e.name].find(function (g) {
                     return g.params.length === e.args.length;
                 }), inside = Object.create(this.scope), back = [];
             if (!f) {
@@ -684,7 +694,7 @@
                 if (/^sampler/.test(p.type)) {
                     inside[p.name] = self.evaluate(e.args[i], scope); return;
                 }
-                var v = self.variable(p.name, p.type);
+                const v = self.variable(p.name, p.type);
                 if (!p.q.out) {
                     v.assign(self.evaluate(e.args[i], scope));
                 }
@@ -693,7 +703,7 @@
                 }
                 inside[p.name] = v;
             });
-            var result = f.type === "void" ? null : this.variable(e.name, f.type);
+            const result = f.type === "void" ? null : this.variable(e.name, f.type);
             this.list(f.body.list, inside, { type: f.type, result: result }, 0);
             back.forEach(function (b) {
                 self.evaluate(b[0], scope).assign(b[1]);

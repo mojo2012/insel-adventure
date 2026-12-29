@@ -10,15 +10,15 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.caves)) {
         require("./data/caves.js");
     }
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
-    var PLAN = InselAdventure.GameData.caves.firetemple, DEEP = 120;
-    var TITLES = { snake: phrase("templePlan.fireBowlSnake"), bird: phrase("templePlan.fireBowlBird"), jaguar: phrase("templePlan.fireBowlJaguar") };
-    var BOWLS = PLAN.bowls.map(function (bowl) {
+    const PLAN = InselAdventure.GameData.caves.firetemple, DEEP = 120;
+    const TITLES = { snake: phrase("templePlan.fireBowlSnake"), bird: phrase("templePlan.fireBowlBird"), jaguar: phrase("templePlan.fireBowlJaguar") };
+    const BOWLS = PLAN.bowls.map(function (bowl) {
         return Object.assign({ title: TITLES[bowl.id] }, bowl);
     });
 
@@ -34,7 +34,7 @@
         if (!BOWLS[burning.length] || BOWLS[burning.length].id !== id) {
             return { burning: [], result: "wrong" };
         }
-        var now = burning.concat([id]);
+        const now = burning.concat([id]);
         return { burning: now, result: now.length === BOWLS.length ? "open" : "lit" };
     }
 
@@ -45,20 +45,20 @@
      * passable, but standing beside one hurts, and stepping in is death.
      */
     function heatAt(x, z, up) {
-        var distance = 99, level = 0;
+        let distance = 99, level = 0;
         PLAN.lava.forEach(function (l) {
-            var d = Math.hypot(x - l[1], z - l[0]) - l[3];
+            const d = Math.hypot(x - l[1], z - l[0]) - l[3];
             if (d < distance) {
                 distance = d; level = l[2];
             }
         });
-        var above = up == null ? 0 : Math.max(0, up - level);
-        var heat = InselAdventure.HeatRules.fromDistance(distance, 9) *
+        const above = up == null ? 0 : Math.max(0, up - level);
+        const heat = InselAdventure.HeatRules.fromDistance(distance, 9) *
       Math.max(0, 1 - above / 10);
         /* The drawn surface reaches 0.15 m past the radius (fire-temple.js), and
            feet at or under it - a hand's breadth above counts - are touch, as
            at the crater lake. Standing on the rim above it is only heat. */
-        var touch = distance < 0.15 && (up == null || up < level + 0.35);
+        const touch = distance < 0.15 && (up == null || up < level + 0.35);
         return { heat: touch ? 1 : heat, touch: touch, distance: distance };
     }
 

@@ -14,24 +14,24 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.MathUtils) {
         require("./core.js");
     }
-    var smooth = InselAdventure.MathUtils.smooth;
+    const smooth = InselAdventure.MathUtils.smooth;
 
     /* Seconds a print lasts; look: which colours the shader takes. */
-    var GROUNDS = {
+    const GROUNDS = {
         snow: { life: 360, look: 1 },
         mud: { life: 300, look: 2 },
         mire: { life: 150, look: 2 },   // so wet that it closes by itself
         bog: { life: 120, look: 2 }
     };
     /** Where in a stride (0..1) the left sole lies flat; the right one half a stride later. */
-    var DOWN = 0.10;
+    const DOWN = 0.10;
     /* A trail is laid in pieces this long (metres); a longer way at once is a new trail.
        Its length starts again after TRAIL_WRAP, to stay exact in the shader. */
-    var PIECE = 0.24, BREAK = 1.2, TRAIL_WRAP = 64;
+    const PIECE = 0.24, BREAK = 1.2, TRAIL_WRAP = 64;
 
     /** Share of snow on the ground colour [r, g, b] at a height, as GroundCover draws it. */
     function snowShare(skin, height) {
@@ -40,7 +40,7 @@
 
     /** { ground, depth 0..1 } for a print, or null on firm ground. soft: SoftGround.at(). */
     function groundFor(snow, soft) {
-        var best = null, most = 0;
+        let best = null, most = 0;
         if (snow > 0.45) {
             return { ground: "snow", depth: smooth(0.35, 0.75, snow) };
         }
@@ -54,7 +54,7 @@
 
     /** Did the stride pass this mark since the last picture? */
     function passed(before, now, mark) {
-        var way = ((now - before) % 1 + 1) % 1, to = ((mark - before) % 1 + 1) % 1;
+        const way = ((now - before) % 1 + 1) % 1, to = ((mark - before) % 1 + 1) % 1;
         return way > 0 && way < 0.5 && to > 0 && to <= way;
     }
 
@@ -65,7 +65,7 @@
         }
         /** o: { phase, walking, grounded }. Returns a list of "L" and "R". */
         step(o) {
-            var before = this.phase, landed = this.flying && o.grounded;
+            const before = this.phase, landed = this.flying && o.grounded;
             this.phase = o.walking ? o.phase : null; this.flying = !o.grounded;
             if (landed) {
                 return ["L", "R"];
@@ -73,7 +73,7 @@
             if (before === null || !o.walking || !o.grounded) {
                 return [];
             }
-            var down = [];
+            const down = [];
             if (passed(before, o.phase, DOWN)) {
                 down.push("L");
             }
@@ -100,14 +100,14 @@
             if (this.x === null) {
                 this.x = x; this.z = z; return [];
             }
-            var dx = x - this.x, dz = z - this.z, way = Math.hypot(dx, dz);
+            const dx = x - this.x, dz = z - this.z, way = Math.hypot(dx, dz);
             if (way < PIECE) {
                 return [];
             }
             if (way > BREAK) {
                 this.stop(); this.x = x; this.z = z; return [];
             }
-            var face = this.face = Math.atan2(dx, dz), pieces = [];
+            const face = this.face = Math.atan2(dx, dz), pieces = [];
             if (!this.laid) {
                 pieces.push(this.cap(face + Math.PI));
             }
@@ -120,13 +120,13 @@
         }
         /** The body gets up: rounds the trail off. */
         end() {
-            var pieces = this.laid ? [this.cap(this.face)] : [];
+            const pieces = this.laid ? [this.cap(this.face)] : [];
             this.stop();
             return pieces;
         }
     }
 
-    var VERTEX_HEAD = [
+    const VERTEX_HEAD = [
         "attribute vec4 aPrint;",   // born, life, look (trail: -1000 * look - way to its middle), side * depth (trail: negative for a cap)
         "uniform float uNow;",
         "varying vec2 vSpot;",
@@ -134,7 +134,7 @@
         "varying vec3 vAcross, vAlong;",
         "varying float vCap;"
     ].join("\n");
-    var VERTEX_BODY = [
+    const VERTEX_BODY = [
         "#include <begin_vertex>",
         "vSpot = position.xz * vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz));",
         "vPrint = vec4(1.0 - smoothstep(0.45, 1.0, (uNow - aPrint.x) / aPrint.y), aPrint.z, sign(aPrint.w), abs(aPrint.w));",
@@ -148,7 +148,7 @@
         "vAlong = normalize(mat3(modelViewMatrix) * instanceMatrix[2].xyz);",
         "if (vPrint.x <= 0.0) transformed *= 0.0;"
     ].join("\n");
-    var FRAGMENT_HEAD = [
+    const FRAGMENT_HEAD = [
         "varying vec2 vSpot;",
         "varying vec4 vPrint;",
         "varying vec3 vAcross, vAlong;",
@@ -182,7 +182,7 @@
         "  return (rim * 0.35 - floorAt) * mix(0.030, 0.050, snow) * vPrint.x * vPrint.w;",
         "}"
     ].join("\n");
-    var FRAGMENT_COLOR = [
+    const FRAGMENT_COLOR = [
         "#include <color_fragment>",
         "float printSnow = step(abs(vPrint.y), 1.5), printE = printEdge(vSpot);",
         "float printIn = smoothstep(0.12, -0.30, printE), printRim = smoothstep(-0.05, 0.20, printE) * smoothstep(0.75, 0.30, printE);",
@@ -192,7 +192,7 @@
         "diffuseColor.a = max(printIn * 0.92, printRim * 0.60) * vPrint.x * vPrint.w * smoothstep(75.0, 45.0, length(vViewPosition));",
         "if (diffuseColor.a < 0.01) discard;"
     ].join("\n");
-    var FRAGMENT_NORMAL = [
+    const FRAGMENT_NORMAL = [
         "#include <normal_fragment_maps>",
         "vec2 printSlope = vec2(printHeight(vSpot + vec2(0.006, 0.0)) - printHeight(vSpot - vec2(0.006, 0.0)),",
         "  printHeight(vSpot + vec2(0.0, 0.006)) - printHeight(vSpot - vec2(0.0, 0.006))) / 0.012;",
@@ -204,12 +204,13 @@
      * firm(x, z, y): true on floors, stones, old paths and in water, absHours, low }.
      */
     function create(THREE, game) {
-        var { S, scene, groundHeight, skinAt, softGround, firm, absHours, low } = game;
-        var MOST = low ? 400 : 1400, clock = 0, next = 0, hours = null;
-        var square = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), prints = new Float32Array(MOST * 4);
-        var attribute = new THREE.InstancedBufferAttribute(prints, 4), now = { value: 0 };
+        const { S, scene, groundHeight, skinAt, softGround, firm, absHours, low } = game;
+        const MOST = low ? 400 : 1400;
+        let clock = 0, next = 0, hours = null;
+        const square = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), prints = new Float32Array(MOST * 4);
+        const attribute = new THREE.InstancedBufferAttribute(prints, 4), now = { value: 0 };
         square.setAttribute("aPrint", attribute);
-        var material = new THREE.MeshStandardMaterial({ roughness: 0.9, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
+        const material = new THREE.MeshStandardMaterial({ roughness: 0.9, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
         material.onBeforeCompile = function (shader) {
             shader.uniforms.uNow = now;
             shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\n" + VERTEX_HEAD).replace("#include <begin_vertex>", VERTEX_BODY);
@@ -221,25 +222,25 @@
         material.customProgramCacheKey = function () {
             return "tracks";
         };
-        var mesh = new THREE.InstancedMesh(square, material, MOST);
+        const mesh = new THREE.InstancedMesh(square, material, MOST);
         mesh.count = 0; mesh.visible = false; mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.renderOrder = 1;
         scene.add(mesh);
 
-        var up = new THREE.Vector3(), along = new THREE.Vector3(), across = new THREE.Vector3(), at = new THREE.Vector3(), matrix = new THREE.Matrix4(), soft = {};
+        const up = new THREE.Vector3(), along = new THREE.Vector3(), across = new THREE.Vector3(), at = new THREE.Vector3(), matrix = new THREE.Matrix4(), soft = {};
         /** One print; side: 1 left, -1 right; trail: the piece of Trail instead. Returns whether the ground took it. */
         function press(x, z, y, face, side, trail) {
-            var h = groundHeight(x, z);
+            const h = groundHeight(x, z);
             if (Math.abs(y - h) > 0.3 || firm(x, z, y)) {
                 return false;
             }
-            var kind = groundFor(snowShare(skinAt(x, z), h), softGround.at(x, z, soft));
+            const kind = groundFor(snowShare(skinAt(x, z), h), softGround.at(x, z, soft));
             if (!kind || kind.depth <= 0.05) {
                 return false;
             }
-            var e = 0.18, ground = GROUNDS[kind.ground];
+            const e = 0.18, ground = GROUNDS[kind.ground];
             up.set(groundHeight(x - e, z) - groundHeight(x + e, z), 2 * e, groundHeight(x, z - e) - groundHeight(x, z + e)).normalize();
             /* Toes turn out a little. */
-            var turn = trail ? face : face + side * 0.10;
+            const turn = trail ? face : face + side * 0.10;
             along.set(Math.sin(turn), 0, Math.cos(turn)).addScaledVector(up, -(Math.sin(turn) * up.x + Math.cos(turn) * up.z)).normalize();
             across.crossVectors(up, along);
             matrix.makeBasis(across.multiplyScalar(trail ? 0.76 : 0.24), up, along.multiplyScalar(trail ? trail.size + 0.01 : 0.42)).setPosition(x, h + 0.012, z);
@@ -253,14 +254,14 @@
             last = clock + ground.life;
             return true;
         }
-        var last = 0;   // when the youngest print is gone
+        let last = 0;   // when the youngest print is gone
         function clear() {
             mesh.count = next = 0; mesh.visible = false;
         }
 
         /** figure: { parts, animation, x, y, z, face, grounded, low (stance 0..2) } after its animation. */
         function follow(walker, figure) {
-            var steps = walker.step({ phase: figure.animation.phase, walking: figure.animation.walking, grounded: figure.grounded });
+            const steps = walker.step({ phase: figure.animation.phase, walking: figure.animation.walking, grounded: figure.grounded });
             function plough(piece) {
                 press(piece.x, piece.z, figure.y, piece.face, piece.cap ? -1 : 1, piece);
             }
@@ -269,7 +270,7 @@
             }
             walker.trail.end().forEach(plough);
             steps.forEach(function (foot) {
-                var bone = figure.parts["foot" + foot], side = foot === "L" ? 1 : -1;
+                const bone = figure.parts["foot" + foot], side = foot === "L" ? 1 : -1;
                 bone.updateWorldMatrix(true, false);
                 at.setFromMatrixPosition(bone.matrixWorld);
                 /* The bone is the ankle, the middle of the sole lies ahead of it. */
@@ -277,10 +278,10 @@
             });
         }
 
-        var own = new Walker();
+        let own = new Walker();
         /** env: { parts, animation, low, free (nothing but legs carries the player), wet (rain or snowfall 0..1) }. */
         function update(dt, env) {
-            var hour = absHours();
+            const hour = absHours();
             /* Slept, or another saved game: those tracks are long gone. */
             if (hours !== null && Math.abs(hour - hours) > 0.25) {
                 clear();

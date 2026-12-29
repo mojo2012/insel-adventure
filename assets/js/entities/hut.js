@@ -3,11 +3,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !(InselAdventure.Abilities && InselAdventure.Abilities.House)) {
         require("../abilities/house.js");
     }
-    var { BuildPlan, House, MapSign, Placement } = InselAdventure.Abilities;
+    const { BuildPlan, House, MapSign, Placement } = InselAdventure.Abilities;
 
     class Hut extends InselAdventure.Entity {
         static id = "hut";
@@ -27,7 +27,7 @@
             if (!Array.isArray(data.huts)) {
                 return;
             }
-            var houses = data.huts.filter(function (/** @type {any} */ e) {
+            const houses = data.huts.filter(function (/** @type {any} */ e) {
                 return Array.isArray(e) && e[3] === "house";
             });
             if (!houses.length) {

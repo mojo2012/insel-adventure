@@ -12,26 +12,27 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.caves)) {
         require("./data/caves.js");
     }
-    var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
+    const MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
 
-    var PLAN = InselAdventure.GameData.caves.colliery;
+    const PLAN = InselAdventure.GameData.caves.colliery;
 
     /** A smooth line through points [z, x] with the way along it. */
     class Rails {
         constructor(points) {
-            var list = this.points = [], length = 0;
+            const list = this.points = [];
+            let length = 0;
             function at(i) {
                 return points[clamp(i, 0, points.length - 1)];
             }
-            for (var i = 0; i + 1 < points.length; i++) {
-                var steps = Math.max(1, Math.round(Math.hypot(points[i + 1][0] - points[i][0], points[i + 1][1] - points[i][1]) / 0.5));
-                for (var k = 0; k < steps + (i + 2 === points.length ? 1 : 0); k++) {
-                    var t = k / steps, p = [0, 1].map(function (c) {
-                            var a = at(i - 1)[c], b = at(i)[c], d = at(i + 1)[c], e = at(i + 2)[c];
+            for (let i = 0; i + 1 < points.length; i++) {
+                const steps = Math.max(1, Math.round(Math.hypot(points[i + 1][0] - points[i][0], points[i + 1][1] - points[i][1]) / 0.5));
+                for (let k = 0; k < steps + (i + 2 === points.length ? 1 : 0); k++) {
+                    const t = k / steps, p = [0, 1].map(function (c) {
+                            const a = at(i - 1)[c], b = at(i)[c], d = at(i + 1)[c], e = at(i + 2)[c];
                             return 0.5 * (2 * b + (d - a) * t + (2 * a - 5 * b + 4 * d - e) * t * t + (3 * b - a - 3 * d + e) * t * t * t);
                         }), last = list[list.length - 1];
                     if (last) {
@@ -44,30 +45,31 @@
         }
         /** Point at a way s with the direction of growing s. */
         at(s) {
-            var list = this.points, lo = 0, hi = list.length - 1;
+            const list = this.points;
+            let lo = 0, hi = list.length - 1;
             s = clamp(s, 0, this.length);
             while (hi - lo > 1) {
-                var mid = lo + hi >> 1; if (list[mid].s <= s) {
+                const mid = lo + hi >> 1; if (list[mid].s <= s) {
                     lo = mid;
                 } else {
                     hi = mid;
                 }
             }
-            var a = list[lo], b = list[hi], t = (s - a.s) / (b.s - a.s || 1), d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+            const a = list[lo], b = list[hi], t = (s - a.s) / (b.s - a.s || 1), d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
             return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, dx: (b.x - a.x) / d, dz: (b.z - a.z) / d };
         }
         /** Way of the point closest to x, z. */
         nearest(x, z) {
-            var best = 0, bestD = Infinity;
+            let best = 0, bestD = Infinity;
             this.points.forEach(function (p) {
-                var d = Math.hypot(p.x - x, p.z - z); if (d < bestD) {
+                const d = Math.hypot(p.x - x, p.z - z); if (d < bestD) {
                     bestD = d; best = p.s;
                 }
             });
             return best;
         }
     }
-    var main = new Rails(PLAN.rails);
+    const main = new Rails(PLAN.rails);
 
     /**
      * One step of a rolling lorry. cart: { s, v }; push -1..1 along growing s;
@@ -75,16 +77,17 @@
      * Returns the speed of a bump against its end, or 0.
      */
     function roll(cart, dt, push, slope, from, to) {
-        var drag = 0.16 + Math.abs(cart.v) * 0.05, pull = push * 2.6 - 9.8 * slope * 0.6, v = cart.v + pull * dt;
+        const drag = 0.16 + Math.abs(cart.v) * 0.05, pull = push * 2.6 - 9.8 * slope * 0.6;
+        let v = cart.v + pull * dt;
         /* Rolling resistance slows down, but never pushes back. */
-        var slowed = drag * dt * (push ? 0.6 : 1);
+        const slowed = drag * dt * (push ? 0.6 : 1);
         v = Math.abs(v) <= slowed && !push ? 0 : v - Math.sign(v) * Math.min(Math.abs(v), slowed);
         cart.v = clamp(v, -7.5, 7.5);
         cart.s += cart.v * dt;
         if (cart.s >= from && cart.s <= to) {
             return 0;
         }
-        var hit = Math.abs(cart.v);
+        const hit = Math.abs(cart.v);
         cart.s = clamp(cart.s, from, to);
         cart.v = hit > 1 ? -cart.v * 0.25 : 0;
         return hit;

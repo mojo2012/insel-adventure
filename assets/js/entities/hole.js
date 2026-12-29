@@ -3,7 +3,7 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function") {
         if (!(InselAdventure.GameData && InselAdventure.GameData.digging)) {
             require("../data/digging.js");
@@ -15,7 +15,7 @@
             require("../abilities/growth.js");
         }
     }
-    var { Growth, Hollow, Seep } = InselAdventure.Abilities, { pit, seep } = InselAdventure.GameData.digging;
+    const { Growth, Hollow, Seep } = InselAdventure.Abilities, { pit, seep } = InselAdventure.GameData.digging;
 
     /** @param {any} v @param {number} factor */
     function round(v, factor) {
@@ -37,7 +37,7 @@
          * [x, z, planted at, last harvest, fruit, depth, water, water at, 1 for a patch, (side of the heap)]
          */
         entry() {
-            var grown = this.get(Growth).save() || [null, null, 0], water = this.get(Seep).save() || [null, 0], hollow = this.get(Hollow);
+            const grown = this.get(Growth).save() || [null, null, 0], water = this.get(Seep).save() || [null, 0], hollow = this.get(Hollow);
             return [round(this.x, 10), round(this.z, 10), round(grown[1], 10), round(grown[2], 10), grown[0], hollow.depth,
                 round(water[0], 100), round(water[1], 10), hollow.filled ? 1 : null].concat(hollow.side === null ? [] : [round(hollow.side, 100)]);
         }
@@ -50,7 +50,7 @@
             if (!Array.isArray(e) || !Number.isFinite(e[0]) || !Number.isFinite(e[1])) {
                 return null;
             }
-            var planted = Number.isFinite(e[2]), filled = !planted && e[8] === 1;
+            const planted = Number.isFinite(e[2]), filled = !planted && e[8] === 1;
             return { x: e[0], z: e[1], saved: [
                 planted ? [InselAdventure.PitRules.fruitInfo(e[4]) ? e[4] : "apple", e[2], e[3]] : null,
                 { depth: e[5], filled: filled, side: e[9] },

@@ -20,12 +20,12 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.hunting)) {
         require("./data/hunting.js");
     }
-    var HUNTING = InselAdventure.GameData.hunting, GRAVITY = HUNTING.gravity, DRAW = HUNTING.draw;
+    const HUNTING = InselAdventure.GameData.hunting, GRAVITY = HUNTING.gravity, DRAW = HUNTING.draw;
 
     function clamp(v, lo, hi) {
         return Math.max(lo, Math.min(hi, v));
@@ -33,7 +33,7 @@
 
     /** Unit view direction through the centre marker. */
     function direction(yaw, pitch) {
-        var flat = Math.cos(pitch);
+        const flat = Math.cos(pitch);
         return {
             x: -Math.sin(yaw) * flat + 0,
             y: -Math.sin(pitch) + 0,
@@ -43,13 +43,13 @@
 
     /** Draw power 0..1 for a hold of `held` seconds (eased). */
     function powerAt(held) {
-        var t = clamp(held / DRAW.full, 0, 1);
+        const t = clamp(held / DRAW.full, 0, 1);
         return DRAW.tap + (1 - DRAW.tap) * (1 - (1 - t) * (1 - t));
     }
 
     /** Flight speed of a weapon at a hold power. @param {{ speed: number[] }} weapon its numbers @param {number} power */
     function speedFor(weapon, power) {
-        var speed = weapon.speed;
+        const speed = weapon.speed;
         return speed[0] + (speed[1] - speed[0]) * clamp(power, 0, 1);
     }
 
@@ -64,10 +64,11 @@
      * lifetime. Points are spaced for drawing the dots.
      */
     function trajectory(from, vel, stop, range) {
-        var dt = 1 / 240, p = { x: from.x, y: from.y, z: from.z,
+        const dt = 1 / 240, p = { x: from.x, y: from.y, z: from.z,
             vx: vel.x, vy: vel.y, vz: vel.z };
-        var points = [{ x: p.x, y: p.y, z: p.z }], hit = null;
-        for (var step = 1; step <= 6 / dt; step++) {
+        const points = [{ x: p.x, y: p.y, z: p.z }];
+        let hit = null;
+        for (let step = 1; step <= 6 / dt; step++) {
             p.vy -= GRAVITY * dt;
             p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
             hit = stop ? stop(p) : null;
@@ -87,7 +88,7 @@
 
     /** Velocity of a shot along the marker for the given draw power. */
     function velocity(/** @type {{ speed: number[] }} */ weapon, yaw, pitch, power) {
-        var dir = direction(yaw, pitch), speed = speedFor(weapon, power);
+        const dir = direction(yaw, pitch), speed = speedFor(weapon, power);
         return { x: dir.x * speed, y: dir.y * speed, z: dir.z * speed };
     }
 
@@ -96,7 +97,7 @@
      * metres at `speed` - the reason distant targets are aimed above.
      */
     function dropAt(speed, distance) {
-        var t = distance / Math.max(1, speed);
+        const t = distance / Math.max(1, speed);
         return 0.5 * GRAVITY * t * t;
     }
 
@@ -151,7 +152,7 @@
             if (!this.drawing) {
                 return null;
             }
-            var power = this.power;
+            const power = this.power;
             this.reset();
             return { power: power };
         }
@@ -165,7 +166,7 @@
         }
     }
 
-    var api = {
+    const api = {
         direction: direction, powerAt: powerAt, speedFor: speedFor,
         trajectory: trajectory, velocity: velocity, dropAt: dropAt, Draw: Draw
     };

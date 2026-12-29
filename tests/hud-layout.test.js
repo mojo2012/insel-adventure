@@ -117,7 +117,7 @@ test("the display is dressed after the layout and uses pictures that exist", () 
 });
 
 test("every paper is fetched while the island loads, not when its dialog opens", () => {
-    const list = appSource.match(/var paperPictures = \[([^\]]+)\]/)[1].match(/[\w-]+(?=")/g);
+    const list = appSource.match(/const paperPictures = \[([^\]]+)\]/)[1].match(/[\w-]+(?=")/g);
     const files = fs.readdirSync(__dirname + "/../assets/ui").map((file) => file.replace(".webp", ""));
     assert.deepEqual(list.slice().sort(), files.sort());
 });

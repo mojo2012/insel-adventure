@@ -11,39 +11,40 @@
 (function (global) {
     "use strict";
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     function create(THREE, opts) {
-        var scene = opts.scene;
-        var groundH = opts.groundH;
-        var forestMaskAt = opts.forestMaskAt;
-        var flowerHabitatAt = opts.flowerHabitatAt;
-        var moisture = opts.moisture;
-        var slopeAt = opts.slopeAt;
-        var inLake = opts.inLake;
-        var riverInfo = opts.riverInfo;
-        var coastDist = opts.coastDist;
-        var FINDS = InselAdventure.GameData.finds, Wilds = InselAdventure.Wilds, { Patch, Gives, between } = InselAdventure.WildAbilities;
+        const scene = opts.scene;
+        const groundH = opts.groundH;
+        const forestMaskAt = opts.forestMaskAt;
+        const flowerHabitatAt = opts.flowerHabitatAt;
+        const moisture = opts.moisture;
+        const slopeAt = opts.slopeAt;
+        const inLake = opts.inLake;
+        const riverInfo = opts.riverInfo;
+        const coastDist = opts.coastDist;
+        const FINDS = InselAdventure.GameData.finds, Wilds = InselAdventure.Wilds, { Patch, Gives, between } = InselAdventure.WildAbilities;
 
-        var root = new THREE.Group();
+        const root = new THREE.Group();
         scene.add(root);
-        var nowHours = 0;
-        var collected = {};      // find id -> regrow time (abs. game hours)
-        var CELL = FINDS.square;
-        var cellCache = {};
-        var activeFinds = [];
-        var findsDirty = true;
-        var lastCellKey = "";
+        let nowHours = 0;
+        let collected = {};      // find id -> regrow time (abs. game hours)
+        const CELL = FINDS.square;
+        const cellCache = {};
+        let activeFinds = [];
+        let findsDirty = true;
+        let lastCellKey = "";
 
-        var MOST = 90;           // of one model around the player
-        var material = new THREE.MeshLambertMaterial({
+        const MOST = 90;           // of one model around the player
+        const material = new THREE.MeshLambertMaterial({
             vertexColors: true, side: THREE.DoubleSide
         });
-        var /** @type {Record<string, any>} */ meshes = {};
+        const /** @type {Record<string, any>} */ meshes = {};
         /** All kinds of one place: { Place: the class of their ability, kinds }. @type {{ Place: any, kinds: { kind: string, ability: any }[] }[]} */
-        var patches = [];
+        const patches = [];
         Wilds.able(Patch).forEach(function (/** @type {any} */ one) {
-            var Place = one.ability.constructor, patch = patches.find(function (p) {
+            const Place = one.ability.constructor;
+            let patch = patches.find(function (p) {
                 return p.Place === Place;
             });
             if (!patch) {
@@ -54,7 +55,7 @@
                 if (meshes[model]) {
                     return;
                 }
-                var mesh = meshes[model] = new THREE.InstancedMesh(opts.models.shape(model), material, MOST);
+                const mesh = meshes[model] = new THREE.InstancedMesh(opts.models.shape(model), material, MOST);
                 mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
                 mesh.receiveShadow = true;
                 mesh.count = 0;
@@ -73,7 +74,7 @@
                     return !!inLake(x, z);
                 },
                 get river() {
-                    var ri = riverInfo(x, z); return ri && !ri.dry ? ri.dist : Infinity;
+                    const ri = riverInfo(x, z); return ri && !ri.dry ? ri.dist : Infinity;
                 },
                 get forest() {
                     return forestMaskAt(x, z);
@@ -93,24 +94,24 @@
         }
         /** @param {number} cx @param {number} cz @returns {any[]} */
         function generateCell(cx, cz) {
-            var key = cx + "," + cz;
+            const key = cx + "," + cz;
             if (cellCache[key]) {
                 return cellCache[key];
             }
-            var /** @type {any[]} */ items = [];
-            var seed = (cx * 2246822519) ^ (cz * 3266489917) ^ 0x2f6e;
-            var lrnd = InselAdventure.SeededRandom.source(seed);
-            var room = patches.map(function (patch) {
+            const /** @type {any[]} */ items = [];
+            const seed = (cx * 2246822519) ^ (cz * 3266489917) ^ 0x2f6e;
+            const lrnd = InselAdventure.SeededRandom.source(seed);
+            const room = patches.map(function (patch) {
                 return patch.Place.place.most;
             });
-            for (var i = 0; i < 30 && room.some(Boolean); i++) {
-                var x = cx * CELL + lrnd() * CELL, z = cz * CELL + lrnd() * CELL, spot = spotAt(x, z);
-                for (var k = 0; k < patches.length; k++) {
-                    var Place = patches[k].Place;
+            for (let i = 0; i < 30 && room.some(Boolean); i++) {
+                const x = cx * CELL + lrnd() * CELL, z = cz * CELL + lrnd() * CELL, spot = spotAt(x, z);
+                for (let k = 0; k < patches.length; k++) {
+                    const Place = patches[k].Place;
                     if (!room[k] || !Place.suits(spot, opts.H) || !(lrnd() < Place.place.chance)) {
                         continue;
                     }
-                    var one = Wilds.pick(patches[k].kinds, shareOf, lrnd()), looks = Wilds.get(one.kind).models;
+                    const one = Wilds.pick(patches[k].kinds, shareOf, lrnd()), looks = Wilds.get(one.kind).models;
                     items.push({
                         id: Place.mark + cx + "," + cz + "," + i, kind: one.kind, place: Place.name,
                         model: looks.length > 1 ? looks[Math.floor(lrnd() * looks.length)] : looks[0],
@@ -126,19 +127,19 @@
             return items;
         }
 
-        var _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
-        var _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
+        const _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
+        const _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
         function refreshFinds(px, pz) {
-            var cellX = Math.floor(px / CELL), cellZ = Math.floor(pz / CELL);
-            var key = cellX + "," + cellZ;
+            const cellX = Math.floor(px / CELL), cellZ = Math.floor(pz / CELL);
+            const key = cellX + "," + cellZ;
             if (!findsDirty && key === lastCellKey) {
                 return;
             }
             lastCellKey = key;
             findsDirty = false;
             activeFinds = [];
-            for (var gx = cellX - 2; gx <= cellX + 2; gx++) {
-                for (var gz = cellZ - 2; gz <= cellZ + 2; gz++) {
+            for (let gx = cellX - 2; gx <= cellX + 2; gx++) {
+                for (let gz = cellZ - 2; gz <= cellZ + 2; gz++) {
                     generateCell(gx, gz).forEach(function (item) {
                         if (!opts.builtOver || !opts.builtOver(item.x, item.z)) {
                             activeFinds.push(item);
@@ -146,15 +147,15 @@
                     });
                 }
             }
-            var /** @type {Record<string, number>} */ counts = {};
+            const /** @type {Record<string, number>} */ counts = {};
             activeFinds.forEach(function (item) {
                 item.available = !(collected[item.id] > nowHours);
                 if (!item.available) {
                     return;
                 }
-                var slot = counts[item.model] || 0;
+                const slot = counts[item.model] || 0;
                 counts[item.model] = slot + 1;
-                var mesh = meshes[item.model];
+                const mesh = meshes[item.model];
                 if (slot >= MOST) {
                     return;
                 }
@@ -173,7 +174,7 @@
         }
 
         function update(_dt, _t, player) {
-            var anyExpired = false;
+            let anyExpired = false;
             Object.keys(collected).forEach(function (id) {
                 if (collected[id] <= nowHours) {
                     delete collected[id];
@@ -186,16 +187,16 @@
             refreshFinds(player.x, player.z);
         }
         function nearestPickup(px, pz, rangeM) {
-            var best = null, bestD = rangeM;
+            let best = null, bestD = rangeM;
             activeFinds.forEach(function (item) {
                 if (!item.available) {
                     return;
                 }
-                var d = Math.hypot(item.x - px, item.z - pz);
+                const d = Math.hypot(item.x - px, item.z - pz);
                 if (d >= bestD) {
                     return;
                 }
-                var gives = Wilds.settings(item.kind, Gives);
+                const gives = Wilds.settings(item.kind, Gives);
                 if (!gives) {
                     return;
                 }
@@ -246,7 +247,7 @@
         }
         /** How many can be picked around the player, by the ability that says where they grow. */
         function counts() {
-            var /** @type {Record<string, number>} */ out = { collected: Object.keys(collected).length };
+            const /** @type {Record<string, number>} */ out = { collected: Object.keys(collected).length };
             patches.forEach(function (patch) {
                 out[patch.Place.name] = 0;
             });

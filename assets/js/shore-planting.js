@@ -5,10 +5,10 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     function create(game) {
-        var {
+        const {
             clamp, smooth, mulberry, terrain, H, LAKES, VOLCANO, SPAWN, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, terrainHeights, coastRadius, vnoise,
             moisture, riverInfo, waterDepthAt, inLake, groundH, groundSlope, groundBaseY, siteTaken, qEuler, instanceBatcher, addInstance, collisionGrid,
             within, countOf, WET_STONE_COLS, ROCK_COLS, BASALT_COLS, pick, treeRegistry, treeGrid, addPine, reedAt, reedBeds, addReedCluster, addRock, boulders,
@@ -18,16 +18,16 @@
         /* Dense reeds in the shallows of calm rivers and on the shores of the lakes.
            They come last because saved games know a clump by its number. */
         (function plantReedBelts() {
-            var rrng = mulberry(77002);
+            const rrng = mulberry(77002);
             function plant(x, z, level) {
-                var y = groundH(x, z);
+                const y = groundH(x, z);
                 if (y > level + 0.5 || y < level - 0.95 || y < 0.5) {
                     return;
                 }
                 if (siteTaken(x, z, 1) || bridgeNear(x, z, 3.5) || trailDist(x, z) < 4 || nodeCovers(x, z) || rockNear(x, z, 0)) {
                     return;
                 }
-                var reed = reedAt(x, z), wide = 1.7 + rrng() * 1.0;
+                const reed = reedAt(x, z), wide = 1.7 + rrng() * 1.0;
                 reedBeds.add(x, z, reed.kind, [addInstance(reed.part, x, y - 0.1, z,
                     qEuler((rrng() - 0.5) * 0.18, rrng() * 6, (rrng() - 0.5) * 0.18),
                     wide, 1.15 + rrng() * 0.85, wide, reed.colours[Math.floor(rrng() * reed.colours.length)])]);
@@ -38,18 +38,18 @@
             }
             terrain.riverSurface.rivers.forEach(function (river) {
                 river.stations.forEach(function (p, i, list) {
-                    var next = list[Math.min(i + 1, list.length - 1)];
+                    const next = list[Math.min(i + 1, list.length - 1)];
                     if (p.level < 0.4 || p.level - next.level > 0.12) {
                         return;
                     }
                     ["left", "right"].forEach(function (name) {
-                        var side = name === "left" ? -1 : 1;
-                        for (var row = 0; row < 4; row++) {
-                            var off = side * (p[name].d + 0.9 - row * 0.85 + (rrng() - 0.5)), along = (rrng() - 0.5) * 2;
+                        const side = name === "left" ? -1 : 1;
+                        for (let row = 0; row < 4; row++) {
+                            const off = side * (p[name].d + 0.9 - row * 0.85 + (rrng() - 0.5)), along = (rrng() - 0.5) * 2;
                             if (off * side < 2.2) {
                                 continue;
                             }   // the middle of a brook stays open
-                            var x = p.x - p.tz * off + p.tx * along, z = p.z + p.tx * off + p.tz * along;
+                            const x = p.x - p.tz * off + p.tx * along, z = p.z + p.tx * off + p.tz * along;
                             if (rrng() < dense(x, z) * 0.85) {
                                 plant(x, z, p.level);
                             }
@@ -58,16 +58,17 @@
                 });
             });
             LAKES.forEach(function (lk) {
-                for (var a = 0; a < Math.PI * 2; a += 1.1 / lk.r) {
-                    var dx = Math.cos(a), dz = Math.sin(a), d = lk.r * 0.5;
+                for (let a = 0; a < Math.PI * 2; a += 1.1 / lk.r) {
+                    const dx = Math.cos(a), dz = Math.sin(a);
+                    let d = lk.r * 0.5;
                     while (d < lk.r * 1.4 && groundH(lk.x + dx * d, lk.z + dz * d) < lk.level - 0.9) {
                         d += 0.7;
                     }
                     if (d >= lk.r * 1.4) {
                         continue;
                     }
-                    for (var row = 0; row < 6; row++) {
-                        var x = lk.x + dx * (d + row * 1.05) + (rrng() - 0.5) * 1.5, z = lk.z + dz * (d + row * 1.05) + (rrng() - 0.5) * 1.5;
+                    for (let row = 0; row < 6; row++) {
+                        const x = lk.x + dx * (d + row * 1.05) + (rrng() - 0.5) * 1.5, z = lk.z + dz * (d + row * 1.05) + (rrng() - 0.5) * 1.5;
                         if (rrng() < dense(x, z) * 0.8) {
                             plant(x, z, lk.level);
                         }
@@ -87,15 +88,15 @@
            so reed-clump, boulder and node numbers in old saves stay valid.
            Scree, rocks and reeds are instanced in the chunk batcher; boulder
            groups are distance-culled like the others. */
-        var bankStats = { reeds: 0, scree: 0, mediumRocks: 0, boulders: 0, stoneNodes: 0 };
+        const bankStats = { reeds: 0, scree: 0, mediumRocks: 0, boulders: 0, stoneNodes: 0 };
         (function plantRiverBanks() {
-            var bankRng = mulberry(20261226);
-            var mainRng = game.rng;
+            const bankRng = mulberry(20261226);
+            const mainRng = game.rng;
             game.rng = bankRng;
             try {
-                var rand = bankRng, rule = InselAdventure.GameData.planting.riverside;
-                var density = game.softwareRenderer ? 0.55 : 1;
-                var bankNodes = [];
+                const rand = bankRng, rule = InselAdventure.GameData.planting.riverside;
+                const density = game.softwareRenderer ? 0.55 : 1;
+                const bankNodes = [];
                 function clear(x, z, margin, fordLimit) {
                     if (siteTaken(x, z, 1) || bridgeNear(x, z, margin) ||
               trailDist(x, z) < margin || nodeCovers(x, z) ||
@@ -103,7 +104,7 @@
               Math.hypot(x - SPAWN.x, z - SPAWN.z) < 42) {
                         return false;
                     }
-                    var ri = riverInfo(x, z);
+                    const ri = riverInfo(x, z);
                     return !(ri && ri.ford > fordLimit);
                 }
                 terrain.riverSurface.rivers.forEach(function (river) {
@@ -111,25 +112,25 @@
                         if (p.level < 0.35) {
                             return;
                         }   // the mouth is sea, not bank
-                        var calm = 1 - clamp(p.fall * 1.7 + p.steep * 0.55, 0, 1);
-                        var rocky = 0.45 + 0.55 * clamp(p.fall * 2 + p.steep, 0, 1);
+                        const calm = 1 - clamp(p.fall * 1.7 + p.steep * 0.55, 0, 1);
+                        const rocky = 0.45 + 0.55 * clamp(p.fall * 2 + p.steep, 0, 1);
                         ["left", "right"].forEach(function (name) {
-                            var side = name === "left" ? -1 : 1;
-                            var shore = p[name].d;
+                            const side = name === "left" ? -1 : 1;
+                            const shore = p[name].d;
                             if (shore < 1.1) {
                                 return;
                             }
                             /* Stretches of bank that grow thick, and open ones between. */
-                            var cluster = smooth(-0.05, 0.45,
+                            const cluster = smooth(-0.05, 0.45,
                                 vnoise(p.x * rule.patch + side * 17.3, p.z * rule.patch - 9.1));
                             function at(off) {
-                                var along = (rand() - 0.5) * 2.4;
+                                const along = (rand() - 0.5) * 2.4;
                                 return { x: p.x - p.tz * side * off + p.tx * along,
                                     z: p.z + p.tx * side * off + p.tz * along };
                             }
                             /* Reed clumps on the wet bank edge, behind the reed belt. */
                             if (rand() < (rule.reeds.chance + rule.reeds.thick * cluster) * calm * density) {
-                                var rp = at(shore + 1.7 + rand() * 1.7), rh = groundH(rp.x, rp.z);
+                                const rp = at(shore + 1.7 + rand() * 1.7), rh = groundH(rp.x, rp.z);
                                 if (rh > p.level - 0.55 && rh < p.level + 1.15 && rh > 0.35 &&
                     waterDepthAt(rp.x, rp.z) < 0.75 && clear(rp.x, rp.z, 4, 0.6)) {
                                     addReedCluster(rp.x, rp.z);
@@ -138,8 +139,8 @@
                             }
                             /* And in the shallows, filling the belt where it is thick. */
                             if (rand() < rule.shallows.thick * cluster * calm * density) {
-                                var sp = at(Math.max(1.5, shore - 0.1 + rand() * 0.9));
-                                var sh = groundH(sp.x, sp.z);
+                                const sp = at(Math.max(1.5, shore - 0.1 + rand() * 0.9));
+                                const sh = groundH(sp.x, sp.z);
                                 if (sh > p.level - 0.85 && sh < p.level + 0.45 && sh > 0.3 &&
                     waterDepthAt(sp.x, sp.z) < 1.0 && clear(sp.x, sp.z, 4, 0.6)) {
                                     addReedCluster(sp.x, sp.z);
@@ -148,10 +149,10 @@
                             }
                             /* Scree at the waterline, wet and dark. */
                             if (rand() < rule.scree.chance * rocky * (0.35 + 0.65 * cluster) * density) {
-                                var count = countOf(rule.scree.count);
-                                for (var k = 0; k < count; k++) {
-                                    var kp = at(Math.max(1.2, shore - 0.4 + rand() * 3.6));
-                                    var kh = groundH(kp.x, kp.z), ks = 0.16 + rand() * rand() * 0.55;
+                                const count = countOf(rule.scree.count);
+                                for (let k = 0; k < count; k++) {
+                                    const kp = at(Math.max(1.2, shore - 0.4 + rand() * 3.6));
+                                    const kh = groundH(kp.x, kp.z), ks = 0.16 + rand() * rand() * 0.55;
                                     if (kh < p.level - 0.5 || waterDepthAt(kp.x, kp.z) > 0.45 ||
                       !clear(kp.x, kp.z, 3, 0.55)) {
                                         continue;
@@ -167,8 +168,8 @@
                             }
                             /* Medium rocks on the bank above the water. */
                             if (rand() < rule.rocks.chance * rocky * density) {
-                                var mp = at(shore + 0.8 + rand() * 3.2), ms = within(rule.rocks.size);
-                                var mh = groundH(mp.x, mp.z);
+                                const mp = at(shore + 0.8 + rand() * 3.2), ms = within(rule.rocks.size);
+                                const mh = groundH(mp.x, mp.z);
                                 if (mh > p.level - 0.25 && mh < p.level + 3 && groundSlope(mp.x, mp.z) < 1.05 &&
                     waterDepthAt(mp.x, mp.z) < 0.3 && clear(mp.x, mp.z, ms + 5, 0.35)) {
                                     addRock(mp.x, mp.z, ms);
@@ -177,9 +178,9 @@
                             }
                             /* A smashable boulder now and then, clear of every crossing. */
                             if (rand() < rule.boulders.chance * (0.5 + rocky) * density) {
-                                var bs = within(rule.boulders.size);
-                                var bp = at(shore + bs + 1.6 + rand() * 3), bh = groundH(bp.x, bp.z);
-                                var spaced = boulders.every(function (b) {
+                                const bs = within(rule.boulders.size);
+                                const bp = at(shore + bs + 1.6 + rand() * 3), bh = groundH(bp.x, bp.z);
+                                const spaced = boulders.every(function (b) {
                                     return Math.hypot(b.x - bp.x, b.z - bp.z) > bs + b.s + 4.5;
                                 });
                                 if (spaced && bh > 0.8 && bh < p.level + 4.5 &&
@@ -193,8 +194,8 @@
                             }
                             /* Gatherable stone piles along the bank. */
                             if (rand() < rule.piles.chance * density) {
-                                var np = at(shore + 1.2 + rand() * 2.6), nh = groundH(np.x, np.z);
-                                var nodeSpaced = bankNodes.every(function (n) {
+                                const np = at(shore + 1.2 + rand() * 2.6), nh = groundH(np.x, np.z);
+                                const nodeSpaced = bankNodes.every(function (n) {
                                     return Math.hypot(n.x - np.x, n.z - np.z) > rule.piles.apart;
                                 }) && nodes.every(function (n) {
                                     return Math.hypot(n.x - np.x, n.z - np.z) > 7;
@@ -221,43 +222,43 @@
            pockets. Clustered by noise, never on cliffs, trails or in water;
            chunked instancing keeps it cheap, rocks carry real collision. */
         (function dressSlopes() {
-            var srng = mulberry(20261225);
-            var ALPINE_COLS = [0x5d7a44, 0x6d8a4c, 0x7d9455, 0x4f6e3e, 0x8a9a58];
-            var caps = game.softwareRenderer
+            const srng = mulberry(20261225);
+            const ALPINE_COLS = [0x5d7a44, 0x6d8a4c, 0x7d9455, 0x4f6e3e, 0x8a9a58];
+            const caps = game.softwareRenderer
                 ? { shrub: 260, rock: 200, pine: 34 }
                 : { shrub: 720, rock: 520, pine: 84 };
-            var placed = { shrub: 0, rock: 0, pine: 0 };
-            for (var i = 0; i < 16000; i++) {
+            const placed = { shrub: 0, rock: 0, pine: 0 };
+            for (let i = 0; i < 16000; i++) {
                 if (placed.shrub >= caps.shrub && placed.rock >= caps.rock && placed.pine >= caps.pine) {
                     break;
                 }
-                var a = srng() * Math.PI * 2;
-                var d = Math.sqrt(srng()) * 0.985;
-                var x = Math.cos(a) * coastRadius(a) * d;
-                var z = Math.sin(a) * coastRadius(a) * d;
-                var h = groundH(x, z);
+                const a = srng() * Math.PI * 2;
+                const d = Math.sqrt(srng()) * 0.985;
+                const x = Math.cos(a) * coastRadius(a) * d;
+                const z = Math.sin(a) * coastRadius(a) * d;
+                const h = groundH(x, z);
                 if (h < H(36) || h > H(168)) {
                     continue;
                 }
-                var slope = groundSlope(x, z);
+                const slope = groundSlope(x, z);
                 if (slope < 0.10 || slope > 0.82) {
                     continue;
                 }
                 if (trailDist(x, z) < 7 || inLake(x, z, 6)) {
                     continue;
                 }
-                var ri = riverInfo(x, z);
+                const ri = riverInfo(x, z);
                 if (ri && !ri.dry && ri.dist < 15) {
                     continue;
                 }
-                var cluster = 0.5 + 0.5 * vnoise(x * 0.008 + 19.0, z * 0.008 + 41.0);
-                var roll = srng();
+                const cluster = 0.5 + 0.5 * vnoise(x * 0.008 + 19.0, z * 0.008 + 41.0);
+                const roll = srng();
                 if (roll < 0.46 && placed.shrub < caps.shrub) {
                     /* Shrubs in sheltered pockets: gentler, moister, clustered. */
                     if (slope > 0.58 || srng() > cluster * 0.95 + moisture(x, z) * 0.25) {
                         continue;
                     }
-                    var rad = 0.5 + srng() * 0.75;
+                    const rad = 0.5 + srng() * 0.75;
                     if (siteTaken(x, z)) {
                         continue;
                     }
@@ -270,7 +271,7 @@
                     if (srng() > 0.35 + slope * 0.7) {
                         continue;
                     }
-                    var rs = srng() < 0.3 ? 1.1 + srng() * 1.5 : 0.35 + srng() * 0.8;
+                    const rs = srng() < 0.3 ? 1.1 + srng() * 1.5 : 0.35 + srng() * 0.8;
                     if (siteTaken(x, z, rs)) {
                         continue;
                     }
@@ -296,23 +297,23 @@
 
         /* Mud, morass, bog and gravel (soft-ground.js): only the surface changes, so
            everything planted so far keeps its place. */
-        var softGround = InselAdventure.SoftGround.onIsland(terrain, function (x, z) {
+        const softGround = InselAdventure.SoftGround.onIsland(terrain, function (x, z) {
             return bridgeNear(x, z, 3) || rockNear(x, z, 1) ? 0 : 1;
         });
         /* Reeds stand in the morass too; last again, see plantReedBelts. */
         (function plantMireReeds() {
-            var mrng = mulberry(77003), soft = {};
-            for (var i = 0; i < terrainHeights.length; i++) {
+            const mrng = mulberry(77003), soft = {};
+            for (let i = 0; i < terrainHeights.length; i++) {
                 if (softGround.data[i * 4 + 1] < 150 || mrng() > 0.22) {
                     continue;
                 }
-                var x = -TERRAIN_SIZE / 2 + i % (TERRAIN_SEG + 1) * TERRAIN_STEP, z = -TERRAIN_SIZE / 2 + Math.floor(i / (TERRAIN_SEG + 1)) * TERRAIN_STEP;
-                for (var k = 0; k < 2; k++) {
-                    var rx = x + (mrng() - 0.5) * 5, rz = z + (mrng() - 0.5) * 5, wide = 1.5 + mrng() * 0.9, tall = 0.95 + mrng() * 0.7, turn = mrng() * 6;
+                const x = -TERRAIN_SIZE / 2 + i % (TERRAIN_SEG + 1) * TERRAIN_STEP, z = -TERRAIN_SIZE / 2 + Math.floor(i / (TERRAIN_SEG + 1)) * TERRAIN_STEP;
+                for (let k = 0; k < 2; k++) {
+                    const rx = x + (mrng() - 0.5) * 5, rz = z + (mrng() - 0.5) * 5, wide = 1.5 + mrng() * 0.9, tall = 0.95 + mrng() * 0.7, turn = mrng() * 6;
                     if (softGround.at(rx, rz, soft).mire < 0.45 || nodeCovers(rx, rz) || groundSlope(rx, rz) > 0.4) {
                         continue;
                     }
-                    var reed = reedAt(rx, rz);
+                    const reed = reedAt(rx, rz);
                     reedBeds.add(rx, rz, reed.kind, [addInstance(reed.part, rx, groundH(rx, rz) - 0.1, rz, qEuler(0.06, turn, -0.05), wide, tall, wide, reed.colours[i % reed.colours.length])]);
                 }
             }
@@ -324,7 +325,7 @@
             function drowned(x, z) {
                 return waterDepthAt(x, z) > 0.15;
             }
-            var owned = new Set();
+            const owned = new Set();
             treeRegistry.forEach(function (tree) {
                 if (tree.removed) {
                     return;
@@ -349,7 +350,7 @@
                     n.gone = true; n.available = false;
                 }
             });
-            var /** @type {Record<string, number>} */ reeds = {};   // parts of what stands in clumps
+            const /** @type {Record<string, number>} */ reeds = {};   // parts of what stands in clumps
             reedBeds.clumps.forEach(function (clump) {
                 clump.entries.forEach(function (/** @type {any} */ e) {
                     reeds[e.part] = 1;

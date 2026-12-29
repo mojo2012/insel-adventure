@@ -32,7 +32,7 @@ function fakeGame(state, own = {}) {
 
 /** Keys of a table in the source: from its first line to the closing brace. */
 function keysOf(file, name) {
-    const body = read(file).match(new RegExp(`var ${name} = \\{\\n([\\s\\S]*?)\\n        \\};`))[1];
+    const body = read(file).match(new RegExp(`const ${name} = \\{\\n([\\s\\S]*?)\\n        \\};`))[1];
     return [...body.matchAll(/^ {12}(\w+):/gm)].map((m) => m[1]);
 }
 

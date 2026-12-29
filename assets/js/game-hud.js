@@ -5,23 +5,23 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(game) {
-        var {
+        const {
             clamp, refreshToolVisibility, places, SIGHTS, S, home, parts, refreshToolBelt, refreshInventoryPanel, renderLogbook, isNight
         } = game;
-        var Items = InselAdventure.Items;
-        var $ = function (id) {
+        const Items = InselAdventure.Items;
+        const $ = function (id) {
             return document.getElementById(id);
         };
 
         (function buildCompass() {
-            var strip = $("compassStrip");
-            var dirs = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
-            var html = "";
-            for (var rep = 0; rep < 3; rep++) {
+            const strip = $("compassStrip");
+            const dirs = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
+            let html = "";
+            for (let rep = 0; rep < 3; rep++) {
                 dirs.forEach(function (d, i) {
                     html += '<span class="' + (i % 2 ? "" : "cardinal") + '">' + phrase("compass." + d) + "</span>";
                 });
@@ -29,9 +29,9 @@
             strip.innerHTML = html;
         })();
 
-        var toastTimer = null;
+        let toastTimer = null;
         function toast(msg) {
-            var t = $("toast");
+            const t = $("toast");
             t.textContent = msg;
             t.classList.add("show");
             clearTimeout(toastTimer);
@@ -110,7 +110,7 @@
             $("staminaNum").textContent = Math.round(S.stamina);
             $("thirstRow").classList.toggle("low", S.thirst < 22);
             $("staminaRow").classList.toggle("low", S.stamina < 20);
-            var torches = Items.count(S, InselAdventure.ItemAbilities.GivesLight);
+            const torches = Items.count(S, InselAdventure.ItemAbilities.GivesLight);
             $("btnTorch").innerHTML = S.torch > 0 ? phrase("gameHud.putOut")
                 : places.log.can(InselAdventure.RelicAbilities.Shines) ? phrase("gameHud.lamp") : torches > 0 ? phrase("gameHud.torchCount", { count: torches }) : phrase("gameHud.torch");
             $("btnTorch").title = S.torch > 0 ? (places.log.can(InselAdventure.RelicAbilities.Shines) ? phrase("gameHud.putOutLamp") : phrase("gameHud.putOutTorch"))
@@ -123,11 +123,11 @@
                 $("btnLow").textContent = [phrase("gameHud.crouch"), phrase("gameHud.lieDown"), phrase("gameHud.standUp2")][game.input.stance.want];
                 $("btnLow").style.display = S.swimming || S.resting || game.climbing.climb ? "none" : "";
             }
-            var hh = Math.floor(S.hour), mm = Math.floor((S.hour - hh) * 60);
+            const hh = Math.floor(S.hour), mm = Math.floor((S.hour - hh) * 60);
             $("clockTxt").textContent = phrase("gameHud.dayDaySeasonClock", { day: S.day, season: InselAdventure.TimeSystem.seasonForDay(S.day), clock: String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0"), label: game.sky.weatherNow.label });
             $("clock").classList.toggle("night", isNight());
             $("btnEat").disabled = !Items.carried(S, InselAdventure.ItemAbilities.Food);
-            var breathRow = $("breathRow");
+            const breathRow = $("breathRow");
             if (breathRow) {
                 breathRow.style.display = S.swimming || S.diving ? "flex" : "none";
                 $("breathFill").style.width = clamp(S.breath, 0, 100) + "%";
@@ -135,7 +135,7 @@
                 breathRow.classList.toggle("low", S.breath < 35);
             }
             ["btnDive", "btnRise"].forEach(function (id) {
-                var el = $(id);
+                const el = $(id);
                 if (el) {
                     el.style.display = S.swimming ? "flex" : "none";
                 }
@@ -157,7 +157,7 @@
         function bumpChip(type) {
             /* Feedback pulse on the inventory slot when the grid is open;
                the toast already announces gains while it is closed. */
-            var c = game.invSlotEls[type];
+            const c = game.invSlotEls[type];
             if (!c || !S.inventoryOpen) {
                 return;
             }

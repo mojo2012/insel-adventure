@@ -25,11 +25,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Ability) {
         require("./entity.js");
     }
-    var { Ability, Entity, fields: f } = InselAdventure;
+    const { Ability, Entity, fields: f } = InselAdventure;
 
     /**
      * a: side it is on, an angle around the trunk; x, y, z its foot; tx, ty, tz its upper end.
@@ -37,7 +37,7 @@
      * @typedef {{ height: number, radius: (t: number) => number, axis: (t: number) => { x: number, y: number, z: number } }} Trunk as in climbing.js
      * @typedef {(x: number, z: number) => number} Ground
      */
-    var LIMIT = 400;   // entries of another player
+    const LIMIT = 400;   // entries of another player
 
     /** Something put up on a tree or a rock. */
     class Gear extends Entity {
@@ -99,14 +99,14 @@
             "slideDesc", "stay", "ridePrompt", "endPrompt"]);
         /** Where it stands at a trunk, a the side it leans on; null where the foot finds no hold. @param {Trunk} trunk @param {number} a @param {Ground} ground @returns {GearPlace | null} */
         atTree(trunk, a, ground) {
-            var { length, stand } = this.settings;
-            var foot = trunk.axis(0), base = { x: foot.x, y: foot.y, z: foot.z }, c = Math.cos(a), s = Math.sin(a);
-            var d = trunk.radius(0) + stand, x = base.x + c * d, z = base.z + s * d, y = ground(x, z);
+            const { length, stand } = this.settings;
+            const foot = trunk.axis(0), base = { x: foot.x, y: foot.y, z: foot.z }, c = Math.cos(a), s = Math.sin(a);
+            const d = trunk.radius(0) + stand, x = base.x + c * d, z = base.z + s * d, y = ground(x, z);
             if (Math.abs(y - ground(base.x, base.z)) > 1.3) {
                 return null;
             }
-            var high = Math.min(Math.sqrt(length * length - stand * stand) + y - 0.25, base.y + trunk.height * 0.94);
-            var t = (high - base.y) / trunk.height, p = trunk.axis(t), r = trunk.radius(t) + 0.05;
+            const high = Math.min(Math.sqrt(length * length - stand * stand) + y - 0.25, base.y + trunk.height * 0.94);
+            const t = (high - base.y) / trunk.height, p = trunk.axis(t), r = trunk.radius(t) + 0.05;
             return high - y < 1.4 ? null : { a: a, x: x, y: y, z: z, tx: p.x + c * r, ty: high, tz: p.z + s * r };
         }
         /**
@@ -116,39 +116,43 @@
          * @param {any} wall @param {Ground} ground @param {GearPlace | null} below @returns {GearPlace | null}
          */
         atRock(wall, ground, below) {
-            var { length, stand } = this.settings;
-            var w = Object.assign(Object.create(Object.getPrototypeOf(wall)), wall), hands = w.drops ? 0.9 : 0;
+            const { length, stand } = this.settings;
+            const w = Object.assign(Object.create(Object.getPrototypeOf(wall)), wall), hands = w.drops ? 0.9 : 0;
             function here() {
-                var p = w.at(); return { x: p.x, y: p.y + hands, z: p.z, nx: p.nx, nz: p.nz };
+                const p = w.at(); return { x: p.x, y: p.y + hands, z: p.z, nx: p.nx, nz: p.nz };
             }
-            var p = here(), start = below ? { x: below.tx, y: below.ty, z: below.tz } : { x: p.x, y: p.y - hands, z: p.z }, points = [p], n = { x: p.nx, z: p.nz };
-            for (var i = 0; i < 80; i++) {
-                var end = w.move(0.12, 0);
+            let p = here();
+            const start = below ? { x: below.tx, y: below.ty, z: below.tz } : { x: p.x, y: p.y - hands, z: p.z }, points = [p];
+            let n = { x: p.nx, z: p.nz };
+            for (let i = 0; i < 80; i++) {
+                const end = w.move(0.12, 0);
                 p = here(); points.push(p);
                 if (end === "top" || Math.hypot(p.x - start.x, p.y - start.y, p.z - start.z) > length - 0.25) {
                     break;
                 }
             }
             /* A slope is followed the way it runs, a wall square to its face. */
-            var run = Math.hypot(start.x - p.x, start.z - p.z);
+            const run = Math.hypot(start.x - p.x, start.z - p.z);
             if (!w.drops && run > 0.5) {
                 n = { x: (start.x - p.x) / run, z: (start.z - p.z) / run };
             }
-            var foot = start, rise = p.y - start.y;
+            let foot = start;
+            const rise = p.y - start.y;
             if (!below) {
-                var off = Math.max(0.1, stand * Math.min(1, rise / length) - run);
+                const off = Math.max(0.1, stand * Math.min(1, rise / length) - run);
                 foot = { x: start.x + n.x * off, y: 0, z: start.z + n.z * off };
                 foot.y = ground(foot.x, foot.z);
                 if (Math.abs(foot.y - start.y) > 1.6) {
                     return null;
                 }
             }
-            var top = { x: p.x + n.x * 0.06, y: p.y, z: p.z + n.z * 0.06 }, bulge = 0;
+            const top = { x: p.x + n.x * 0.06, y: p.y, z: p.z + n.z * 0.06 };
+            let bulge = 0;
             if (top.y - foot.y < (below ? 0.8 : 1.4)) {
                 return null;
             }
             points.forEach(function (q) {
-                var k = (q.y - foot.y) / (top.y - foot.y);
+                const k = (q.y - foot.y) / (top.y - foot.y);
                 if (k > 0.15) {
                     bulge = Math.max(bulge, ((q.x - mix(foot.x, top.x, k)) * n.x + (q.z - mix(foot.z, top.z, k)) * n.z + 0.05) / k);
                 }
@@ -170,7 +174,7 @@
         }
         /** @param {number} y @override */
         grip(y) {
-            var g = this.entity.at, k = InselAdventure.MathUtils.clamp((y + 0.1 - g.y) / (g.ty - g.y), 0, 1);
+            const g = this.entity.at, k = InselAdventure.MathUtils.clamp((y + 0.1 - g.y) / (g.ty - g.y), 0, 1);
             return { x: mix(g.x, g.tx, k), z: mix(g.z, g.tz, k), lean: Math.atan2(Math.hypot(g.tx - g.x, g.tz - g.z), g.ty - g.y), radius: 0 };
         }
     }
@@ -187,12 +191,14 @@
          * @param {Trunk} trunk @param {number} a @param {number} top @param {Ground} ground @returns {GearPlace}
          */
         inCrown(trunk, a, top, ground) {
-            var foot = trunk.axis(0), base = { x: foot.x, y: foot.y, z: foot.z }, c = Math.cos(a), s = Math.sin(a);
-            var end = Math.max(0, Math.min(1, (top - base.y) / trunk.height)), knot = trunk.axis(end), k = { x: knot.x, z: knot.z }, d = 0;
+            const foot = trunk.axis(0), base = { x: foot.x, y: foot.y, z: foot.z };
+            let c = Math.cos(a), s = Math.sin(a);
+            const end = Math.max(0, Math.min(1, (top - base.y) / trunk.height)), knot = trunk.axis(end), k = { x: knot.x, z: knot.z };
+            let d = 0;
             function clear() {
                 d = 0;
-                for (var i = 0; i <= 12; i++) {
-                    var t = end * i / 12, p = trunk.axis(t);
+                for (let i = 0; i <= 12; i++) {
+                    const t = end * i / 12, p = trunk.axis(t);
                     d = Math.max(d, (p.x - k.x) * c + (p.z - k.z) * s + trunk.radius(t) + 0.05);
                 }
             }
@@ -200,7 +206,7 @@
             if (d > trunk.radius(0) + 0.6) {
                 a = Math.atan2(k.z - base.z, k.x - base.x); c = Math.cos(a); s = Math.sin(a); clear();
             }
-            var x = k.x + c * d, z = k.z + s * d;
+            const x = k.x + c * d, z = k.z + s * d;
             return { a: a, x: x, y: ground(x, z) + 0.15, z: z, tx: k.x, ty: top, tz: k.z };
         }
         /** @param {any} surface @override */
@@ -209,7 +215,7 @@
         }
         /** The farther off it hangs, the longer the way over to it. @param {any} surface @param {Gear[]} lower @override */
         trunk(surface, lower) {
-            var g = this.entity.at, y = surface.y, smooth = InselAdventure.MathUtils.smooth, s = surface.slice(y + 0.9), way = Math.max(1.1, Math.hypot(g.x - s.x, g.z - s.z) * 0.6);
+            const g = this.entity.at, y = surface.y, smooth = InselAdventure.MathUtils.smooth, s = surface.slice(y + 0.9), way = Math.max(1.1, Math.hypot(g.x - s.x, g.z - s.z) * 0.6);
             return lower.reduce(function (most, one) {
                 return Math.max(most, smooth(0.9 - way, 0.9, one.at.ty - y));
             }, smooth(0.3 + way, 0.3, surface.top - y));
@@ -221,7 +227,7 @@
     }
 
     /** The kinds of gear there are; the one with the lower number is climbed first. */
-    var Gears = InselAdventure.kindsOf(Gear, "Gears", { id: InselAdventure.About.id, model: InselAdventure.About.model, number: f.whole(0, 99) }, "number");
+    const Gears = InselAdventure.kindsOf(Gear, "Gears", { id: InselAdventure.About.id, model: InselAdventure.About.model, number: f.whole(0, 99) }, "number");
     /** Kind with this number in the save game, or undefined. @param {any} number @returns {any} */
     function numbered(number) {
         return Gears.all().find(function (Kind) {
@@ -230,14 +236,14 @@
     }
 
     /** Of the ladder one sees, metres: how far its foot is in the ground and its poles stand out above, the first rung, from one to the next, and half as wide as a rung at the foot and how much less at the top. */
-    var LADDER = { sunk: 0.12, out: 0.35, first: 0.42, every: 0.34, half: 0.29, less: 0.06 };
+    const LADDER = { sunk: 0.12, out: 0.35, first: 0.42, every: 0.34, half: 0.29, less: 0.06 };
     /**
      * The rungs of a ladder at a place: middle, direction (sx, sz) and half length, for the picture and for hands and feet.
      * @param {GearPlace} at
      */
     function rungs(at) {
-        var y0 = at.y - LADDER.sunk, vx = at.tx - at.x, vy = at.ty - y0, vz = at.tz - at.z, l = Math.hypot(vx, vy, vz), long = l + LADDER.out, list = [];
-        for (var d = LADDER.first; d < long - 0.1; d += LADDER.every) {
+        const y0 = at.y - LADDER.sunk, vx = at.tx - at.x, vy = at.ty - y0, vz = at.tz - at.z, l = Math.hypot(vx, vy, vz), long = l + LADDER.out, list = [];
+        for (let d = LADDER.first; d < long - 0.1; d += LADDER.every) {
             list.push({ x: at.x + vx * d / l, y: y0 + vy * d / l, z: at.z + vz * d / l, sx: -Math.sin(at.a), sz: Math.cos(at.a), half: LADDER.half - LADDER.less * d / long });
         }
         return list;
@@ -298,7 +304,7 @@
             return this.parts[0].y;
         }
         at() {
-            var y = this.y + 0.1, on = this.gear.filter(function (e) {
+            const y = this.y + 0.1, on = this.gear.filter(function (e) {
                     return e.at.y <= y;
                 }).pop() || this.gear[0], p = on.at, k = Math.min(1, Math.max(0, (y - p.y) / (p.ty - p.y)));
             return { x: mix(p.x, p.tx, k), y: this.y, z: mix(p.z, p.tz, k), nx: Math.cos(p.a), nz: Math.sin(p.a),
@@ -319,7 +325,7 @@
             if (end === "top") {
                 return this.wall.exit("top");
             }
-            var p = this.parts[0];
+            const p = this.parts[0];
             return { x: p.x + Math.cos(p.a) * 0.55, y: p.y, z: p.z + Math.sin(p.a) * 0.55 };
         }
         /**
@@ -328,14 +334,15 @@
          * wallAt(at): the rock at the upper end of a ladder.
          */
         static find(entries, wallAt, x, y, z) {
-            for (var i = 0; i < entries.length; i++) {
-                var at = entries[i].at;
+            for (let i = 0; i < entries.length; i++) {
+                const at = entries[i].at;
                 if (entries.some(function (e) {
                     return same(at, e.at);
                 })) {
                     continue;
                 }
-                var chain = [entries[i]], next = entries[i];
+                const chain = [entries[i]];
+                let next = entries[i];
                 while (next && chain.length < 40) {
                     next = entries.filter(function (e) {
                         return same(e.at, chain[chain.length - 1].at);
@@ -344,14 +351,14 @@
                         chain.push(next);
                     }
                 }
-                var foot = Math.hypot(at.x - x, at.z - z) < 1.7 && Math.abs(at.y - y) < 1.4, last = chain[chain.length - 1].at;
+                const foot = Math.hypot(at.x - x, at.z - z) < 1.7 && Math.abs(at.y - y) < 1.4, last = chain[chain.length - 1].at;
                 if (foot) {
                     return { surface: new LadderWay(chain, wallAt(last)), down: false, safe: true };
                 }
                 if (Math.hypot(last.tx - x, last.tz - z) > 2.4 || Math.abs(last.ty - y) > 2.2) {
                     continue;
                 }
-                var way = new LadderWay(chain, wallAt(last));
+                const way = new LadderWay(chain, wallAt(last));
                 if (!way.leadsUp) {
                     continue;
                 }
@@ -370,12 +377,12 @@
         }
         /** @param {string} tree @param {string} kind @returns {Gear | null} */
         get(tree, kind) {
-            var e = this.entries.get(kind + ":" + tree);
+            const e = this.entries.get(kind + ":" + tree);
             return e && e.at ? e : null;
         }
         /** All on a tree, in the order one climbs by it, or null. @param {string} tree @returns {Gear[] | null} */
         on(tree) {
-            var self = this, list = /** @type {Gear[]} */ (Gears.all().map(function (Kind) {
+            const self = this, list = /** @type {Gear[]} */ (Gears.all().map(function (Kind) {
                 return self.get(tree, Kind.id);
             }).filter(Boolean)).sort(function (a, b) {
                 return numberOf(a) - numberOf(b);
@@ -384,7 +391,7 @@
         }
         /** Puts a kind up at a place, or takes it down with null. @param {string} tree @param {string} kind @param {GearPlace | null} at @param {number} hour */
         set(tree, kind, at, hour) {
-            var id = kind + ":" + tree, old = this.entries.get(id);
+            const id = kind + ":" + tree, old = this.entries.get(id);
             /* Always later than what it replaces, even within the same moment. */
             return this.write(id, this.entry(tree, kind, at, round(old ? Math.max(hour, old.hour + 0.002) : hour)));
         }
@@ -394,7 +401,7 @@
         }
         /** @param {string} id @param {any} entry */
         write(id, entry) {
-            var old = this.entries.get(id);
+            const old = this.entries.get(id);
             this.entries.set(id, entry);
             if (old && old.at || entry.at) {
                 this.changed(id, entry);
@@ -410,13 +417,13 @@
         /** [tree, number of the kind, hour, ...place unless it was taken down] */
         serialize() {
             return Array.from(this.entries.values()).map(function (e) {
-                var a = e.at;
+                const a = e.at;
                 return [e.tree, Gears.get(e.kind).number, e.hour].concat(a ? [a.a, a.x, a.y, a.z, a.tx, a.ty, a.tz].map(round) : []);
             });
         }
         /** Take over entries that are newer than one's own. @param {any} list */
         merge(list) {
-            var self = this;
+            const self = this;
             if (!Array.isArray(list)) {
                 return;
             }
@@ -427,7 +434,7 @@
                 if (e.length !== 3 && (e.length !== 10 || !finite(e.slice(3)))) {
                     return;
                 }
-                var kind = numbered(e[1]).id, id = kind + ":" + e[0], old = self.entries.get(id);
+                const kind = numbered(e[1]).id, id = kind + ":" + e[0], old = self.entries.get(id);
                 if (old && old.hour >= e[2]) {
                     return;
                 }
@@ -435,7 +442,7 @@
             });
         }
         clear() {
-            var self = this, old = this.entries;
+            const self = this, old = this.entries;
             this.entries = new Map();
             old.forEach(function (e, id) {
                 if (e.at) {
@@ -451,15 +458,15 @@
     }
 
     /* The knotted piece of a rope: height of its knot, and of the piece. */
-    var KNOT_AT = 0.35, KNOT_EVERY = 0.75;
+    const KNOT_AT = 0.35, KNOT_EVERY = 0.75;
     /**
      * Draws gear: draw(gear) puts ladders and ropes together from their pieces (assets/models/parts), each kind
      * of piece as one instanced mesh; what is no longer needed: dispose(group).
      */
     function models(THREE, store) {
-        var material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), up = new THREE.Vector3(0, 1, 0);
+        const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), up = new THREE.Vector3(0, 1, 0);
         function drawn(group, shape, matrices) {
-            var mesh = new THREE.InstancedMesh(shape, material, matrices.length);
+            const mesh = new THREE.InstancedMesh(shape, material, matrices.length);
             matrices.forEach(function (matrix, i) {
                 mesh.setMatrixAt(i, matrix);
             });
@@ -469,15 +476,15 @@
         }
         /** A piece of one metre along y, stretched from a to b. */
         function stretched(a, b) {
-            var way = new THREE.Vector3().subVectors(b, a), long = way.length();
+            const way = new THREE.Vector3().subVectors(b, a), long = way.length();
             return new THREE.Matrix4().compose(a, new THREE.Quaternion().setFromUnitVectors(up, way.normalize()), new THREE.Vector3(1, long, 1));
         }
         /** @param {GearPlace} at @param {any} ladderParts pole and rung */
         function ladder(at, ladderParts) {
-            var g = new THREE.Group(), foot = new THREE.Vector3(at.x, at.y - LADDER.sunk, at.z), top = new THREE.Vector3(at.tx, at.ty, at.tz);
-            var way = new THREE.Vector3().subVectors(top, foot).normalize(), side = new THREE.Vector3(-Math.sin(at.a), 0, Math.cos(at.a));
+            const g = new THREE.Group(), foot = new THREE.Vector3(at.x, at.y - LADDER.sunk, at.z), top = new THREE.Vector3(at.tx, at.ty, at.tz);
+            const way = new THREE.Vector3().subVectors(top, foot).normalize(), side = new THREE.Vector3(-Math.sin(at.a), 0, Math.cos(at.a));
             top.addScaledVector(way, LADDER.out);
-            var long = foot.distanceTo(top), front = new THREE.Vector3().crossVectors(side, way);
+            const long = foot.distanceTo(top), front = new THREE.Vector3().crossVectors(side, way);
             function on(d, s) {
                 return foot.clone().addScaledVector(way, d).addScaledVector(side, s);
             }
@@ -492,21 +499,22 @@
         }
         /** @param {GearPlace} at @param {any} ropeParts wrap, knotted and line */
         function rope(at, ropeParts) {
-            var g = new THREE.Group(), out = new THREE.Vector3(Math.cos(at.a), 0, Math.sin(at.a)), knot = new THREE.Vector3(at.tx, at.ty, at.tz);
-            var hang = new THREE.Vector3(at.x, at.ty, at.z), r = Math.max(0.09, Math.min(0.3, knot.distanceTo(hang)));
+            const g = new THREE.Group(), out = new THREE.Vector3(Math.cos(at.a), 0, Math.sin(at.a)), knot = new THREE.Vector3(at.tx, at.ty, at.tz);
+            const hang = new THREE.Vector3(at.x, at.ty, at.z), r = Math.max(0.09, Math.min(0.3, knot.distanceTo(hang)));
             drawn(g, ropeParts.wrap, [-1, 0, 1].map(function (k) {
                 return new THREE.Matrix4().makeScale(r, 1, r).setPosition(knot.x, at.ty + k * 0.055, knot.z);
             }));
             /* From below in pieces with a knot to stand on, the rest is plain and bends to the trunk. */
-            var knotted = [], y = at.y;
+            const knotted = [];
+            let y = at.y;
             for (; y + KNOT_AT < at.ty - 0.7; y += KNOT_EVERY) {
                 knotted.push(new THREE.Matrix4().makeTranslation(at.x, y, at.z));
             }
             if (knotted.length) {
                 drawn(g, ropeParts.knotted, knotted);
             }
-            var from = knot.clone().addScaledVector(out, r), end = new THREE.Vector3(at.x, y, at.z);
-            var line = new THREE.CatmullRomCurve3([from, from.clone().lerp(hang, 0.6).setY(at.ty - 0.03), hang.clone().setY(at.ty - 0.25), end]).getPoints(15);
+            const from = knot.clone().addScaledVector(out, r), end = new THREE.Vector3(at.x, y, at.z);
+            const line = new THREE.CatmullRomCurve3([from, from.clone().lerp(hang, 0.6).setY(at.ty - 0.03), hang.clone().setY(at.ty - 0.25), end]).getPoints(15);
             drawn(g, ropeParts.line, line.slice(1).map(function (p, i) {
                 return stretched(line[i], p);
             }));

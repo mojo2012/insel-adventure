@@ -3,11 +3,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Tools) {
         require("../tool.js");
     }
-    var { Craft, ReapsReed, CutsGrass, Reaps } = InselAdventure.ToolAbilities;
+    const { Craft, ReapsReed, CutsGrass, Reaps } = InselAdventure.ToolAbilities;
 
     class Sickle extends InselAdventure.Tool {
         static id = "sickle";

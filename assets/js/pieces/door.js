@@ -3,11 +3,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Pieces) {
         require("../piece.js");
     }
-    var { PartPlan, InFrame, Swings } = InselAdventure.PieceAbilities;
+    const { PartPlan, InFrame, Swings } = InselAdventure.PieceAbilities;
 
     class Door extends InselAdventure.Piece {
         static id = "door";

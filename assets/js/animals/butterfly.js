@@ -3,14 +3,14 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Animals) {
         require("../animal.js");
     }
     if (typeof require === "function") {
         require("../abilities/swarms.js");
     }
-    var { Flutters, Netted } = InselAdventure.AnimalAbilities;
+    const { Flutters, Netted } = InselAdventure.AnimalAbilities;
 
     class Butterfly extends InselAdventure.Animal {
         static id = "butterfly";

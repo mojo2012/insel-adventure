@@ -5,10 +5,10 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     function create(THREE, game) {
-        var {
+        const {
             clamp, mulberry, reducedMotion, terrain, D, H, VOLCANO, vnoise, moisture, riverInfo, inLake, groundH, groundSlope, scene, models, meadowRng,
             plantCanvas, finishPlantTex, isNight
         } = game;
@@ -17,7 +17,8 @@
         /* ================= Butterflies =================
            They flutter over meadows by day, seek flower patches and rest occasionally; at night they are gone. */
         function wingTexture(hue, sat, light, edgeHue) {
-            var cv = plantCanvas(128, 128), ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d")), i;
+            const cv = plantCanvas(128, 128), ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d"));
+            let i;
             function wingPath() {
                 ctx.beginPath();
                 ctx.moveTo(6, 64);
@@ -30,7 +31,7 @@
                 ctx.bezierCurveTo(22, 112, 9, 88, 6, 64);
                 ctx.closePath();
             }
-            var grad = ctx.createLinearGradient(0, 0, 128, 0);
+            const grad = ctx.createLinearGradient(0, 0, 128, 0);
             grad.addColorStop(0, "hsl(" + hue + "," + sat + "%," + Math.max(light - 16, 10) + "%)");
             grad.addColorStop(0.55, "hsl(" + hue + "," + sat + "%," + light + "%)");
             grad.addColorStop(1, "hsl(" + (hue + 14) + "," + sat + "%," + (light + 12) + "%)");
@@ -42,7 +43,7 @@
                 ctx.beginPath(); ctx.moveTo(8, 64); ctx.lineTo(pt[0], pt[1]); ctx.stroke();
             });
             /* Bright patch inside. */
-            var glow = ctx.createRadialGradient(38, 58, 2, 38, 58, 42);
+            const glow = ctx.createRadialGradient(38, 58, 2, 38, 58, 42);
             glow.addColorStop(0, "hsla(" + hue + ",90%,82%,0.55)");
             glow.addColorStop(1, "hsla(" + hue + ",90%,82%,0)");
             ctx.fillStyle = glow; ctx.fillRect(0, 0, 128, 128);
@@ -62,7 +63,7 @@
             }
             return finishPlantTex(cv);
         }
-        var butterflies = [];
+        const butterflies = [];
         /**
          * Butterfly habitats are fixed flower-meadow areas, never the player.
          * A habitat score reuses the flower sets' own distribution rules
@@ -74,13 +75,13 @@
          * butterfly stays in its home meadow, and leaving a meadow leaves
          * its butterflies behind.
          */
-        var RULE = InselAdventure.GameData.animals.meadows;
-        var Animals = InselAdventure.Animals, { Flutters, Netted, between } = InselAdventure.AnimalAbilities, KINDS = Animals.able(Flutters);
-        var FLOWERS = InselAdventure.GameData.meadow.filter(function (plant) {
+        const RULE = InselAdventure.GameData.animals.meadows;
+        const Animals = InselAdventure.Animals, { Flutters, Netted, between } = InselAdventure.AnimalAbilities, KINDS = Animals.able(Flutters);
+        const FLOWERS = InselAdventure.GameData.meadow.filter(function (plant) {
             return RULE.flowers.indexOf(plant.kind) >= 0;
         });
         function flowerHabitatAt(x, z) {
-            var h = groundH(x, z);
+            const h = groundH(x, z);
             if (h < RULE.height[0] || h > H(RULE.height[1]) || inLake(x, z)) {
                 return 0;
             }
@@ -90,7 +91,7 @@
             if (Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < D(RULE.volcano)) {
                 return 0;
             }
-            var ri = riverInfo(x, z);
+            const ri = riverInfo(x, z);
             if (ri && !ri.dry && ri.dist < RULE.river) {
                 return 0;
             }
@@ -98,39 +99,39 @@
             if (terrain.forestMaskAt(x, z) > RULE.forest) {
                 return 0;
             }
-            var moist = moisture(x, z);
-            var score = 0;
+            const moist = moisture(x, z);
+            let score = 0;
             FLOWERS.forEach(function (plant) {
-                var p = plant.patch;
+                const p = plant.patch;
                 if (h > H(plant.height[1]) || moist < plant.moist[0] || moist > plant.moist[1]) {
                     return;
                 }
-                var patch = vnoise(x * p[0] + p[2], z * p[0] + p[2] * 1.7);
+                const patch = vnoise(x * p[0] + p[2], z * p[0] + p[2] * 1.7);
                 if (patch > p[1]) {
                     score += 0.35 + (patch - p[1]);
                 }
             });
             return score;
         }
-        var HABITAT_CELL = RULE.square;
-        var habitatCache = {};
+        const HABITAT_CELL = RULE.square;
+        const habitatCache = {};
         function habitatsInCell(cx, cz) {
-            var key = cx + "," + cz;
+            const key = cx + "," + cz;
             if (habitatCache[key]) {
                 return habitatCache[key];
             }
             /* Deterministic candidates inside this world cell. */
-            var r = mulberry((cx * 374761393 + cz * 668265263) | 0);
-            var found = [];
-            for (var tries = 0; tries < 26 && found.length < RULE.most; tries++) {
-                var x = cx * HABITAT_CELL + r() * HABITAT_CELL;
-                var z = cz * HABITAT_CELL + r() * HABITAT_CELL;
-                var score = flowerHabitatAt(x, z);
+            const r = mulberry((cx * 374761393 + cz * 668265263) | 0);
+            const found = [];
+            for (let tries = 0; tries < 26 && found.length < RULE.most; tries++) {
+                const x = cx * HABITAT_CELL + r() * HABITAT_CELL;
+                const z = cz * HABITAT_CELL + r() * HABITAT_CELL;
+                const score = flowerHabitatAt(x, z);
                 if (score < RULE.score) {
                     continue;
                 }
-                var tooClose = false;
-                for (var i = 0; i < found.length; i++) {
+                let tooClose = false;
+                for (let i = 0; i < found.length; i++) {
                     if (Math.hypot(x - found[i].x, z - found[i].z) < RULE.apart) {
                         tooClose = true;
                     }
@@ -147,15 +148,15 @@
             return found;
         }
         function habitatsNear(px, pz, radius) {
-            var result = [];
-            var c0x = Math.floor((px - radius) / HABITAT_CELL);
-            var c1x = Math.floor((px + radius) / HABITAT_CELL);
-            var c0z = Math.floor((pz - radius) / HABITAT_CELL);
-            var c1z = Math.floor((pz + radius) / HABITAT_CELL);
-            for (var cx = c0x; cx <= c1x; cx++) {
-                for (var cz = c0z; cz <= c1z; cz++) {
+            const result = [];
+            const c0x = Math.floor((px - radius) / HABITAT_CELL);
+            const c1x = Math.floor((px + radius) / HABITAT_CELL);
+            const c0z = Math.floor((pz - radius) / HABITAT_CELL);
+            const c1z = Math.floor((pz + radius) / HABITAT_CELL);
+            for (let cx = c0x; cx <= c1x; cx++) {
+                for (let cz = c0z; cz <= c1z; cz++) {
                     habitatsInCell(cx, cz).forEach(function (hab) {
-                        var d = Math.hypot(hab.x - px, hab.z - pz);
+                        const d = Math.hypot(hab.x - px, hab.z - pz);
                         if (d < radius) {
                             result.push({ hab: hab, dist: d });
                         }
@@ -169,27 +170,27 @@
         }
         /* Next flower spot inside the butterfly's own home meadow. */
         function pickButterflyAnchor(b) {
-            var hab = b.home;
+            const hab = b.home;
             if (!hab) {
                 return;
             }
-            var /** @type {any} */ best = null, bestScore = -1;
-            for (var tries = 0; tries < 7; tries++) {
-                var a = meadowRng() * Math.PI * 2;
-                var r = Math.sqrt(meadowRng()) * hab.radius;
-                var x = hab.x + Math.cos(a) * r, z = hab.z + Math.sin(a) * r;
-                var score = flowerHabitatAt(x, z) + meadowRng() * 0.25;
+            let /** @type {any} */ best = null, bestScore = -1;
+            for (let tries = 0; tries < 7; tries++) {
+                const a = meadowRng() * Math.PI * 2;
+                const r = Math.sqrt(meadowRng()) * hab.radius;
+                const x = hab.x + Math.cos(a) * r, z = hab.z + Math.sin(a) * r;
+                const score = flowerHabitatAt(x, z) + meadowRng() * 0.25;
                 if (score > bestScore) {
                     bestScore = score; best = { x: x, z: z };
                 }
             }
-            var low = meadowRng() < 0.35;
+            const low = meadowRng() < 0.35;
             b.anchor.set(best.x,
                 groundH(best.x, best.z) + (low ? 0.45 : 0.85 + meadowRng() * 1.4),
                 best.z);
             b.low = low;
         }
-        var butterflyStreamTimer = 0;
+        let butterflyStreamTimer = 0;
         function streamButterflies() {
             /* Keep butterflies whose meadow is still in range; release the
                rest instead of letting them follow the player. */
@@ -199,14 +200,14 @@
                     b.g.visible = false;
                 }
             });
-            var near = habitatsNear(game.S.px, game.S.pz, 260);
+            const near = habitatsNear(game.S.px, game.S.pz, 260);
             KINDS.forEach(function (/** @type {any} */ one) {
                 fill(near, one.kind, one.ability.settings);
             });
         }
         /** Every meadow gets its butterflies of one kind, the nearest first. @param {{ hab: any }[]} near @param {string} kind @param {any} set its numbers */
         function fill(near, kind, set) {
-            var /** @type {Record<string, number>} */ perHabitat = {}, own = butterflies.filter(function (b) {
+            const /** @type {Record<string, number>} */ perHabitat = {}, own = butterflies.filter(function (b) {
                 return b.kind === kind;
             });
             own.forEach(function (b) {
@@ -214,14 +215,14 @@
                     perHabitat[b.home.key] = (perHabitat[b.home.key] || 0) + 1;
                 }
             });
-            var idle = own.filter(function (b) {
+            const idle = own.filter(function (b) {
                 return !b.home;
             });
-            for (var i = 0; i < near.length && idle.length; i++) {
-                var hab = near[i].hab;
-                var want = Math.min(set.each[1], set.each[0] + Math.round(hab.score * 2));
+            for (let i = 0; i < near.length && idle.length; i++) {
+                const hab = near[i].hab;
+                const want = Math.min(set.each[1], set.each[0] + Math.round(hab.score * 2));
                 while ((perHabitat[hab.key] || 0) < want && idle.length) {
-                    var b = idle.pop();
+                    const b = idle.pop();
                     b.home = hab;
                     perHabitat[hab.key] = (perHabitat[hab.key] || 0) + 1;
                     /* Local butterflies of this meadow: start inside it. Habitats
@@ -245,20 +246,20 @@
         })();
         /** @param {string} kind @param {any} set its numbers */
         function make(kind, set) {
-            var morphs = set.wings.map(function (/** @type {any} */ wing) {
+            const morphs = set.wings.map(function (/** @type {any} */ wing) {
                 return wingTexture(wing.hue, wing.sat, wing.light, wing.rim);
             });
-            for (var i = 0; i < set.number; i++) {
-                var g = models.file(Animals.get(kind).model).clone(true);
-                var wingMat = new THREE.MeshLambertMaterial({
+            for (let i = 0; i < set.number; i++) {
+                const g = models.file(Animals.get(kind).model).clone(true);
+                const wingMat = new THREE.MeshLambertMaterial({
                     map: morphs[i % morphs.length], alphaTest: 0.45, side: THREE.DoubleSide
                 });
-                var lp = g.getObjectByName("wing-left"), rp = g.getObjectByName("wing-right");
+                const lp = g.getObjectByName("wing-left"), rp = g.getObjectByName("wing-right");
                 lp.material = rp.material = wingMat;
-                var scale = between(set.span, meadowRng());
+                const scale = between(set.span, meadowRng());
                 g.scale.set(scale, scale, scale);
                 scene.add(g);
-                var b = {
+                const b = {
                     kind: kind, set: set, g: g, lp: lp, rp: rp,
                     vel: new THREE.Vector3(),
                     anchor: new THREE.Vector3(), home: null, low: false, rest: 0,
@@ -271,24 +272,24 @@
                 butterflies.push(b);
             }
         }
-        var _bfTarget = new THREE.Vector3(), _bfDesired = new THREE.Vector3();
+        const _bfTarget = new THREE.Vector3(), _bfDesired = new THREE.Vector3();
         function updateButterflies(dt, tNow) {
-            var night = isNight();
+            const night = isNight();
             butterflyStreamTimer -= dt;
             if (butterflyStreamTimer <= 0) {
                 butterflyStreamTimer = 1.5;
                 streamButterflies();
             }
-            for (var i = 0; i < butterflies.length; i++) {
-                var b = butterflies[i];
+            for (let i = 0; i < butterflies.length; i++) {
+                const b = butterflies[i];
                 /* Only butterflies with a home meadow near the player exist;
                    they never follow or teleport to the player. */
                 b.g.visible = !night && !!b.home;
                 if (night || !b.home) {
                     continue;
                 }
-                var pos = b.g.position;
-                var distAnchor = pos.distanceTo(b.anchor);
+                const pos = b.g.position;
+                const distAnchor = pos.distanceTo(b.anchor);
                 b.timer -= dt;
                 if (b.rest > 0) {
                     b.rest -= dt;
@@ -312,31 +313,31 @@
                         b.anchor.x + Math.sin(tNow * 0.9 + b.phase) * 1.7,
                         b.anchor.y + Math.sin(tNow * 2.3 + b.phase * 2) * 0.35,
                         b.anchor.z + Math.cos(tNow * 0.75 + b.phase * 1.4) * 1.7);
-                    var speed = clamp(distAnchor * 0.55, b.set.speed[0], b.set.speed[1]);
+                    const speed = clamp(distAnchor * 0.55, b.set.speed[0], b.set.speed[1]);
                     _bfDesired.copy(_bfTarget).sub(pos);
-                    var dl = _bfDesired.length() || 1;
+                    const dl = _bfDesired.length() || 1;
                     _bfDesired.multiplyScalar(speed / dl);
                     b.vel.lerp(_bfDesired, Math.min(1, dt * 2.2));
                     pos.addScaledVector(b.vel, dt);
-                    var groundY = groundH(pos.x, pos.z) + 0.35;
+                    const groundY = groundH(pos.x, pos.z) + 0.35;
                     if (pos.y < groundY) {
                         pos.y = groundY;
                     }
                 }
                 /* Flight direction, banking and wing beats with glides. */
-                var hSpeed = Math.hypot(b.vel.x, b.vel.z);
+                const hSpeed = Math.hypot(b.vel.x, b.vel.z);
                 if (hSpeed > 0.25) {
-                    var targetYaw = Math.atan2(b.vel.x, b.vel.z);
-                    var diff = InselAdventure.MathUtils.turn(b.yaw, targetYaw);
+                    const targetYaw = Math.atan2(b.vel.x, b.vel.z);
+                    const diff = InselAdventure.MathUtils.turn(b.yaw, targetYaw);
                     b.yaw += diff * Math.min(1, dt * 4.5);
                     b.bank += (clamp(-diff * 1.1, -0.6, 0.6) - b.bank) * Math.min(1, dt * 3.5);
                 }
                 b.g.rotation.set(clamp(-b.vel.y * 0.16, -0.35, 0.35), b.yaw, b.bank);
-                var flap;
+                let flap;
                 if (b.rest > 0) {
                     flap = 0.18 + Math.sin(tNow * 3.2 + b.phase) * 0.22;
                 } else {
-                    var glide = 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(tNow * 0.55 + b.phase * 3), 1.5);
+                    const glide = 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(tNow * 0.55 + b.phase * 3), 1.5);
                     flap = Math.sin(tNow * b.flapFreq + b.phase) * 0.95 * glide + 0.12;
                 }
                 b.lp.rotation.z = flap;
@@ -347,18 +348,18 @@
         /* ---------- Catching with the landing net ---------- */
         /** Within net height above the ground (resting and low ones best). */
         function reachable(b) {
-            var y = b.g.position.y - groundH(b.g.position.x, b.g.position.z);
+            const y = b.g.position.y - groundH(b.g.position.x, b.g.position.z);
             return y <= 2.6;
         }
         /** Closest one the net could reach, by the numbers of its kind, or null. accept(x, z) may refuse a direction. @param {string} [way] "reach" or "hoop" */
         function closest(x, z, accept, way) {
-            var /** @type {any} */ best = null, least = Infinity;
+            let /** @type {any} */ best = null, least = Infinity;
             butterflies.forEach(function (b) {
-                var net = Animals.settings(b.kind, Netted), at = b.g.position;
+                const net = Animals.settings(b.kind, Netted), at = b.g.position;
                 if (!net || !b.home || !reachable(b)) {
                     return;
                 }
-                var d = Math.hypot(at.x - x, at.z - z);
+                const d = Math.hypot(at.x - x, at.z - z);
                 if (d < least && d < net[way || "reach"] && (!accept || accept(at.x, at.z))) {
                     best = b; least = d;
                 }
@@ -367,13 +368,13 @@
         }
         /** @returns {{ kind: string, x: number, y: number, z: number, rests: boolean, aloft: boolean } | null} */
         function nearestButterfly(x, z, accept) {
-            var b = isNight() ? null : closest(x, z, accept);
+            const b = isNight() ? null : closest(x, z, accept);
             return b && { kind: b.kind, x: b.g.position.x, y: b.g.position.y, z: b.g.position.z, rests: b.rest > 0, aloft: true };
         }
         /** The net comes down at a place: the butterfly that was under it, or null.
             The caught one leaves the pool; streaming fills the meadow again. */
         function netButterfly(x, z) {
-            var best = isNight() ? null : closest(x, z, null, "hoop");
+            const best = isNight() ? null : closest(x, z, null, "hoop");
             if (!best) {
                 return null;
             }
@@ -389,7 +390,7 @@
                 if (!b.home) {
                     return;
                 }
-                var dx = b.g.position.x - x, dz = b.g.position.z - z, d = Math.hypot(dx, dz);
+                const dx = b.g.position.x - x, dz = b.g.position.z - z, d = Math.hypot(dx, dz);
                 if (d >= reach) {
                     return;
                 }
@@ -403,13 +404,13 @@
         }
         /** Let a collected one go here: it flutters off and stays around. @param {string} item what the player had */
         function releaseButterfly(item, x, z) {
-            var own = butterflies.filter(function (b) {
+            const own = butterflies.filter(function (b) {
                 return (Animals.settings(b.kind, Netted) || {}).item === item;
             });
-            var idle = own.filter(function (b) {
+            const idle = own.filter(function (b) {
                 return !b.home;
             });
-            var b = idle[0] || own.sort(function (a, c) {
+            const b = idle[0] || own.sort(function (a, c) {
                 return Math.hypot(c.g.position.x - x, c.g.position.z - z) -
           Math.hypot(a.g.position.x - x, a.g.position.z - z);
             })[0];

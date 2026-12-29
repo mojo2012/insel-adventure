@@ -6,14 +6,14 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Animals) {
         require("../animal.js");
     }
     if (typeof require === "function") {
         require("../abilities/roams.js"); require("../abilities/walks.js"); require("../abilities/swims.js"); require("../abilities/circles.js");
     }
-    var { Coats, Drinks, Family, Hooves, LivesOnMeadows, MovesOn, Noted, Roams, ShiesAway, Voice, Walks } = InselAdventure.AnimalAbilities;
+    const { Coats, Drinks, Family, Hooves, LivesOnMeadows, MovesOn, Noted, Roams, ShiesAway, Voice, Walks } = InselAdventure.AnimalAbilities;
 
     class Horse extends InselAdventure.Animal {
         static id = "horse";

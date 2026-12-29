@@ -9,19 +9,19 @@
 (function (global) {
     "use strict";
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
-    var NEAR = 12, MIDDLE = 60;   // metres to the box
-    var STEP = 3;                 // metres the camera moves before distances are looked at again
+    const NEAR = 12, MIDDLE = 60;   // metres to the box
+    const STEP = 3;                 // metres the camera moves before distances are looked at again
     /* The ground comes after what stands on it. Crags stick deep in the mountain,
        so they come after the ground, which hides most of them. */
-    var GROUND = 2, CRAGS = 3;
+    const GROUND = 2, CRAGS = 3;
 
     function band(distance) {
         return distance < NEAR ? 0 : distance < MIDDLE ? 1 : 2;
     }
     function bandOf(object) {
-        var b = object.userData.band; return b === undefined ? 1 : b;
+        const b = object.userData.band; return b === undefined ? 1 : b;
     }
     /** Order of two things to draw, as Three.js hands them over. */
     function compare(a, b) {
@@ -36,12 +36,12 @@
         }
         /** Before every picture: finds the distance of everything new, and of all when the camera has moved. */
         update(children, eye) {
-            var moved = !(this.seen.distanceTo(eye) < STEP);
+            const moved = !(this.seen.distanceTo(eye) < STEP);
             if (moved) {
                 this.seen.copy(eye);
             }
-            for (var i = 0; i < children.length; i++) {
-                var data = children[i].userData;
+            for (let i = 0; i < children.length; i++) {
+                const data = children[i].userData;
                 if (data.box && (moved || data.band === undefined)) {
                     data.band = band(data.box.distanceToPoint(eye));
                 }

@@ -9,13 +9,13 @@
 (function (global) {
     "use strict";
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var BLOCKED = 0xe8604c;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const BLOCKED = 0xe8604c;
 
     class BuildGhost {
     /** model: group with the finished parts; it is used up by this. */
         constructor(THREE, model) {
-            var self = this, looks = {}, parts = [];
+            const self = this, looks = {}, parts = [];
             this.THREE = THREE;
             this.group = model;
             this.looks = [];
@@ -33,7 +33,7 @@
                 }
             })(model);
             parts.forEach(function (mesh) {
-                var color = mesh.material.color ? mesh.material.color.getHex() : 0x5f8fa0, painted = !!mesh.material.vertexColors, key = color + "|" + painted;
+                const color = mesh.material.color ? mesh.material.color.getHex() : 0x5f8fa0, painted = !!mesh.material.vertexColors, key = color + "|" + painted;
                 if (!looks[key]) {
                     looks[key] = new THREE.MeshLambertMaterial({ color: color, vertexColors: painted, transparent: true, depthWrite: false, side: THREE.DoubleSide });
                     looks[key].userData.color = color;
@@ -43,7 +43,7 @@
                 mesh.castShadow = mesh.receiveShadow = false;
                 mesh.renderOrder = 4;
                 /* First the depth of everything, then the colours of what is in front. */
-                var front = mesh.isInstancedMesh ? new THREE.InstancedMesh(mesh.geometry, self.depth, mesh.count) : new THREE.Mesh(mesh.geometry, self.depth);
+                const front = mesh.isInstancedMesh ? new THREE.InstancedMesh(mesh.geometry, self.depth, mesh.count) : new THREE.Mesh(mesh.geometry, self.depth);
                 if (mesh.isInstancedMesh) {
                     front.instanceMatrix = mesh.instanceMatrix;
                 }

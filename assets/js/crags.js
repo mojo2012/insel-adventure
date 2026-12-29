@@ -14,11 +14,11 @@
 (function (global) {
     "use strict";
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.MathUtils) {
         require("./core.js");
     }
-    var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
+    const MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
     function source(seed) {
         return InselAdventure.SeededRandom.source(seed);
     }
@@ -26,15 +26,15 @@
         require("./capsule.js");
     }
     /** What is lower than this is stepped onto, metres. */
-    var STEP = 0.6;
+    const STEP = 0.6;
 
     /** Upright boxes to bump into: { x0, x1, y0, y1, z0, z1, of (its block) }. A tilted slab becomes stairs. */
     function solids(list) {
-        var out = [];
+        const out = [];
         list.forEach(function (b, index) {
-            var parts = Math.abs(b.dip) > 0.2 ? 4 : Math.abs(b.dip) * b.hx > 0.25 ? 2 : 1, c = Math.cos(b.dip), s = Math.sin(b.dip);
-            for (var k = 0; k < parts; k++) {
-                var along = parts === 1 ? 0 : ((k + 0.5) / parts * 2 - 1) * b.hx, half = b.hx / parts * c, x = b.x + along * c, y = b.y + along * s;
+            const parts = Math.abs(b.dip) > 0.2 ? 4 : Math.abs(b.dip) * b.hx > 0.25 ? 2 : 1, c = Math.cos(b.dip), s = Math.sin(b.dip);
+            for (let k = 0; k < parts; k++) {
+                const along = parts === 1 ? 0 : ((k + 0.5) / parts * 2 - 1) * b.hx, half = b.hx / parts * c, x = b.x + along * c, y = b.y + along * s;
                 out.push({ x0: x - half, x1: x + half, y0: y - b.hy, y1: y + b.hy, z0: b.z - b.hz, z1: b.z + b.hz, of: index });
             }
         });
@@ -64,15 +64,15 @@
      * @param {Points} corners @param {number} x @param {number} z @param {number} y @param {number} [feet]
      */
     function surfaceAt(corners, x, z, y, feet) {
-        var /** @type {number | null} */ best = null;
+        let /** @type {number | null} */ best = null;
         pierced(corners, x, z, function (h, i) {
             if (best !== null && h <= best || h > (feet === undefined ? y + 0.7 : y) || feet === undefined && h <= y - 1.3) {
                 return;
             }
             if (feet !== undefined) {
-                var abx = corners[i + 3] - corners[i], aby = corners[i + 4] - corners[i + 1], abz = corners[i + 5] - corners[i + 2];
-                var acx = corners[i + 6] - corners[i], acy = corners[i + 7] - corners[i + 1], acz = corners[i + 8] - corners[i + 2];
-                var up = abz * acx - abx * acz;
+                const abx = corners[i + 3] - corners[i], aby = corners[i + 4] - corners[i + 1], abz = corners[i + 5] - corners[i + 2];
+                const acx = corners[i + 6] - corners[i], acy = corners[i + 7] - corners[i + 1], acz = corners[i + 8] - corners[i + 2];
+                const up = abz * acx - abx * acz;
                 if (up <= (h > feet + 0.05 ? 0.35 : 0) * Math.hypot(aby * acz - abz * acy, up, abx * acy - aby * acx)) {
                     return;
                 }
@@ -87,13 +87,14 @@
      * or null where the rock broke away.
      */
     function settle(ledge, corners) {
-        var E = 0.3, MOST = 0.85, spot = null;
+        const E = 0.3, MOST = 0.85;
+        let spot = null;
         /* Only what lies around the ledge, for speed. */
-        var close = [];
-        for (var i = 0; i < corners.length; i += 9) {
+        const close = [];
+        for (let i = 0; i < corners.length; i += 9) {
             if (Math.min(corners[i], corners[i + 3], corners[i + 6]) < ledge.x + 2 && Math.max(corners[i], corners[i + 3], corners[i + 6]) > ledge.x - 2 &&
         Math.min(corners[i + 2], corners[i + 5], corners[i + 8]) < ledge.z + 2 && Math.max(corners[i + 2], corners[i + 5], corners[i + 8]) > ledge.z - 2.5) {
-                for (var k = 0; k < 9; k++) {
+                for (let k = 0; k < 9; k++) {
                     close.push(corners[i + k]);
                 }
             }
@@ -106,15 +107,17 @@
                 if (spot && spot.room >= MOST) {
                     return;
                 }
-                var x = ledge.x + dx, z = ledge.z + dz, top = height(x, z);
+                const x = ledge.x + dx, z = ledge.z + dz, top = height(x, z);
                 if (top === null) {
                     return;
                 }
-                var a = height(x - E, z), b = height(x + E, z), c = height(x, z - E), d = height(x, z + E);
-                var fallX = a === null || b === null ? 0 : clamp((b - a) / (2 * E), -0.6, 0.6), fallZ = c === null || d === null ? 0 : clamp((d - c) / (2 * E), -0.6, 0.6), room = 0;
-                for (var r = 0.25; r <= MOST + 0.01; r += 0.15) {
-                    for (var n = 0; n < 8; n++) {
-                        var ox = Math.cos(n * 0.785) * r, oz = Math.sin(n * 0.785) * r, h = height(x + ox, z + oz);
+                const a = height(x - E, z), b = height(x + E, z), c = height(x, z - E), d = height(x, z + E);
+                const fallX = a === null || b === null ? 0 : clamp((b - a) / (2 * E), -0.6, 0.6), fallZ = c === null || d === null ? 0 : clamp((d - c) / (2 * E), -0.6, 0.6);
+                let room = 0;
+                for (let r = 0.25; r <= MOST + 0.01; r += 0.15) {
+                    let n;
+                    for (n = 0; n < 8; n++) {
+                        const ox = Math.cos(n * 0.785) * r, oz = Math.sin(n * 0.785) * r, h = height(x + ox, z + oz);
                         if (h === null || Math.abs(h - top - ox * fallX - oz * fallZ) > 0.22) {
                             break;
                         }
@@ -136,16 +139,16 @@
      * @param {Points} corners @param {number} x @param {number} z @param {(h: number, i: number) => void} visit
      */
     function pierced(corners, x, z, visit) {
-        for (var i = 0; i < corners.length; i += 9) {
-            var ax = corners[i], az = corners[i + 2], bx = corners[i + 3], bz = corners[i + 5], cx = corners[i + 6], cz = corners[i + 8];
+        for (let i = 0; i < corners.length; i += 9) {
+            const ax = corners[i], az = corners[i + 2], bx = corners[i + 3], bz = corners[i + 5], cx = corners[i + 6], cz = corners[i + 8];
             if (x < Math.min(ax, bx, cx) || x > Math.max(ax, bx, cx) || z < Math.min(az, bz, cz) || z > Math.max(az, bz, cz)) {
                 continue;
             }
-            var area = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+            const area = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
             if (Math.abs(area) < 1e-6) {
                 continue;
             }
-            var u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / area, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / area;
+            const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / area, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / area;
             if (u >= 0 && v >= 0 && u + v <= 1) {
                 visit(u * corners[i + 1] + v * corners[i + 4] + (1 - u - v) * corners[i + 7], i);
             }
@@ -156,7 +159,7 @@
      * @param {number[]} corners @param {number} x @param {number} z @returns {number[] | null}
      */
     function spanAt(corners, x, z) {
-        var low = 1e9, high = -1e9;
+        let low = 1e9, high = -1e9;
         pierced(corners, x, z, function (h) {
             low = Math.min(low, h); high = Math.max(high, h);
         });
@@ -164,8 +167,8 @@
     }
     /** The space a block takes up as drawn: turned, worn and skewed it reaches past its box. */
     function boundsOf(/** @type {Points} */ corners) {
-        var b = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, z0: 1e9, z1: -1e9 };
-        for (var i = 0; i < corners.length; i += 3) {
+        const b = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, z0: 1e9, z1: -1e9 };
+        for (let i = 0; i < corners.length; i += 3) {
             b.x0 = Math.min(b.x0, corners[i]); b.x1 = Math.max(b.x1, corners[i]);
             b.y0 = Math.min(b.y0, corners[i + 1]); b.y1 = Math.max(b.y1, corners[i + 1]);
             b.z0 = Math.min(b.z0, corners[i + 2]); b.z1 = Math.max(b.z1, corners[i + 2]);
@@ -177,9 +180,10 @@
      * @param {any} b @param {Points} from @param {Points} way @param {number} far
      */
     function meets(b, from, way, far) {
-        var low = /** @type {Points} */ ([b.x0, b.y0, b.z0]), high = /** @type {Points} */ ([b.x1, b.y1, b.z1]), near = 0;
-        for (var a = 0; a < 3; a++) {
-            var one = (low[a] - from[a]) / (way[a] || 1e-12), two = (high[a] - from[a]) / (way[a] || 1e-12);
+        const low = /** @type {Points} */ ([b.x0, b.y0, b.z0]), high = /** @type {Points} */ ([b.x1, b.y1, b.z1]);
+        let near = 0;
+        for (let a = 0; a < 3; a++) {
+            const one = (low[a] - from[a]) / (way[a] || 1e-12), two = (high[a] - from[a]) / (way[a] || 1e-12);
             near = Math.max(near, Math.min(one, two)); far = Math.min(far, Math.max(one, two));
         }
         return near <= far;
@@ -190,22 +194,22 @@
      * @param {Points} corners @param {Points} from @param {Points} way @param {number} far
      */
     function rayInto(corners, from, way, far) {
-        for (var i = 0; i < corners.length; i += 9) {
-            var ax = corners[i], ay = corners[i + 1], az = corners[i + 2];
-            var ux = corners[i + 3] - ax, uy = corners[i + 4] - ay, uz = corners[i + 5] - az, vx = corners[i + 6] - ax, vy = corners[i + 7] - ay, vz = corners[i + 8] - az;
-            var px = way[1] * vz - way[2] * vy, py = way[2] * vx - way[0] * vz, pz = way[0] * vy - way[1] * vx, det = ux * px + uy * py + uz * pz;
+        for (let i = 0; i < corners.length; i += 9) {
+            const ax = corners[i], ay = corners[i + 1], az = corners[i + 2];
+            const ux = corners[i + 3] - ax, uy = corners[i + 4] - ay, uz = corners[i + 5] - az, vx = corners[i + 6] - ax, vy = corners[i + 7] - ay, vz = corners[i + 8] - az;
+            const px = way[1] * vz - way[2] * vy, py = way[2] * vx - way[0] * vz, pz = way[0] * vy - way[1] * vx, det = ux * px + uy * py + uz * pz;
             if (det < 1e-9) {
                 continue;
             }
-            var tx = from[0] - ax, ty = from[1] - ay, tz = from[2] - az, u = (tx * px + ty * py + tz * pz) / det;
+            const tx = from[0] - ax, ty = from[1] - ay, tz = from[2] - az, u = (tx * px + ty * py + tz * pz) / det;
             if (u < 0 || u > 1) {
                 continue;
             }
-            var qx = ty * uz - tz * uy, qy = tz * ux - tx * uz, qz = tx * uy - ty * ux, v = (way[0] * qx + way[1] * qy + way[2] * qz) / det;
+            const qx = ty * uz - tz * uy, qy = tz * ux - tx * uz, qz = tx * uy - ty * ux, v = (way[0] * qx + way[1] * qy + way[2] * qz) / det;
             if (v < 0 || u + v > 1) {
                 continue;
             }
-            var hit = (vx * qx + vy * qy + vz * qz) / det;
+            const hit = (vx * qx + vy * qy + vz * qz) / det;
             if (hit > 0 && hit < far) {
                 far = hit;
             }
@@ -219,9 +223,10 @@
      * @param {any} THREE @param {any} mesh
      */
     function blockOf(THREE, mesh) {
-        var size = mesh.scale, along = new THREE.Vector3(1, 0, 0).applyQuaternion(mesh.quaternion), middle = mesh.position, half = size;
+        const size = mesh.scale, along = new THREE.Vector3(1, 0, 0).applyQuaternion(mesh.quaternion);
+        let middle = mesh.position, half = size;
         if (size.x === 1 && size.y === 1 && size.z === 1) {
-            var box = new THREE.Box3().setFromBufferAttribute(mesh.geometry.attributes.position);
+            const box = new THREE.Box3().setFromBufferAttribute(mesh.geometry.attributes.position);
             half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
             middle = box.getCenter(new THREE.Vector3()).applyQuaternion(mesh.quaternion).add(mesh.position);
         }
@@ -229,8 +234,8 @@
     }
     /** The corners of a block one after the other, three for every triangle. @param {any} mesh */
     function cornersOf(mesh) {
-        var at = mesh.geometry.attributes.position, order = mesh.geometry.index, v = mesh.position.clone(), out = /** @type {number[]} */ ([]);
-        for (var i = 0; i < (order || at).count; i++) {
+        const at = mesh.geometry.attributes.position, order = mesh.geometry.index, v = mesh.position.clone(), out = /** @type {number[]} */ ([]);
+        for (let i = 0; i < (order || at).count; i++) {
             v.fromBufferAttribute(at, order ? order.getX(i) : i).applyMatrix4(mesh.matrixWorld);
             out.push(v.x, v.y, v.z);
         }
@@ -238,7 +243,7 @@
     }
     /** One mesh of some objects of a file, without paint: every crag gets the colour of its ground. @param {any} THREE @param {any[]} meshes */
     function merged(THREE, meshes) {
-        var g = InselAdventure.MeshTools.mergeParts(THREE, meshes.map(function (mesh) {
+        const g = InselAdventure.MeshTools.mergeParts(THREE, meshes.map(function (mesh) {
             return { geo: mesh.geometry, matrix: mesh.matrixWorld };
         }));
         g.deleteAttribute("uv"); g.deleteAttribute("color");
@@ -247,21 +252,22 @@
            over a block edge instead of stopping at a hard straight line. Only
            the drawn normals change; the surfaces one bumps into and stands
            on are read from the blocks themselves and stay exact. */
-        var pos = g.attributes.position, nor = g.attributes.normal;
+        const pos = g.attributes.position, nor = g.attributes.normal;
         if (pos && nor) {
-            var sums = {}, i, key;
+            const sums = {};
+            let i, key;
             for (i = 0; i < pos.count; i++) {
                 key = pos.getX(i).toFixed(4) + "," + pos.getY(i).toFixed(4) + "," + pos.getZ(i).toFixed(4);
-                var s = sums[key] || (sums[key] = [0, 0, 0]);
+                const s = sums[key] || (sums[key] = [0, 0, 0]);
                 s[0] += nor.getX(i); s[1] += nor.getY(i); s[2] += nor.getZ(i);
             }
             for (i = 0; i < pos.count; i++) {
                 key = pos.getX(i).toFixed(4) + "," + pos.getY(i).toFixed(4) + "," + pos.getZ(i).toFixed(4);
-                var a = sums[key], len = Math.hypot(a[0], a[1], a[2]) || 1;
-                var x = nor.getX(i) * 0.25 + a[0] / len * 0.75;
-                var y = nor.getY(i) * 0.25 + a[1] / len * 0.75;
-                var z = nor.getZ(i) * 0.25 + a[2] / len * 0.75;
-                var l = Math.hypot(x, y, z) || 1;
+                const a = sums[key], len = Math.hypot(a[0], a[1], a[2]) || 1;
+                const x = nor.getX(i) * 0.25 + a[0] / len * 0.75;
+                const y = nor.getY(i) * 0.25 + a[1] / len * 0.75;
+                const z = nor.getZ(i) * 0.25 + a[2] / len * 0.75;
+                const l = Math.hypot(x, y, z) || 1;
                 nor.setXYZ(i, x / l, y / l, z / l);
             }
             nor.needsUpdate = true;
@@ -276,13 +282,13 @@
     function read(THREE, models, kinds) {
         return kinds.map(function (kind) {
             /** @type {any[]} */
-            var meshes = [];
+            const meshes = [];
             models.file(kind.model).traverse(function (/** @type {any} */ o) {
                 if (o.isMesh) {
                     meshes.push(o);
                 }
             });
-            var skin = meshes.filter(function (mesh) {
+            const skin = meshes.filter(function (mesh) {
                     return mesh.name === "far";
                 }), own = meshes.filter(function (mesh) {
                     return mesh.name !== "far";
@@ -300,13 +306,15 @@
     }
     /** @param {any} kind @param {any[]} list its blocks @param {number[][]} surfaces the corners of each */
     function shapeOf(kind, list, surfaces) {
-        var boxes = solids(list), reach = 0, corners = surfaces.reduce(function (all, own) {
+        const boxes = solids(list);
+        let reach = 0;
+        const corners = surfaces.reduce(function (all, own) {
             return all.concat(own);
         }, []);
         boxes.forEach(function (/** @type {any} */ b) {
             reach = Math.max(reach, Math.hypot(Math.max(-b.x0, b.x1), Math.max(Math.abs(b.z0), Math.abs(b.z1))));
         });
-        var spots = ledges(list, boxes);
+        const spots = ledges(list, boxes);
         spots.forEach(function (/** @type {any} */ p) {
             settle(p, corners);
         });
@@ -316,9 +324,11 @@
     /* ---------- Places ---------- */
     /** Does every block stand in the ground or on one that does? */
     function rooted(c, boxes, ground) {
-        var cos = Math.cos(c.face), sin = Math.sin(c.face), held = [], open = [], firm = new Set();
+        const cos = Math.cos(c.face), sin = Math.sin(c.face), held = [];
+        let open = [];
+        const firm = new Set();
         boxes.forEach(function (b) {
-            var x = (b.x0 + b.x1) / 2, z = b.z0 + 0.2 * (b.z1 - b.z0);
+            const x = (b.x0 + b.x1) / 2, z = b.z0 + 0.2 * (b.z1 - b.z0);
             if (ground(c.x + (x * cos + z * sin) * c.size, c.z + (z * cos - x * sin) * c.size) > c.y + (b.y0 + 0.25) * c.size) {
                 firm.add(b.of);
             }
@@ -326,8 +336,8 @@
         boxes.forEach(function (b) {
             (firm.has(b.of) ? held : open).push(b);
         });
-        for (var i = 0; i < held.length && open.length; i++) {
-            var a = held[i], above = new Set();
+        for (let i = 0; i < held.length && open.length; i++) {
+            const a = held[i], above = new Set();
             open.forEach(function (b) {
                 if (Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 0.4 * (b.x1 - b.x0) && Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0) > 0.4 * (b.z1 - b.z0) && Math.abs(a.y1 - b.y0) < 0.6) {
                     above.add(b.of);
@@ -349,11 +359,11 @@
      * Returns [{ x, y, z, face (direction of +z), size, shape }].
      */
     function plan(world) {
-        var shapes = world.shapes, r = source(world.seed || 8181), list = [], grid = new Map(), cell = 40;
+        const shapes = world.shapes, r = source(world.seed || 8181), list = [], grid = new Map(), cell = 40;
         function crowded(x, y, z, reach) {
-            var gx = Math.floor(x / cell), gz = Math.floor(z / cell);
-            for (var i = gx - 1; i <= gx + 1; i++) {
-                for (var j = gz - 1; j <= gz + 1; j++) {
+            const gx = Math.floor(x / cell), gz = Math.floor(z / cell);
+            for (let i = gx - 1; i <= gx + 1; i++) {
+                for (let j = gz - 1; j <= gz + 1; j++) {
                     if ((grid.get(i + "," + j) || []).some(function (c) {
                         return Math.hypot(c.x - x, (c.y - y) * 0.9, c.z - z) < (shapes[c.shape].spread * c.size + reach) * 0.8;
                     })) {
@@ -365,15 +375,15 @@
         }
         /** A crag at a spot, or null where none belongs. */
         function stand(x, z, eager) {
-            var pickKind = r(), size = 0.8 + r() * r() * 0.8, turn = (r() - 0.5) * 0.3, h = world.ground(x, z);
+            const pickKind = r(), size = 0.8 + r() * r() * 0.8, turn = (r() - 0.5) * 0.3, h = world.ground(x, z);
             if (h < world.low) {
                 return null;
             }
-            var e = 8, gx = (world.ground(x + e, z) - world.ground(x - e, z)) / (2 * e), gz = (world.ground(x, z + e) - world.ground(x, z - e)) / (2 * e), slope = Math.hypot(gx, gz);
+            const e = 8, gx = (world.ground(x + e, z) - world.ground(x - e, z)) / (2 * e), gz = (world.ground(x, z + e) - world.ground(x, z - e)) / (2 * e), slope = Math.hypot(gx, gz);
             /* Ridges: the ground falls away to both sides. */
-            var w = 20, crest = h - (world.ground(x + w, z) + world.ground(x - w, z) + world.ground(x, z + w) + world.ground(x, z - w)) / 4;
+            const w = 20, crest = h - (world.ground(x + w, z) + world.ground(x - w, z) + world.ground(x, z + w) + world.ground(x, z - w)) / 4;
             /* Bands of hard rock, with scree and grass between them. */
-            var hard = world.noise(x, z) + (slope - 0.7) * 0.9 + clamp(crest / 9, 0, 0.7) + eager;
+            const hard = world.noise(x, z) + (slope - 0.7) * 0.9 + clamp(crest / 9, 0, 0.7) + eager;
             if (hard < 0 || slope < 0.5 && crest < 2.5) {
                 return null;
             }
@@ -381,7 +391,7 @@
             if (!eager && r() > clamp((slope - 0.35) / 0.9, crest > 3 ? 0.35 : 0.12, 1)) {
                 return null;
             }
-            var fits = [];
+            const fits = [];
             shapes.forEach(function (s, i) {
                 if (slope >= s.kind.gentle && slope <= s.kind.steep && (!s.kind.crest || crest > 1.5 && r() < 0.4)) {
                     fits.push(i);
@@ -390,28 +400,28 @@
             if (!fits.length) {
                 return null;
             }
-            var shape = fits[Math.floor(pickKind * fits.length)], reach = shapes[shape].spread * size;
+            const shape = fits[Math.floor(pickKind * fits.length)], reach = shapes[shape].spread * size;
             if (crowded(x, h, z, reach) || !world.free(x, z, reach)) {
                 return null;
             }
-            var crag = { x: x, y: h, z: z, face: Math.atan2(-gx, -gz) + turn, size: size, shape: shape };
+            const crag = { x: x, y: h, z: z, face: Math.atan2(-gx, -gz) + turn, size: size, shape: shape };
             if (!rooted(crag, shapes[shape].solids, world.ground)) {
                 return null;
             }
             list.push(crag);
-            var key = Math.floor(x / cell) + "," + Math.floor(z / cell);
+            const key = Math.floor(x / cell) + "," + Math.floor(z / cell);
             if (!grid.has(key)) {
                 grid.set(key, []);
             }
             grid.get(key).push(crag);
             return crag;
         }
-        for (var n = 0; n < world.count * 60 && list.length < world.count; n++) {
-            var first = stand((r() - 0.5) * world.size, (r() - 0.5) * world.size, 0);
+        for (let n = 0; n < world.count * 60 && list.length < world.count; n++) {
+            const first = stand((r() - 0.5) * world.size, (r() - 0.5) * world.size, 0);
             /* The same layer goes on along the slope, up and down a little. */
-            for (var way = -1; first && way < 2; way += 2) {
-                for (var /** @type {any} */ at = first, m = Math.floor(r() * 5); at && m > 0; m--) {
-                    var step = shapes[at.shape].kind.wide * at.size * (0.62 + r() * 0.3) * way, fall = (r() - 0.5) * 7;
+            for (let way = -1; first && way < 2; way += 2) {
+                for (let /** @type {any} */ at = first, m = Math.floor(r() * 5); at && m > 0; m--) {
+                    const step = shapes[at.shape].kind.wide * at.size * (0.62 + r() * 0.3) * way, fall = (r() - 0.5) * 7;
                     at = stand(at.x + Math.cos(at.face) * step + Math.sin(at.face) * fall, at.z - Math.sin(at.face) * step + Math.cos(at.face) * fall, 0.4);
                 }
             }
@@ -420,21 +430,22 @@
     }
 
     /* ---------- Bodies ---------- */
-    var CELL = 32;
+    const CELL = 32;
     /** How far drawn stone, turned and worn, may reach past the boxes of its crag. */
-    var WORN = 1.5;
+    const WORN = 1.5;
     /** Do the faces of a closed block look outwards? Turns them round if not, as after mirroring it in Blender. */
     function outwards(/** @type {number[]} */ corners) {
-        for (var i = 0, volume = 0; i < corners.length; i += 9) {
-            var a = corners.slice(i, i + 9);
+        let volume = 0;
+        for (let i = 0; i < corners.length; i += 9) {
+            const a = corners.slice(i, i + 9);
             volume += a[0] * (a[4] * a[8] - a[5] * a[7]) + a[1] * (a[5] * a[6] - a[3] * a[8]) + a[2] * (a[3] * a[7] - a[4] * a[6]);
         }
         if (volume >= 0) {
             return corners;
         }
-        for (i = 0; i < corners.length; i += 9) {
-            for (var k = 0; k < 3; k++) {
-                var kept = corners[i + 3 + k]; corners[i + 3 + k] = corners[i + 6 + k]; corners[i + 6 + k] = kept;
+        for (let i = 0; i < corners.length; i += 9) {
+            for (let k = 0; k < 3; k++) {
+                const kept = corners[i + 3 + k]; corners[i + 3 + k] = corners[i + 6 + k]; corners[i + 6 + k] = kept;
             }
         }
         return corners;
@@ -443,7 +454,7 @@
     class CragField {
     /** @param {any[]} list from plan() @param {any[]} shapes from read() */
         constructor(list, shapes) {
-            var self = this;
+            const self = this;
             this.shapes = shapes;
             this.crags = list;
             this.grid = new Map();
@@ -451,10 +462,10 @@
                 c.cos = Math.cos(c.face); c.sin = Math.sin(c.face);
                 c.reach = self.shapes[c.shape].reach * c.size;
                 /* A body in the next cell can touch what is drawn past the boxes, too. */
-                var far = c.reach + WORN + InselAdventure.Capsule.RADIUS;
-                for (var i = Math.floor((c.x - far) / CELL); i <= Math.floor((c.x + far) / CELL); i++) {
-                    for (var j = Math.floor((c.z - far) / CELL); j <= Math.floor((c.z + far) / CELL); j++) {
-                        var key = i * 4096 + j;
+                const far = c.reach + WORN + InselAdventure.Capsule.RADIUS;
+                for (let i = Math.floor((c.x - far) / CELL); i <= Math.floor((c.x + far) / CELL); i++) {
+                    for (let j = Math.floor((c.z - far) / CELL); j <= Math.floor((c.z + far) / CELL); j++) {
+                        const key = i * 4096 + j;
                         if (!self.grid.has(key)) {
                             self.grid.set(key, []);
                         }
@@ -468,7 +479,7 @@
         }
         /** World point in the crag's own space and back. */
         static into(c, x, z) {
-            var dx = (x - c.x) / c.size, dz = (z - c.z) / c.size; return { x: dx * c.cos - dz * c.sin, z: dx * c.sin + dz * c.cos };
+            const dx = (x - c.x) / c.size, dz = (z - c.z) / c.size; return { x: dx * c.cos - dz * c.sin, z: dx * c.sin + dz * c.cos };
         }
         static outOf(c, x, z) {
             return { x: c.x + (x * c.cos + z * c.sin) * c.size, z: c.z + (z * c.cos - x * c.sin) * c.size };
@@ -476,9 +487,9 @@
         /** The blocks of a crag where they stand in the world, made when somebody first comes near. */
         placed(/** @type {any} */ c) {
             return c.placed || (c.placed = this.shapes[c.shape].surfaces.map(function (/** @type {number[]} */ own) {
-                var corners = [];
-                for (var i = 0; i < own.length; i += 3) {
-                    var p = CragField.outOf(c, own[i], own[i + 2]);
+                const corners = [];
+                for (let i = 0; i < own.length; i += 3) {
+                    const p = CragField.outOf(c, own[i], own[i + 2]);
                     corners.push(p.x, c.y + own[i + 1] * c.size, p.z);
                 }
                 return { corners: outwards(corners), bounds: boundsOf(corners) };
@@ -490,18 +501,18 @@
          * @param {(corners: number[], i: number) => void} visit
          */
         triangles(x0, x1, y0, y1, z0, z1, visit) {
-            var near = this.at((x0 + x1) / 2, (z0 + z1) / 2);
-            for (var i = 0; i < near.length; i++) {
+            const near = this.at((x0 + x1) / 2, (z0 + z1) / 2);
+            for (let i = 0; i < near.length; i++) {
                 if (near[i].gone) {
                     continue;
                 }
-                var blocks = this.placed(near[i]);
-                for (var k = 0; k < blocks.length; k++) {
-                    var b = blocks[k].bounds, t = blocks[k].corners;
+                const blocks = this.placed(near[i]);
+                for (let k = 0; k < blocks.length; k++) {
+                    const b = blocks[k].bounds, t = blocks[k].corners;
                     if (b.x0 > x1 || b.x1 < x0 || b.z0 > z1 || b.z1 < z0 || b.y0 > y1 || b.y1 < y0) {
                         continue;
                     }
-                    for (var n = 0; n < t.length; n += 9) {
+                    for (let n = 0; n < t.length; n += 9) {
                         if (Math.min(t[n], t[n + 3], t[n + 6]) <= x1 && Math.max(t[n], t[n + 3], t[n + 6]) >= x0 && Math.min(t[n + 2], t[n + 5], t[n + 8]) <= z1 && Math.max(t[n + 2], t[n + 5], t[n + 8]) >= z0) {
                             visit(t, n);
                         }
@@ -511,9 +522,9 @@
         }
         /** Is this point in the stone? @param {number} x @param {number} y @param {number} z */
         inside(x, y, z) {
-            var found = false;
+            let found = false;
             this.drawn(x, z, 0, function (c, _, p, corners) {
-                var span = found ? null : spanAt(corners, p.x, p.z);
+                const span = found ? null : spanAt(corners, p.x, p.z);
                 found = found || !!span && c.y + span[0] * c.size < y && c.y + span[1] * c.size > y;
             });
             return found;
@@ -524,15 +535,15 @@
         }
         /** Visits the blocks a circle touches until visit(crag, box, point) returns true. */
         touching(x, z, radius, visit) {
-            var near = this.at(x, z);
-            for (var i = 0; i < near.length; i++) {
-                var c = near[i];
+            const near = this.at(x, z);
+            for (let i = 0; i < near.length; i++) {
+                const c = near[i];
                 if (c.gone || Math.hypot(c.x - x, c.z - z) > c.reach + radius) {
                     continue;
                 }
-                var p = CragField.into(c, x, z), r = radius / c.size, boxes = this.shapes[c.shape].solids;
-                for (var k = 0; k < boxes.length; k++) {
-                    var b = boxes[k];
+                const p = CragField.into(c, x, z), r = radius / c.size, boxes = this.shapes[c.shape].solids;
+                for (let k = 0; k < boxes.length; k++) {
+                    const b = boxes[k];
                     if (p.x > b.x0 - r && p.x < b.x1 + r && p.z > b.z0 - r && p.z < b.z1 + r && visit(c, b, p)) {
                         return true;
                     }
@@ -563,15 +574,15 @@
          * @param {(crag: any, bounds: any, point: { x: number, z: number }, corners: number[]) => void} visit
          */
         drawn(x, z, r, visit) {
-            var near = this.at(x, z);
-            for (var i = 0; i < near.length; i++) {
-                var c = near[i];
+            const near = this.at(x, z);
+            for (let i = 0; i < near.length; i++) {
+                const c = near[i];
                 if (c.gone || Math.hypot(c.x - x, c.z - z) > c.reach + WORN + r) {
                     continue;
                 }
-                var p = CragField.into(c, x, z), s = r / c.size, shape = this.shapes[c.shape];
-                for (var k = 0; k < shape.bounds.length; k++) {
-                    var b = shape.bounds[k];
+                const p = CragField.into(c, x, z), s = r / c.size, shape = this.shapes[c.shape];
+                for (let k = 0; k < shape.bounds.length; k++) {
+                    const b = shape.bounds[k];
                     if (p.x > b.x0 - s && p.x < b.x1 + s && p.z > b.z0 - s && p.z < b.z1 + s) {
                         visit(c, b, p, shape.surfaces[k]);
                     }
@@ -585,13 +596,13 @@
          * @param {number} x @param {number} z @param {number} y
          */
         floorAt(x, z, y) {
-            var /** @type {number | null} */ best = null;
+            let /** @type {number | null} */ best = null;
             this.drawn(x, z, 0, function (c, b, p, corners) {
-                var feet = (y - c.y) / c.size, cap = feet + 0.6 / c.size;
+                const feet = (y - c.y) / c.size, cap = feet + 0.6 / c.size;
                 if (b.y0 > cap || best !== null && c.y + b.y1 * c.size <= best) {
                     return;
                 }
-                var h = surfaceAt(corners, p.x, p.z, cap, feet);
+                const h = surfaceAt(corners, p.x, p.z, cap, feet);
                 if (h !== null && (best === null || c.y + h * c.size > best)) {
                     best = c.y + h * c.size;
                 }
@@ -604,11 +615,12 @@
          * @param {number} x @param {number} y @param {number} z @param {number} dx @param {number} dy @param {number} dz @param {number} limit
          */
         sight(x, y, z, dx, dy, dz, limit) {
-            var best = limit + 0.4, seen = new Set(), steps = Math.ceil(limit / (CELL / 2));
-            for (var n = 0; n <= steps; n++) {
-                var near = this.at(x + dx * limit * n / (steps || 1), z + dz * limit * n / (steps || 1));
-                for (var i = 0; i < near.length; i++) {
-                    var c = near[i], shape = this.shapes[c.shape];
+            let best = limit + 0.4;
+            const seen = new Set(), steps = Math.ceil(limit / (CELL / 2));
+            for (let n = 0; n <= steps; n++) {
+                const near = this.at(x + dx * limit * n / (steps || 1), z + dz * limit * n / (steps || 1));
+                for (let i = 0; i < near.length; i++) {
+                    const c = near[i], shape = this.shapes[c.shape];
                     if (c.gone || seen.has(c)) {
                         continue;
                     }
@@ -617,8 +629,8 @@
                         continue;
                     }
                     /* The ray in the crag's own space; its length stays in metres. */
-                    var o = CragField.into(c, x, z), from = [o.x, (y - c.y) / c.size, o.z], way = [(dx * c.cos - dz * c.sin) / c.size, dy / c.size, (dx * c.sin + dz * c.cos) / c.size];
-                    for (var k = 0; k < shape.bounds.length; k++) {
+                    const o = CragField.into(c, x, z), from = [o.x, (y - c.y) / c.size, o.z], way = [(dx * c.cos - dz * c.sin) / c.size, dy / c.size, (dx * c.sin + dz * c.cos) / c.size];
+                    for (let k = 0; k < shape.bounds.length; k++) {
                         if (meets(shape.bounds[k], from, way, best)) {
                             best = rayInto(shape.surfaces[k], from, way, best);
                         }
@@ -647,7 +659,7 @@
         }
     }
 
-    var api = { read: read, plan: plan, CragField: CragField };
+    const api = { read: read, plan: plan, CragField: CragField };
     InselAdventure.Crags = api;
     if (typeof module !== "undefined" && module.exports) {
         module.exports = api;

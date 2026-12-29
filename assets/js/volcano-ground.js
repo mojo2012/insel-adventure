@@ -11,9 +11,9 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
-    var HEAD = [
+    const HEAD = [
         "uniform vec4 uVolcano;       // x, z, radius, relief",
         "uniform vec4 uVolcanoReach;  // ground and sulfur: all of it, none",
         "uniform vec4 uVolcanoShare;  // rust, ash, rills around, their depth",
@@ -34,7 +34,7 @@
         "  return sum;",
         "}"].join("\n");
 
-    var GROUND = [
+    const GROUND = [
         "{",
         "  vec2 fromCrater = vSurface.xz - uVolcano.xy;",
         "  float metres = length(fromCrater), radii = metres / uVolcano.z;",
@@ -109,9 +109,9 @@
      * @param {{ x: number, z: number, r: number }} volcano
      */
     function dress(THREE, material, volcano) {
-        var rule = InselAdventure.GameData.volcanoGround, colors = rule.colors;
+        const rule = InselAdventure.GameData.volcanoGround, colors = rule.colors;
         /** @type {Record<string, { value: any }>} */
-        var uniforms = {
+        const uniforms = {
             uVolcano: { value: new THREE.Vector4(volcano.x, volcano.z, volcano.r, rule.relief) },
             uVolcanoReach: { value: new THREE.Vector4(rule.reach[0], rule.reach[1], rule.sulfur[0], rule.sulfur[1]) },
             uVolcanoShare: { value: new THREE.Vector4(rule.rust, rule.ash, rule.rills.count, rule.rills.depth) },
@@ -119,7 +119,7 @@
             uRust: { value: new THREE.Color(colors.rust) }, uAsh: { value: new THREE.Color(colors.ash) },
             uSulfur: { value: new THREE.Color(colors.sulfur) }
         };
-        var before = material.onBeforeCompile, key = material.customProgramCacheKey();
+        const before = material.onBeforeCompile, key = material.customProgramCacheKey();
         /** @param {any} shader @param {any} renderer */
         material.onBeforeCompile = function (shader, renderer) {
             before.call(material, shader, renderer);

@@ -8,29 +8,29 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(THREE, game) {
-        var {
+        const {
             models, clamp, lerp, smooth, config, waterDepthAt, groundH, scene, tire, hungerBy, TRUNK_SHAPES, trunkBend, trunkRadius, forestStreamer, treeRegistry,
             player, vineRocks, raisedFloorAt, controlHeading, places, S, standingHeight, noiseBurst, sfx, ICONS, syncSwimTool, toast, refreshHUD, bumpChip,
             crownLeft, pickInCrown, isPlantedAppleHole, plantedAppleTree, appleKeyOf, absHours, felledKey, treePartsOf,
             choiceMenuOpen, openChoiceMenu, menuChoiceButton, saveGame, movePlayer, wishedDirection, hunting, input
         } = game;
-        var { Wilds, WildAbilities: { BearsFruit, PickedInCrown, treeCan } } = InselAdventure;
-        var Capsule = InselAdventure.Capsule || require("./capsule.js");
-        var $ = function (id) {
+        const { Wilds, WildAbilities: { BearsFruit, PickedInCrown, treeCan } } = InselAdventure;
+        const Capsule = InselAdventure.Capsule || require("./capsule.js");
+        const $ = function (id) {
             return document.getElementById(id);
         };
 
         /* ================= Climbing =================
            Rules and surfaces live in climbing.js and vine-rocks.js. climb.fall is the
            tumble down a rock face; off a tower the player simply drops. */
-        var /** @type {any} */ climb = null, /** @type {number | null} */ fallFrom = null;
-        var slopeWorld = {
+        let /** @type {any} */ climb = null, /** @type {number | null} */ fallFrom = null;
+        const slopeWorld = {
             ground: function (x, z) {
-                var h = groundH(x, z), rock = game.crags.topAt(x, z);
+                const h = groundH(x, z), rock = game.crags.topAt(x, z);
                 return rock === null ? h : Math.max(h, rock);
             },
             /* Blocky crag rock is full of cracks and steps: better holds
@@ -57,20 +57,20 @@
             if (climb || S.diving || !S.grounded && !S.swimming || S.resting) {
                 return null;
             }
-            var ladders = S.swimming ? null : InselAdventure.TreeGear.LadderWay.find(rockLadders(), wallAtLadder, S.px, S.py, S.pz);
+            const ladders = S.swimming ? null : InselAdventure.TreeGear.LadderWay.find(rockLadders(), wallAtLadder, S.px, S.py, S.pz);
             if (ladders) {
                 return ladders;
             }
             if (heading == null) {
                 heading = controlHeading();
             }
-            var fx = Math.sin(heading), fz = Math.cos(heading);
-            var spot = vineRocks.climbFrom(S.px, S.py, S.pz, fx, fz);
-            var deck = raisedFloorAt(S.px, S.pz, S.py);
+            const fx = Math.sin(heading), fz = Math.cos(heading);
+            const spot = vineRocks.climbFrom(S.px, S.py, S.pz, fx, fz);
+            const deck = raisedFloorAt(S.px, S.pz, S.py);
             if (spot || deck !== null && deck !== game.crags.standAt(S.px, S.pz, S.py) || places.floorAt(S.px, S.pz, S.py) !== null) {
                 return spot;
             }
-            var face = InselAdventure.RockFace.find(slopeWorld, S.px, S.py + (S.swimming ? 0.95 : 0), S.pz, fx, fz, S.swimming ? 6 : 1.2);
+            const face = InselAdventure.RockFace.find(slopeWorld, S.px, S.py + (S.swimming ? 0.95 : 0), S.pz, fx, fz, S.swimming ? 6 : 1.2);
             /* leans: the wall as a ladder leans on it. */
             return face ? { surface: face, safe: false, down: false, get leans() {
                 return InselAdventure.Climbing.SlopeSurface.find(slopeWorld, S.px, S.pz, fx, fz, S.swimming);
@@ -84,7 +84,7 @@
            nor a ladder, nor climbing down from the top. After any climb
            ends there is a short pause, so letting go or falling to the
            foot does not grab the wall again in the same breath. */
-        var autoDwell = 0, autoCooldown = 0, autoCheck = 0, autoSpot = null, climbSeen = false;
+        let autoDwell = 0, autoCooldown = 0, autoCheck = 0, autoSpot = null, climbSeen = false;
         function autoClimb(dt) {
             if (climb) {
                 climbSeen = true; autoDwell = 0; return false;
@@ -98,26 +98,26 @@
             if (S.stamina > 30) {
                 S.announced.autoClimbTired = false;
             }
-            var wish = wishedDirection(), len = Math.hypot(wish.x, wish.z);
-            var busy = !!game.playerAction || !!(hunting && hunting.bowAim.draw.drawing) ||
+            const wish = wishedDirection(), len = Math.hypot(wish.x, wish.z);
+            const busy = !!game.playerAction || !!(hunting && hunting.bowAim.draw.drawing) ||
         !!(input && input.stance.low > 0.3) || S.sleeping || S.inventoryOpen || S.logbookOpen || choiceMenuOpen();
             if (len < 0.35 || busy || !S.grounded || S.swimming || S.diving || S.resting) {
                 autoDwell = 0; autoSpot = null; return false;
             }
             /* Where the push points in the world, as in player-movement. */
-            var fwdX = -Math.sin(S.yaw), fwdZ = -Math.cos(S.yaw), rightX = Math.cos(S.yaw), rightZ = -Math.sin(S.yaw);
-            var mx = (fwdX * wish.z + rightX * wish.x) / len, mz = (fwdZ * wish.z + rightZ * wish.x) / len;
+            const fwdX = -Math.sin(S.yaw), fwdZ = -Math.cos(S.yaw), rightX = Math.cos(S.yaw), rightZ = -Math.sin(S.yaw);
+            const mx = (fwdX * wish.z + rightX * wish.x) / len, mz = (fwdZ * wish.z + rightZ * wish.x) / len;
             autoCheck -= dt;
             if (!autoSpot || autoCheck <= 0) {
                 autoCheck = 0.1;
                 autoSpot = climbSpot(Math.atan2(mx, mz));
             }
-            var spot = autoSpot;
+            let spot = autoSpot;
             if (!spot || spot.down || spot.surface.gearOnly || spot.tree) {
                 autoDwell = 0; return false;
             }
-            var at = spot.surface.at(), into = -(mx * at.nx + mz * at.nz);
-            var rise = spot.surface.wallRise ? spot.surface.wallRise() : 0;
+            const at = spot.surface.at(), into = -(mx * at.nx + mz * at.nz);
+            const rise = spot.surface.wallRise ? spot.surface.wallRise() : 0;
             if (into < InselAdventure.Climbing.ClimbRules.autoPush || rise < InselAdventure.Climbing.ClimbRules.autoRise) {
                 autoDwell = 0; return false;
             }
@@ -149,9 +149,10 @@
         /* ================= Ladders and ropes on trees =================
            What is put up lives in tree-gear.js, by tree. Taking a ladder down or
            losing the tree gives the thing back. */
-        var Gears = InselAdventure.Gears, { Aid, Leans, Hangs } = InselAdventure.GearAbilities, WORDS = InselAdventure.Catalogs.gear;
-        var gearModels = InselAdventure.TreeGear.models(THREE, models), gearGroups = {}, gearMine = {};
-        var gearBook = new InselAdventure.TreeGear.GearBook(function (id, entry) {
+        const Gears = InselAdventure.Gears, { Aid, Leans, Hangs } = InselAdventure.GearAbilities, WORDS = InselAdventure.Catalogs.gear;
+        const gearModels = InselAdventure.TreeGear.models(THREE, models), gearGroups = {};
+        let gearMine = {};
+        const gearBook = new InselAdventure.TreeGear.GearBook(function (id, entry) {
             if (gearGroups[id]) {
                 scene.remove(gearGroups[id]);
                 gearModels.dispose(gearGroups[id]);
@@ -170,7 +171,7 @@
                 return false;
             }   // on rock
             if (key[0] === "r") {
-                var tree = treeRegistry[key.slice(1)]; return !tree || tree.felled || !!tree.removed;
+                const tree = treeRegistry[key.slice(1)]; return !tree || tree.felled || !!tree.removed;
             }
             if (key[0] === "s") {
                 return forestStreamer.felled.has(key.slice(1));
@@ -184,7 +185,7 @@
                 if (!gearTreeGone(e.tree) || climb && climb.tree && gearKey(climb.tree) === e.tree) {
                     return;
                 }
-                var id = e.kind + ":" + e.tree;
+                const id = e.kind + ":" + e.tree;
                 gearBook.set(e.tree, e.kind, null, absHours());
                 /* Among several players only the owner gets it back. */
                 if (game.session.mp.role && !gearMine[id]) {
@@ -214,7 +215,7 @@
         function putGear(tree, kind, at, text) {
             S.inv[kind]--;
             gearMine[kind + ":" + gearKey(tree)] = true;
-            var put = gearBook.set(gearKey(tree), kind, at, absHours());
+            const put = gearBook.set(gearKey(tree), kind, at, absHours());
             noiseBurst(0.12, Gears.settings(kind, Aid).pitch, 0.2);
             toast(text);
             refreshHUD(); saveGame("action");
@@ -232,12 +233,12 @@
         }
         /** Where this kind would stand on the player's side of the trunk, or null. @param {string} kind @param {any} tree @param {any} trunk */
         function treePlace(kind, tree, trunk) {
-            var foot = trunk.axis(0), there = gearBook.on(gearKey(tree));
+            const foot = trunk.axis(0), there = gearBook.on(gearKey(tree));
             /* Preferably below the rope, else on the side of the player. */
-            var a = there ? /** @type {any} */ (there[0]).at.a : Math.atan2(S.pz - foot.z, S.px - foot.x), turns = [0, 0.5, -0.5, 1, -1, 1.6, -1.6];
+            const a = there ? /** @type {any} */ (there[0]).at.a : Math.atan2(S.pz - foot.z, S.px - foot.x), turns = [0, 0.5, -0.5, 1, -1, 1.6, -1.6];
             /* On a slope the foot may only find hold a little to the side. */
-            for (var i = 0; i < turns.length; i++) {
-                var at = Gears.ability(kind, Leans).atTree(trunk, a + /** @type {number} */ (turns[i]), groundH);
+            for (let i = 0; i < turns.length; i++) {
+                const at = Gears.ability(kind, Leans).atTree(trunk, a + /** @type {number} */ (turns[i]), groundH);
                 if (at && waterDepthAt(at.x, at.z) < 0.5) {
                     return at;
                 }
@@ -252,23 +253,23 @@
         }
         /** @param {string} kind @param {any} tree @param {any} trunk */
         function leanOnTree(kind, tree, trunk) {
-            var at = S.inv[kind] > 0 && !leaningOn(tree).length && treePlace(kind, tree, trunk);
+            const at = S.inv[kind] > 0 && !leaningOn(tree).length && treePlace(kind, tree, trunk);
             if (at) {
                 putGear(tree, kind, at, WORDS[kind].put);
             }
         }
         /** Leans it on the tree or rock in front of the player; false when there is none. @param {string} kind */
         function leanHere(kind) {
-            var tree = S.nearTree, spot = tree && treeClimbSpot(tree);
+            const tree = S.nearTree, spot = tree && treeClimbSpot(tree);
             if (spot && !spot.surface.gear && treePlace(kind, tree, spot.surface.trunk)) {
                 leanOnTree(kind, tree, spot.surface.trunk); return true;
             }
-            var wall = tree ? null : climbSpot();
+            const wall = tree ? null : climbSpot();
             return !!wall && !wall.down && !wall.surface.gearOnly && leanOnRock(kind, wall);
         }
         /** From the ground: put up or take down a ladder. spot: from treeClimbSpot. */
         function gearChoices(tree, spot) {
-            var there = leaningOn(tree);
+            const there = leaningOn(tree);
             if (there.length) {
                 return there.map(function (gear) {
                     return { icon: ICONS[gear.kind], title: WORDS[gear.kind].take, desc: WORDS[gear.kind].takeDesc, enabled: true, run: function () {
@@ -277,7 +278,7 @@
                 });
             }
             return !spot ? [] : carried().map(function (kind) {
-                var fits = !!treePlace(kind, tree, spot.surface.trunk);
+                const fits = !!treePlace(kind, tree, spot.surface.trunk);
                 return { icon: ICONS[kind], title: WORDS[kind].lean, enabled: fits, desc: fits ? WORDS[kind].fits : WORDS[kind].noHold, run: function () {
                     leanOnTree(kind, tree, spot.surface.trunk);
                 } };
@@ -285,9 +286,9 @@
         }
         /** Up in the crown: tie a rope or untie it. */
         function crownChoices() {
-            var tree = climb.tree, surface = climb.surface, key = gearKey(tree), up = surface.atCrown;
+            const tree = climb.tree, surface = climb.surface, key = gearKey(tree), up = surface.atCrown;
             return kindsWith(Hangs).map(function (kind) {
-                var words = WORDS[kind], has = S.inv[kind] > 0;
+                const words = WORDS[kind], has = S.inv[kind] > 0;
                 if (gearBook.get(key, kind)) {
                     return { icon: ICONS[kind], title: words.untie, enabled: up, desc: up ? words.untieDesc : words.onlyKnot,
                         run: function () {
@@ -296,7 +297,7 @@
                 }
                 return { icon: ICONS[kind], title: words.tie, enabled: up && has, desc: !has ? words.need : up ? words.tieDesc : words.onlyCrown,
                     run: function () {
-                        var there = gearBook.on(key);
+                        const there = gearBook.on(key);
                         putGear(tree, kind, Gears.ability(kind, Hangs).inCrown(surface.trunk, there ? /** @type {any} */ (there[0]).at.a : surface.a, surface.top + 1.35, groundH), words.put);
                         surface.gear = gearBook.on(key);
                     } };
@@ -304,12 +305,12 @@
         }
         /** How climbing this tree is called, by what helps. */
         function climbTitle(tree) {
-            var gear = gearBook.on(gearKey(tree));
+            const gear = gearBook.on(gearKey(tree));
             return gear ? /** @type {any} */ (gear[0]).get(Aid).says("climb") : phrase("playerClimbing.climbUp");
         }
         /** What sliding down the trunk is like, by what hangs there. */
         function slideText() {
-            var rope = (climb.surface.gear || []).find(function (/** @type {any} */ gear) {
+            const rope = (climb.surface.gear || []).find(function (/** @type {any} */ gear) {
                 return gear.has(Hangs);
             });
             return rope ? rope.get(Hangs).says("slideDesc") : phrase("playerClimbing.slideDownTrunkPurpose");
@@ -322,13 +323,14 @@
         }
         /** The rock where a ladder ends: a tall rock, else the slope of the land. */
         function wallAtLadder(at) {
-            var c = Math.cos(at.a), s = Math.sin(at.a), rock = vineRocks.at(at.tx, at.tz, 1.6);
+            const c = Math.cos(at.a), s = Math.sin(at.a), rock = vineRocks.at(at.tx, at.tz, 1.6);
             if (rock && at.ty < rock.y + rock.h + 0.6) {
                 return new InselAdventure.VineRocks.TowerSurface(rock, Math.atan2(at.tz - rock.z, at.tx - rock.x), at.ty - rock.y - 0.9, groundH);
             }
             /* A bulge may hold the ladder off: go in until the slope is met. */
-            for (var d = 0; d < 1.6 && groundH(at.tx - c * d, at.tz - s * d) < at.ty - 0.08; d += 0.1) {
-                ;
+            let d = 0;
+            while (d < 1.6 && groundH(at.tx - c * d, at.tz - s * d) < at.ty - 0.08) {
+                d += 0.1;
             }
             return new InselAdventure.Climbing.SlopeSurface(slopeWorld, at.tx - c * d, at.tz - s * d);
         }
@@ -337,13 +339,13 @@
             if (S.swimming || !wall) {
                 return null;
             }
-            var at = Gears.ability(kind, Leans).atRock(wall, groundH, way ? way.last : null);
+            const at = Gears.ability(kind, Leans).atRock(wall, groundH, way ? way.last : null);
             if (!at || waterDepthAt(at.x, at.z) > 0.5 && !way) {
                 return null;
             }
             if (!wall.drops && !way) {
                 /* The great cliff stands before the terrain; the ladder leans on the cliff. */
-                var c = Math.cos(at.a), s = Math.sin(at.a), out = cliffFace({ x: at.tx, y: at.ty - 1, z: at.tz, nx: c, nz: s });
+                const c = Math.cos(at.a), s = Math.sin(at.a), out = cliffFace({ x: at.tx, y: at.ty - 1, z: at.tz, nx: c, nz: s });
                 at.tx += c * out; at.tz += s * out; at.x += c * out; at.z += s * out;
                 if (out) {
                     at.y = groundH(at.x, at.z);
@@ -353,14 +355,14 @@
         }
         /** @param {string} kind @param {any} at @param {string} text */
         function putOnRock(kind, at, text) {
-            var key = "w" + [at.x, at.y, at.z].map(function (n) {
+            const key = "w" + [at.x, at.y, at.z].map(function (n) {
                 return n.toFixed(2);
             }).join();
             return putGear({ gearKey: key }, kind, at, text);
         }
         /** @param {string} kind @param {any} wall from climbSpot */
         function leanOnRock(kind, wall) {
-            var at = S.inv[kind] > 0 && rockPlace(kind, "leans" in wall ? wall.leans : wall.surface, null);
+            const at = S.inv[kind] > 0 && rockPlace(kind, "leans" in wall ? wall.leans : wall.surface, null);
             if (!at) {
                 return false;
             }
@@ -374,7 +376,7 @@
                 gainGear(gear.kind);
             });
             noiseBurst(0.10, 700, 0.16);
-            var words = way.upper.get(Leans), count = way.gear.length;
+            const words = way.upper.get(Leans), count = way.gear.length;
             toast(count > 1 ? words.says("takenMany", { count: count }) : words.says("taken"));
             saveGame("action");
         }
@@ -384,14 +386,14 @@
                 return [];
             }
             if (wall.surface.gearOnly) {
-                var gear = wall.surface.upper, count = wall.surface.gear.length;
+                const gear = wall.surface.upper, count = wall.surface.gear.length;
                 return [{ icon: ICONS[gear.kind], title: gear.get(Leans).says("take"), desc: count > 1 ? gear.get(Leans).says("takeMany", { count: count }) : gear.get(Leans).says("takeDesc"), enabled: true,
                     run: function () {
                         takeWay(wall.surface);
                     } }];
             }
             return carried().map(function (kind) {
-                var fits = !!rockPlace(kind, "leans" in wall ? wall.leans : wall.surface, null);
+                const fits = !!rockPlace(kind, "leans" in wall ? wall.leans : wall.surface, null);
                 return { icon: ICONS[kind], title: WORDS[kind].lean, enabled: fits, desc: fits ? WORDS[kind].fitsRock : WORDS[kind].noHoldRock, run: function () {
                     leanOnRock(kind, wall);
                 } };
@@ -399,17 +401,17 @@
         }
         /** G while standing on ladders at a rock. */
         function openLadderMenu() {
-            var way = climb.surface, end = way.perched, kind = carried()[0] || way.upper.kind, words = WORDS[way.upper.kind], next = WORDS[kind];
+            const way = climb.surface, end = way.perched, kind = carried()[0] || way.upper.kind, words = WORDS[way.upper.kind], next = WORDS[kind];
             climb.slide = false;
             openChoiceMenu({ x: S.px + Math.sin(S.face), z: S.pz + Math.cos(S.face) }, function (wrap) {
                 $("pitTitle").textContent = words.title;
                 $("pitSub").textContent = way.leadsUp ? words.toEdge : end ? words.rockGoesOn : words.tooShort;
                 if (!way.leadsUp) {
-                    var at = end && S.inv[kind] > 0 ? rockPlace(kind, way.wall, way) : null;
+                    const at = end && S.inv[kind] > 0 ? rockPlace(kind, way.wall, way) : null;
                     wrap.appendChild(menuChoiceButton({ icon: ICONS[kind], title: next.add, enabled: !!at,
                         desc: !end ? words.onlyTop : at ? InselAdventure.fillText(next.stacks, { count: S.inv[kind] }) : S.inv[kind] > 0 ? next.stackNoHold : next.needOne,
                         run: function () {
-                            var put = putOnRock(kind, at, next.added);
+                            const put = putOnRock(kind, at, next.added);
                             climb.surface = new InselAdventure.TreeGear.LadderWay(way.gear.concat(put), wallAtLadder(at));
                             climb.surface.y = way.y;
                         } }));
@@ -426,7 +428,7 @@
             });
         }
         /** The trunk of a standing tree as something to climb, or null. */
-        var /** @type {any} */ trunkOf = { tree: null, trunk: null };
+        let /** @type {any} */ trunkOf = { tree: null, trunk: null };
         function treeClimbSpot(tree) {
             if (climb || S.swimming || S.diving || !S.grounded || S.resting || tree.felled) {
                 return null;
@@ -438,7 +440,7 @@
                 return null;
             }
             /* The needles of a fir reach far above its trunk, with a stem inside. */
-            var surface = new InselAdventure.Climbing.TreeSurface(trunkOf.trunk, S.px, S.pz, groundH, trunkOf.trunk.crown).equip(gearBook.on(gearKey(tree)));
+            const surface = new InselAdventure.Climbing.TreeSurface(trunkOf.trunk, S.px, S.pz, groundH, trunkOf.trunk.crown).equip(gearBook.on(gearKey(tree)));
             return surface.climbable ? { tree: tree, surface: surface, safe: true, down: false } : null;
         }
         /** The trunk of a planted apple tree as something to climb, or null. */
@@ -449,12 +451,12 @@
             if (!isPlantedAppleHole(hole) || hole.get(InselAdventure.Abilities.Growth).stage !== "plant") {
                 return null;
             }
-            var { scale } = hole.get(InselAdventure.Abilities.Growth);
+            const { scale } = hole.get(InselAdventure.Abilities.Growth);
             if (scale < 0.55) {
                 return null;
             }   // still too young and thin
-            var shape = TRUNK_SHAPES.trunk, wide = 1.2 * scale * config.treeScale;
-            var trunk = {
+            const shape = TRUNK_SHAPES.trunk, wide = 1.2 * scale * config.treeScale;
+            const trunk = {
                 height: 2.6 * scale * config.treeScale,
                 radius: function (t) {
                     return trunkRadius(shape, t) * wide;
@@ -464,22 +466,22 @@
                         y: hole.group.position.y + t * 2.6 * scale * config.treeScale, z: hole.z };
                 }
             };
-            var surface = new InselAdventure.Climbing.TreeSurface(trunk, S.px, S.pz, groundH, 0).equip(gearBook.on(gearKey(plantedAppleTree(hole))));
+            const surface = new InselAdventure.Climbing.TreeSurface(trunk, S.px, S.pz, groundH, 0).equip(gearBook.on(gearKey(plantedAppleTree(hole))));
             return surface.climbable
                 ? { tree: plantedAppleTree(hole), surface: surface, safe: true, down: false }
                 : null;
         }
         function trunkShapeOf(tree) {
-            var parts = treePartsOf(tree), trunk = parts.filter(function (p) {
+            const parts = treePartsOf(tree), trunk = parts.filter(function (p) {
                 return /trunk/i.test(p.part);
             })[0];
-            var needles = parts.filter(function (p) {
+            const needles = parts.filter(function (p) {
                 return /^pine/.test(p.part);
             })[0];
             if (!trunk) {
                 return null;
             }
-            var shape = TRUNK_SHAPES[trunk.part.replace("Far", "")], size = new THREE.Vector3(), base = new THREE.Vector3(), v = new THREE.Vector3();
+            const shape = TRUNK_SHAPES[trunk.part.replace("Far", "")], size = new THREE.Vector3(), base = new THREE.Vector3(), v = new THREE.Vector3();
             trunk.matrix.decompose(base, new THREE.Quaternion(), size);
             return {
                 height: size.y,
@@ -499,11 +501,11 @@
             game.playerAction = null;
             climb = { surface: spot.surface, tree: spot.tree || null, t: 0, way: 0, side: 0, fall: null, low: S.py, from: player.position.clone(), out: 0, done: null, slide: false, pick: null, radius: 0, reach: 0.4, hang: HANG };
             /* From farther off it takes a few steps to get there. */
-            var hold = spot.surface.at();
+            const hold = spot.surface.at();
             climb.hang = Math.max(HANG, (S.px - hold.x) * hold.nx + (S.pz - hold.z) * hold.nz);
             /* Ducked below a roof nobody can stretch out on the wall. */
             if (!spot.tree && !hold.safe) {
-                var x = S.px, y = S.py, z = S.pz;
+                const x = S.px, y = S.py, z = S.pz;
                 if (!hangOn(spot.surface.at(), 1, null) || Math.hypot(S.px - x, S.pz - z) > UNEVEN.out) {
                     place({ x: x, y: y, z: z });
                     climb = null; autoCooldown = 2;
@@ -518,8 +520,8 @@
             fallFrom = null;
             /* Say once what this wall feels like; smooth stone warns louder. */
             if (!spot.tree && !spot.surface.gearOnly) {
-                var grip = hold.grip == null ? (hold.safe ? 1 : 0.5) : hold.grip;
-                var name = InselAdventure.Climbing.ClimbRules.gripName(grip, hold.safe);
+                const grip = hold.grip == null ? (hold.safe ? 1 : 0.5) : hold.grip;
+                const name = InselAdventure.Climbing.ClimbRules.gripName(grip, hold.safe);
                 if (!S.announced["climb_" + name]) {
                     S.announced["climb_" + name] = true;
                     toast(hold.safe ? phrase("playerClimbing.vinesHoldWellUp")
@@ -532,7 +534,7 @@
         /** Hands on the edge of a ledge (ledge-pull.js): from here on the body goes over it by itself. tan: lean of the wall climbed so far. */
         function startLedge(ledge, tan) {
             game.playerAction = null;
-            var pull = new InselAdventure.LedgePull.Pull(ledge, { x: S.px, y: S.py, z: S.pz }, tan), hold = { get lean() {
+            const pull = new InselAdventure.LedgePull.Pull(ledge, { x: S.px, y: S.py, z: S.pz }, tan), hold = { get lean() {
                 return pull.lean;
             }, nx: -ledge.nx, nz: -ledge.nz, safe: true };
             climb = { ledge: pull, surface: { at: function () {
@@ -543,7 +545,7 @@
             noiseBurst(0.07, 700, 0.12);
         }
         function stepLedge(dt) {
-            var pull = climb.ledge, l = pull.ledge, at = pull.step(dt);
+            const pull = climb.ledge, l = pull.ledge, at = pull.step(dt);
             S.px = at.x; S.py = at.y; S.pz = at.z;
             S.face += InselAdventure.MathUtils.turn(S.face, Math.atan2(l.nx, l.nz)) * Math.min(1, dt * 14);
             if (!pull.done) {
@@ -559,12 +561,12 @@
          * the thing that sends the climber back down; descending is deliberate (S, G or the touch button).
          */
         function harvestCrown() {
-            var picks = climb && treeCan(climb.tree, PickedInCrown);
+            const picks = climb && treeCan(climb.tree, PickedInCrown);
             if (!picks || climb.pick || climb.done) {
                 return false;
             }
             climb.slide = false;
-            var action = InselAdventure.Climbing.ClimbRules.treeAction(true, climb.surface.atCrown, crownLeft(climb.tree));
+            const action = InselAdventure.Climbing.ClimbRules.treeAction(true, climb.surface.atCrown, crownLeft(climb.tree));
             if (action === "harvest") {
                 climb.pick = { t: 0, done: false, dur: picks.settings.seconds };
                 return true;
@@ -588,7 +590,7 @@
                 return;
             }
             climb.slide = false;
-            var tree = climb.tree, picks = treeCan(tree, PickedInCrown), atCrown = climb.surface.atCrown, left = picks ? crownLeft(tree) : 0;
+            const tree = climb.tree, picks = treeCan(tree, PickedInCrown), atCrown = climb.surface.atCrown, left = picks ? crownLeft(tree) : 0;
             /** What there is to say: ripe, none left, or not up there yet. @param {string} ripe @param {string} none @param {string} further */
             function crownText(ripe, none, further) {
                 return Wilds.says(tree.kind, !atCrown ? further : left > 0 ? ripe : none, { left });
@@ -632,7 +634,7 @@
         }
         /** Lose hold of the wall. */
         function letGo(text) {
-            var at = climb.surface.at();
+            const at = climb.surface.at();
             if (text) {
                 toast(text); sfx.denied();
             }
@@ -649,7 +651,7 @@
         }
         /** Hurt from a fall off a wall; true if it was the last. */
         function climbHurt(height) {
-            var hurt = InselAdventure.Climbing.ClimbRules.fallDamage(height);
+            const hurt = InselAdventure.Climbing.ClimbRules.fallDamage(height);
             fallFrom = null;
             if (hurt <= 0) {
                 return false;
@@ -664,14 +666,14 @@
         }
         /** Sliding and bouncing down a rock face until the ground gets level or wet, or something holds. */
         function tumble(dt) {
-            var f = climb.fall, w = 1.2, gx = groundH(S.px + w, S.pz) - groundH(S.px - w, S.pz), gz = groundH(S.px, S.pz + w) - groundH(S.px, S.pz - w);
-            var l = Math.hypot(gx, gz) || 1, slope = l / (2 * w);
+            const f = climb.fall, w = 1.2, gx = groundH(S.px + w, S.pz) - groundH(S.px - w, S.pz), gz = groundH(S.px, S.pz + w) - groundH(S.px, S.pz - w);
+            const l = Math.hypot(gx, gz) || 1, slope = l / (2 * w);
             f.speed = Math.min(7, f.speed + dt * 6 * Math.min(1.5, slope));
-            var at = movePlayer(S.px - gx / l * f.speed * dt, S.pz - gz / l * f.speed * dt, dt);
+            const at = movePlayer(S.px - gx / l * f.speed * dt, S.pz - gz / l * f.speed * dt, dt);
             S.px = at.x; S.pz = at.z;
             S.face += dt * 2.2;
             f.vy -= 19 * dt;
-            var ground = standingHeight(S.px, S.pz, S.py);
+            const ground = standingHeight(S.px, S.pz, S.py);
             S.py += f.vy * dt;
             if (S.py <= ground) {
                 S.py = ground; f.vy = 1.4 * Math.min(1, slope); if (Math.random() < dt * 9) {
@@ -680,12 +682,12 @@
             }
             S.vy = -6; S.grounded = false;
             f.calm = slope < 0.85 ? f.calm + dt : 0;
-            var caught = InselAdventure.Climbing.ClimbRules.caught(f, ground, dt);
+            const caught = InselAdventure.Climbing.ClimbRules.caught(f, ground, dt);
             if (f.calm < 0.25 && !caught && waterDepthAt(S.px, S.pz) < 1.2) {
                 return false;
             }
             /* Deep water takes most of the blow. */
-            var height = (f.from - S.py) * (waterDepthAt(S.px, S.pz) > 1.2 ? 0.35 : 1);
+            const height = (f.from - S.py) * (waterDepthAt(S.px, S.pz) > 1.2 ? 0.35 : 1);
             climb = null; S.vy = 0;
             if (waterDepthAt(S.px, S.pz) < 1.2) {
                 S.py = ground;
@@ -695,18 +697,18 @@
         }
         /* How far the middle of the body hangs before the wall, metres: on rock as far as it is
            wide, on vines, trunks and ladders closer. */
-        var HANG = Capsule.RADIUS, HANG_CLOSE = 0.3;
+        const HANG = Capsule.RADIUS, HANG_CLOSE = 0.3;
         /** Height of the body on the wall. */
-        var STANDING = new (InselAdventure.Stance || require("./stance.js"))().height;
+        const STANDING = new (InselAdventure.Stance || require("./stance.js"))().height;
         /** The wall one feels may lie this far before or behind the drawn stone. */
-        var UNEVEN = { out: 1.5, in: 3 };
+        const UNEVEN = { out: 1.5, in: 3 };
         /** From this height one steps down off the wall, metres. */
-        var STEP_OFF = 0.8;
+        const STEP_OFF = 0.8;
         /** Way between two looks at the stone, and how fast the body follows rock that steps back, metres per second. */
-        var LOOK = 0.05, FOLLOW = 3;
+        const LOOK = 0.05, FOLLOW = 3;
         /** The body d metres before the wall: never lower than the ground there. */
         function hanging(/** @type {any} */ at, /** @type {number} */ d) {
-            var x = at.x + at.nx * d, z = at.z + at.nz * d;
+            const x = at.x + at.nx * d, z = at.z + at.nz * d;
             return { x: x, y: Math.max(at.y, groundH(x, z)), z: z };
         }
         function place(/** @type {{ x: number, y: number, z: number }} */ p) {
@@ -714,7 +716,7 @@
         }
         /** How deep the body would be in a crag there. */
         function depthAt(/** @type {{ x: number, y: number, z: number }} */ p) {
-            var hit = Capsule.contact(game.crags, p.x, p.y, p.z, p.y + STANDING + Capsule.HAIR); return hit ? hit.depth : 0;
+            const hit = Capsule.contact(game.crags, p.x, p.y, p.z, p.y + STANDING + Capsule.HAIR); return hit ? hit.depth : 0;
         }
         function free(/** @type {{ x: number, y: number, z: number }} */ p) {
             return !depthAt(p);
@@ -722,7 +724,9 @@
         /** Hangs the body before the rock it climbs, close to the stone but never in it, nor in the ground.
             held: where it held on before this step. False if the step has to wait or there is no room. */
         function hangOn(/** @type {any} */ at, /** @type {number} */ dt, /** @type {any} */ held) {
-            var c = climb, close = HANG + c.out, d = Math.max(c.hang, close), last = d + UNEVEN.out;
+            const c = climb, close = HANG + c.out;
+            let d = Math.max(c.hang, close);
+            const last = d + UNEVEN.out;
             while (!free(hanging(at, d))) {
                 if ((d += LOOK) > last) {
                     return false;
@@ -730,14 +734,14 @@
             }
             /* What juts out is climbed around: first out, then on. */
             if (d > Math.max(c.hang, close) + FOLLOW * dt + LOOK) {
-                var out = Math.max(c.hang, close) + FOLLOW * dt;
+                const out = Math.max(c.hang, close) + FOLLOW * dt;
                 if (held && free(hanging(held, out))) {
                     c.hang = out; place(hanging(held, out));
                 }
                 return false;
             }
             /* In to the stone, or without any before the bare slope. */
-            var touch = d;
+            let touch = d;
             while (touch > close - UNEVEN.in && groundH(at.x + at.nx * (touch - LOOK), at.z + at.nz * (touch - LOOK)) < at.y + 0.3 && free(hanging(at, touch - LOOK))) {
                 touch -= LOOK;
             }
@@ -745,7 +749,7 @@
                 touch = Math.min(d, close);
             }
             c.hang = Math.max(touch, d - FOLLOW * dt);
-            var body = hanging(at, c.hang);
+            const body = hanging(at, c.hang);
             place(body);
             /* Sideways up a slope the ground lifts the climber. */
             if (body.y > at.y && c.surface.y != null) {
@@ -758,23 +762,24 @@
             function feet(/** @type {number} */ x, /** @type {number} */ z) {
                 return Math.max(groundH(x, z), standingHeight(x, z, p.y));
             }
-            var to = Capsule.settle(game.crags, p.x, p.z, HANG, feet, function (x, z) {
+            const to = Capsule.settle(game.crags, p.x, p.z, HANG, feet, function (x, z) {
                 return feet(x, z) + STANDING + Capsule.HAIR;
             });
             return to && Math.abs(feet(to.x, to.z) - p.y) < 1.2 ? { x: to.x, y: feet(to.x, to.z), z: to.z } : null;
         }
         /** Where one steps off bare rock: over the edge, or down onto what is right below the feet. Null as long as there is no such place. @param {string | null} end */
         function leave(end) {
-            var to = end && landing(climb.surface.exit(end));
+            const to = end && landing(climb.surface.exit(end));
             if (to && (end === "top" || to.y > S.py - STEP_OFF)) {
                 return to;
             }
-            var floor = standingHeight(S.px, S.pz, S.py);
+            const floor = standingHeight(S.px, S.pz, S.py);
             return end !== "top" && S.py - floor < (end ? STEP_OFF : 0.05) ? { x: S.px, y: floor, z: S.pz } : null;
         }
         /** One step on the wall; true after a deadly fall. */
         function stepClimb(dt) {
-            var rules = InselAdventure.Climbing.ClimbRules, c = climb, wish = wishedDirection(), at = c.surface.at();
+            const rules = InselAdventure.Climbing.ClimbRules, c = climb;
+            let wish = wishedDirection(), at = c.surface.at();
             game.landedWith = 0; c.t += dt;
             S.vy = 0; S.grounded = true; S.speedNow = 0; S.swimming = S.wading = S.diving = false; S.breath = 100;
             if (S.tools.stowed) {
@@ -792,7 +797,7 @@
                 if (c.done.up) {
                     c.way += dt * 1.3;
                 }   // hands and feet go on
-                var k = Math.min(1, c.done.t), a = c.done.from, b = c.done.to, rise = smooth(0, 0.65, k), go = smooth(0.35, 1, k);
+                const k = Math.min(1, c.done.t), a = c.done.from, b = c.done.to, rise = smooth(0, 0.65, k), go = smooth(0.35, 1, k);
                 S.px = lerp(a.x, b.x, go); S.pz = lerp(a.z, b.z, go); S.py = lerp(a.y, b.y, rise);
                 if (k >= 1) {
                     climb = null; S.py = Math.max(b.y, standingHeight(S.px, S.pz, b.y + 0.3));
@@ -802,11 +807,13 @@
             if (c.t < c.reach) {
                 wish = { x: 0, z: 0 };
             }
-            var kind = at.rule || rules[at.kind || (at.safe ? "vine" : "rock")], up = clamp(wish.z, -1, 1), side = clamp(wish.x, -1, 1), n = Math.max(1, Math.hypot(up, side));
-            var tired = S.stamina <= 0.5, steady = kind.hold === 0;
+            const kind = at.rule || rules[at.kind || (at.safe ? "vine" : "rock")];
+            let up = clamp(wish.z, -1, 1), side = clamp(wish.x, -1, 1);
+            const n = Math.max(1, Math.hypot(up, side));
+            const tired = S.stamina <= 0.5, steady = kind.hold === 0;
             /* Bare rock: smooth stretches are slow going, good holds quicker. */
-            var grip = at.grip == null ? (at.safe ? 1 : 0.5) : at.grip;
-            var pace = at.safe ? 1 : rules.pace(grip);
+            const grip = at.grip == null ? (at.safe ? 1 : 0.5) : at.grip;
+            const pace = at.safe ? 1 : rules.pace(grip);
             up *= kind.speed * pace * dt / n; side *= kind.speed * pace * 0.7 * dt / n;
             if (up > 0) {
                 c.slide = false;
@@ -825,14 +832,14 @@
                 }
             }
             /* Choosing with G holds the climber still; the menu must not slide. */
-            var choosing = choiceMenuOpen() && (c.surface.tree || c.surface.gearOnly);
+            const choosing = choiceMenuOpen() && (c.surface.tree || c.surface.gearOnly);
             if (choosing) {
                 up = side = 0; c.slide = false;
             }
-            var perched = c.surface.perched && up >= 0 && !c.slide;
+            const perched = c.surface.perched && up >= 0 && !c.slide;
             /* At the fruit one can hold on and harvest without sagging away,
                even a little below the very top of the trunk. */
-            var crownRest = choosing || (treeCan(c.tree, PickedInCrown) &&
+            const crownRest = choosing || (treeCan(c.tree, PickedInCrown) &&
         c.surface.atCrown && up === 0 && !c.slide);
             if (c.slide) {
                 up = -(kind.slide || rules.slide) * dt; side = 0;
@@ -841,7 +848,7 @@
             } else if (tired && at.safe && !perched && !crownRest) {
                 up = -rules.sag * dt; side = 0;
             }
-            var way = Math.hypot(up, side);
+            let way = Math.hypot(up, side);
             /* In the fork of the crown one sits well: no strain (see SurvivalSystem). */
             if (perched) {
                 up = 0; way = Math.abs(side);
@@ -859,16 +866,20 @@
             }
             /* The edge is within reach of the hands: over it as after a jump. */
             if (up > 0 && c.surface.edge && c.out < 0.25) {
-                var ledge = c.surface.edge();
+                let ledge = c.surface.edge();
                 if (ledge && !at.safe) {
-                    var stand = landing(ledge.to); ledge = stand && Object.assign(ledge, { to: stand });
+                    const stand = landing(ledge.to); ledge = stand && Object.assign(ledge, { to: stand });
                 }
-                var tan = Math.tan(Math.max(0, at.lean));
+                const tan = Math.tan(Math.max(0, at.lean));
                 if (ledge && (at.safe || InselAdventure.LedgePull.passes(ledge, { x: S.px, y: S.py, z: S.pz }, tan, depthAt))) {
                     tire(2); startLedge(ledge, tan); return false;
                 }
             }
-            var was = Object.assign({}, c.surface), holdBefore = at, /** @type {any} */ to = null, before = Math.floor(c.way / 0.8), end = c.surface.move(up, side);
+            const was = Object.assign({}, c.surface), holdBefore = at;
+            /** @type {any} */
+            let to = null;
+            const before = Math.floor(c.way / 0.8);
+            let end = c.surface.move(up, side);
             c.way += up; c.side += side;
             if (c.surface.blocked && up > 0 && !S.announced.roof) {
                 S.announced.roof = true;
@@ -906,7 +917,7 @@
             return false;
         }
         /** How far the sheet of rock at the great cliff stands before the terrain. */
-        var _cliffRay = new THREE.Raycaster();
+        const _cliffRay = new THREE.Raycaster();
         function cliffFace(at) {
             if (climb && climb.surface.drops || !places.cliffMesh) {
                 return 0;
@@ -914,33 +925,33 @@
             _cliffRay.near = 0; _cliffRay.far = 9;
             _cliffRay.ray.origin.set(at.x + at.nx * 7, at.y + 1, at.z + at.nz * 7);
             _cliffRay.ray.direction.set(-at.nx, 0, -at.nz);
-            var hit = _cliffRay.intersectObject(places.cliffMesh, false)[0];
+            const hit = _cliffRay.intersectObject(places.cliffMesh, false)[0];
             /* Crag blocks are not measured here: offset stones above and below
                each other would each claim the whole body. The body itself is
                pushed out of drawn stone where it hangs (stepClimb). */
             return hit ? clamp(7 - hit.distance, 0, 5) : 0;
         }
 
-        var feeling = InselAdventure.ClimbFeel.create(THREE, game, gearBook);
+        const feeling = InselAdventure.ClimbFeel.create(THREE, game, gearBook);
         /** What the climber holds on to, for climb-feel.js and the other players; null while there is nothing to hold: on the way there, sliding, falling, over the edge. */
         function held() {
-            var c = climb;
+            const c = climb;
             if (!c || c.fall || c.ledge || c.done || c.slide || c.t < c.reach) {
                 return null;
             }
-            var on = c.surface, aid = on.tree && on.aid(), ladder = on.gearOnly || aid && aid.by.leans, high = on.tree && ladder;
+            const on = c.surface, aid = on.tree && on.aid(), ladder = on.gearOnly || aid && aid.by.leans, high = on.tree && ladder;
             return { kind: ladder ? "ladder" : on.tree ? "trunk" : "rock", radius: high ? on.slice(on.y + 1.5).r : c.radius || 0, tree: !!on.tree,
                 bark: high ? function (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) {
-                    var s = on.slice(y); return s.r - Math.hypot(x - s.x, z - s.z);
+                    const s = on.slice(y); return s.r - Math.hypot(x - s.x, z - s.z);
                 } : null };
         }
         /** The climb as the other players are told it, or null. lean: of the figure. */
         function shown(/** @type {number} */ lean) {
-            var c = climb;
+            const c = climb;
             if (!c || c.fall) {
                 return null;
             }
-            var l = c.ledge && c.ledge.ledge;
+            const l = c.ledge && c.ledge.ledge;
             return Object.assign({ lean: lean }, l ? { kind: "ledge", edge: { x: l.x, y: l.y, z: l.z, a: Math.atan2(l.nx, l.nz) } } : held() || { kind: "free" });
         }
 

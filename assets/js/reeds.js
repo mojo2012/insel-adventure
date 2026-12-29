@@ -9,12 +9,12 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     if (typeof require === "function" && !(InselAdventure.WildAbilities && InselAdventure.WildAbilities.InClumps)) {
         require("./wilds/stands.js");
     }
-    var CELL = 8;   // metres; no kind reaches further
+    const CELL = 8;   // metres; no kind reaches further
 
     /** @param {string} kind @returns {any} */
     function rules(kind) {
@@ -27,7 +27,7 @@
         }
         /** kind: a class of wilds/; entries: whatever the view needs to show the clump. Returns its id. @param {number} x @param {number} z @param {string} kind @param {any[]} [entries] */
         add(x, z, kind, entries) {
-            var id = this.clumps.length, key = Math.floor(x / CELL) + "," + Math.floor(z / CELL);
+            const id = this.clumps.length, key = Math.floor(x / CELL) + "," + Math.floor(z / CELL);
             this.clumps.push({ id: id, x: x, z: z, kind: kind, rules: rules(kind), entries: entries || [] });
             if (!this.grid.has(key)) {
                 this.grid.set(key, []);
@@ -40,11 +40,12 @@
         }
         /** Closest clump that still stands and is within the reach of its kind, or null. */
         nearest(x, z) {
-            var best = null, bestD = Infinity, cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
-            for (var i = cx - 1; i <= cx + 1; i++) {
-                for (var j = cz - 1; j <= cz + 1; j++) {
+            let best = null, bestD = Infinity;
+            const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+            for (let i = cx - 1; i <= cx + 1; i++) {
+                for (let j = cz - 1; j <= cz + 1; j++) {
                     (this.grid.get(i + "," + j) || []).forEach((clump) => {
-                        var d = Math.hypot(clump.x - x, clump.z - z);
+                        const d = Math.hypot(clump.x - x, clump.z - z);
                         if (d < bestD && d < clump.rules.reach && !clump.gone && !this.cutAt.has(clump.id)) {
                             best = clump; bestD = d;
                         }
@@ -63,7 +64,7 @@
         }
         /** Clumps that have grown back since the last call. */
         regrown(now) {
-            var list = [];
+            const list = [];
             this.cutAt.forEach((at, id) => {
                 if (now - at >= this.clumps[id].rules.backHours) {
                     list.push(id);
@@ -78,7 +79,7 @@
         }
         /** Lets everything stand again; returns the clumps that were cut. */
         reset() {
-            var list = Array.from(this.cutAt.keys(), (id) => {
+            const list = Array.from(this.cutAt.keys(), (id) => {
                 return this.clumps[id];
             });
             this.cutAt.clear();

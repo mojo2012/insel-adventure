@@ -5,11 +5,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(game) {
-        var {
+        const {
             riverInfo, waterLevelAt, coastDist, groundH, groundSlope, tire, collisionGrid, forestStreamer, boulders, wrecks, rockArches, rockNear,
             bridgeNear, places, S, parts, BUILDINGS, TOOLS, sfx, costText, canAfford, payCost, equipTool, crafting, toast, buildMenu,
             stopPlacing, refreshHUD
@@ -17,25 +17,27 @@
 
 
         function buildSpot(key) {
-            var inside = BUILDINGS[key].floor && floorSpot(key);
+            const inside = BUILDINGS[key].floor && floorSpot(key);
             if (inside) {
                 return inside;
             }
-            var fx = Math.sin(S.face), fz = Math.cos(S.face);
-            var dist = BUILDINGS[key].distance;
+            const fx = Math.sin(S.face), fz = Math.cos(S.face);
+            const dist = BUILDINGS[key].distance;
             return { x: S.px + fx * dist, z: S.pz + fz * dist };
         }
         /** Place for furniture on the floor of a base, in line with its walls; null outside. */
         function floorSpot(key) {
-            var deck = parts.deckAt(S.px, S.pz, S.py);
+            const deck = parts.deckAt(S.px, S.pz, S.py);
             if (!deck) {
                 return null;
             }
-            var quarter = Math.PI / 2, floor = BUILDINGS[key].floor, size = floor.size;
-            var rot = deck.base.rot + Math.round((S.face + Math.PI - deck.base.rot) / quarter) * quarter, c = Math.cos(rot), sn = Math.sin(rot), /** @type {any} */ spot = null, walled = null;
+            const quarter = Math.PI / 2, floor = BUILDINGS[key].floor, size = floor.size;
+            const rot = deck.base.rot + Math.round((S.face + Math.PI - deck.base.rot) / quarter) * quarter, c = Math.cos(rot), sn = Math.sin(rot);
+            /** @type {any} */
+            let spot = null, walled = null;
             function fits(spot) {
-                for (var n = 0; n < 9; n++) {
-                    var lx = (n % 3 - 1) * size[0], lz = (Math.floor(n / 3) - 1) * size[1], x = spot.x + lx * c + lz * sn, z = spot.z - lx * sn + lz * c, there = parts.deckAt(x, z, deck.y);
+                for (let n = 0; n < 9; n++) {
+                    const lx = (n % 3 - 1) * size[0], lz = (Math.floor(n / 3) - 1) * size[1], x = spot.x + lx * c + lz * sn, z = spot.z - lx * sn + lz * c, there = parts.deckAt(x, z, deck.y);
                     if (!there || there.base !== deck.base || !places.boxes.open(x, deck.y + 0.3, z, 0.02) || !places.boxes.open(x, deck.y + 1.2, z, 0.02)) {
                         return false;
                     }
@@ -44,10 +46,10 @@
                     return f.y != null && Math.abs(f.y - deck.y) < 1;
                 }), spot, floor.room);
             }
-            for (var d = 2.2; d >= floor.nearest; d -= 0.2) {
+            for (let d = 2.2; d >= floor.nearest; d -= 0.2) {
                 spot = { x: S.px + Math.sin(S.face) * d, z: S.pz + Math.cos(S.face) * d, y: deck.y, rot: rot };
                 spot.free = fits(spot);
-                var place = floor.freeSide ? withFreeSide(spot, fits, key) : spot.free && spot;
+                const place = floor.freeSide ? withFreeSide(spot, fits, key) : spot.free && spot;
                 if (place) {
                     return place;
                 }
@@ -59,9 +61,9 @@
         }
         /** The place for a bed, moved up to the wall beside it if only then one can get out on the other side; else null. */
         function withFreeSide(spot, fits, /** @type {string} */ key) {
-            for (var n = 0; n < 9; n++) {
-                var move = Math.ceil(n / 2) * 0.12 * (n % 2 ? 1 : -1);
-                var at = Object.assign({}, spot, { free: true, x: spot.x + Math.cos(spot.rot) * move, z: spot.z - Math.sin(spot.rot) * move });
+            for (let n = 0; n < 9; n++) {
+                const move = Math.ceil(n / 2) * 0.12 * (n % 2 ? 1 : -1);
+                const at = Object.assign({}, spot, { free: true, x: spot.x + Math.cos(spot.rot) * move, z: spot.z - Math.sin(spot.rot) * move });
                 if (!(move ? fits(at) : spot.free)) {
                     continue;
                 }
@@ -82,21 +84,21 @@
             if (coastDist(spot.x, spot.z) > 0.995) {
                 return false;
             }
-            var radius = BUILDINGS[key].radius;
-            var h = groundH(spot.x, spot.z);
+            const radius = BUILDINGS[key].radius;
+            const h = groundH(spot.x, spot.z);
             if (h < waterLevelAt(spot.x, spot.z) + 0.45) {
                 return false;
             }
-            var ri = riverInfo(spot.x, spot.z);
+            const ri = riverInfo(spot.x, spot.z);
             if (ri && !ri.dry && ri.dist < radius + 4) {
                 return false;
             }
             /* Footprint: level enough and on land everywhere. */
-            var minH = h, maxH = h;
-            for (var a = 0; a < 8; a++) {
-                var sx = spot.x + Math.cos(a * Math.PI / 4) * radius * 0.85;
-                var sz = spot.z + Math.sin(a * Math.PI / 4) * radius * 0.85;
-                var sh = groundH(sx, sz);
+            let minH = h, maxH = h;
+            for (let a = 0; a < 8; a++) {
+                const sx = spot.x + Math.cos(a * Math.PI / 4) * radius * 0.85;
+                const sz = spot.z + Math.sin(a * Math.PI / 4) * radius * 0.85;
+                const sh = groundH(sx, sz);
                 if (sh < waterLevelAt(sx, sz) + 0.4) {
                     return false;
                 }
@@ -127,11 +129,11 @@
             }
             /* A filled-in patch is just loose earth, no obstacle to build on. */
             if (game.entities.with(InselAdventure.Abilities.Hollow).some(function (/** @type {any} */ e) {
-                var hollow = e.get(InselAdventure.Abilities.Hollow); return !hollow.filled && Math.hypot(spot.x - e.x, spot.z - e.z) < radius + hollow.settings.building;
+                const hollow = e.get(InselAdventure.Abilities.Hollow); return !hollow.filled && Math.hypot(spot.x - e.x, spot.z - e.z) < radius + hollow.settings.building;
             })) {
                 return false;
             }
-            for (var i = 0; i < boulders.length; i++) {
+            for (let i = 0; i < boulders.length; i++) {
                 if (boulders[i].hitsLeft > 0 &&
             Math.hypot(spot.x - boulders[i].x, spot.z - boulders[i].z) <
               radius + boulders[i].s + 0.6) {
@@ -144,7 +146,7 @@
                 return false;
             }
             /* Lying trees do not count: building clears them away. */
-            var blocked = wrecks.some(function (w) {
+            let blocked = wrecks.some(function (w) {
                 return Math.hypot(spot.x - w.x, spot.z - w.z) < radius + 4.8;
             });
             collisionGrid.near(spot.x, spot.z, function (c) {
@@ -159,13 +161,13 @@
             if (S.mode !== "playing" || S.sleeping) {
                 return;
             }
-            var b = BUILDINGS[key];
+            const b = BUILDINGS[key];
             if (crafting.activeBuild) {
                 toast(phrase("buildPlacing.alreadyBuildingLabelLarge", { label: BUILDINGS[crafting.activeBuild.key].label }));
                 sfx.denied();
                 return;
             }
-            var /** @type {string[]} */ missingTools = [];
+            const /** @type {string[]} */ missingTools = [];
             (b.tools || []).forEach(function (/** @type {string} */ type) {
                 if (!S.tools[type]) {
                     missingTools.push(phrase("buildPlacing.toolCost", { tool: InselAdventure.inside(TOOLS[type].label), cost: costText(TOOLS[type].cost) }));
@@ -182,7 +184,7 @@
                 sfx.denied();
                 return;
             }
-            var spot = buildSpot(key);
+            const spot = buildSpot(key);
             if (!spotValid(spot, key)) {
                 toast(spot.walled ? phrase("buildPlacing.oneLongSideBed") : spot.y != null ? phrase("buildPlacing.notEnoughRoomFloor") : phrase("buildPlacing.wontWorkFindMore"));
                 sfx.denied();
@@ -192,9 +194,9 @@
             game.felling.clearFelledTrees(spot.x, spot.z, BUILDINGS[key].radius + 0.4);
             forestStreamer.addExclusion(spot.x, spot.z,
                 b.clear);
-            var rotToPlayer = spot.y != null ? spot.rot : Math.atan2(S.px - spot.x, S.pz - spot.z);
+            const rotToPlayer = spot.y != null ? spot.rot : Math.atan2(S.px - spot.x, S.pz - spot.z);
             crafting.startLargeBuild(key, spot, rotToPlayer);
-            var hammer = (b.tools || []).find(function (/** @type {string} */ type) {
+            const hammer = (b.tools || []).find(function (/** @type {string} */ type) {
                 return InselAdventure.Tools.skill(type, InselAdventure.ToolAbilities.Builds);
             });
             if (hammer) {

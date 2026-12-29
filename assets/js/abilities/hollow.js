@@ -10,11 +10,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Abilities) {
         require("../abilities.js");
     }
-    var Ability = InselAdventure.Ability, f = InselAdventure.fields;
+    const Ability = InselAdventure.Ability, f = InselAdventure.fields;
 
     /**
      * Dug with the shovel, in stages. It is open, covered with earth once something is planted, or
@@ -65,7 +65,7 @@
             this.filled = saved.filled === true;
         }
         shaped() {
-            var self = this;
+            const self = this;
             this.entity.on("planted", function () {
                 self.covered = true; self.look();
             });
@@ -89,12 +89,12 @@
         }
         /** @param {number} dt */
         update(dt) {
-            var work = this.digging;
+            const work = this.digging;
             if (!work) {
                 return;
             }
             work.time += dt;
-            var moves = this.model.userData.digging, done = work.every ? moves.at(work.time, work.every) : moves.sink(work.from, work.time);
+            const moves = this.model.userData.digging, done = work.every ? moves.at(work.time, work.every) : moves.sink(work.from, work.time);
             if (work.every && work.stroke < this.settings.strokes && work.time >= work.stroke * work.every) {
                 work.stroke++; this.game.pits.thrown(this);
             }
@@ -108,7 +108,7 @@
             return this.model && dx * dx + dz * dz < 6 ? this.model.userData.heightAt(dx, dz) : 0;
         }
         deepen() {
-            var before = this.game.pits.depthScale(this);
+            const before = this.game.pits.depthScale(this);
             this.depth = Math.min(this.settings.deepest, this.depth + 1);
             this.look();
             this.digging = { time: 0, every: 0, from: before / this.game.pits.depthScale(this), stroke: 0 };
@@ -126,13 +126,13 @@
         }
         /** Can it be filled in? reason: "planted", "shovel" or "stamina" when not. @param {{ shovel: boolean, stamina: number }} who */
         filling(who) {
-            var cost = this.settings.fill.stamina + this.settings.fill.perStage * this.depth;
-            var reason = !this.open ? "planted" : !who.shovel ? "shovel" : !(who.stamina >= cost) ? "stamina" : null;
+            const cost = this.settings.fill.stamina + this.settings.fill.perStage * this.depth;
+            const reason = !this.open ? "planted" : !who.shovel ? "shovel" : !(who.stamina >= cost) ? "stamina" : null;
             return { enabled: !reason, reason: reason, stamina: cost };
         }
         /** Makes its model anew when it became something else. */
         look() {
-            var now = (this.open ? "open" : this.filled ? "patch" : "covered") + this.depth, pits = this.game.pits;
+            const now = (this.open ? "open" : this.filled ? "patch" : "covered") + this.depth, pits = this.game.pits;
             if (now === this.made) {
                 return;
             }
@@ -181,7 +181,7 @@
             if (this.water === null) {
                 return null;
             }
-            var now = this.game.absHours();
+            const now = this.game.absHours();
             if (this.at && now > this.at) {
                 this.water = Math.min(this.settings.holds, this.water + (now - this.at) / this.settings.sipHours);
             }
@@ -190,7 +190,7 @@
         }
         /** @param {number} sips */
         take(sips) {
-            var there = this.sips();
+            const there = this.sips();
             if (there === null) {
                 return;
             }
@@ -202,7 +202,7 @@
             this.water = this.settings.first; this.at = this.game.absHours(); this.look(true);
         }
         save() {
-            var there = this.sips(); return there === null ? null : [there, this.at];
+            const there = this.sips(); return there === null ? null : [there, this.at];
         }
         /** @param {any} saved */
         load(saved) {
@@ -213,7 +213,7 @@
             this.at = Number.isFinite(saved[1]) ? Math.max(0, saved[1]) : 0;
         }
         shaped() {
-            var self = this;
+            const self = this;
             this.entity.on("later", function () {
                 self.look(false);
             });
@@ -241,10 +241,10 @@
         }
         /** Shows its water; at the level of the sea salt water stands at the bottom, which is not to be drunk. @param {boolean} anew also when it hardly changed */
         look(anew) {
-            var asked = { open: true, scale: 1, salty: false }, there = this.sips();
+            const asked = { open: true, scale: 1, salty: false }, there = this.sips();
             this.entity.emit("measure", asked);
-            var level = !asked.open ? null : there !== null ? there / this.settings.holds : asked.salty ? 0.2 : null;
-            var now = level === null ? "" : (there !== null ? "fresh" : "salt") + Math.round(level * 6);
+            const level = !asked.open ? null : there !== null ? there / this.settings.holds : asked.salty ? 0.2 : null;
+            const now = level === null ? "" : (there !== null ? "fresh" : "salt") + Math.round(level * 6);
             if (!anew && now === this.made) {
                 return;
             }

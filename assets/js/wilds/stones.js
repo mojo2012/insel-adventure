@@ -3,11 +3,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !(InselAdventure.WildAbilities && InselAdventure.WildAbilities.Crumbles)) {
         require("../abilities/stones.js");
     }
-    var { Wild, Wilds } = InselAdventure, { Boulder, LooseRock, Crumbles, Vein, Gives } = InselAdventure.WildAbilities;
+    const { Wild, Wilds } = InselAdventure, { Boulder, LooseRock, Crumbles, Vein, Gives } = InselAdventure.WildAbilities;
 
     Wilds.add(class GreyBoulder extends Wild {
         static id = "boulder";

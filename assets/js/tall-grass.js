@@ -13,12 +13,12 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var CELL = 4;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const CELL = 4;
     if (typeof require === "function" && !(InselAdventure.WildAbilities && InselAdventure.WildAbilities.CoversMeadows)) {
         require("./wilds/stands.js");
     }
-    var RULES = InselAdventure.WildAbilities.CoversMeadows.here, SLOWS = RULES.slows;
+    const RULES = InselAdventure.WildAbilities.CoversMeadows.here, SLOWS = RULES.slows;
 
     class TallGrass {
     /** field(x, z): how much grass belongs there, 0..1. */
@@ -35,9 +35,9 @@
         }
         add(cut) {
             this.cuts.push(cut);
-            for (var i = Math.floor((cut.x - cut.r) / CELL); i <= Math.floor((cut.x + cut.r) / CELL); i++) {
-                for (var j = Math.floor((cut.z - cut.r) / CELL); j <= Math.floor((cut.z + cut.r) / CELL); j++) {
-                    var key = i + "," + j;
+            for (let i = Math.floor((cut.x - cut.r) / CELL); i <= Math.floor((cut.x + cut.r) / CELL); i++) {
+                for (let j = Math.floor((cut.z - cut.r) / CELL); j <= Math.floor((cut.z + cut.r) / CELL); j++) {
+                    const key = i + "," + j;
                     if (!this.grid.has(key)) {
                         this.grid.set(key, []);
                     }
@@ -47,8 +47,9 @@
         }
         /** Height of the grass at a spot, 0 (just cut) to 1 (full grown). */
         grown(x, z, now) {
-            var list = this.grid.get(TallGrass.key(x, z)), age = RULES.backHours;
-            for (var i = 0; list && i < list.length; i++) {
+            const list = this.grid.get(TallGrass.key(x, z));
+            let age = RULES.backHours;
+            for (let i = 0; list && i < list.length; i++) {
                 if (Math.hypot(list[i].x - x, list[i].z - z) <= list[i].r + 1e-6) {
                     age = Math.min(age, now - list[i].at);
                 }
@@ -64,7 +65,7 @@
         /** How much the grass holds back whoever walks there, 0..1: nothing
             below slows.from, full at slows.full. */
         resistance(x, z, now) {
-            var height = this.heightAt(x, z, now);
+            const height = this.heightAt(x, z, now);
             return Math.max(0, Math.min(1, (height - SLOWS.from) / (SLOWS.full - SLOWS.from)));
         }
         /** Walking speed left at a resistance. */
@@ -80,9 +81,10 @@
         }
         /** Cuts everything within the radius; returns the square metres of grass it gave. */
         cut(x, z, radius, now) {
-            var hit = 0, all = 0, step = radius / 3;
-            for (var i = -3; i <= 3; i++) {
-                for (var j = -3; j <= 3; j++) {
+            let hit = 0, all = 0;
+            const step = radius / 3;
+            for (let i = -3; i <= 3; i++) {
+                for (let j = -3; j <= 3; j++) {
                     if (i * i + j * j > 9) {
                         continue;
                     }
@@ -106,7 +108,7 @@
         }
         /** Forgets what is full grown again. */
         prune(now) {
-            var left = this.cuts.filter(function (c) {
+            const left = this.cuts.filter(function (c) {
                 return now - c.at < RULES.backHours;
             });
             if (left.length < this.cuts.length) {

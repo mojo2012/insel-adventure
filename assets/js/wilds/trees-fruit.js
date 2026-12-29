@@ -3,17 +3,17 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Wilds) {
         require("../wild.js");
     }
     if (typeof require === "function") {
         require("../abilities/trees.js");
     }
-    var { Wild, Wilds } = InselAdventure;
-    var { OrchardShape, BearsFruit, HangsFruit, Shaken, PickedInCrown, Timber } = InselAdventure.WildAbilities;
+    const { Wild, Wilds } = InselAdventure;
+    const { OrchardShape, BearsFruit, HangsFruit, Shaken, PickedInCrown, Timber } = InselAdventure.WildAbilities;
 
-    var LEAVES = ["nature/tree-trunk", "nature/tree-limb", "nature/tree-crown"], WOOD = { hits: 6, wood: 10 };
+    const LEAVES = ["nature/tree-trunk", "nature/tree-limb", "nature/tree-crown"], WOOD = { hits: 6, wood: 10 };
 
     /* Apples are counted one by one: 10 to 20 a tree (apple-trees.js),
        13 to 19 on a wild tree and 16 on a planted one. */

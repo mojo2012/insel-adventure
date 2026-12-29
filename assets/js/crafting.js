@@ -5,18 +5,18 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(THREE, game) {
-        var {
+        const {
             clamp, scene, models, addCollider, softSprite, S, toolBelt, home, nearSea, craftContext, BUILDINGS, TOOLS, ITEMS, noiseBurst, sfx,
             ICONS, discoverItem, recordDiscovery, costText, canAfford, payCost, inDeepWater, equipTool, toast, buildCount, refreshHUD, bumpChip,
             vesselAction
         } = game;
-        var RECIPES = InselAdventure.Catalogs.recipes, PLACES = InselAdventure.Catalogs.places, WORDS = InselAdventure.Catalogs.work;
-        var fillText = InselAdventure.fillText;
-        var $ = function (id) {
+        const RECIPES = InselAdventure.Catalogs.recipes, PLACES = InselAdventure.Catalogs.places, WORDS = InselAdventure.Catalogs.work;
+        const fillText = InselAdventure.fillText;
+        const $ = function (id) {
             return document.getElementById(id);
         };
 
@@ -29,9 +29,9 @@
            time, shown transparent until it becomes usable on
            completion. Queue, progress and the active site persist in the
            autosave, so reloading neither loses nor duplicates work. */
-        var craftQueue = [];
-        var activeBuild = null;
-        var craftPanelTimer = 0;
+        let craftQueue = [];
+        let activeBuild = null;
+        let craftPanelTimer = 0;
         function craftJobLabel(job) {
             return job.kind === "vessel" ? phrase("crafting.drinkingVessel")
                 : job.kind === "item" ? RECIPES[job.type].label
@@ -67,7 +67,7 @@
             if (S.mode !== "playing" || S.sleeping) {
                 return;
             }
-            var t = TOOLS[type];
+            const t = TOOLS[type];
             if (S.tools[type]) {
                 equipTool(type, true); return;
             }
@@ -119,14 +119,14 @@
         }
         /** "1 Holz, 1 Holzkohle oder 1 Kohle": the fuels a recipe takes. */
         function fuelText(recipe) {
-            var names = recipe.fuel.map(function (fuel) {
-                var one = {}; one[fuel] = 1; return costText(one);
+            const names = recipe.fuel.map(function (fuel) {
+                const one = {}; one[fuel] = 1; return costText(one);
             });
             return InselAdventure.listed(names, "disjunction");
         }
         /** Why a recipe cannot be made now, as a sentence. */
         function refusal(option) {
-            var recipe = option.recipe, values = { name: recipe.label };
+            const recipe = option.recipe, values = { name: recipe.label };
             if (PLACES[option.reason]) {
                 return fillText(recipe.missing || PLACES[option.reason].missing, values);
             }
@@ -144,8 +144,8 @@
             if (S.mode !== "playing" || S.sleeping) {
                 return;
             }
-            var option = InselAdventure.BirchRules.recipeOption(type, craftContext());
-            var recipe = option.recipe;
+            const option = InselAdventure.BirchRules.recipeOption(type, craftContext());
+            const recipe = option.recipe;
             if (!option.enabled) {
                 toast(refusal(option));
                 sfx.denied();
@@ -156,7 +156,7 @@
                 kind: "item", type: type, duration: recipe.craftTime, progress: 0,
                 cost: Object.assign({}, option.cost)
             });
-            var fuel = {};
+            const fuel = {};
             if (option.fuel) {
                 fuel[option.fuel] = 1;
             }
@@ -164,7 +164,7 @@
                 { name: recipe.label, fuel: costText(fuel), count: InselAdventure.BirchRules.yieldOf(recipe, option.fuel) }));
         }
         function cancelCraftJob(index) {
-            var job = craftQueue[index];
+            const job = craftQueue[index];
             if (!job) {
                 return;
             }
@@ -186,9 +186,9 @@
                 S.vessel.water = 0;
                 toast(phrase("crafting.drinkingVesselFinishedFill"));
             } else if (job.kind === "item") {
-                var recipe = RECIPES[job.type];
+                const recipe = RECIPES[job.type];
                 recordDiscovery("recipe", job.type, recipe.made);
-                var made = InselAdventure.BirchRules.yieldOf(recipe, (recipe.fuel || []).find(function (fuel) {
+                const made = InselAdventure.BirchRules.yieldOf(recipe, (recipe.fuel || []).find(function (fuel) {
                     return job.cost[fuel];
                 }));
                 S.inv[job.type] = (S.inv[job.type] || 0) + made;
@@ -196,7 +196,7 @@
                     discoverItem(job.type);
                 }
                 bumpChip(job.type);
-                var tooFew = recipe.leadsTo && !canAfford(RECIPES[recipe.leadsTo].cost);
+                const tooFew = recipe.leadsTo && !canAfford(RECIPES[recipe.leadsTo].cost);
                 toast(fillText(tooFew ? recipe.tooFew : recipe.finished, { name: recipe.label, count: made }));
             } else {
                 if (TOOLS[job.type].made) {
@@ -219,8 +219,8 @@
         }
         /** The finished look of a large building as something to see through. */
         function buildingGhost(key, x, z, rotY, floor) {
-            var made = home.KINDS[key].model({ x: x, z: z, rot: rotY, y: floor });
-            var ghost = new InselAdventure.BuildGhost(THREE, made.group);
+            const made = home.KINDS[key].model({ x: x, z: z, rot: rotY, y: floor });
+            const ghost = new InselAdventure.BuildGhost(THREE, made.group);
             scene.add(ghost.group);
             return ghost;
         }
@@ -232,8 +232,8 @@
             activeBuild.site.show(0.35 + 0.5 * clamp(activeBuild.progress / activeBuild.duration, 0, 1), false);
         }
         function startLargeBuild(key, spot, rotY) {
-            var b = BUILDINGS[key];
-            var site = buildingGhost(key, spot.x, spot.z, rotY, spot.y);
+            const b = BUILDINGS[key];
+            const site = buildingGhost(key, spot.x, spot.z, rotY, spot.y);
             activeBuild = {
                 key: key, x: spot.x, z: spot.z, y: spot.y, rot: rotY,
                 duration: b.buildTime, progress: 0,
@@ -258,7 +258,7 @@
             if (!activeBuild) {
                 return;
             }
-            var label = BUILDINGS[activeBuild.key].label;
+            const label = BUILDINGS[activeBuild.key].label;
             refundCost(activeBuild.cost);
             removeConstructionSite();
             activeBuild = null;
@@ -271,10 +271,10 @@
             game.saving.saveGame("action");
         }
         function completeLargeBuild() {
-            var done = activeBuild;
+            const done = activeBuild;
             removeConstructionSite();
             activeBuild = null;
-            var words = BUILDINGS[done.key];
+            const words = BUILDINGS[done.key];
             recordDiscovery("milestone", done.key, words.built);
             home.KINDS[done.key].build(done);
             sfx.build();
@@ -284,9 +284,9 @@
             game.saving.saveGame("action");
         }
         /** The dish in work lies over the fire it was begun at. */
-        var cookView = null, cookFire = null, cookSizzle = 0;
+        let cookView = null, cookFire = null, cookSizzle = 0;
         function updateCooking(dt) {
-            var job = craftQueue[0], cooking = job && job.kind === "item" && InselAdventure.CookRules.isCooked(job.type), near = cooking && nearCampfire();
+            const job = craftQueue[0], cooking = job && job.kind === "item" && InselAdventure.CookRules.isCooked(job.type), near = cooking && nearCampfire();
             if (!cooking || cookFire && !game.entities.holds(cookFire)) {
                 cookFire = null;
             }
@@ -304,7 +304,7 @@
                     cookView.hide();
                 } return;
             }
-            var inPan = InselAdventure.CookRules.needsPan(job.type);
+            const inPan = InselAdventure.CookRules.needsPan(job.type);
             cookView.show(InselAdventure.CookRules.ingredients(job.type), inPan, job.progress / job.duration, S.playTime);
             cookSizzle -= dt;
             if (near && cookSizzle <= 0) {
@@ -314,12 +314,12 @@
         }
         /* Advance hand crafting and construction; called only while playing. */
         function updateCrafting(dt) {
-            var changed = false;
+            let changed = false;
             if (craftQueue.length) {
-                var job = craftQueue[0];
+                const job = craftQueue[0];
                 /* Birch glue only renders at the fire, in the clay pot: away
                    from either, the job waits instead of finishing by itself. */
-                var canProgress = job.kind !== "item" || InselAdventure.BirchRules.jobCanProgress(
+                const canProgress = job.kind !== "item" || InselAdventure.BirchRules.jobCanProgress(
                     job.type, craftContext());
                 if (canProgress) {
                     job.progress += dt;
@@ -353,19 +353,19 @@
             if (job.kind !== "item" || !RECIPES[job.type]) {
                 return "";
             }
-            var recipe = RECIPES[job.type], context = craftContext(), place = InselAdventure.BirchRules.missingPlace(recipe, context);
+            const recipe = RECIPES[job.type], context = craftContext(), place = InselAdventure.BirchRules.missingPlace(recipe, context);
             if (place) {
                 return PLACES[place].wait;
             }
             return InselAdventure.BirchRules.jobCanProgress(job.type, context) ? "" : ITEMS[recipe.using].wait;
         }
         function craftJobRow(job, index, isCurrent) {
-            var row = document.createElement("div");
+            const row = document.createElement("div");
             row.className = isCurrent ? "craftJob" : "craftQueued";
-            var pct = isCurrent
+            const pct = isCurrent
                 ? Math.min(100, Math.floor(job.progress / job.duration * 100)) : 0;
-            var remain = Math.max(0, Math.ceil(job.duration - job.progress));
-            var head = document.createElement("div");
+            const remain = Math.max(0, Math.ceil(job.duration - job.progress));
+            const head = document.createElement("div");
             head.className = "craftHead";
             head.style.flex = "1";
             head.innerHTML = craftJobIcon(job) +
@@ -374,7 +374,7 @@
             : phrase("crafting.queue")) + "</span>" +
         (isCurrent ? '<span class="craftPct">' + pct + " %</span>" : "");
             row.appendChild(head);
-            var cancel = document.createElement("button");
+            const cancel = document.createElement("button");
             cancel.type = "button";
             cancel.className = "craftCancel";
             cancel.textContent = "✕";
@@ -389,35 +389,35 @@
                 row.appendChild(cancel);
             }
             if (isCurrent) {
-                var bar = document.createElement("div");
+                const bar = document.createElement("div");
                 bar.className = "craftBar";
                 bar.innerHTML = '<div class="craftFill" style="width:' + pct + '%"></div>';
                 row.appendChild(bar);
             }
             return row;
         }
-        var craftPanelSignature = "";
+        let craftPanelSignature = "";
         function refreshCraftPanel(rebuild) {
-            var panel = $("craftPanel");
+            const panel = $("craftPanel");
             if (!panel) {
                 return;
             }
-            var show = craftQueue.length > 0 || !!activeBuild;
+            const show = craftQueue.length > 0 || !!activeBuild;
             panel.classList.toggle("open", show && S.mode === "playing");
             if (!show) {
                 panel.innerHTML = ""; craftPanelSignature = ""; return;
             }
             /* Rebuild only when the queue/site structure changes; progress
                values update in place so cancel buttons stay stable. */
-            var sig = craftQueue.map(function (j) {
+            const sig = craftQueue.map(function (j) {
                 return j.kind + ":" + j.type;
             }).join(",") +
         "|" + (activeBuild ? activeBuild.key : "");
             if (!rebuild && sig === craftPanelSignature) {
-                var fills = panel.querySelectorAll(".craftFill");
-                var pcts = panel.querySelectorAll(".craftPct");
-                var remains = panel.querySelectorAll(".craftRemain");
-                var rows = [];
+                const fills = panel.querySelectorAll(".craftFill");
+                const pcts = panel.querySelectorAll(".craftPct");
+                const remains = panel.querySelectorAll(".craftRemain");
+                const rows = [];
                 if (craftQueue.length) {
                     rows.push({ pct: Math.min(100, Math.floor(craftQueue[0].progress / craftQueue[0].duration * 100)),
                         remain: Math.max(0, Math.ceil(craftQueue[0].duration - craftQueue[0].progress)),
@@ -446,29 +446,29 @@
             if (craftQueue.length) {
                 panel.appendChild(craftJobRow(craftQueue[0], 0, true));
                 if (craftQueue.length > 1) {
-                    var queue = document.createElement("div");
+                    const queue = document.createElement("div");
                     queue.className = "craftQueue";
-                    for (var i = 1; i < craftQueue.length; i++) {
+                    for (let i = 1; i < craftQueue.length; i++) {
                         queue.appendChild(craftJobRow(craftQueue[i], i, false));
                     }
                     panel.appendChild(queue);
                 }
             }
             if (activeBuild) {
-                var b = BUILDINGS[activeBuild.key];
-                var pct = Math.min(100,
+                const b = BUILDINGS[activeBuild.key];
+                const pct = Math.min(100,
                     Math.floor(activeBuild.progress / activeBuild.duration * 100));
-                var remain = Math.max(0,
+                const remain = Math.max(0,
                     Math.ceil(activeBuild.duration - activeBuild.progress));
-                var job = document.createElement("div");
+                const job = document.createElement("div");
                 job.className = "craftJob";
-                var head = document.createElement("div");
+                const head = document.createElement("div");
                 head.className = "craftHead";
                 head.innerHTML = ICONS[activeBuild.key] +
           '<span class="craftName">' + b.label +
           '<span class="craftRemain">' + (phrase("crafting.buildingSiteReadyRemain", { remain })) + "</span></span>" +
           '<span class="craftPct">' + pct + " %</span>";
-                var cancel = document.createElement("button");
+                const cancel = document.createElement("button");
                 cancel.type = "button";
                 cancel.className = "craftCancel";
                 cancel.textContent = "✕";
@@ -479,7 +479,7 @@
                 });
                 head.appendChild(cancel);
                 job.appendChild(head);
-                var bar = document.createElement("div");
+                const bar = document.createElement("div");
                 bar.className = "craftBar";
                 bar.innerHTML = '<div class="craftFill build" style="width:' + pct + '%"></div>';
                 job.appendChild(bar);

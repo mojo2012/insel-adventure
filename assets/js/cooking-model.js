@@ -10,19 +10,19 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     /** Raw and cooked colour of each kind of piece. */
-    var TONES = {
+    const TONES = {
         fish: [0x8fa8b4, 0xa8682c], meat: [0xb8433a, 0x6e3a1c], crab: [0x7d5a48, 0xc8481e],
         frog: [0xb9b57c, 0xb07a34], porcini: [0xc9a878, 0x8a5a2a]
     };
 
-    var BAR = 1.25, RACK = 1.0;   // height of the skewer and of the rack, as in the files
+    const BAR = 1.25, RACK = 1.0;   // height of the skewer and of the rack, as in the files
 
     /** options: { softTexture, models }. Returns { group, show(food, pan, progress, time), hide() }. */
     function create(THREE, options) {
-        var group = new THREE.Group(), foods = {}, paint = {}, tones = {}, models = options.models;
+        const group = new THREE.Group(), foods = {}, paint = {}, tones = {}, models = options.models;
         group.visible = false;
         Object.keys(TONES).forEach(function (kind) {
             paint[kind] = new THREE.MeshStandardMaterial({ color: TONES[kind][0], roughness: 0.55, vertexColors: true });
@@ -32,13 +32,13 @@
         });
         /** One piece of about 0.4 m, lying along x around its own axis. */
         function piece(kind) {
-            var mesh = new THREE.Mesh(models.shape("cooking/" + kind), paint[kind]);
+            const mesh = new THREE.Mesh(models.shape("cooking/" + kind), paint[kind]);
             mesh.castShadow = true;
             return mesh;
         }
         /* Spit: the skewer turns with the food. Pan: on a rack above the burning logs, its handle towards the cook. */
-        var spit = models.piece("cooking/spit").group, turning = models.piece("cooking/skewer").group;
-        var hearth = models.piece("cooking/rack").group, pan = models.piece("cooking/pan").group;
+        const spit = models.piece("cooking/spit").group, turning = models.piece("cooking/skewer").group;
+        const hearth = models.piece("cooking/rack").group, pan = models.piece("cooking/pan").group;
         turning.position.y = BAR;
         spit.add(turning);
         pan.position.set(0, RACK + 0.018, 0.62);
@@ -47,15 +47,15 @@
 
         /** What hangs or lies there, built when it is first cooked. */
         function meal(kinds, inPan) {
-            var key = (inPan ? "pan:" : "spit:") + kinds.join("+");
+            const key = (inPan ? "pan:" : "spit:") + kinds.join("+");
             if (foods[key]) {
                 return foods[key];
             }
-            var g = new THREE.Group();
+            const g = new THREE.Group();
             if (inPan) {
-                var many = kinds.length > 1 ? kinds : [kinds[0], kinds[0]];
+                const many = kinds.length > 1 ? kinds : [kinds[0], kinds[0]];
                 many.forEach(function (kind, i) {
-                    var a = i / many.length * Math.PI * 2 + 0.4, p = piece(kind);
+                    const a = i / many.length * Math.PI * 2 + 0.4, p = piece(kind);
                     p.position.set(Math.cos(a) * 0.115, 0.045, Math.sin(a) * 0.115);
                     p.rotation.set(kind === "fish" ? Math.PI / 2 : 0, 0, kind === "fish" ? a : 0);
                     if (kind !== "fish") {
@@ -71,16 +71,16 @@
             }
             return (foods[key] = g);
         }
-        var steam = [];
-        for (var i = 0; i < 5; i++) {
-            var puff = new THREE.Sprite(new THREE.SpriteMaterial({ map: options.softTexture, color: 0xe6e3dc, transparent: true, opacity: 0, depthWrite: false }));
+        const steam = [];
+        for (let i = 0; i < 5; i++) {
+            const puff = new THREE.Sprite(new THREE.SpriteMaterial({ map: options.softTexture, color: 0xe6e3dc, transparent: true, opacity: 0, depthWrite: false }));
             steam.push(puff);
             group.add(puff);
         }
 
         /** kinds: raw pieces, e.g. ["fish"]; progress 0..1; time in seconds. */
         function show(kinds, inPan, progress, time) {
-            var now = meal(kinds, inPan);
+            const now = meal(kinds, inPan);
             Object.keys(foods).forEach(function (key) {
                 foods[key].visible = foods[key] === now;
             });
@@ -92,10 +92,10 @@
             });
             turning.rotation.x = time * 0.9;
             /* The cook shakes the pan now and then. */
-            var shake = Math.max(0, Math.sin(time * 1.4) - 0.8) * 5;
+            const shake = Math.max(0, Math.sin(time * 1.4) - 0.8) * 5;
             pan.position.z = 0.62 + Math.sin(time * 16) * 0.02 * shake;
             steam.forEach(function (puff, k) {
-                var f = (time * 0.42 + k / steam.length) % 1, size = 0.14 + f * 0.36;
+                const f = (time * 0.42 + k / steam.length) % 1, size = 0.14 + f * 0.36;
                 puff.position.set(Math.sin(k * 2.4 + time * 0.6) * 0.10 + f * 0.16, (inPan ? RACK + 0.08 : BAR + 0.07) + f * 0.8, inPan ? 0.62 : 0);
                 puff.scale.set(size, size, 1);
                 puff.material.opacity = Math.sin(f * Math.PI) * 0.20 * (0.3 + 0.7 * progress);

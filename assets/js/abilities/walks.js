@@ -10,27 +10,27 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Animals) {
         require("../animal.js");
     }
-    var { Nature } = InselAdventure.AnimalAbilities, f = InselAdventure.fields;
+    const { Nature } = InselAdventure.AnimalAbilities, f = InselAdventure.fields;
 
-    var /** @type {any} */ PHASE = { walk: [0.25, 0.75, 0, 0.5], run: [0.52, 0.62, 0, 0.12], trot: [0, 0.5, 0.5, 0] };   // front left, front right, hind left, hind right
+    const /** @type {any} */ PHASE = { walk: [0.25, 0.75, 0, 0.5], run: [0.52, 0.62, 0, 0.12], trot: [0, 0.5, 0.5, 0] };   // front left, front right, hind left, hind right
     /** How far the head goes down, 1 is to the grass. @type {Record<string, number>} */
-    var DOWN = { graze: 1, drink: 1.14 };
+    const DOWN = { graze: 1, drink: 1.14 };
 
     /**
      * Two-bone leg in the plane of travel: foot target relative to the hip.
      * @param {any} bones @param {any} rest @param {number} b its upper bone @param {number} y @param {number} z @returns {number}
      */
     function solveLeg(bones, rest, b, y, z) {
-        var u = rest[b + 1], l = rest[b + 2], lu = Math.hypot(u.y, u.z), ll = Math.hypot(l.y, l.z), clamp = InselAdventure.MathUtils.clamp, d = clamp(Math.hypot(y, z), Math.abs(lu - ll) + 0.01, (lu + ll) * 0.998);
+        const u = rest[b + 1], l = rest[b + 2], lu = Math.hypot(u.y, u.z), ll = Math.hypot(l.y, l.z), clamp = InselAdventure.MathUtils.clamp, d = clamp(Math.hypot(y, z), Math.abs(lu - ll) + 0.01, (lu + ll) * 0.998);
         /* Bend to the side the bind pose bends. */
-        var side = u.y * l.z - u.z * l.y > 0 ? 1 : -1, aim = Math.atan2(z, -y);
-        var au = Math.acos(clamp((lu * lu + d * d - ll * ll) / (2 * lu * d), -1, 1)), al = Math.acos(clamp((lu * lu + ll * ll - d * d) / (2 * lu * ll), -1, 1));
-        var upper = aim + au * side, lower = upper - (Math.PI - al) * side;
-        var upper0 = Math.atan2(u.z, -u.y), lower0 = Math.atan2(l.z, -l.y);
+        const side = u.y * l.z - u.z * l.y > 0 ? 1 : -1, aim = Math.atan2(z, -y);
+        const au = Math.acos(clamp((lu * lu + d * d - ll * ll) / (2 * lu * d), -1, 1)), al = Math.acos(clamp((lu * lu + ll * ll - d * d) / (2 * lu * ll), -1, 1));
+        const upper = aim + au * side, lower = upper - (Math.PI - al) * side;
+        const upper0 = Math.atan2(u.z, -u.y), lower0 = Math.atan2(l.z, -l.y);
         bones[b].rotation.x = -(upper - upper0);
         bones[b + 1].rotation.x = -((lower - lower0) - (upper - upper0));
         return -(lower - lower0);
@@ -64,28 +64,30 @@
         }
         /** @param {number} dt @param {number} t */
         pose(dt, t) {
-            var { clamp, lerp: mix, smooth } = InselAdventure.MathUtils, animal = this.entity, gait = this.settings, m = animal.model, bones = m.bones, rest = m.rest, size = animal.size, seed = animal.seed, ground = this.game.ground, i;
-            var speed = animal.speed / size, running = smooth(animal.pace.walk * 1.6, animal.pace.run * 0.6, animal.speed), moving = smooth(0.03, animal.pace.walk * 0.5, animal.speed);
+            const { clamp, lerp: mix, smooth } = InselAdventure.MathUtils, animal = this.entity, gait = this.settings, m = animal.model, bones = m.bones, rest = m.rest, size = animal.size, seed = animal.seed, ground = this.game.ground;
+            let i;
+            const speed = animal.speed / size, running = smooth(animal.pace.walk * 1.6, animal.pace.run * 0.6, animal.speed), moving = smooth(0.03, animal.pace.walk * 0.5, animal.speed);
             /* Horses have a trot between walk and gallop: diagonal pairs together. */
-            var trotMix = gait.trot ? smooth(0.08, 0.38, running) * (1 - smooth(0.62, 0.92, running)) : 0;
-            var stride = gait.trot ? (running < 0.5 ? mix(gait.walk, gait.trot, running * 2) : mix(gait.trot, gait.run, (running - 0.5) * 2)) : mix(gait.walk, gait.run, running);
-            var phase = this.phase = (this.phase + dt * speed / stride) % 1, round = phase * Math.PI * 2;
+            const trotMix = gait.trot ? smooth(0.08, 0.38, running) * (1 - smooth(0.62, 0.92, running)) : 0;
+            const stride = gait.trot ? (running < 0.5 ? mix(gait.walk, gait.trot, running * 2) : mix(gait.trot, gait.run, (running - 0.5) * 2)) : mix(gait.walk, gait.run, running);
+            const phase = this.phase = (this.phase + dt * speed / stride) % 1, round = phase * Math.PI * 2;
             /* Head: down to the grass, further down to drink, up when alert. */
-            var state = animal.state, down = DOWN[state] || 0, sit = gait.sits && (state === "rest" || state === "graze" && this.sitter) && moving < 0.1 ? 1 : 0;
+            const state = animal.state;
+            let down = DOWN[state] || 0, sit = gait.sits && (state === "rest" || state === "graze" && this.sitter) && moving < 0.1 ? 1 : 0;
             this.down += (down * (1 - sit) - this.down) * Math.min(1, dt * 2.2); this.sit += (sit - this.sit) * Math.min(1, dt * 3); this.up += ((state === "alert" ? 1 : 0) - this.up) * Math.min(1, dt * 6);
             down = this.down; sit = this.sit;
-            var nibble = state === "drink" ? Math.sin(t * 2.2 + seed) * 0.018 : down * Math.sin(t * 5 + seed) * 0.05, look = this.up * 0.25 * Math.sin(t * 0.7 + seed) + (state === "rest" ? 0.5 * Math.sin(t * 0.33 + seed) : 0);
+            const nibble = state === "drink" ? Math.sin(t * 2.2 + seed) * 0.018 : down * Math.sin(t * 5 + seed) * 0.05, look = this.up * 0.25 * Math.sin(t * 0.7 + seed) + (state === "rest" ? 0.5 * Math.sin(t * 0.33 + seed) : 0);
             /* Body follows the slope under its feet. */
-            var sin = Math.sin(animal.heading), cos = Math.cos(animal.heading), reach = 0.42 * size * (gait.winds ? 0.6 : 1);
-            var front = ground(animal.x + sin * reach, animal.z + cos * reach), back = ground(animal.x - sin * reach, animal.z - cos * reach), pitch = Math.atan2(back - front, reach * 2);
+            const sin = Math.sin(animal.heading), cos = Math.cos(animal.heading), reach = 0.42 * size * (gait.winds ? 0.6 : 1);
+            const front = ground(animal.x + sin * reach, animal.z + cos * reach), back = ground(animal.x - sin * reach, animal.z - cos * reach), pitch = Math.atan2(back - front, reach * 2);
             animal.pitch += (clamp(pitch, -0.7, 0.7) - animal.pitch) * Math.min(1, dt * 8);
-            var y = (front + back) / 2; this.y = this.y == null || Math.abs(this.y - y) > 2 ? y : this.y + (y - this.y) * Math.min(1, dt * 12);
+            const y = (front + back) / 2; this.y = this.y == null || Math.abs(this.y - y) > 2 ? y : this.y + (y - this.y) * Math.min(1, dt * 12);
             animal.y = this.y;
-            var turn = InselAdventure.MathUtils.turn(animal.facing, animal.heading); animal.facing += turn * Math.min(1, dt * 8);
+            const turn = InselAdventure.MathUtils.turn(animal.facing, animal.heading); animal.facing += turn * Math.min(1, dt * 8);
             m.root.position.set(animal.x, animal.y, animal.z); m.root.rotation.set(animal.pitch, animal.facing, 0, "YXZ");
 
-            var swing = Math.sin(round), bob = moving * (gait.bob * (1 + running * 3)) * Math.sin(round * 2 - running * 1.2);
-            var lean = running * 0.10 * Math.sin(round + 0.6), sag = down * 0.02;
+            const swing = Math.sin(round), bob = moving * (gait.bob * (1 + running * 3)) * Math.sin(round * 2 - running * 1.2);
+            const lean = running * 0.10 * Math.sin(round + 0.6), sag = down * 0.02;
             bones[0].position.y = rest[0].y + bob - sag - sit * rest[0].y * 0.42; bones[0].rotation.x = lean - sit * 0.95 + running * 0.055 * Math.sin(round - 0.8); bones[1].rotation.x = -lean * 1.4 + sit * 0.12 + down * 0.05;
             bones[0].rotation.y = gait.winds ? 0.16 * swing * moving : 0; bones[1].rotation.y = gait.winds ? -0.30 * swing * moving : clamp(turn, -0.4, 0.4) * 0.3;
             bones[2].rotation.x = down * gait.graze[0] + this.up * gait.alert + running * (0.25 + 0.11 * Math.sin(round + 0.5)) + nibble + sit * 0.35 + moving * 0.04 * Math.sin(round * 2); bones[3].rotation.x = down * gait.graze[1] - running * 0.25 + sit * 0.45 - this.up * gait.alert * 0.6;
@@ -97,27 +99,29 @@
             }
 
             /* Feet: planted during the stance, lifted in the swing. */
-            var duty = mix(mix(0.64, 0.34, running), 0.5, trotMix), pull = bones[0].rotation.x, c0 = Math.cos(pull), s0 = Math.sin(pull);
+            const duty = mix(mix(0.64, 0.34, running), 0.5, trotMix), pull = bones[0].rotation.x, c0 = Math.cos(pull), s0 = Math.sin(pull);
             for (i = 0; i < 4; i++) {
-                var hind = i > 1, b = 6 + i * 3, offset = mix(mix(PHASE.walk[i], PHASE.run[i], running), PHASE.trot[i], trotMix);
-                var ph = (phase + offset) % 1, step, lift = 0, half = Math.min(stride * duty / 2, (rest[b + 1].length() + rest[b + 2].length()) * 0.72);
+                const hind = i > 1, b = 6 + i * 3, offset = mix(mix(PHASE.walk[i], PHASE.run[i], running), PHASE.trot[i], trotMix);
+                const ph = (phase + offset) % 1;
+                const half = Math.min(stride * duty / 2, (rest[b + 1].length() + rest[b + 2].length()) * 0.72);
+                let step, lift = 0;
                 if (ph < duty) {
                     step = half - ph / duty * half * 2;
                 } else {
-                    var part = (ph - duty) / (1 - duty); step = -half * Math.cos(part * Math.PI); lift = Math.sin(part * Math.PI) * gait.lift * (1 + running * 0.8);
+                    const part = (ph - duty) / (1 - duty); step = -half * Math.cos(part * Math.PI); lift = Math.sin(part * Math.PI) * gait.lift * (1 + running * 0.8);
                 }
-                var bindY = rest[b + 1].y + rest[b + 2].y, bindZ = rest[b + 1].z + rest[b + 2].z;
+                const bindY = rest[b + 1].y + rest[b + 2].y, bindZ = rest[b + 1].z + rest[b + 2].z;
                 /* Where the hip went with the body, seen from the foot on the ground. */
-                var hy = rest[b].y + (hind ? 0 : rest[1].y), hz = rest[b].z + (hind ? 0 : rest[1].z), py = bones[0].position.y - rest[0].y + hy * c0 - hz * s0 - hy, pz = hy * s0 + hz * c0 - hz;
-                var ty = bindY + lift * moving - py, tz = bindZ + step * moving - pz;
+                const hy = rest[b].y + (hind ? 0 : rest[1].y), hz = rest[b].z + (hind ? 0 : rest[1].z), py = bones[0].position.y - rest[0].y + hy * c0 - hz * s0 - hy, pz = hy * s0 + hz * c0 - hz;
+                let ty = bindY + lift * moving - py, tz = bindZ + step * moving - pz;
                 if (!hind && sit > 0.01) {
                     ty = mix(ty, bindY * 0.72, sit); tz = mix(tz, rest[b + 2].z + 0.17, sit);
                 }
-                var frame = pull + (hind ? 0 : bones[1].rotation.x), c = Math.cos(-frame), s = Math.sin(-frame);
-                var foot = solveLeg(bones, rest, b, ty * c - tz * s, ty * s + tz * c);
+                const frame = pull + (hind ? 0 : bones[1].rotation.x), c = Math.cos(-frame), s = Math.sin(-frame);
+                const foot = solveLeg(bones, rest, b, ty * c - tz * s, ty * s + tz * c);
                 bones[b + 2].rotation.x = -foot - frame + (ph >= duty ? moving * 0.7 * Math.sin((ph - duty) / (1 - duty) * Math.PI) : 0);
             }
-            var beat = Math.floor(phase * 2);
+            const beat = Math.floor(phase * 2);
             if (beat !== this.beat) {
                 animal.emit("step");
             }

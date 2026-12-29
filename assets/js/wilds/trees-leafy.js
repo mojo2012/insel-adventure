@@ -4,18 +4,18 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Wilds) {
         require("../wild.js");
     }
     if (typeof require === "function") {
         require("../abilities/trees.js");
     }
-    var { Wild, Wilds } = InselAdventure;
-    var { Broadleaf, OwnLimbs, OnSavanna, Peels, Timber } = InselAdventure.WildAbilities;
+    const { Wild, Wilds } = InselAdventure;
+    const { Broadleaf, OwnLimbs, OnSavanna, Peels, Timber } = InselAdventure.WildAbilities;
 
-    var LEAVES = ["nature/tree-trunk", "nature/tree-limb", "nature/tree-crown", "nature/tree-crown-big"], WOOD = { hits: 6, wood: 10 };
-    var GREY = [[0.80, 0.78, 0.75], [0.95, 0.92, 0.88]], SILVER = [[1.05, 1.08, 1.10], [0.92, 0.95, 0.97]];   // bark
+    const LEAVES = ["nature/tree-trunk", "nature/tree-limb", "nature/tree-crown", "nature/tree-crown-big"], WOOD = { hits: 6, wood: 10 };
+    const GREY = [[0.80, 0.78, 0.75], [0.95, 0.92, 0.88]], SILVER = [[1.05, 1.08, 1.10], [0.92, 0.95, 0.97]];   // bark
 
     /* The first form of the first kind is the plain tree all others are measured against.
        Oak: the common tree of the lowland, broad and dark. */

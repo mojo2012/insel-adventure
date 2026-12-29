@@ -7,11 +7,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Abilities) {
         require("../abilities.js");
     }
-    var Ability = InselAdventure.Ability, f = InselAdventure.fields;
+    const Ability = InselAdventure.Ability, f = InselAdventure.fields;
 
     /** @returns {any} */
     function rules() {
@@ -53,7 +53,7 @@
         }
         shaped() {
             /* Stake and rope reach up to the buoy, the mark one finds it by. */
-            var e = this.entity, y = this.game.groundH(e.x, e.z);
+            const e = this.entity, y = this.game.groundH(e.x, e.z);
             this.surface = Math.max(0.9, this.game.waterLevelAt(e.x, e.z) - y);
             e.part("stake").scale.y = (this.surface + 0.85) / this.settings.stake;
             e.part("rope").scale.y = this.surface;
@@ -61,12 +61,12 @@
         }
         /** What is inside can be seen. */
         show() {
-            var total = this.total;
+            const total = this.total;
             if (this.shown === total) {
                 return;
             }
             this.shown = total;
-            for (var i = 1; i <= rules().MAX_CATCH; i++) {
+            for (let i = 1; i <= rules().MAX_CATCH; i++) {
                 this.entity.part("catch" + i).visible = i <= total;
             }
         }
@@ -83,7 +83,7 @@
         }
         /** @param {number} dt */
         update(dt) {
-            var e = this.entity, S = this.game.S, dx = e.x - S.px, dz = e.z - S.pz, buoy = e.part("buoy");
+            const e = this.entity, S = this.game.S, dx = e.x - S.px, dz = e.z - S.pz, buoy = e.part("buoy");
             this.timer -= dt;
             if (this.timer <= 0) {
                 this.timer = 0.5; this.advance();
@@ -102,7 +102,7 @@
         }
         /** Emptying it is collecting (F); here it is repaired or taken along. */
         actions() {
-            var self = this, whole = this.state.durability >= rules().MAX_DURABILITY, game = this.game;
+            const self = this, whole = this.state.durability >= rules().MAX_DURABILITY, game = this.game;
             return [
                 { icon: game.ICONS.reed, title: this.says("repair"), desc: whole ? this.says("repairFine") : this.says("repairHint", { durability: this.state.durability }),
                     enabled: !whole && game.canAfford(rules().REPAIR_COST), run: function () {
@@ -115,7 +115,7 @@
         }
         /** Takes the catch out, for the inventory and the count of things from the sea. */
         takeOut() {
-            var S = this.game.S, out = rules().collect(this.state, this.game.absHours()), total = out.fish + out.crab;
+            const S = this.game.S, out = rules().collect(this.state, this.game.absHours()), total = out.fish + out.crab;
             this.show();
             S.inv.fish = (S.inv.fish || 0) + out.fish;
             S.inv.crab = (S.inv.crab || 0) + out.crab;
@@ -124,7 +124,7 @@
             return { fish: out.fish, crab: out.crab, total: total };
         }
         empty() {
-            var self = this, game = this.game, out = this.takeOut();
+            const self = this, game = this.game, out = this.takeOut();
             if (!out.total) {
                 game.toast(this.says(this.broken ? "worn" : "stillEmpty"));
                 game.sfx.denied();
@@ -134,7 +134,7 @@
             setTimeout(function () {
                 game.sfx.pickup();
             }, 160);
-            var caught = ["fish", "crab"].filter(function (type) {
+            const caught = ["fish", "crab"].filter(function (type) {
                 return /** @type {any} */ (out)[type];
             }).map(function (type) {
                 game.bumpChip(type); return self.says(type, out);
@@ -144,7 +144,7 @@
             this.done();
         }
         repair() {
-            var game = this.game;
+            const game = this.game;
             if (this.state.durability >= rules().MAX_DURABILITY) {
                 game.toast(this.says("stillGood")); return;
             }
@@ -161,11 +161,11 @@
         }
         /** Takes it along with its catch; of a worn one only branches are left. */
         pack() {
-            var game = this.game, e = this.entity, inv = game.S.inv, item = this.settings.item;
+            const game = this.game, e = this.entity, inv = game.S.inv, item = this.settings.item;
             if (!e.world.holds(e)) {
                 return;
             }
-            var out = this.takeOut(), broken = this.broken;
+            const out = this.takeOut(), broken = this.broken;
             e.world.remove(e);
             game.sfx.splash();
             if (broken) {
@@ -183,7 +183,7 @@
 
         /** The nearest one in reach of the player, with all it has caught by now, or null. @param {any} world */
         static near(world) {
-            var e = world.nearest(CatchesFish, { x: world.game.S.px, z: world.game.S.pz }, function (/** @type {CatchesFish} */ one) {
+            const e = world.nearest(CatchesFish, { x: world.game.S.px, z: world.game.S.pz }, function (/** @type {CatchesFish} */ one) {
                 return one.settings.reach;
             });
             if (e) {
@@ -193,7 +193,7 @@
         }
         /** The kind of thing that is this item in the inventory, or null. @param {string} item @returns {string | null} */
         static thingOf(item) {
-            var Kind = InselAdventure.Entities.all().find(function (/** @type {any} */ kind) {
+            const Kind = InselAdventure.Entities.all().find(function (/** @type {any} */ kind) {
                 return (InselAdventure.Entities.settings(kind.id, CatchesFish) || {}).item === item;
             });
             return Kind ? Kind.id : null;
@@ -204,20 +204,20 @@
          * @param {any} world @returns {any}
          */
         static offer(world) {
-            var inv = world.game.S.inv, Kind = InselAdventure.Entities.all().find(function (/** @type {any} */ kind) {
+            const inv = world.game.S.inv, Kind = InselAdventure.Entities.all().find(function (/** @type {any} */ kind) {
                 return inv[(InselAdventure.Entities.settings(kind.id, CatchesFish) || {}).item] > 0;
             });
-            var spot = Kind && CatchesFish.spot(world, Kind.id);
+            const spot = Kind && CatchesFish.spot(world, Kind.id);
             if (!spot || !spot.valid) {
                 return null;
             }
-            var words = InselAdventure.Catalogs.things[Kind.id];
+            const words = InselAdventure.Catalogs.things[Kind.id];
             return Object.assign(spot, { id: Kind.id, words: words, prompt: spot.quality > 1.2 ? words.layPromptFish : spot.habitat === "sea" ? words.layPromptSea : words.layPrompt });
         }
         /** The spot in front of the player: depth, sea or fresh water and the fish seen there. @param {any} world @param {string} id */
         static spot(world, id) {
-            var game = world.game, S = game.S, settings = InselAdventure.Entities.settings(id, CatchesFish), heading = game.controlHeading();
-            var x = S.px + Math.sin(heading) * settings.ahead, z = S.pz + Math.cos(heading) * settings.ahead, depth = game.waterDepthAt(x, z), right = rules().canPlace(depth);
+            const game = world.game, S = game.S, settings = InselAdventure.Entities.settings(id, CatchesFish), heading = game.controlHeading();
+            const x = S.px + Math.sin(heading) * settings.ahead, z = S.pz + Math.cos(heading) * settings.ahead, depth = game.waterDepthAt(x, z), right = rules().canPlace(depth);
             return { x: x, z: z, rot: S.face, right: right, habitat: game.waterLevelAt(x, z) > 0.05 ? "fresh" : "sea", quality: right ? game.fishSeen(x, z) : 0,
                 valid: right && !world.with(CatchesFish).some(function (/** @type {any} */ e) {
                     return Math.hypot(e.x - x, e.z - z) < settings.apart;
@@ -225,11 +225,11 @@
         }
         /** Lays one from the inventory out. @param {any} world @param {string | null} id */
         static lay(world, id) {
-            var game = world.game, S = game.S;
+            const game = world.game, S = game.S;
             if (!id || S.mode !== "playing" || S.sleeping) {
                 return;
             }
-            var words = InselAdventure.Catalogs.things[id], item = InselAdventure.Entities.settings(id, CatchesFish).item, spot = CatchesFish.spot(world, id);
+            const words = InselAdventure.Catalogs.things[id], item = InselAdventure.Entities.settings(id, CatchesFish).item, spot = CatchesFish.spot(world, id);
             if (!(S.inv[item] > 0) || !spot.valid) {
                 game.toast(!(S.inv[item] > 0) ? words.noneLeft : spot.right ? words.tooClose : words.notHere);
                 game.sfx.denied();

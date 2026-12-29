@@ -22,11 +22,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Ability) {
         require("./entity.js");
     }
-    var { Ability, Entity, About, fields: f } = InselAdventure;
+    const { Ability, Entity, About, fields: f } = InselAdventure;
 
     /**
      * The one who takes it: their bag and tools, and how the game shows it.
@@ -94,8 +94,8 @@
         static texts = ["title"];
         /** @param {Finder} finder @override */
         taken(finder) {
-            var /** @type {Record<string, number>} */ items = this.settings.items, inv = finder.S.inv;
-            var got = Object.keys(items).map(function (item) {
+            const /** @type {Record<string, number>} */ items = this.settings.items, inv = finder.S.inv;
+            const got = Object.keys(items).map(function (item) {
                 inv[item] = (inv[item] || 0) + items[item];
                 finder.bumpChip(item);
                 return items[item] + " " + InselAdventure.Catalogs.items[item].label;
@@ -125,7 +125,7 @@
     class KnowsFires extends Trait {}
 
     /* ---------- All of them ---------- */
-    var kinds = InselAdventure.kindsOf(Relic, "Relics", {
+    const kinds = InselAdventure.kindsOf(Relic, "Relics", {
         id: { what: "a short name of letters, digits and hyphens", take: function (/** @type {any} */ value, /** @type {string} */ where) {
             return About.id.take(typeof value === "string" ? value.replace(/(?!^)-(?=\w)/g, "") : value, where) && value;
         } },
@@ -137,11 +137,11 @@
             return value === null ? value : f.each(f.metres(-200, 200), value && value.length === 2 ? 2 : 3).take(value, where);
         } }
     });
-    var /** @type {Map<string, Relic>} */ made = new Map();
-    var Relics = Object.assign(kinds, {
+    const /** @type {Map<string, Relic>} */ made = new Map();
+    const Relics = Object.assign(kinds, {
         /** The find itself. @param {string} id @returns {any} */
         one: function (id) {
-            var Kind = /** @type {any} */ (kinds.get(id));
+            const Kind = /** @type {any} */ (kinds.get(id));
             if (Kind && !made.has(id)) {
                 made.set(id, new Kind());
             }

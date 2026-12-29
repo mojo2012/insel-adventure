@@ -9,10 +9,10 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var source = InselAdventure.SeededRandom.source, Animals = InselAdventure.Animals;
-    var { HasOwnPlace, Herd, LeavesCarcass, LivesInSea, LivesOnLand, Voice } = InselAdventure.AnimalAbilities;
-    var ANIMALS = InselAdventure.GameData.animals, CELL = ANIMALS.onLand.square, SEA_CELL = ANIMALS.inSea.square, SHOW = 125, DROP = 165, NEAR = 60;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const source = InselAdventure.SeededRandom.source, Animals = InselAdventure.Animals;
+    const { HasOwnPlace, Herd, LeavesCarcass, LivesInSea, LivesOnLand, Voice } = InselAdventure.AnimalAbilities;
+    const ANIMALS = InselAdventure.GameData.animals, CELL = ANIMALS.onLand.square, SEA_CELL = ANIMALS.inSea.square, SHOW = 125, DROP = 165, NEAR = 60;
 
     /** The seed of a square of the map. @param {number} i @param {number} k @param {number} a @param {number} b */
     function seedOf(i, k, a, b) {
@@ -27,11 +27,13 @@
      * @param {any} THREE @param {any} o
      */
     function create(THREE, o) {
-        var low = o.quality === "low", models = InselAdventure.AnimalModels.create(THREE, { low: low, models: o.models }), group = new THREE.Group(), checked = 0, most = low ? 14 : 26;
-        var /** @type {Record<string, any>} */ herds = {}, /** @type {Set<string>} */ noted = new Set();
+        const low = o.quality === "low", models = InselAdventure.AnimalModels.create(THREE, { low: low, models: o.models }), group = new THREE.Group();
+        let checked = 0;
+        const most = low ? 14 : 26;
+        const /** @type {Record<string, any>} */ herds = {}, /** @type {Set<string>} */ noted = new Set();
         group.name = "wildlife";
         /** What the abilities of the animals find in this.game. */
-        var game = {
+        const game = {
             player: { x: 0, z: 0, y: 0, speed: 0, swimming: false },
             ground: o.ground, depth: o.depth, passable: o.passable, drinkSpot: o.drinkSpot || function () {
                 return null;
@@ -45,28 +47,28 @@
                 }
             }
         };
-        var world = { game: game };
+        const world = { game: game };
 
         /** @param {string} key @param {string} kind @param {{ x: number, z: number }} home @param {number} seed @param {number} [count] */
         function spawn(key, kind, home, seed, count) {
-            var Kind = Animals.get(kind), random = source(seed), own = Animals.ability(kind, HasOwnPlace);
-            var /** @type {any} */ herd = herds[key] = { key: key, kind: kind, home: home, anchor: home, list: [], random: random, game: game, scared: null,
+            const Kind = Animals.get(kind), random = source(seed), own = Animals.ability(kind, HasOwnPlace);
+            const /** @type {any} */ herd = herds[key] = { key: key, kind: kind, home: home, anchor: home, list: [], random: random, game: game, scared: null,
                 suits: function (/** @type {number} */ x, /** @type {number} */ z) {
                     return !own || own.suits(o.spot(x, z));
                 } };
-            var many = (count || Animals.ability(kind, Herd).many(random)) - (o.missing ? o.missing(key) : 0);
+            const many = (count || Animals.ability(kind, Herd).many(random)) - (o.missing ? o.missing(key) : 0);
             if (!Kind.abilities.every(function (/** @type {any} */ ability) {
                 return !ability.founds || ability.founds(herd);
             })) {
                 return;
             }
-            for (var i = 0; i < many; i++) {
+            for (let i = 0; i < many; i++) {
                 add(herd, Kind, { i: i, n: many, random: random });
             }
         }
         /** @param {any} herd @param {any} Kind @param {{ i: number, n: number, random: () => number }} birth */
         function add(herd, Kind, birth) {
-            var animal = new Kind(world, { x: herd.home.x, z: herd.home.z, herd: herd });
+            const animal = new Kind(world, { x: herd.home.x, z: herd.home.z, herd: herd });
             animal.seed = birth.random() * 20;
             animal.abilities.forEach(function (/** @type {any} */ ability) {
                 if (ability.born) {
@@ -94,7 +96,8 @@
 
         /** Homes around the player: fixed ones and those the land offers. all: at once, else one herd at a time. @param {number} x @param {number} z @param {boolean} all */
         function populate(x, z, all) {
-            var wanted = /** @type {{ key: string, kind: string, x: number, z: number, seed: number, count?: number, first?: boolean }[]} */ ([]), i, k, count = 0;
+            const wanted = /** @type {{ key: string, kind: string, x: number, z: number, seed: number, count?: number, first?: boolean }[]} */ ([]);
+            let i, k, count = 0;
             function near(/** @type {number} */ px, /** @type {number} */ pz) {
                 return Math.hypot(px - x, pz - z) <= SHOW;
             }
@@ -103,7 +106,7 @@
                     wanted.push({ key: "home" + n, kind: h.kind, x: h.x, z: h.z, seed: n * 911 + 5, count: h.count });
                 }
             });
-            var ci = Math.floor(x / CELL), ck = Math.floor(z / CELL);
+            let ci = Math.floor(x / CELL), ck = Math.floor(z / CELL);
             for (i = ci - 1; i <= ci + 1; i++) {
                 for (k = ck - 1; k <= ck + 1; k++) {
                     onLand(i, k);
@@ -116,35 +119,35 @@
                 }
             }
             function onLand(/** @type {number} */ i, /** @type {number} */ k) {
-                var seed = seedOf(i, k, 73856093, 19349663), random = source(seed), px = (i + 0.15 + random() * 0.7) * CELL, pz = (k + 0.15 + random() * 0.7) * CELL, roll = random();
-                var spot = o.spot(px, pz), kind = LivesOnLand.at(spot, roll);
+                const seed = seedOf(i, k, 73856093, 19349663), random = source(seed), px = (i + 0.15 + random() * 0.7) * CELL, pz = (k + 0.15 + random() * 0.7) * CELL, roll = random();
+                const spot = o.spot(px, pz), kind = LivesOnLand.at(spot, roll);
                 /* The point of the square decides for most animals; some have places of their own, which count
                    by where they are, so that such a herd still comes when the player stands far from the point. */
                 if (kind && near(px, pz)) {
                     wanted.push({ key: "l" + i + "," + k, kind: kind, x: px, z: pz, seed: seed });
                 }
-                var square = { x: px, z: pz, spot: spot, random: random, near: near, look: o.spot, any: function () {
+                const square = { x: px, z: pz, spot: spot, random: random, near: near, look: o.spot, any: function () {
                     return { x: (i + 0.12 + random() * 0.76) * CELL, z: (k + 0.12 + random() * 0.76) * CELL };
                 } };
                 Animals.able(HasOwnPlace).forEach(function (/** @type {any} */ one) {
-                    var place = one.ability.place(square), set = one.ability.settings;
+                    const place = one.ability.place(square), set = one.ability.settings;
                     if (place) {
                         wanted.push({ key: set.mark + i + "," + k, kind: one.kind, x: place.x, z: place.z, seed: seed + set.seed, first: set.first });
                     }
                 });
             }
             function inSea(/** @type {number} */ i, /** @type {number} */ k) {
-                var seed = seedOf(i, k, 83492791, 15485863), random = source(seed), px = (i + 0.2 + random() * 0.6) * SEA_CELL, pz = (k + 0.2 + random() * 0.6) * SEA_CELL, roll = random(), deep = o.depth(px, pz);
+                const seed = seedOf(i, k, 83492791, 15485863), random = source(seed), px = (i + 0.2 + random() * 0.6) * SEA_CELL, pz = (k + 0.2 + random() * 0.6) * SEA_CELL, roll = random(), deep = o.depth(px, pz);
                 if (deep < ANIMALS.inSea.depth || o.spot(px, pz).shore > 0 || !near(px, pz)) {
                     return;
                 }
-                var kind = LivesInSea.at(deep, roll);
+                const kind = LivesInSea.at(deep, roll);
                 if (kind) {
                     wanted.push({ key: "s" + i + "," + k, kind: kind, x: px, z: pz, seed: seed });
                 }
             }
             Object.keys(herds).forEach(function (key) {
-                var h = herds[key], close = h.list.some(function (/** @type {any} */ a) {
+                const h = herds[key], close = h.list.some(function (/** @type {any} */ a) {
                     return Math.hypot(a.x - x, a.z - z) < DROP;
                 });
                 if (Math.hypot(h.home.x - x, h.home.z - z) > DROP && !close) {
@@ -170,7 +173,7 @@
 
         /** @param {any} a @param {number} dt @param {number} t */
         function live(a, dt, t) {
-            var player = game.player, root = a.model.root, Kind = a.constructor;
+            const player = game.player, root = a.model.root, Kind = a.constructor;
             if (!a.dead) {
                 a.abilities.forEach(function (/** @type {any} */ ability) {
                     if (ability.act) {
@@ -230,7 +233,7 @@
             },
             /** @param {any} a */
             remove: function (a) {
-                var list = a.herd.list, i = list.indexOf(a);
+                const list = a.herd.list, i = list.indexOf(a);
                 a.dead = true;
                 if (i < 0) {
                     return;
@@ -240,7 +243,7 @@
             /** Whatever lives within r of a point runs from there, with its herd. @param {number} x @param {number} z @param {number} r */
             scare: function (x, z, r) {
                 Object.keys(herds).forEach(function (key) {
-                    var list = herds[key].list.filter(function (/** @type {any} */ a) {
+                    const list = herds[key].list.filter(function (/** @type {any} */ a) {
                         return !a.dead;
                     });
                     if (list.some(function (/** @type {any} */ a) {
@@ -264,7 +267,7 @@
                     checked = 0.7; populate(player.x, player.z, false);
                 }
                 Object.keys(herds).forEach(function (key) {
-                    var herd = herds[key], first = herd.list[0];
+                    const herd = herds[key], first = herd.list[0];
                     if (first) {
                         first.abilities.forEach(function (/** @type {any} */ ability) {
                             if (ability.together) {
@@ -277,7 +280,7 @@
                         live(a, dt, t);
                     });
                     /* One runs, all run. */
-                    var scared = herd.scared;
+                    const scared = herd.scared;
                     if (!scared) {
                         return;
                     }

@@ -3,15 +3,15 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Wilds) {
         require("../wild.js");
     }
     if (typeof require === "function") {
         require("../abilities/trees.js");
     }
-    var { Wild, Wilds } = InselAdventure;
-    var { PalmShape, OnBeach, BearsFruit, PickedInCrown, Timber } = InselAdventure.WildAbilities;
+    const { Wild, Wilds } = InselAdventure;
+    const { PalmShape, OnBeach, BearsFruit, PickedInCrown, Timber } = InselAdventure.WildAbilities;
 
     Wilds.add(class CoconutPalm extends Wild {
         static id = "coconutPalm";

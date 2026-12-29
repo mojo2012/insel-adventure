@@ -9,12 +9,12 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var Kit = InselAdventure.PlaceParts.Kit;
-    var PIECE = 40, ACROSS = [-1, -0.7, -0.35], GREENS = [0xd6ecba, 0xbfe0ae, 0xe8f4d2];
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const Kit = InselAdventure.PlaceParts.Kit;
+    const PIECE = 40, ACROSS = [-1, -0.7, -0.35], GREENS = [0xd6ecba, 0xbfe0ae, 0xe8f4d2];
 
     /* What a kind of stone is of, and how light. */
-    var LOOKS = {
+    const LOOKS = {
         flag: { mat: "stone", tone: 0.92 }, step: { mat: "stone", tone: 0.92 }, post: { mat: "stone", tone: 0.92 },
         kerb: { mat: "rock", tone: 0.95 }, rubble: { mat: "rock", tone: 0.95 }
     };
@@ -25,18 +25,18 @@
      * numbers, shrub (geometry), bareAbove (height), low.
      */
     function create(THREE, o) {
-        var group = new THREE.Group(), pieces = [], far = o.low ? 110 : 240;
+        const group = new THREE.Group(), pieces = [], far = o.low ? 110 : 240;
         group.name = "oldPaths";
         /** @type {Record<string, any[]>} */
-        var shapes = {}, place = new THREE.Matrix4(), turn = new THREE.Euler(0, 0, 0, "YZX"), way = new THREE.Quaternion();
+        const shapes = {}, place = new THREE.Matrix4(), turn = new THREE.Euler(0, 0, 0, "YZX"), way = new THREE.Quaternion();
         Object.keys(o.shapes).forEach(function (name) {
-            var shape = o.shapes[name], kind = name.split("-")[0] || name;
+            const shape = o.shapes[name], kind = name.split("-")[0] || name;
             shape.computeBoundingBox();
             (shapes[kind] = shapes[kind] || []).push({ shape: shape, half: shape.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(0.5) });
         });
         o.paths.paths.forEach(function (path) {
-            for (var i = 0; i * PIECE < path.length; i++) {
-                var inside = function (e) {
+            for (let i = 0; i * PIECE < path.length; i++) {
+                const inside = function (e) {
                         return Math.floor(e.s / PIECE) === i;
                     }, middle = path.line[Math.min(path.line.length - 1, Math.round((i + 0.5) * PIECE / path.length * path.line.length))];
                 pieces.push({ x: middle.x, z: middle.z, y: o.paths.groundAt(middle.x, middle.z), rows: path.rows, from: i * PIECE, to: (i + 1) * PIECE, stones: path.stones.filter(inside), shrubs: path.shrubs.filter(inside), root: null, seed: 9100 + pieces.length * 7 });
@@ -49,12 +49,12 @@
         });
 
         function build(piece) {
-            var kit = new Kit(THREE, o.materials, piece.seed), root = piece.root = new THREE.Group();
+            const kit = new Kit(THREE, o.materials, piece.seed), root = piece.root = new THREE.Group();
             root.position.set(piece.x, piece.y, piece.z);
             piece.stones.forEach(function (s) {
-                var x = s.x - piece.x, y = s.y - piece.y, z = s.z - piece.z, look = LOOKS[s.kind];
+                const x = s.x - piece.x, y = s.y - piece.y, z = s.z - piece.z, look = LOOKS[s.kind];
                 /* Every other one the other way round. */
-                var forms = shapes[s.kind] || [], form = forms[Math.floor(kit.r() * forms.length)], back = s.kind !== "post" && kit.r() < 0.5 ? -1 : 1;
+                const forms = shapes[s.kind] || [], form = forms[Math.floor(kit.r() * forms.length)], back = s.kind !== "post" && kit.r() < 0.5 ? -1 : 1;
                 way.setFromEuler(turn.set(s.tiltX, s.rot, s.tiltZ));
                 place.compose(new THREE.Vector3(x, y, z), way, new THREE.Vector3(s.hx / form.half.x * back, s.hy / form.half.y, s.hz / form.half.z * back));
                 kit.stoneOf(form.shape, place, look.mat, look.tone - s.fallen * 0.12);
@@ -62,11 +62,11 @@
                     return;
                 }
                 /* The sign looks at whoever comes from outside. */
-                var sin = Math.sin(s.rot), cos = Math.cos(s.rot), off = s.hz + 0.015;
+                const sin = Math.sin(s.rot), cos = Math.cos(s.rot), off = s.hz + 0.015;
                 kit.relief(x + sin * off, y + s.hy * 0.42, z + cos * off, s.hx * 1.6, s.hx * 1.6, s.rot, 1);
             });
             piece.shrubs.forEach(function (s) {
-                var y = o.paths.groundAt(s.x, s.z); if (y < o.bareAbove) {
+                const y = o.paths.groundAt(s.x, s.z); if (y < o.bareAbove) {
                     kit.shrub(s.x - piece.x, y - piece.y + s.size * 0.25, s.z - piece.z, s.size, GREENS[Math.floor(kit.r() * 3)]);
                 }
             });
@@ -79,10 +79,12 @@
          * material reads its textures from them.
          */
         function ground(piece) {
-            var pos = [], nor = [], col = [], cover = [], idx = [], paths = o.paths, wide = 0;
+            const pos = [], nor = [], col = [], cover = [], idx = [], paths = o.paths;
+            let wide = 0;
             /** One line of points across the way; ease pulls it down to the old ground. */
             function line(row, u, buried) {
-                var stops = [], half = row.half + 0.25, left = paths.reach(row, -1), right = paths.reach(row, 1), i;
+                const stops = [], half = row.half + 0.25, left = paths.reach(row, -1), right = paths.reach(row, 1);
+                let i;
                 ACROSS.forEach(function (t) {
                     stops.push(-half + (left - half) * t);
                 });
@@ -94,16 +96,16 @@
                 });
                 wide = stops.length;
                 stops.forEach(function (v) {
-                    var x = row.x + row.tz * v + row.tx * u, z = row.z - row.tx * v + row.tz * u, e = 0.12, skin = o.skin(x, z);
-                    var gv = (paths.surface(row, u, v + e) - paths.surface(row, u, v - e)) / (2 * e), gu = (paths.surface(row, u + e, v) - paths.surface(row, u - e, v)) / (2 * e);
-                    var nx = -gv * row.tz - gu * row.tx, nz = gv * row.tx - gu * row.tz, l = Math.hypot(nx, 1, nz);
+                    const x = row.x + row.tz * v + row.tx * u, z = row.z - row.tx * v + row.tz * u, e = 0.12, skin = o.skin(x, z);
+                    const gv = (paths.surface(row, u, v + e) - paths.surface(row, u, v - e)) / (2 * e), gu = (paths.surface(row, u + e, v) - paths.surface(row, u - e, v)) / (2 * e);
+                    const nx = -gv * row.tz - gu * row.tx, nz = gv * row.tx - gu * row.tz, l = Math.hypot(nx, 1, nz);
                     pos.push(x, buried ? paths.land.height(x, z) - 0.08 : paths.surface(row, u, v), z);
                     nor.push(nx / l, 1 / l, nz / l); col.push(skin[0], skin[1], skin[2]); cover.push(skin[3], skin[4], skin[5]);
                 });
             }
             function join() {
-                var b = pos.length / 3 - wide, a = b - wide;
-                for (var i = 0; i + 1 < wide; i++) {
+                const b = pos.length / 3 - wide, a = b - wide;
+                for (let i = 0; i + 1 < wide; i++) {
                     idx.push(a + i, b + i, a + i + 1, b + i, b + i + 1, a + i + 1);
                 }
             }
@@ -111,7 +113,7 @@
                 if (row.lost || row.s < piece.from || row.s >= piece.to) {
                     return;
                 }
-                var before = piece.rows[n - 1], after = piece.rows[n + 1], h = row.depth / 2;
+                const before = piece.rows[n - 1], after = piece.rows[n + 1], h = row.depth / 2;
                 if (!before || before.lost) {
                     line(row, -h - 0.8, true); line(row, -h); join();
                 } else {
@@ -122,17 +124,17 @@
                     line(row, h + 0.8, true); join();
                 }
             });
-            var g = new THREE.BufferGeometry();
+            const g = new THREE.BufferGeometry();
             g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
             g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setAttribute("aGround", new THREE.Float32BufferAttribute(cover, 3));
             g.setIndex(idx);
-            var mesh = new THREE.Mesh(g, o.soil);
+            const mesh = new THREE.Mesh(g, o.soil);
             mesh.receiveShadow = true;
             mesh.position.set(-piece.x, -piece.y, -piece.z);
             return mesh;
         }
 
-        var checked = { x: 1e9, z: 1e9 };
+        let checked = { x: 1e9, z: 1e9 };
         return {
             group: group,
             update: function (x, z) {
@@ -140,9 +142,9 @@
                     return;
                 }
                 checked = { x: x, z: z };
-                var built = 0, waiting = false;
+                let built = 0, waiting = false;
                 pieces.forEach(function (piece) {
-                    var near = Math.hypot(piece.x - x, piece.z - z) < far;
+                    const near = Math.hypot(piece.x - x, piece.z - z) < far;
                     /* Not all of them in one frame. */
                     if (near && !piece.root) {
                         if (built++ < 1) {

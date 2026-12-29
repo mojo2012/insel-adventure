@@ -8,16 +8,16 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
-    var $ = function (id) {
+    const $ = function (id) {
         return document.getElementById(id);
     };
     /* showLoading also covers restarts and reloads, so no half-ready menu is ever clickable. */
-    var loadShownPct = 0;
+    let loadShownPct = 0;
     function setLoad(pct, label) {
         loadShownPct = Math.max(loadShownPct, Math.min(100, pct));
-        var fill = $("loadFill"), pctEl = $("loadPct"), bar = $("loadBar");
+        const fill = $("loadFill"), pctEl = $("loadPct"), bar = $("loadBar");
         if (fill) {
             fill.style.width = loadShownPct + "%";
         }
@@ -41,9 +41,9 @@
     }
     /* The papers of closed dialogs: a browser only fetches a CSS picture once its
        box is shown, so a dialog would open as bare writing over the game. */
-    var paperPictures = ["sheet", "sheet-wear", "note", "note-wear", "book", "book-wear", "map", "map-wear",
+    const paperPictures = ["sheet", "sheet-wear", "note", "note-wear", "book", "book-wear", "map", "map-wear",
         "planks", "scrap", "strip", "tab0", "tab1", "tab2", "tab3", "slip", "label", "chip", "belt", "patch"].map(function (name) {
-        var picture = new Image();
+        const picture = new Image();
         picture.src = "assets/ui/" + name + ".webp";
         return picture;
     });
@@ -62,7 +62,7 @@
     function loadStep(pct, label) {
         setLoad(pct, label);
         return /** @type {Promise<void>} */ (new Promise(function (resolve) {
-            var done = false;
+            let done = false;
             function finish() {
                 if (!done) {
                     done = true; resolve();

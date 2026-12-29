@@ -26,14 +26,14 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     if (typeof require === "function" && !InselAdventure.Tools) {
         require("./tool.js");
     }
-    var Tools = InselAdventure.Tools;
+    const Tools = InselAdventure.Tools;
 
-    var ActionSector = {
+    const ActionSector = {
     /* Switched off for now: true draws the sector on the ground again. Where
        E acts does not depend on it. */
         DRAWN: false,
@@ -43,13 +43,15 @@
 
         /** How far a tool acts, in metres. @param {string} tool */
         reach: function (tool) {
-            var Kind = Tools.get(tool);
+            const Kind = Tools.get(tool);
             return Kind ? Kind.reach : 0;
         },
 
         /** The contexts in which a tool can do its work, from its abilities. @param {string} tool @returns {string[]} */
         targets: function (tool) {
-            var made = Tools.tool(tool), /** @type {string[]} */ all = [];
+            const made = Tools.tool(tool);
+            /** @type {string[]} */
+            let all = [];
             if (made) {
                 made.abilities.forEach(function (/** @type {any} */ skill) {
                     all = all.concat(skill.targets);
@@ -60,7 +62,7 @@
 
         /** Smallest signed difference between two headings, in radians. */
         angleDiff: function (a, b) {
-            var d = (a - b) % (Math.PI * 2);
+            let d = (a - b) % (Math.PI * 2);
             if (d > Math.PI) {
                 d -= Math.PI * 2;
             }
@@ -75,15 +77,15 @@
          * `face` (heading where sin/cos give the forward vector)?
          */
         inSector: function (px, pz, face, tx, tz, reach) {
-            var dx = tx - px, dz = tz - pz;
-            var d = Math.hypot(dx, dz);
+            const dx = tx - px, dz = tz - pz;
+            const d = Math.hypot(dx, dz);
             if (d > reach) {
                 return false;
             }
             if (d < 0.4) {
                 return true;
             }    // right at the feet counts
-            var heading = Math.atan2(dx, dz);
+            const heading = Math.atan2(dx, dz);
             return Math.abs(ActionSector.angleDiff(heading, face)) <= ActionSector.HALF;
         },
 
@@ -94,11 +96,11 @@
          * Right at the feet counts whichever way it lies.
          */
         inForward: function (px, pz, heading, tx, tz) {
-            var dx = tx - px, dz = tz - pz;
+            const dx = tx - px, dz = tz - pz;
             if (Math.hypot(dx, dz) < ActionSector.FEET) {
                 return true;
             }
-            var toward = Math.atan2(dx, dz);
+            const toward = Math.atan2(dx, dz);
             return Math.abs(ActionSector.angleDiff(toward, heading)) <= ActionSector.HALF;
         },
 
@@ -109,16 +111,16 @@
          * past the side line. `reach` measures to the near edge.
          */
         inSectorRadius: function (px, pz, heading, tx, tz, reach, radius) {
-            var dx = tx - px, dz = tz - pz;
-            var d = Math.hypot(dx, dz), r = radius || 0;
+            const dx = tx - px, dz = tz - pz;
+            const d = Math.hypot(dx, dz), r = radius || 0;
             if (d - r > reach) {
                 return false;
             }
             if (d < ActionSector.FEET + r) {
                 return true;
             }
-            var toward = Math.atan2(dx, dz);
-            var spread = Math.asin(Math.min(1, r / d));
+            const toward = Math.atan2(dx, dz);
+            const spread = Math.asin(Math.min(1, r / d));
             return Math.abs(ActionSector.angleDiff(toward, heading)) <=
         ActionSector.HALF + spread;
         },
@@ -131,24 +133,24 @@
          * counts towards the player, as in inSectorRadius.
          */
         score: function (px, pz, heading, tx, tz, radius) {
-            var dx = tx - px, dz = tz - pz;
-            var d = Math.hypot(dx, dz), r = radius || 0;
+            const dx = tx - px, dz = tz - pz;
+            const d = Math.hypot(dx, dz), r = radius || 0;
             if (!ActionSector.inSectorRadius(px, pz, heading, tx, tz, 1e9, r)) {
                 return Infinity;
             }
-            var off = d < ActionSector.FEET + r ? 0
+            const off = d < ActionSector.FEET + r ? 0
                 : Math.abs(ActionSector.angleDiff(Math.atan2(dx, dz), heading));
             return Math.max(0, d - r) + off * 2.2;
         },
 
         /** The best of `candidates` ({x, z, r}) for the sector, or null. */
         pick: function (candidates, px, pz, heading) {
-            var best = null, bestScore = Infinity;
+            let best = null, bestScore = Infinity;
             (candidates || []).forEach(function (c) {
                 if (!c) {
                     return;
                 }
-                var s = ActionSector.score(px, pz, heading, c.x, c.z, c.r || 0);
+                const s = ActionSector.score(px, pz, heading, c.x, c.z, c.r || 0);
                 if (s < bestScore) {
                     bestScore = s; best = c;
                 }
@@ -186,11 +188,11 @@
          * maps context names to truthy values for what is in the sector.
          */
         applicable: function (tool, context) {
-            var targets = ActionSector.targets(tool);
+            const targets = ActionSector.targets(tool);
             if (!context) {
                 return null;
             }
-            for (var i = 0; i < targets.length; i++) {
+            for (let i = 0; i < targets.length; i++) {
                 if (context[targets[i]]) {
                     return targets[i];
                 }

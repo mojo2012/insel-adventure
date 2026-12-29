@@ -19,8 +19,8 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var data = InselAdventure.GameData || (InselAdventure.GameData = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.caves = {
         small: { paths: [[[9, 0, 0, 3.4, 4.6], [1, 0, 0, 1.6, 2.7], [-3.5, 0, 0, 1.3, 2.4], [-7.5, 0.6, 0.05, 3.2, 3.1]]] },

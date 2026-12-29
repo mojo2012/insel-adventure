@@ -5,19 +5,21 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(THREE, game) {
-        var {
+        const {
             S, scene, camera, renderer, rendererName, atmosphere, places, player, puffs, meadow, riverside, waters
         } = game;
-        var $ = function (id) {
+        const $ = function (id) {
             return document.getElementById(id);
         };
 
-        var shelterFrame = 0, hiddenOutside = [], caveExits = null;
-        var _viewFrustum = new THREE.Frustum(), _viewMatrix = new THREE.Matrix4(), _exitSphere = new THREE.Sphere();
+        let shelterFrame = 0;
+        const hiddenOutside = [];
+        let caveExits = null;
+        const _viewFrustum = new THREE.Frustum(), _viewMatrix = new THREE.Matrix4(), _exitSphere = new THREE.Sphere();
         /** Is this part of the outside world, or something a player in a cave may have around? */
         function isOutside(o) {
             if (o.isLight || !o.visible || o === places.group || o === player || o === camera) {
@@ -26,7 +28,7 @@
             if (o.isPoints && puffs.isBurst(o)) {
                 return false;
             }
-            var p = o.position;
+            const p = o.position;
             if (p.x === 0 && p.z === 0) {
                 return !!(o.isInstancedMesh || o.isGroup || o.geometry && o.geometry.boundingSphere && o.geometry.boundingSphere.radius > 40);
             }
@@ -54,10 +56,11 @@
             });
         }
         /* Shift + P or ?perf=1 shows where the time goes; its test leaves out one part after the other. */
-        var perfMeter = null, perfRuns = false, leftOut = null, PERF_KEY = "insel-adventure-perf";
+        let perfMeter = null, perfRuns = false, leftOut = null;
+        const PERF_KEY = "insel-adventure-perf";
         /** Shows or hides the plate; it stays that way in this tab, also when the page loads again. */
         function togglePerf() {
-            var open = !(perfMeter && perfMeter.open);
+            const open = !(perfMeter && perfMeter.open);
             if (!perfMeter) {
                 buildPerfMeter();
             } else {
@@ -95,14 +98,14 @@
                     });
                 } };
             }
-            var info = renderer.info, cost = { calls: 0, triangles: 0 }, onePixel = new Uint8Array(4);
+            const info = renderer.info, cost = { calls: 0, triangles: 0 }, onePixel = new Uint8Array(4);
             perfMeter = new InselAdventure.PerfMeter({
                 host: document.body,
                 finished: function () {
                     if (InselAdventure.WebGpu.active) {
                         return renderer.backend.device.queue.onSubmittedWorkDone();
                     }
-                    var gl = renderer.getContext();
+                    const gl = renderer.getContext();
                     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, onePixel);   // comes back only when all is drawn
                 },
                 hold: function (running) {
@@ -139,14 +142,14 @@
                     } }
                 ] : []),
                 facts: function () {
-                    var c = renderer.domElement;
+                    const c = renderer.domElement;
                     return [phrase("game.callsDrawCallsDecimal", { calls: cost.calls, decimal: InselAdventure.decimal(cost.triangles / 1e6, 2) }),
                         phrase("game.listPixelsUpscaledWidth", { list: atmosphere.drawnSize().toArray().join(" × "), width: c.width, height: c.height, quality: phrase("game.quality." + atmosphere.quality) }),
                         phrase("game.placePxPzText", { px: Math.round(S.px), pz: Math.round(S.pz), py: Math.round(S.py), textContent: $("buildInfo").textContent }), InselAdventure.WebGpu.active ? phrase("game.webGpuRoomTrees", { treeRoom: treeRoom() }) : rendererName];
                 }
             });
             function treeRoom() {
-                var room = atmosphere.culling.room;
+                const room = atmosphere.culling.room;
                 return phrase("game.usedUsedWithoutGroups", { used: Math.round(room.used / room.of * 100), without: room.without });
             }
             perfMeter.draw = function () {
@@ -176,7 +179,7 @@
         /** Was the plate open before, or does the address ask for it? */
         function openAsBefore() {
             if ((function () {
-                var kept = null;
+                let kept = null;
                 try {
                     kept = window.sessionStorage.getItem(PERF_KEY);
                 } catch (e) { /* not remembered */ }

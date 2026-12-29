@@ -3,11 +3,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Relics) {
         require("../relic.js");
     }
-    var { Relic, Relics } = InselAdventure, { Tells, Stays, Holds, OpensGate } = InselAdventure.RelicAbilities;
+    const { Relic, Relics } = InselAdventure, { Tells, Stays, Holds, OpensGate } = InselAdventure.RelicAbilities;
 
     Relics.add(class PictureColumnThreeSuns extends Relic {
         static id = "calendar";

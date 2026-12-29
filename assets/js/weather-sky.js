@@ -5,18 +5,19 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     function create(THREE, game) {
-        var {
+        const {
             reducedMotion, terrain, waterLevelAt, groundH, scene, camera, atmosphere, windTime, windForce, places, S, parts, home, sfx, isNight,
             absHours
         } = game;
 
         /* ================= Day / night ================= */
         /* ================= Weather ================= */
-        var weatherModel = new InselAdventure.WeatherModel(), weatherNow = weatherModel.at(0), forced = null;   // for testing: a kind of weather that stays
-        var weatherView = InselAdventure.Weather.create(THREE, {
+        const weatherModel = new InselAdventure.WeatherModel();
+        let weatherNow = weatherModel.at(0), forced = null;   // for testing: a kind of weather that stays
+        const weatherView = InselAdventure.Weather.create(THREE, {
             quality: atmosphere.quality, ground: groundH, water: waterLevelAt,
             height: function () {
                 return atmosphere.drawnHeight;
@@ -26,13 +27,14 @@
             }
         });
         scene.add(weatherView.group);
-        var rainLight = new THREE.Color();
-        var windDir = { x: 0.92, z: 0.39 }, gustClock = 0;   // where the wind blows, like the rain
+        const rainLight = new THREE.Color();
+        const windDir = { x: 0.92, z: 0.39 };
+        let gustClock = 0;   // where the wind blows, like the rain
         function updateWeather(dt) {
             weatherNow = forced ? InselAdventure.WeatherModel.still(forced, absHours()) : weatherModel.at(absHours());
             /* Rain everywhere, snow only up where snow already lies on the
                peak; the bare volcano keeps its rain. */
-            var volcano = terrain.volcano;
+            const volcano = terrain.volcano;
             weatherNow.snow = InselAdventure.PrecipitationRules.snowShare(
                 groundH(S.px, S.pz), terrain.config.heightScale,
                 { distance: Math.hypot(S.px - volcano.x, S.pz - volcano.z), radius: volcano.r });
@@ -44,14 +46,15 @@
             if (!weatherNow.storm) {
                 S.announced.wind = false;
             }
-            var wind = weatherNow.wind, blow = wind + weatherNow.gust * 0.6, hut = home.playerInHut();
+            const wind = weatherNow.wind, blow = wind + weatherNow.gust * 0.6, hut = home.playerInHut();
             weatherNow.blow = blow;
             windTime.value += dt * (0.75 + blow * 1.1);
             windForce.value = 0.55 + blow * 1.9;
             rainLight.copy(atmosphere.hemi.color).multiplyScalar(0.32 + atmosphere.hemi.intensity * 0.42);
-            var room = !hut && places.inside(S.px, S.pz, S.py), cover = null;
+            const room = !hut && places.inside(S.px, S.pz, S.py);
+            let cover = null;
             if (room && room.place) {
-                var rock = room.field.bounds, half = -rock.z0 / 2 + 0.5, mid = room.field.toWorld(0, -half);
+                const rock = room.field.bounds, half = -rock.z0 / 2 + 0.5, mid = room.field.toWorld(0, -half);
                 cover = { x: mid.x, z: mid.z, rot: room.place.rot, w: Math.max(rock.x1, -rock.x0), d: half, top: room.place.h + rock.y1 };
             } else if (room) {
                 cover = parts.dryBox(S.px, S.pz, S.py) || { x: S.px, z: S.pz, rot: 0, w: 3, d: 3, top: room.roof + 2.5 };
@@ -60,14 +63,14 @@
             weatherNow.flash = reducedMotion ? 0 : weatherView.flash;
             atmosphere.weather = weatherNow;
             if (game.weatherSound) {
-                var t = game.AC.currentTime, inside = room && room.place ? 0.05 + 0.3 * places.daylight() : hut || room || S.diving ? 0.35 : 1;
+                const t = game.AC.currentTime, inside = room && room.place ? 0.05 + 0.3 * places.daylight() : hut || room || S.diving ? 0.35 : 1;
                 game.weatherSound.rain.gain.setTargetAtTime(S.mode === "playing" ? weatherNow.rain * (1 - weatherNow.snow * 0.85) * 0.34 * inside : 0, t, 0.6);
                 game.weatherSound.tone.frequency.setTargetAtTime(hut || room ? 900 : S.diving ? 260 : 5200, t, 0.3);
                 game.weatherSound.wind.gain.setTargetAtTime(S.mode === "playing" ? Math.max(0, blow - 0.3) * 0.34 * inside : 0, t, 0.5);
             }
         }
 
-        var skyFrame = 0, canopyHere = 0;
+        let skyFrame = 0, canopyHere = 0;
         function updateSky() {
             if (terrain.forestMaskAt && !((skyFrame = (skyFrame + 1) % 20))) {
                 canopyHere = S.diving ? 0 : terrain.forestMaskAt(S.px, S.pz);

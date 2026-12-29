@@ -11,17 +11,17 @@
 (function (global) {
     "use strict";
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var RESUME = "insel-adventure-resume", REFUSED = "insel-adventure-webgpu-refused";
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const RESUME = "insel-adventure-resume", REFUSED = "insel-adventure-webgpu-refused";
 
     /** The renderer to use: what the address asks for, else what the settings say. */
     function chosen(search, settings) {
-        var asked = /[?&]renderer=(webgl|webgpu)\b/.exec(search);
+        const asked = /[?&]renderer=(webgl|webgpu)\b/.exec(search);
         return asked ? asked[1] : settings.renderer;
     }
     /** The same address, asking for this renderer or (null) leaving it to the settings. */
     function addressFor(href, renderer) {
-        var url = new URL(href);
+        const url = new URL(href);
         if (renderer) {
             url.searchParams.set("renderer", renderer);
         } else {
@@ -31,7 +31,7 @@
     }
     /** Loads the page again; the picture cannot change over while the game runs. */
     function go(renderer) {
-        var here = global.location.href, there = addressFor(here, renderer);
+        const here = global.location.href, there = addressFor(here, renderer);
         if (there === here) {
             global.location.reload();
         } else {
@@ -39,9 +39,9 @@
         }
     }
 
-    var wanted = !!global.location && chosen(global.location.search, InselAdventure.GameSettings.load()) === "webgpu";
+    const wanted = !!global.location && chosen(global.location.search, InselAdventure.GameSettings.load()) === "webgpu";
 
-    var WebGpu = {
+    const WebGpu = {
         active: wanted,
         renderer: null,
         chosen: chosen,
@@ -62,7 +62,7 @@
                     global.sessionStorage.setItem(RESUME, "1");
                 }
             } catch (e) { /* then the start screen shows */ }
-            var url = new URL(global.location.href);
+            const url = new URL(global.location.href);
             if (url.searchParams.has("lang")) {
                 url.searchParams.delete("lang"); global.location.replace(url.href);
             } else {
@@ -90,7 +90,7 @@
         /** True once after a change in the middle of a game. */
         resuming: function () {
             try {
-                var yes = global.sessionStorage.getItem(RESUME) === "1";
+                const yes = global.sessionStorage.getItem(RESUME) === "1";
                 global.sessionStorage.removeItem(RESUME);
                 return yes;
             } catch (e) {
@@ -99,14 +99,14 @@
         },
         /** Loads the game: tag is the script element of game-app.js as text. */
         start: function (tag) {
-            var doc = global.document;
+            const doc = global.document;
             if (!wanted) {
                 doc.write(tag); return;
             }
             /* A remembered choice must never lock anyone out of the game. */
             function backToWebGl(why) {
                 console.warn("[Insel Adventure] no WebGPU, WebGL instead:", why);
-                var settings = InselAdventure.GameSettings.load();
+                const settings = InselAdventure.GameSettings.load();
                 settings.renderer = "webgl";
                 InselAdventure.GameSettings.store(settings);
                 try {
@@ -114,15 +114,15 @@
                 } catch (e) { /* the button stays */ }
                 go("webgl");
             }
-            var THREE = global.THREE;
+            const THREE = global.THREE;
             InselAdventure.WebGpuMaterials.fillGaps(THREE);
-            var renderer = WebGpu.renderer = new THREE.WebGPURenderer({ antialias: false, alpha: false, powerPreference: "high-performance" });
+            const renderer = WebGpu.renderer = new THREE.WebGPURenderer({ antialias: false, alpha: false, powerPreference: "high-performance" });
             renderer.init().then(function () {
                 /* Without WebGPU Three.js would imitate it with WebGL; our own WebGL picture is the better one. */
                 if (!renderer.backend.isWebGPUBackend) {
                     backToWebGl("not offered by this browser"); return;
                 }
-                var script = doc.createElement("script");
+                const script = doc.createElement("script");
                 script.src = /** @type {RegExpExecArray} */ (/src="([^"]+)"/.exec(tag))[1];
                 doc.body.appendChild(script);
             }, backToWebGl);

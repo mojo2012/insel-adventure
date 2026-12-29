@@ -7,11 +7,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(THREE, game) {
-        var {
+        const {
             showLoading, reducedMotion, config, models, terrain, groundH, scene, hammerRocks, updateHammerRock, forestStreamer,
             reedBeds, boulders, updateBoulderVisual, tallGrass, tallGrassView, pParts, refreshToolVisibility, seaLife, pondLife, forage, nodes,
             emptyNode, palmTrees, trenches, S, parts, entities,
@@ -19,8 +19,8 @@
             plantedAppleTree, showApples, showAllWildApples, absHours, deadwood, restoreFelled, showReeds, farm,
             leadRivers, showTrenches, startGame, saveGame, saveNum, applySave, stance, gearBook, tracks
         } = game;
-        var { WildAbilities: { Shaken, treeCan } } = InselAdventure;
-        var $ = function (id) {
+        const { WildAbilities: { Shaken, treeCan } } = InselAdventure;
+        const $ = function (id) {
             return document.getElementById(id);
         };
 
@@ -36,8 +36,8 @@
            15 Hz with interpolation; world changes (felled trees, gathered
            nodes, built structures, holes, bases, rocks) travel as additive
            deltas derived from the save format, best-effort. */
-        var MP = InselAdventure.Multiplayer;
-        var /** @type {any} */ mp = {
+        const MP = InselAdventure.Multiplayer;
+        const /** @type {any} */ mp = {
             role: null,            // null | "host" | "guest"
             tint: null,            // own random garment tint for this session
             peer: null, code: null, name: "", seat: 0, myId: "host",
@@ -54,12 +54,12 @@
             return $(id);
         }
         function mpStatus(text, isError) {
-            var el = mpEl("mpStatus");
+            const el = mpEl("mpStatus");
             if (el) {
                 el.textContent = text || ""; el.classList.toggle("error", !!isError);
             }
         }
-        var MP_NAME_KEY = "insel-adventure-player-name";
+        const MP_NAME_KEY = "insel-adventure-player-name";
         function mpStoredName() {
             try {
                 return MP.sanitizeName(window.localStorage.getItem(MP_NAME_KEY) || "", "");
@@ -68,9 +68,9 @@
             }
         }
         function mpSetName(name, persist) {
-            var clean = MP.sanitizeName(name, "");
+            const clean = MP.sanitizeName(name, "");
             ["mpNameInput", "playerNameInput"].forEach(function (id) {
-                var input = mpEl(id);
+                const input = mpEl(id);
                 if (input && input.value !== clean) {
                     input.value = clean;
                 }
@@ -83,9 +83,9 @@
             return clean;
         }
         function mpMyName() {
-            var input = mpEl("mpNameInput");
-            var start = mpEl("playerNameInput");
-            var name = MP.sanitizeName(
+            const input = mpEl("mpNameInput");
+            const start = mpEl("playerNameInput");
+            const name = MP.sanitizeName(
                 (input && input.value) || (start && start.value) || mpStoredName(),
                 mp.role === "host" ? phrase("multiplayer.host") : phrase("multiplayer.guest"));
             mpSetName(name, true);
@@ -93,13 +93,13 @@
         }
         /* Own name plate: only in multiplayer, never in single player.
            Other players see it through their remote avatar of us. */
-        var mpOwnSprite = null, mpOwnSpriteKey = "";
+        let mpOwnSprite = null, mpOwnSpriteKey = "";
         function mpUpdateOwnNamePlate() {
-            var show = !!mp.role && S.mode === "playing";
+            const show = !!mp.role && S.mode === "playing";
             /* Own garment takes the session tint in multiplayer and its normal
                colour again in single player. */
             if (pParts.clothMesh && pParts.clothMesh.material.color) {
-                var want = show && mp.tint ? mp.tint : "#ffffff";
+                const want = show && mp.tint ? mp.tint : "#ffffff";
                 if (pParts.clothMesh.material.color.getHexString() !== want.slice(1)) {
                     pParts.clothMesh.material.color.set(want);
                 }
@@ -109,8 +109,8 @@
                     mpOwnSprite.visible = false;
                 } return;
             }
-            var name = mp.name || mpMyName();
-            var key = name + "|" + mp.seat + "|" + (mp.tint || "");
+            const name = mp.name || mpMyName();
+            const key = name + "|" + mp.seat + "|" + (mp.tint || "");
             if (!mpOwnSprite || mpOwnSpriteKey !== key) {
                 if (mpOwnSprite) {
                     scene.remove(mpOwnSprite);
@@ -123,7 +123,7 @@
             mpOwnSprite.position.set(S.px, S.py + 2.05, S.pz);
         }
         function mpRefreshUI() {
-            var live = !!mp.role;
+            const live = !!mp.role;
             mpEl("mpSetup").style.display = live ? "none" : "";
             mpEl("mpCodeBox").classList.toggle("show", mp.role === "host" && !!mp.code);
             if (mp.code) {
@@ -136,7 +136,7 @@
                 mpChatClose();
             }
             mpChatBarShow();
-            var list = mpEl("mpPlayers");
+            const list = mpEl("mpPlayers");
             list.innerHTML = "";
             Object.keys(mp.players).map(function (id) {
                 return mp.players[id];
@@ -145,25 +145,25 @@
                     return a.seat - b.seat;
                 })
                 .forEach(function (p) {
-                    var li = document.createElement("li");
-                    var dot = document.createElement("span");
+                    const li = document.createElement("li");
+                    const dot = document.createElement("span");
                     dot.className = "dot"; dot.style.background = p.tint || MP.colorForSeat(p.seat);
                     li.appendChild(dot);
                     li.appendChild(document.createTextNode(p.name));
-                    var role = document.createElement("span");
+                    const role = document.createElement("span");
                     role.className = "mpRole";
                     role.textContent = p.seat === 0 ? phrase("multiplayer.host") : phrase("multiplayer.guest");
                     li.appendChild(role);
                     list.appendChild(li);
                 });
-            var hud = mpEl("mpHud");
+            const hud = mpEl("mpHud");
             if (live && S.mode === "playing") {
                 hud.classList.add("show");
-                var head = mp.role === "host"
+                const head = mp.role === "host"
                     ? phrase("multiplayer.roomCodeCountMax", { code: mp.code, count: Object.keys(mp.players).length, MAX_PLAYERS: MP.MAX_PLAYERS })
                     : phrase("multiplayer.guestNameCountMax", { name: (mp.players.host || {}).name || phrase("multiplayer.host"), count: Object.keys(mp.players).length, MAX_PLAYERS: MP.MAX_PLAYERS });
                 hud.innerHTML = "";
-                var title = document.createElement("div"); title.textContent = head;
+                const title = document.createElement("div"); title.textContent = head;
                 hud.appendChild(title);
                 /* The chat itself stands above the tool belt, not up here. */
             } else {
@@ -175,12 +175,12 @@
            everyone and closes it, Esc cancels. The last messages stand
            above the line for a while and fade out; while typing they
            stay. The multiplayer dialog keeps the longer history. */
-        var mpChatFade = null;
+        let mpChatFade = null;
         /* The bar holds the line and the messages: there in multiplayer and,
            for the debug commands, in single player with the debug mode on. */
-        var chatBarLive = false;
+        let chatBarLive = false;
         function mpChatBarShow() {
-            var live = !!mp.role || !!game.debug;
+            const live = !!mp.role || !!game.debug;
             if (live === chatBarLive) {
                 return;
             }
@@ -194,7 +194,7 @@
             document.body.style.setProperty("--chatH", mpEl("chatBar").offsetHeight + "px");
         }
         function mpChatShowFeed() {
-            var feed = mpEl("chatFeed");
+            const feed = mpEl("chatFeed");
             if (!feed.children.length) {
                 return;
             }
@@ -212,27 +212,27 @@
             }
         }
         function mpChatLine(parent, name, text, system, className) {
-            var div = document.createElement("div");
+            const div = document.createElement("div");
             if (className) {
                 div.className = className + (system ? " system" : "");
             }
             if (system) {
                 div.textContent = text;
             } else {
-                var b = document.createElement("b"); b.textContent = name + ": ";
+                const b = document.createElement("b"); b.textContent = name + ": ";
                 div.appendChild(b); div.appendChild(document.createTextNode(text));
             }
             parent.appendChild(div);
             return div;
         }
         function mpChat(name, text, system) {
-            var log = mpEl("mpChatLog");
+            const log = mpEl("mpChatLog");
             mpChatLine(log, name, text, system);
             while (log.children.length > 40) {
                 log.removeChild(log.firstChild);
             }
             log.scrollTop = log.scrollHeight;
-            var feed = mpEl("chatFeed");
+            const feed = mpEl("chatFeed");
             mpChatLine(feed, name, text, system, "chatLine");
             while (feed.children.length > 6) {
                 feed.removeChild(feed.firstChild);
@@ -254,13 +254,13 @@
             mpEl("chatInput").focus();
         }
         function mpChatClose() {
-            var form = mpEl("chatForm");
+            const form = mpEl("chatForm");
             if (!form || form.hidden) {
                 return;
             }
             form.hidden = true;
             document.body.classList.remove("chatOpen");
-            var input = mpEl("chatInput");
+            const input = mpEl("chatInput");
             input.value = "";
             if (document.activeElement === input) {
                 input.blur();
@@ -271,7 +271,7 @@
            menu, no build list or choice in front of it, and not while
            typing somewhere else. Those keep their own Enter. */
         function mpChatCanOpen(e) {
-            var tag = e.target && e.target.tagName;
+            const tag = e.target && e.target.tagName;
             if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
                 return false;
             }
@@ -306,11 +306,11 @@
         }
         /* Multiplayer lives in the settings, on its own tab. */
         function mpOpen() {
-            var settings = document.getElementById("btnSettings");
+            const settings = document.getElementById("btnSettings");
             if (settings && !document.getElementById("settingsOverlay").classList.contains("open")) {
                 settings.click();
             }
-            var tab = document.querySelector('#settingsTabs button[data-tab="multiplayer"]');
+            const tab = document.querySelector('#settingsTabs button[data-tab="multiplayer"]');
             if (tab) {
                 tab.click();
             }
@@ -319,13 +319,13 @@
         function mpClose() {
             /* No focus left behind in the hidden dialog: keys typed into the
                chat or code field would otherwise never reach the game. */
-            var /** @type {any} */ active = document.activeElement;
+            const /** @type {any} */ active = document.activeElement;
             if (active && mpEl("mpOverlay").contains(active)) {
                 active.blur();
             }
         }
         function mpPeerError(err) {
-            var type = err && err.type ? err.type : "";
+            const type = err && err.type ? err.type : "";
             if (type === "peer-unavailable") {
                 mpStatus(phrase("multiplayer.noGameFoundRoom"), true);
             } else if (type === "unavailable-id") {
@@ -384,11 +384,11 @@
             }
         }
         function mpSendWorld() {
-            var snapshot = saveGame("snapshot");
+            const snapshot = saveGame("snapshot");
             if (!snapshot) {
                 return;
             }
-            var msg = { t: "world", id: mp.myId, w: MP.pickWorld(snapshot) };
+            const msg = { t: "world", id: mp.myId, w: MP.pickWorld(snapshot) };
             if (mp.role === "host") {
                 mpBroadcast(msg);
             } else if (mp.role === "guest") {
@@ -400,11 +400,11 @@
 
         /* ---- remote avatars ---- */
         function mpNameSprite(name, color) {
-            var canvas = document.createElement("canvas");
+            const canvas = document.createElement("canvas");
             canvas.width = 256; canvas.height = 64;
-            var ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
+            const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
             ctx.font = "900 30px system-ui, sans-serif";
-            var w = Math.min(240, ctx.measureText(name).width + 36);
+            const w = Math.min(240, ctx.measureText(name).width + 36);
             ctx.fillStyle = "rgba(9,34,42,.72)";
             ctx.beginPath();
             if (ctx.roundRect) {
@@ -417,8 +417,8 @@
             ctx.beginPath(); ctx.arc((256 - w) / 2 + 20, 32, 8, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = "#f4f1e6"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
             ctx.fillText(name, 128 + 10, 33);
-            var texture = new THREE.CanvasTexture(canvas);
-            var sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+            const texture = new THREE.CanvasTexture(canvas);
+            const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
                 map: texture, transparent: true, depthTest: false }));
             sprite.scale.set(1.9, 0.475, 1);
             sprite.position.y = 2.05;
@@ -429,7 +429,7 @@
             if (id === mp.myId) {
                 return null;
             }
-            var remote = mp.remotes[id];
+            let remote = mp.remotes[id];
             if (remote) {
                 if (name && remote.name !== name) {
                     remote.name = name;
@@ -439,23 +439,23 @@
                 }
                 return remote;
             }
-            var model = InselAdventure.PlayerModel.create(THREE, { models, coarse: true });
-            var garment = MP.sanitizeTint(tint) || MP.colorForSeat(seat);
-            var tintColor = new THREE.Color(garment);
+            const model = InselAdventure.PlayerModel.create(THREE, { models, coarse: true });
+            const garment = MP.sanitizeTint(tint) || MP.colorForSeat(seat);
+            const tintColor = new THREE.Color(garment);
             /* Garment only: shirt, sleeves and trousers take the player's tint;
                skin, hair and leather keep their own colours. */
             if (model.parts.clothMesh) {
                 model.parts.clothMesh.material = model.parts.clothMesh.material.clone();
                 model.parts.clothMesh.material.color.copy(tintColor);
             }
-            var ring = new THREE.Mesh(
+            const ring = new THREE.Mesh(
                 new THREE.RingGeometry(0.34, 0.44, 28),
                 new THREE.MeshBasicMaterial({ color: tintColor, transparent: true,
                     opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
             ring.rotation.x = -Math.PI / 2;
             ring.position.y = 0.06;
             model.root.add(ring);
-            var sprite = mpNameSprite(name || phrase("multiplayer.player"), garment);
+            const sprite = mpNameSprite(name || phrase("multiplayer.player"), garment);
             model.root.add(sprite);
             model.root.visible = false;
             scene.add(model.root);
@@ -470,7 +470,7 @@
             return remote;
         }
         function mpRemoveRemote(id) {
-            var remote = mp.remotes[id];
+            const remote = mp.remotes[id];
             if (!remote) {
                 return;
             }
@@ -483,19 +483,19 @@
         }
         /** The climb of somebody else as the animation wants it (see pullingUp there for h and d). @param {any} remote @param {any} c */
         function climbOf(remote, c) {
-            var edge = c.edge && InselAdventure.ClimbHolds.into(remote.root, c.edge);
+            const edge = c.edge && InselAdventure.ClimbHolds.into(remote.root, c.edge);
             return { way: remote.way, side: 0, radius: c.kind === "trunk" ? c.radius : 0, ledge: edge && { h: edge.y, d: edge.z } };
         }
         function mpUpdateRemotes(dt, tNow) {
-            var now = performance.now();
+            const now = performance.now();
             Object.keys(mp.remotes).forEach(function (id) {
-                var remote = mp.remotes[id];
-                var s = remote.interp.sample(now);
+                const remote = mp.remotes[id];
+                const s = remote.interp.sample(now);
                 if (!s || now - remote.lastSeen > 6000) {
                     remote.root.visible = false; return;
                 }
                 remote.root.visible = true;
-                var c = s.climb, tool = c ? "hand" : s.tool;   // climbing takes both hands
+                const c = s.climb, tool = c ? "hand" : s.tool;   // climbing takes both hands
                 remote.way += Math.abs(s.y - remote.root.position.y) < 1 ? s.y - remote.root.position.y : 0;
                 remote.root.position.set(s.x, s.y, s.z);
                 remote.root.rotation.set(c ? c.lean : 0, s.face, 0, "YXZ");
@@ -518,7 +518,7 @@
                         if (!s.skid) {
                             return 0;
                         }
-                        var c = Math.cos(s.face), n = Math.sin(s.face);
+                        const c = Math.cos(s.face), n = Math.sin(s.face);
                         return groundH(s.x + c * x + n * z, s.z - n * x + c * z) - s.y;
                     },
                     rest: s.rest ? { t: 99, leaving: false, asleep: s.lay === 1 ? 1 : 0, lay: s.lay || 0, on: s.bed ? "edge" : "ground" } : null, low: s.low,
@@ -545,7 +545,7 @@
             if (received === undefined) {
                 return;
             }
-            var joined = merge(own, received);
+            const joined = merge(own, received);
             if (JSON.stringify(joined) !== JSON.stringify(own)) {
                 take(joined);
             }
@@ -568,7 +568,7 @@
                     if (!Array.isArray(nd)) {
                         return;
                     }
-                    var n = nodes[nd[0]];
+                    const n = nodes[nd[0]];
                     if (!n || !n.available || treeCan(n.tree, Shaken)) {
                         return;
                     }
@@ -598,8 +598,8 @@
                 if (!Kind.shared) {
                     return;
                 }
-                var read = InselAdventure.EntityWorld.read, entries = w[Kind.saveAs], saves = InselAdventure.Entities.savers(Kind).length > 0;
-                var room = InselAdventure.Entities.settings(Kind.id, InselAdventure.Abilities.Placement), apart = room && room.area ? 2.5 : 1.2;   // no two of a kind so close
+                const read = InselAdventure.EntityWorld.read, entries = w[Kind.saveAs], saves = InselAdventure.Entities.savers(Kind).length > 0;
+                const room = InselAdventure.Entities.settings(Kind.id, InselAdventure.Abilities.Placement), apart = room && room.area ? 2.5 : 1.2;   // no two of a kind so close
                 buildMissing(entities.of(Kind.id), entries, apart, !!room, function (entry) {
                     entities.place(Kind.id, read(Kind, entry));
                 });
@@ -607,7 +607,7 @@
                    broadcasts the merged world back, which settles every copy. */
                 if (saves && Array.isArray(entries)) {
                     entries.slice(0, 200).forEach(function (/** @type {any} */ entry) {
-                        var sent = read(Kind, entry), mine = sent && entities.of(Kind.id).find(function (/** @type {any} */ e) {
+                        const sent = read(Kind, entry), mine = sent && entities.of(Kind.id).find(function (/** @type {any} */ e) {
                             return Math.hypot(e.x - sent.x, e.z - sent.z) < 1.2;
                         });
                         if (mine) {
@@ -617,11 +617,11 @@
                 }
             });
             if (Array.isArray(w.bases) && w.bases.length) {
-                var known = {};
+                const known = {};
                 parts.serialize().forEach(function (entry) {
                     known[JSON.stringify(entry)] = 1;
                 });
-                var fresh = w.bases.filter(function (entry) {
+                const fresh = w.bases.filter(function (entry) {
                     return !known[JSON.stringify(entry)];
                 });
                 if (fresh.length) {
@@ -633,7 +633,7 @@
                 }
             }
             if (Array.isArray(w.trenches)) {
-                var redug = trenches.restore(w.trenches);
+                const redug = trenches.restore(w.trenches);
                 if (redug.size) {
                     leadRivers(redug); showTrenches(redug, true);
                 }
@@ -643,11 +643,11 @@
                     if (!Array.isArray(entry)) {
                         return;
                     }
-                    var b = boulders[entry[0]];
+                    const b = boulders[entry[0]];
                     if (!b || !isFinite(entry[1])) {
                         return;
                     }
-                    var hits = Math.max(0, Math.min(b.hitsLeft, Math.floor(entry[1])));
+                    const hits = Math.max(0, Math.min(b.hitsLeft, Math.floor(entry[1])));
                     if (hits !== b.hitsLeft) {
                         b.hitsLeft = hits; updateBoulderVisual(b);
                     }
@@ -658,11 +658,11 @@
                     if (!Array.isArray(entry)) {
                         return;
                     }
-                    var rock = hammerRocks[entry[0]];
+                    const rock = hammerRocks[entry[0]];
                     if (!rock || !isFinite(entry[1])) {
                         return;
                     }
-                    var hits = Math.max(0, Math.min(rock.hitsLeft, Math.floor(entry[1])));
+                    const hits = Math.max(0, Math.min(rock.hitsLeft, Math.floor(entry[1])));
                     if (hits !== rock.hitsLeft) {
                         rock.hitsLeft = hits; updateHammerRock(rock);
                     }
@@ -721,11 +721,11 @@
             mp.busy = true;
             mpEl("btnMpHost").disabled = true;
             mpEl("btnMpJoin").disabled = true;
-            var code = MP.randomCode();
+            const code = MP.randomCode();
             mpStatus(phrase("multiplayer.openingRoom"));
-            var peer = new window.Peer(MP.peerIdForCode(code), { debug: 0 });
+            const peer = new window.Peer(MP.peerIdForCode(code), { debug: 0 });
             mp.peer = peer;
-            var openTimer = setTimeout(function () {
+            const openTimer = setTimeout(function () {
                 if (mp.role !== "host" && mp.peer === peer) {
                     mpStatus(phrase("multiplayer.matchmakingServiceNotResponding"), true);
                     mp.busy = false;
@@ -774,11 +774,11 @@
             });
         }
         function mpFreeSeat() {
-            var taken = {};
+            const taken = {};
             Object.keys(mp.players).forEach(function (id) {
                 taken[mp.players[id].seat] = 1;
             });
-            for (var seat = 1; seat < MP.MAX_PLAYERS; seat++) {
+            for (let seat = 1; seat < MP.MAX_PLAYERS; seat++) {
                 if (!taken[seat]) {
                     return seat;
                 }
@@ -786,8 +786,8 @@
             return -1;
         }
         function mpHostConnection(conn) {
-            var greeted = false;
-            var timer = setTimeout(function () {
+            let greeted = false;
+            const timer = setTimeout(function () {
                 if (!greeted) {
                     try {
                         conn.close();
@@ -795,7 +795,7 @@
                 }
             }, 12000);
             conn.on("data", function (raw) {
-                var msg = MP.validateMessage(raw);
+                const msg = MP.validateMessage(raw);
                 if (!msg) {
                     return;
                 }
@@ -805,7 +805,7 @@
                     }
                     greeted = true;
                     clearTimeout(timer);
-                    var seat = mpFreeSeat();
+                    const seat = mpFreeSeat();
                     if (seat < 0) {
                         mpSend(conn, { t: "full" });
                         setTimeout(function () {
@@ -815,9 +815,9 @@
                         }, 300);
                         return;
                     }
-                    var id = conn.peer;
-                    var tint = MP.sanitizeTint(msg.tint) || MP.randomTint();
-                    var takenTints = Object.keys(mp.players).map(function (pid) {
+                    const id = conn.peer;
+                    let tint = MP.sanitizeTint(msg.tint) || MP.randomTint();
+                    const takenTints = Object.keys(mp.players).map(function (pid) {
                         return mp.players[pid].tint;
                     });
                     if (takenTints.indexOf(tint) >= 0) {
@@ -843,12 +843,12 @@
                     mpRefreshUI();
                     return;
                 }
-                var guest = mp.conns[conn.peer];
+                const guest = mp.conns[conn.peer];
                 if (!guest) {
                     return;
                 }
                 if (msg.t === "state") {
-                    var remote = mpEnsureRemote(conn.peer, guest.name, guest.seat);
+                    const remote = mpEnsureRemote(conn.peer, guest.name, guest.seat);
                     if (remote) {
                         remote.interp.push(msg.s, performance.now()); remote.lastSeen = performance.now();
                     }
@@ -867,7 +867,7 @@
             });
             conn.on("close", function () {
                 clearTimeout(timer);
-                var guest = mp.conns[conn.peer];
+                const guest = mp.conns[conn.peer];
                 if (!guest) {
                     return;
                 }
@@ -891,7 +891,7 @@
                 mpStatus(phrase("multiplayer.currentlyHostingGameDisconnect"), true);
                 return;
             }
-            var code = MP.normalizeCode(codeInput);
+            const code = MP.normalizeCode(codeInput);
             if (!code) {
                 mpStatus(phrase("multiplayer.notValidRoomCode"), true);
                 return;
@@ -902,9 +902,9 @@
             mpEl("btnMpHost").disabled = true;
             mpEl("btnMpJoin").disabled = true;
             mpStatus(phrase("multiplayer.connectingRoomCode", { code }));
-            var peer = new window.Peer({ debug: 0 });
+            const peer = new window.Peer({ debug: 0 });
             mp.peer = peer;
-            var openTimer = setTimeout(function () {
+            const openTimer = setTimeout(function () {
                 if (mp.role !== "guest" && mp.peer === peer) {
                     mpStatus(phrase("multiplayer.matchmakingServiceNotResponding"), true);
                     mpResetGuest();
@@ -912,10 +912,10 @@
             }, 20000);
             peer.on("open", function () {
                 clearTimeout(openTimer);
-                var conn = peer.connect(MP.peerIdForCode(code), { reliable: true });
+                const conn = peer.connect(MP.peerIdForCode(code), { reliable: true });
                 mp.hostConn = conn;
-                var welcomed = false;
-                var timer = setTimeout(function () {
+                let welcomed = false;
+                const timer = setTimeout(function () {
                     if (!welcomed) {
                         mpStatus(phrase("multiplayer.hostNotRespondingTheir"), true);
                         mpResetGuest();
@@ -928,7 +928,7 @@
                     mpSend(conn, { t: "hello", v: MP.PROTOCOL, name: mpMyName(), tint: mp.tint });
                 });
                 conn.on("data", function (raw) {
-                    var msg = MP.validateMessage(raw);
+                    const msg = MP.validateMessage(raw);
                     if (!msg) {
                         return;
                     }
@@ -941,8 +941,8 @@
                         clearTimeout(timer);
                         mpOnWelcome(msg);
                     } else if (msg.t === "state") {
-                        var p = mp.players[msg.id];
-                        var remote = mpEnsureRemote(msg.id, p ? p.name : phrase("multiplayer.player"),
+                        const p = mp.players[msg.id];
+                        const remote = mpEnsureRemote(msg.id, p ? p.name : phrase("multiplayer.player"),
                             p ? p.seat : 1, p ? p.tint : null);
                         if (remote) {
                             remote.interp.push(msg.s, performance.now()); remote.lastSeen = performance.now();
@@ -1029,7 +1029,7 @@
             }
             if (!mp.snapshotApplied && S.mode === "playing") {
                 /* The host world needs a fresh world state: reload and rejoin automatically. */
-                var params = new URLSearchParams(window.location.search);
+                const params = new URLSearchParams(window.location.search);
                 params.set("join", mp.code);
                 params.set("name", mpMyName());
                 game.leavingPage = true;
@@ -1059,7 +1059,7 @@
             if (!mp.snapshotApplied && msg.snapshot) {
                 /* Keep the guest's own inventory, tools and vitals; take over the
                    host's world and spawn beside the host. */
-                var own = {
+                const own = {
                     inv: S.inv, tools: S.tools, knownItems: S.knownItems,
                     health: S.health, hunger: S.hunger, thirst: S.thirst,
                     stamina: S.stamina, vessel: S.vessel, totals: S.totals,
@@ -1071,8 +1071,8 @@
                 S.stamina = own.stamina; S.vessel = own.vessel; S.totals = own.totals;
                 S.notes = own.notes; S.discoveries = own.discoveries;
                 S.waypoint = own.waypoint;
-                var angle = mp.seat * 2.1;
-                var safe = terrain.findSafePosition(
+                const angle = mp.seat * 2.1;
+                const safe = terrain.findSafePosition(
                     msg.snapshot.px + Math.cos(angle) * 3,
                     msg.snapshot.pz + Math.sin(angle) * 3);
                 S.px = safe.x; S.pz = safe.z;
@@ -1124,7 +1124,7 @@
                 }
                 game.leavingPage = true;
                 showLoading(8, phrase("multiplayer.buildingIsland"));
-                var params = new URLSearchParams(window.location.search);
+                const params = new URLSearchParams(window.location.search);
                 params.delete("join"); params.delete("name");
                 window.location.search = params.toString() ? "?" + params.toString() : "";
                 if (!params.toString()) {
@@ -1133,8 +1133,8 @@
             }
         }
         function mpSendChat(from) {
-            var input = from || mpEl("mpChatInput");
-            var text = MP.sanitizeChat(input.value);
+            const input = from || mpEl("mpChatInput");
+            const text = MP.sanitizeChat(input.value);
             if (!text) {
                 return false;
             }
@@ -1155,7 +1155,7 @@
             }
             input.value = "";
             mpChat(mp.name || mpMyName(), text);
-            var msg = { t: "chat", id: mp.myId, name: mp.name || mpMyName(), text: text };
+            const msg = { t: "chat", id: mp.myId, name: mp.name || mpMyName(), text: text };
             if (mp.role === "host") {
                 mpBroadcast(msg);
             } else {
@@ -1178,7 +1178,7 @@
             mp.sendTimer -= dt;
             if (mp.sendTimer <= 0) {
                 mp.sendTimer = 1 / 15;
-                var msg = { t: "state", id: mp.myId, s: mpLocalState() };
+                const msg = { t: "state", id: mp.myId, s: mpLocalState() };
                 if (mp.role === "host") {
                     mpBroadcast(msg);
                 } else {
@@ -1299,7 +1299,7 @@
                 mpSetName(this.value, true);
             });
             mpEl(id).addEventListener("input", /** @this {any} */ function () {
-                var other = mpEl(id === "mpNameInput" ? "playerNameInput" : "mpNameInput");
+                const other = mpEl(id === "mpNameInput" ? "playerNameInput" : "mpNameInput");
                 if (other) {
                     other.value = this.value;
                 }
@@ -1308,12 +1308,12 @@
         mpSetName(mpStoredName(), false);
         /* Join again after the reload into a fresh world. */
         (function () {
-            var params = new URLSearchParams(window.location.search);
-            var name = params.get("name");
+            const params = new URLSearchParams(window.location.search);
+            const name = params.get("name");
             if (name) {
                 mpSetName(name, true);
             }
-            var join = MP.normalizeCode(params.get("join") || "");
+            const join = MP.normalizeCode(params.get("join") || "");
             if (join) {
                 mpEl("mpCodeInput").value = join;
                 mpOpen();

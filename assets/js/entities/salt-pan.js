@@ -3,11 +3,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function") {
         require("../abilities.js"); require("../abilities/workshop.js"); require("../abilities/hearth.js");
     }
-    var { BuildPlan, Placement, Solid, Workshop, Hearth, MapSign } = InselAdventure.Abilities;
+    const { BuildPlan, Placement, Solid, Workshop, Hearth, MapSign } = InselAdventure.Abilities;
 
     class SaltPan extends InselAdventure.Entity {
         static id = "saltPan";

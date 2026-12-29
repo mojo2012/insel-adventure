@@ -6,11 +6,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(game) {
-        var {
+        const {
             palmHabitatAt, tallGrass, ITEMS, S, parts, craftContext,
             initAudio, ICONS, closeOtherDialogs, dialogsChanged, costText,
             equipTool, nearCampfire, craftItem, fuelText, toast, openBuildTab, partName, toggleDoor, openPartMenu, rockFaceHere, mineRock, pruneLeft,
@@ -18,8 +18,8 @@
             barkStripsLeft, cutReed, tallGrassAhead, cutTallGrass, cutBark, isGiantTree, chopTree, digSpot,
             digBlockReason, digHole, pitSite, plantFruit, digForWater, fillInPit, openSleepMenu, drinkDirect, fillVessel
         } = game;
-        var { WildAbilities: { Peels, Shaken, treeCan } } = InselAdventure;
-        var $ = function (id) {
+        const { WildAbilities: { Peels, Shaken, treeCan } } = InselAdventure;
+        const $ = function (id) {
             return document.getElementById(id);
         };
 
@@ -29,12 +29,13 @@
            the player stands still: movement keys are ignored, Esc/E, the
            close button, tapping outside or "Abbrechen" leave everything as
            it is, and number keys pick an enabled choice on desktop. */
-        var choiceMenuIsOpen = false;
-        var menuChoices = [];
+        let choiceMenuIsOpen = false;
+        let menuChoices = [];
         /** Making one thing here as a choice, or what is missing for it. */
         function recipeChoice(type) {
-            var option = InselAdventure.BirchRules.recipeOption(type, craftContext()), recipe = option.recipe, place = InselAdventure.Catalogs.places[option.reason];
-            var fuel = {}, desc;
+            const option = InselAdventure.BirchRules.recipeOption(type, craftContext()), recipe = option.recipe, place = InselAdventure.Catalogs.places[option.reason];
+            const fuel = {};
+            let desc;
             if (option.fuel) {
                 fuel[option.fuel] = 1;
             }
@@ -84,7 +85,7 @@
         }
         /** The shake choice for an apple tree, wild or planted. */
         function shakeChoice(target) {
-            var left = applesLeft(target), reserve = appleReserve(target);
+            const left = applesLeft(target), reserve = appleReserve(target);
             return { icon: ICONS.apple, title: phrase("actionMenu.shakeTree"),
                 desc: left > reserve
                     ? phrase("actionMenu.shakeTrunkFewApples", { left })
@@ -96,10 +97,12 @@
                     shakeAppleTree(target);
                 } };
         }
-        var Tools = InselAdventure.Tools, { Breaks, CutsGrass, CutsReed, Digs, Fells, Prunes, TakesBark } = InselAdventure.ToolAbilities;
+        const Tools = InselAdventure.Tools, { Breaks, CutsGrass, CutsReed, Digs, Fells, Prunes, TakesBark } = InselAdventure.ToolAbilities;
         /** Everything that can be done right here, whatever is in the hand. */
         function actionsHere() {
-            var list = [], node = S.nearNode, tree = S.nearTree, spot;
+            let list = [];
+            const node = S.nearNode, tree = S.nearTree;
+            let spot;
             if (game.climbing.climb || S.skid || S.resting || S.swimming || game.openCabinet || fishing.phase !== "idle" && fishing.phase) {
                 return list;
             }
@@ -108,9 +111,9 @@
             }
             /* What lies there is collected with F, never from this menu. */
             if (isPlantedAppleHole(S.nearHole) && S.nearHole.get(InselAdventure.Abilities.Growth).mature) {
-                var ownTree = plantedAppleTree(S.nearHole);
+                const ownTree = plantedAppleTree(S.nearHole);
                 list.push(shakeChoice(ownTree));
-                var ownSpot = game.climbing.plantedClimbSpot(S.nearHole);
+                const ownSpot = game.climbing.plantedClimbSpot(S.nearHole);
                 if (ownSpot) {
                     list.push({ icon: ICONS.hand, title: game.climbing.climbTitle(ownTree),
                         desc: !ownSpot.surface.gear && S.stamina < 12 ? phrase("actionMenu.tooExhausted")
@@ -131,7 +134,7 @@
                 }
                 list.push.apply(list, game.climbing.gearChoices(tree, spot));
                 if (treeCan(tree, Peels)) {
-                    var strips = barkStripsLeft(tree), peels = Tools.choose(S, TakesBark);
+                    const strips = barkStripsLeft(tree), peels = Tools.choose(S, TakesBark);
                     list.push({ icon: ICONS[Tools.needed(S, TakesBark).tool], title: phrase("actionMenu.cutBirchBark"),
                         desc: !peels ? phrase("actionMenu.needKnife1Wood")
                             : strips < 1 ? phrase("actionMenu.birchHasBeenStripped")
@@ -143,7 +146,7 @@
                         } });
                 }
                 /* Ancient giants are far too thick for the axe: with every tree comes the tool that fells it. */
-                var fits = function (/** @type {any} */ skill) {
+                const fits = function (/** @type {any} */ skill) {
                         return skill.can(tree);
                     }, fells = Tools.choose(S, Fells, fits), asked = Tools.needed(S, Fells, fits);
                 list.push({ icon: ICONS[asked.tool], title: asked.says("fell"),
@@ -155,7 +158,7 @@
                     } });
             }
             if (S.nearReed) {
-                var clump = S.nearReed, cuts = Tools.choose(S, CutsReed);
+                const clump = S.nearReed, cuts = Tools.choose(S, CutsReed);
                 list.push({ icon: ICONS[InselAdventure.Wilds.settings(clump.kind, InselAdventure.WildAbilities.Gives).item], title: InselAdventure.Wilds.says(clump.kind, "cut"),
                     desc: !cuts ? phrase("actionMenu.needKnife1Wood")
                         : S.stamina < 2 ? phrase("actionMenu.tooExhausted") : cuts.says("reedDesc"),
@@ -164,7 +167,7 @@
                     } });
             }
             if (S.nearSleep) {
-                var sleepSpot = S.nearSleep, more = sleepSpot.ref.actions();
+                const sleepSpot = S.nearSleep, more = sleepSpot.ref.actions();
                 if (more.length || parts.aimed) {
                     list.push({ icon: ICONS[sleepSpot.kind] || ICONS.bed, title: InselAdventure.Catalogs.buildings[sleepSpot.kind].sleep, desc: phrase("actionMenu.chooseHowLongNext"), enabled: true, run: function () {
                         openSleepMenu(sleepSpot);
@@ -173,7 +176,7 @@
                 list = list.concat(more);
             }
             if (parts.aimed) {
-                var hit = parts.aimed, near = parts.nearestDoor(S.px, S.py, S.pz, S.face);
+                const hit = parts.aimed, near = parts.nearestDoor(S.px, S.py, S.pz, S.face);
                 if (near) {
                     list.push({ icon: "", title: near.piece.get(InselAdventure.PieceAbilities.Swings).open ? phrase("actionMenu.closeDoor") : phrase("actionMenu.openDoor"), desc: "", enabled: true, run: function () {
                         toggleDoor(near);
@@ -185,7 +188,7 @@
             }
             if (nearCampfire()) {
                 InselAdventure.CookRules.possible(S.inv).forEach(function (/** @type {string} */ type) {
-                    var dish = InselAdventure.Catalogs.recipes[type], able = !dish.using || S.inv[dish.using] > 0;
+                    const dish = InselAdventure.Catalogs.recipes[type], able = !dish.using || S.inv[dish.using] > 0;
                     list.push({ icon: ICONS[type], title: dish.title,
                         desc: able ? (dish.yield ? phrase("actionMenu.listYieldServingsHunger", { list: Object.keys(dish.cost).map(function (raw) {
                             return dish.cost[raw] + "× " + ITEMS[raw].label;
@@ -207,14 +210,14 @@
                     } }));
                 });
             }
-            var Workshop = InselAdventure.Abilities.Workshop;
+            const Workshop = InselAdventure.Abilities.Workshop;
             Workshop.here(game.entities).forEach(function (/** @type {any} */ e) {
-                var { makes, also } = e.get(Workshop).settings;
+                const { makes, also } = e.get(Workshop).settings;
                 makes.concat(also).forEach(function (/** @type {string} */ type) {
                     list.push(recipeChoice(type));
                 });
             });
-            var CatchesFish = InselAdventure.Abilities.CatchesFish, trap = CatchesFish.near(game.entities), layable = !trap && CatchesFish.offer(game.entities);
+            const CatchesFish = InselAdventure.Abilities.CatchesFish, trap = CatchesFish.near(game.entities), layable = !trap && CatchesFish.offer(game.entities);
             if (trap) {
                 list = list.concat(trap.actions());
             } else if (layable) {
@@ -222,7 +225,7 @@
                     CatchesFish.lay(game.entities, layable.id);
                 } });
             }
-            var wall = game.climbing.climbSpot();
+            const wall = game.climbing.climbSpot();
             if (wall && wall.surface.gearOnly) {
                 list.push({ icon: ICONS[wall.surface.upper.kind], title: wall.surface.upper.get(InselAdventure.GearAbilities.Leans).says(wall.down ? "down" : "up"), desc: phrase("actionMenu.safeAlmostEffortless"), enabled: S.stamina >= 3, run: function () {
                     game.climbing.startClimb(wall);
@@ -237,7 +240,7 @@
                 list.push.apply(list, game.climbing.rockChoices(wall));
             }
             /* The one that breaks most at a blow. */
-            var breaks = Tools.owned(S, Breaks).sort(function (/** @type {any} */ a, /** @type {any} */ b) {
+            const breaks = Tools.owned(S, Breaks).sort(function (/** @type {any} */ a, /** @type {any} */ b) {
                     return b.settings.blows - a.settings.blows;
                 })[0], faceHere = breaks && rockFaceHere(breaks);
             if (faceHere) {
@@ -248,9 +251,9 @@
                         equipTool(breaks.tool, false); mineRock(faceHere);
                     } });
             }
-            var prunes = tree && Tools.choose(S, Prunes);
+            const prunes = tree && Tools.choose(S, Prunes);
             if (prunes) {
-                var pruneN2 = pruneLeft(tree);
+                const pruneN2 = pruneLeft(tree);
                 list.push({ icon: ICONS[prunes.tool], title: phrase("actionMenu.cutOffBranches"),
                     desc: pruneN2 < 1 ? phrase("actionMenu.treeHasBeenPruned") : prunes.says("pruneDesc", { pruneN: pruneN2 }),
                     enabled: pruneN2 >= 1 && S.stamina >= 3,
@@ -258,7 +261,7 @@
                         equipTool(prunes.tool, false); pruneBranches(tree);
                     } });
             }
-            var clears = Tools.owned(S, CutsGrass, function (/** @type {any} */ skill) {
+            const clears = Tools.owned(S, CutsGrass, function (/** @type {any} */ skill) {
                 return skill.settings.paths;
             })[0];
             if (clears && tallGrass.stands(S.px + Math.sin(S.face) * 1.6, S.pz + Math.cos(S.face) * 1.6, absHours())) {
@@ -267,15 +270,15 @@
                     enabled: S.stamina >= 3,
                     run: function () {
                         equipTool(clears.tool, false);
-                        var spot = tallGrassAhead();
+                        const spot = tallGrassAhead();
                         if (spot) {
                             cutTallGrass(spot);
                         }
                     } });
             }
-            var digs = Tools.choose(S, Digs);
+            const digs = Tools.choose(S, Digs);
             if (digs && !tree && !S.nearHole) {
-                var digReason = digBlockReason(digSpot());
+                const digReason = digBlockReason(digSpot());
                 list.push({ icon: ICONS[digs.tool], title: phrase("actionMenu.digHole"),
                     desc: digReason || (S.stamina < 8
                         ? phrase("actionMenu.tooExhausted") : phrase("actionMenu.shovelCostsStamina")),
@@ -297,7 +300,7 @@
             if (S.nearAction && S.nearAction.kind === "pitMenu") {
                 openPitMenu(S.nearAction.hole); return;
             }
-            var list = actionsHere(), at = S.nearTree || S.nearNode || S.nearHole;
+            const list = actionsHere(), at = S.nearTree || S.nearNode || S.nearHole;
             if (list.length < 2) {
                 toast(phrase("actionMenu.nothingChooseRightNow")); return;
             }
@@ -320,11 +323,11 @@
             dialogsChanged();
         }
         function menuChoiceButton(choice) {
-            var btn = document.createElement("button");
+            const btn = document.createElement("button");
             btn.type = "button";
             btn.className = "pitOption";
             btn.disabled = !choice.enabled;
-            var key = choice.enabled && menuChoices.length < 9 ? menuChoices.length + 1 : null;
+            const key = choice.enabled && menuChoices.length < 9 ? menuChoices.length + 1 : null;
             btn.innerHTML = (choice.icon || "") +
         '<span class="pitText"><b>' + choice.title + "</b>" +
         '<span class="pitDesc">' + choice.desc + "</span></span>" +
@@ -333,7 +336,7 @@
                 menuChoices.push(choice.run);
                 btn.addEventListener("click", function () {
                     initAudio();
-                    var run = choice.run;
+                    const run = choice.run;
                     closeChoiceMenu();
                     run();
                 });
@@ -341,9 +344,9 @@
             return btn;
         }
         function fillPitMenu(wrap, hole) {
-            var hollow = hole.get(InselAdventure.Abilities.Hollow), seep = hole.get(InselAdventure.Abilities.Seep), amount = seep.sips();
+            const hollow = hole.get(InselAdventure.Abilities.Hollow), seep = hole.get(InselAdventure.Abilities.Seep), amount = seep.sips();
             function heading(text) {
-                var h = document.createElement("div");
+                const h = document.createElement("div");
                 h.className = "pitHeading";
                 h.textContent = text;
                 wrap.appendChild(h);
@@ -351,7 +354,7 @@
             /* Every open pit can be filled in again, seep included; what
                stays is the brown patch of loose earth. */
             function fillInChoice() {
-                var option = hollow.filling({ shovel: !!Tools.choose(S, Digs), stamina: S.stamina });
+                const option = hollow.filling({ shovel: !!Tools.choose(S, Digs), stamina: S.stamina });
                 heading(phrase("actionMenu.fillPit"));
                 wrap.appendChild(menuChoiceButton({
                     icon: ICONS[Tools.needed(S, Digs).tool],
@@ -400,13 +403,13 @@
                 $("pitTitle").textContent = phrase("actionMenu.hole");
                 $("pitSub").textContent = phrase("actionMenu.depthLevelDepthMost", { depth: hollow.depth, most: hollow.settings.deepest });
                 heading(phrase("actionMenu.plantFruitFillHole"));
-                var palmOk = palmHabitatAt(hole.x, hole.z);
+                const palmOk = palmHabitatAt(hole.x, hole.z);
                 InselAdventure.PitRules.fruitOptions(S.inv, palmOk).filter(function (option) {
                     /* Of the many kinds only those at hand; the first shows where to look. */
                     return option.count > 0 || InselAdventure.PitRules.fruitInfo(option.type).grows !== "tree" || option.type === InselAdventure.FruitTrees.NAMES[0];
                 }).forEach(function (option) {
-                    var info = InselAdventure.PitRules.fruitInfo(option.type);
-                    var desc = option.reason === "none"
+                    const info = InselAdventure.PitRules.fruitInfo(option.type);
+                    const desc = option.reason === "none"
                         ? (info.grows === "tree" ? phrase("actionMenu.noneFirstGatherApples") : info.grows === "bush" ? phrase("actionMenu.noneFirstPickBerries") : phrase("actionMenu.noneFirstGatherCoconuts"))
                         : option.reason === "palmHabitat"
                             ? phrase("actionMenu.palmOnlyGrowsBeach")
@@ -426,9 +429,9 @@
                     }));
                 });
                 heading(phrase("actionMenu.digWater"));
-                var site = pitSite(hole, Math.min(hollow.settings.deepest, hollow.depth + 1));
-                var chance = InselAdventure.PitRules.waterChance(site);
-                var hint = InselAdventure.PitRules.isSaltSite(site)
+                const site = pitSite(hole, Math.min(hollow.settings.deepest, hollow.depth + 1));
+                const chance = InselAdventure.PitRules.waterChance(site);
+                const hint = InselAdventure.PitRules.isSaltSite(site)
                     ? phrase("actionMenu.beachWaterTurnsSalty")
                     : chance >= 0.55 ? phrase("actionMenu.dampDeepSoilGood")
                         : chance >= 0.3 ? phrase("actionMenu.groundMightYieldWater")

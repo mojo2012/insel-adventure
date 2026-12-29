@@ -3,12 +3,12 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Pieces) {
         require("../piece.js");
     }
-    var { PartPlan, OnEdge, Blocks, Posts, EitherWay } = InselAdventure.PieceAbilities;
-    var { CELL, WALL, HALF } = InselAdventure.PieceGrid;
+    const { PartPlan, OnEdge, Blocks, Posts, EitherWay } = InselAdventure.PieceAbilities;
+    const { CELL, WALL, HALF } = InselAdventure.PieceGrid;
 
     class HalfWall extends InselAdventure.Piece {
         static id = "halfwall";

@@ -5,22 +5,22 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     function create(THREE, game) {
-        var {
+        const {
             clamp, smooth, mulberry, reducedMotion, groundH, camera, TREE_LOD, LARGEST, sharedGeometry, forestStreamer, treeGrid, scene
         } = game;
-        var { WildAbilities: { TreeShape, Broadleaf, Conifer, treeCan } } = InselAdventure;
+        const { WildAbilities: { TreeShape, Broadleaf, Conifer, treeCan } } = InselAdventure;
 
 
         /* ================= Meadow: grass, flowers, plants =================
            Detailed plant cards only around the player, wrapping with movement. Flowers grow in species-specific patches with moisture/height bands. */
-        var meadowRng = mulberry(20261223);
-        var windTime = { value: 0 }, windForce = { value: 1 };
+        const meadowRng = mulberry(20261223);
+        const windTime = { value: 0 }, windForce = { value: 1 };
         /* cards: upright plant cards are lit like the ground on both sides. */
         function addWind(material, strength, height, cards) {
-            var before = material.onBeforeCompile, beforeKey = material.customProgramCacheKey;
+            const before = material.onBeforeCompile, beforeKey = material.customProgramCacheKey;
             material.onBeforeCompile = function (shader, renderer) {
                 before.call(material, shader, renderer);
                 shader.uniforms.uWindTime = windTime;
@@ -87,36 +87,36 @@
            trees (landmark giant, planted apple trees) fade through a uFade
            uniform on their own materials instead. Trunk, branches and balls of
            leaves fade one by one, so a tree in front of the player stays whole. */
-        var FADE_PARTS = { trunk: 1, pineTrunk: 1, palmTrunk: 1, birchTrunk: 1, birchBranch: 1, canopyBirch: 1, canopyWillow: 1, branch: 1, pineBranch: 1, canopy: 1, canopyBig: 1, pine: 1, treeSoil: 1, treeRoots: 1, frond: 1, shrub: 1 };
-        var FADE_MIN = 0.30;
+        const FADE_PARTS = { trunk: 1, pineTrunk: 1, palmTrunk: 1, birchTrunk: 1, birchBranch: 1, canopyBirch: 1, canopyWillow: 1, branch: 1, pineBranch: 1, canopy: 1, canopyBig: 1, pine: 1, treeSoil: 1, treeRoots: 1, frond: 1, shrub: 1 };
+        const FADE_MIN = 0.30;
         /* A crown somebody climbs in stays dense; only around the figure there is
            a hole to look through: its middle on the screen, radius and distance. */
-        var PEEK = 2;
+        const PEEK = 2;
         /* A conifer's crown is one piece: of it only what is nearer than the
            figure and around it fades (added to the fade value). */
-        var CUT = 3;
-        var peek = { value: new THREE.Vector4(0, 0, 1, 0) }, peekWide = { value: 1 };
+        const CUT = 3;
+        const peek = { value: new THREE.Vector4(0, 0, 1, 0) }, peekWide = { value: 1 };
         /* Where the player stands: levels of detail are measured from there, so
            turning on the spot (the camera swings round the player) changes none. */
-        var lodAt = { value: new THREE.Vector2() };
+        const lodAt = { value: new THREE.Vector2() };
         /* Which screen-door cells each level of detail keeps: neighbours are exact
            complements, so a blending tree never shows holes. */
-        var LOD_KEEP = {
+        const LOD_KEEP = {
             near: "cell >= vLod.x", rest: "cell < vLod.x",
             mid: "cell < vLod.x && cell >= vLod.y", far: "cell < vLod.y"
         };
         /* Crowns have their simpler shape in themselves (aFar, crown-levels.js): the near one
            follows it all the way, then the next level, the same by then, takes over at once. */
-        var FOLLOWS = { near: "vLod.z < 1.0", rest: "vLod.z >= 1.0", mid: "vLod.z >= 1.0 && cell >= vLod.y", far: LOD_KEEP.far };
-        var FOLLOWS_PIXEL = { near: "true", rest: "true", mid: "cell >= vLod.y", far: LOD_KEEP.far };
+        const FOLLOWS = { near: "vLod.z < 1.0", rest: "vLod.z >= 1.0", mid: "vLod.z >= 1.0 && cell >= vLod.y", far: LOD_KEEP.far };
+        const FOLLOWS_PIXEL = { near: "true", rest: "true", mid: "cell >= vLod.y", far: LOD_KEEP.far };
         function addTreeFade(material, role, wide, follows) {
             role = role || "near";
-            var keep = (follows ? FOLLOWS : LOD_KEEP)[role], keepPixel = (follows ? FOLLOWS_PIXEL : LOD_KEEP)[role], moves = follows && role === "near";
-            var uniform = { value: 1 };
+            const keep = (follows ? FOLLOWS : LOD_KEEP)[role], keepPixel = (follows ? FOLLOWS_PIXEL : LOD_KEEP)[role], moves = follows && role === "near";
+            const uniform = { value: 1 };
             material.userData.fadeUniform = uniform;
             material.userData.lod = { role: role, near: TREE_LOD.near, far: TREE_LOD.far, wide: wide || 0 };
-            var prevCompile = material.onBeforeCompile;
-            var prevKey = material.customProgramCacheKey;
+            const prevCompile = material.onBeforeCompile;
+            const prevKey = material.customProgramCacheKey;
             material.onBeforeCompile = function (shader, renderer) {
                 if (prevCompile) {
                     prevCompile(shader, renderer);
@@ -185,7 +185,7 @@
         }
         /* Parts share materials: patch each material once. */
         (function () {
-            var done = new Set();
+            const done = new Set();
             Object.keys(FADE_PARTS).forEach(function (part) {
                 [{ role: "near", material: game.PARTS[part].material }].concat(game.PARTS[part].lods).forEach(function (lod) {
                     if (!done.has(lod.material)) {
@@ -200,8 +200,8 @@
             mesh.userData.part = part;
             mesh.userData.wood = /trunk|branch|soil|roots/i.test(part);
             mesh.geometry = sharedGeometry(mesh.geometry);
-            var values = new Float32Array(count).fill(1);
-            var attr = new THREE.InstancedBufferAttribute(values, 1);
+            const values = new Float32Array(count).fill(1);
+            const attr = new THREE.InstancedBufferAttribute(values, 1);
             attr.setUsage(THREE.DynamicDrawUsage);
             mesh.geometry.setAttribute("aFade", attr);
             mesh.userData.fadeAttr = attr;
@@ -209,16 +209,16 @@
             return attr;
         }
         /* Trees made of single meshes: { meshes(): what they are made of, now: material -> fade }. */
-        var fadeUniformTrees = [];
+        const fadeUniformTrees = [];
         function registerFadeUniformTree(meshes) {
             fadeUniformTrees.push({ meshes: meshes, now: new Map() });
         }
         /* Closest points between the sight segment A-B and a tree axis C-D. */
         function segmentTreeDistance(ax, ay, az, bx, by, bz, cx, cy, cz, dy) {
-            var abx = bx - ax, aby = by - ay, abz = bz - az;
-            var acx = ax - cx, acy = ay - cy, acz = az - cz;
-            var abLen2 = abx * abx + aby * aby + abz * abz || 1e-6;
-            var t = 0, u = 0, i;
+            const abx = bx - ax, aby = by - ay, abz = bz - az;
+            const acx = ax - cx, acy = ay - cy, acz = az - cz;
+            const abLen2 = abx * abx + aby * aby + abz * abz || 1e-6;
+            let t = 0, u = 0, i;
             for (i = 0; i < 3; i++) {
                 // Closest point on the tree axis (vertical, height dy) to sight point.
                 u = clamp((ay + aby * t - cy) / dy, 0, 1);
@@ -226,23 +226,23 @@
                 t = clamp(-(acx * abx + (acy - u * dy) * aby + acz * abz) / abLen2, 0, 1);
             }
             u = clamp((ay + aby * t - cy) / dy, 0, 1);
-            var px = ax + abx * t - cx;
-            var py = ay + aby * t - (cy + u * dy);
-            var pz = az + abz * t - cz;
+            const px = ax + abx * t - cx;
+            const py = ay + aby * t - (cy + u * dy);
+            const pz = az + abz * t - cz;
             return { dist: Math.hypot(px, py, pz), t: t, u: u };
         }
         /* Fade target (FADE_MIN..1) for one tree spec against the sight line. */
         function treeFadeTarget(spec, ax, ay, az, bx, by, bz) {
-            var hit = segmentTreeDistance(ax, ay, az, bx, by, bz,
+            const hit = segmentTreeDistance(ax, ay, az, bx, by, bz,
                 spec.x, spec.baseY, spec.z, spec.height);
-            var blend = smooth(spec.crownStart - 0.15, spec.crownStart + 0.2, hit.u);
-            var radius = spec.trunkR + (spec.crownR - spec.trunkR) * blend;
+            const blend = smooth(spec.crownStart - 0.15, spec.crownStart + 0.2, hit.u);
+            let radius = spec.trunkR + (spec.crownR - spec.trunkR) * blend;
             if (hit.u > 0.9) {
                 radius *= 1 - 0.45 * (hit.u - 0.9) / 0.1;
             }
             radius = Math.max(radius, Math.min(0.85, spec.height * 0.22));
             // A tree right at the camera fills the screen even off the sight line.
-            var camDist = Math.hypot(spec.x - ax, spec.z - az);
+            const camDist = Math.hypot(spec.x - ax, spec.z - az);
             if (camDist < 3 && hit.t < 0.5) {
                 return FADE_MIN;
             }
@@ -250,10 +250,10 @@
             if (hit.t > 0.97 && hit.dist > radius * 0.5) {
                 return 1;
             }
-            var f = smooth(radius * 0.8, radius * 1.35, hit.dist);
+            const f = smooth(radius * 0.8, radius * 1.35, hit.dist);
             return FADE_MIN + (1 - FADE_MIN) * f;
         }
-        var eyeAt = new THREE.Vector3(), headAt = new THREE.Vector3(), toPiece = new THREE.Matrix4(), boxMiddle = new THREE.Vector3(), boxHalf = new THREE.Vector3();
+        const eyeAt = new THREE.Vector3(), headAt = new THREE.Vector3(), toPiece = new THREE.Matrix4(), boxMiddle = new THREE.Vector3(), boxHalf = new THREE.Vector3();
         /**
          * Fade target of one trunk, branch or ball of leaves: does it stand between
          * the camera and the figure? matrix is its place, box its shape's own box.
@@ -261,18 +261,22 @@
         function pieceFade(matrix, box, wood, ax, ay, az, bx, by, bz) {
             toPiece.copy(matrix).invert();
             box.getCenter(boxMiddle); box.getSize(boxHalf).multiplyScalar(0.5);
-            var least = 9, e = matrix.elements, wide = Math.hypot(e[0], e[1], e[2]) * boxHalf.x;
-            for (var k = 0; k < 2; k++) {
-                var a = eyeAt.set(ax, ay, az).applyMatrix4(toPiece).sub(boxMiddle).divide(boxHalf);
-                var b = headAt.set(bx, by - k * 0.8, bz).applyMatrix4(toPiece).sub(boxMiddle).divide(boxHalf);
-                var dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, from = 0, to = 1;
+            let least = 9;
+            const e = matrix.elements, wide = Math.hypot(e[0], e[1], e[2]) * boxHalf.x;
+            for (let k = 0; k < 2; k++) {
+                const a = eyeAt.set(ax, ay, az).applyMatrix4(toPiece).sub(boxMiddle).divide(boxHalf);
+                const b = headAt.set(bx, by - k * 0.8, bz).applyMatrix4(toPiece).sub(boxMiddle).divide(boxHalf);
+                const dx = b.x - a.x;
+                let dy = b.y - a.y;
+                const dz = b.z - a.z;
+                let from = 0, to = 1;
                 if (wood) {   // a post: only the stretch between its ends counts
                     if (Math.abs(dy) < 1e-6) {
                         if (Math.abs(a.y) > 1) {
                             continue;
                         }
                     } else {
-                        var t1 = (-1 - a.y) / dy, t2 = (1 - a.y) / dy;
+                        const t1 = (-1 - a.y) / dy, t2 = (1 - a.y) / dy;
                         from = Math.max(0, Math.min(t1, t2)); to = Math.min(1, Math.max(t1, t2));
                         if (from > to) {
                             continue;
@@ -280,8 +284,8 @@
                     }
                     dy = 0; a.y = 0;
                 }
-                var t = clamp(-(a.x * dx + a.y * dy + a.z * dz) / (dx * dx + dy * dy + dz * dz || 1e-6), from, to);
-                var d = Math.hypot(a.x + dx * t, a.y + dy * t, a.z + dz * t);
+                const t = clamp(-(a.x * dx + a.y * dy + a.z * dz) / (dx * dx + dy * dy + dz * dz || 1e-6), from, to);
+                const d = Math.hypot(a.x + dx * t, a.y + dy * t, a.z + dz * t);
                 if (t > 0.97 && d > (wood ? 0.6 : 0.9)) {
                     continue;
                 }   // beyond the figure
@@ -299,8 +303,8 @@
             if (tree.fadeSpec) {
                 return tree.fadeSpec;
             }
-            var s = tree.s;
-            var crown = treeCan(tree, TreeShape).constructor.crown, crownR = tree.crownR || crown.wide * s;   // of a fruit tree it is known
+            const s = tree.s;
+            const crown = treeCan(tree, TreeShape).constructor.crown, crownR = tree.crownR || crown.wide * s;   // of a fruit tree it is known
             tree.fadeSpec = {
                 x: tree.x, z: tree.z, baseY: groundH(tree.x, tree.z),
                 height: Math.max(tree.height, 2), crownR: crownR,
@@ -313,7 +317,7 @@
             if (entry.fadeSpec) {
                 return entry.fadeSpec;
             }
-            var group = entry.pine ? Conifer : Broadleaf;   // a charred pine is no pine any more, but as high
+            const group = entry.pine ? Conifer : Broadleaf;   // a charred pine is no pine any more, but as high
             entry.fadeSpec = {
                 x: entry.x, z: entry.z, baseY: entry.y, height: entry.height,
                 crownR: group.share * entry.height,
@@ -322,20 +326,22 @@
             };
             return entry.fadeSpec;
         }
-        var fadeDirtyAttrs = new Set();
+        const fadeDirtyAttrs = new Set();
         function piecesOf(tree) {
             return (tree.streamed ? tree.parts : tree.entries) || [];
         }
-        var pieceAt = new THREE.Matrix4();
+        const pieceAt = new THREE.Matrix4();
         /** What each piece of a tree is heading for; true if any of them fades. */
         function aimPieces(tree, state, spec, ax, ay, az, bx, by, bz) {
-            var list = piecesOf(tree), whole = treeFadeTarget(spec, ax, ay, az, bx, by, bz), any = false, trunk = 1;
+            const list = piecesOf(tree), whole = treeFadeTarget(spec, ax, ay, az, bx, by, bz);
+            let any = false, trunk = 1;
             if (state.list !== list) {   // new, or the forest built its meshes anew
                 state.fresh = !!state.list;
                 state.list = list; state.now = new Float32Array(list.length).fill(1); state.goal = new Float32Array(list.length).fill(1);
             }
             list.forEach(function (p, i) {
-                var goal = 1, mesh = p.mesh, data = mesh && mesh.userData;
+                let goal = 1;
+                const mesh = p.mesh, data = mesh && mesh.userData;
                 if (data && data.fadeAttr) {
                     if (tree === climbedTree) {
                         goal = data.wood ? 1 : PEEK;
@@ -365,10 +371,10 @@
         }
         /** Moves every piece on; true while one is not solid. */
         function movePieces(state, step) {
-            var any = false;
+            let any = false;
             state.list.forEach(function (p, i) {
-                var now = state.now[i], goal = state.goal[i], attr = p.mesh && p.mesh.userData.fadeAttr;
-                var next = goal === PEEK || state.fresh ? goal : (now > 1 ? 1 : now) + (goal - (now > 1 ? 1 : now)) * step;
+                const now = state.now[i], goal = state.goal[i], attr = p.mesh && p.mesh.userData.fadeAttr;
+                let next = goal === PEEK || state.fresh ? goal : (now > 1 ? 1 : now) + (goal - (now > 1 ? 1 : now)) * step;
                 if (Math.abs(next - goal) < 0.01) {
                     next = goal;
                 }
@@ -379,7 +385,7 @@
                 if (!attr) {
                     return;
                 }
-                var shown = shownFade(p.mesh, next);
+                const shown = shownFade(p.mesh, next);
                 if (attr.array[p.index] !== shown) {
                     attr.array[p.index] = shown; fadeDirtyAttrs.add(attr);
                 }
@@ -390,16 +396,16 @@
         function shownFade(mesh, value) {
             return mesh.userData.part === "pine" && value < 1 ? Math.fround(CUT + value) : value;
         }
-        var climbedTree = null;
-        var peekEye = new THREE.Vector3();
+        let climbedTree = null;
+        const peekEye = new THREE.Vector3();
         /** Where the figure is on the screen and how far off. */
         function aimPeek() {
             peekEye.set(game.S.px, game.S.py + 1.1, game.S.pz).applyMatrix4(camera.matrixWorldInverse);
-            var far = Math.max(0.5, -peekEye.z), lens = camera.projectionMatrix.elements;
+            const far = Math.max(0.5, -peekEye.z), lens = camera.projectionMatrix.elements;
             peek.value.set(peekEye.x * lens[0] / far, peekEye.y * lens[5] / far, 1.9 * lens[5] / far, far);
             peekWide.value = lens[5] / lens[0];
         }
-        var ghosts = new InselAdventure.TreeGhosts(THREE, scene, sharedGeometry);
+        const ghosts = new InselAdventure.TreeGhosts(THREE, scene, sharedGeometry);
         /* Ready from the start, or the first tree in the way would halt the picture. */
         Object.keys(FADE_PARTS).forEach(function (part) {
             ghosts.kind(game.PARTS[part].material, game.PARTS[part].geo);
@@ -407,11 +413,11 @@
         function drawGhosts() {
             ghosts.begin();
             fadedTrees.forEach(function (state) {
-                var near = state.list.some(function (p) {
+                const near = state.list.some(function (p) {
                     return p.mesh && p.mesh.material.userData.lod.role === "near";
                 });
                 state.list.forEach(function (p, i) {
-                    var mesh = p.mesh;
+                    const mesh = p.mesh;
                     if (state.now[i] === 1 || !mesh || !mesh.userData.fadeAttr || near && mesh.material.userData.lod.role !== "near") {
                         return;
                     }
@@ -431,9 +437,9 @@
             });
             ghosts.end();
         }
-        var fadedTrees = new Map();   // tree/entry -> { list, now, goal } of its pieces
-        var fadeTargets = new Set();
-        var fadeSearchTimer = 0;
+        const fadedTrees = new Map();   // tree/entry -> { list, now, goal } of its pieces
+        const fadeTargets = new Set();
+        let fadeSearchTimer = 0;
         function updateTreeFading(dt) {
             if (!camera || typeof game.S === "undefined" || !game.S) {
                 return;
@@ -441,17 +447,17 @@
             lodAt.value.set(game.S.px, game.S.pz);
             climbedTree = (game.climbing.climb && game.climbing.climb.tree) || null;
             aimPeek();
-            var ax = camera.position.x, ay = camera.position.y, az = camera.position.z;
-            var bx = game.S.px, by = game.S.py + 1.35, bz = game.S.pz;
+            const ax = camera.position.x, ay = camera.position.y, az = camera.position.z;
+            const bx = game.S.px, by = game.S.py + 1.35, bz = game.S.pz;
             /* Through the own eyes nothing stands between camera and figure:
                a tree in front must stay solid, not fade for a figure behind it. */
-            var ownEyes = Math.hypot(ax - bx, az - bz) < 1.5;
+            const ownEyes = Math.hypot(ax - bx, az - bz) < 1.5;
             fadeSearchTimer -= dt;
-            var searching = fadeSearchTimer <= 0;
+            const searching = fadeSearchTimer <= 0;
             if (searching) {
                 fadeSearchTimer = 0.05;
             }
-            var targets = fadeTargets;
+            const targets = fadeTargets;
             if (searching) {
                 targets.clear();
             }
@@ -459,44 +465,44 @@
                 if (tree.felled) {
                     return;
                 }
-                var hit = segmentTreeDistance(ax, ay, az, bx, by, bz, spec.x, spec.baseY, spec.z, spec.height);
+                const hit = segmentTreeDistance(ax, ay, az, bx, by, bz, spec.x, spec.baseY, spec.z, spec.height);
                 if (tree !== climbedTree && hit.dist > spec.crownR * 1.5 + 1) {
                     return;
                 }
-                var state = fadedTrees.get(tree) || { list: null };
+                const state = fadedTrees.get(tree) || { list: null };
                 if (aimPieces(tree, state, spec, ax, ay, az, bx, by, bz)) {
                     targets.add(tree); fadedTrees.set(tree, state);
                 }
             }
             if (searching && !ownEyes) {
                 // Detailed trees near the sight segment (grid cells around its bounds).
-                var pad = 30;
-                var gx0 = Math.floor((Math.min(ax, bx) - pad) / 40);
-                var gx1 = Math.floor((Math.max(ax, bx) + pad) / 40);
-                var gz0 = Math.floor((Math.min(az, bz) - pad) / 40);
-                var gz1 = Math.floor((Math.max(az, bz) + pad) / 40);
-                for (var gx = gx0; gx <= gx1; gx++) {
-                    for (var gz = gz0; gz <= gz1; gz++) {
-                        var cell = treeGrid[gx + "," + gz];
+                const pad = 30;
+                const gx0 = Math.floor((Math.min(ax, bx) - pad) / 40);
+                const gx1 = Math.floor((Math.max(ax, bx) + pad) / 40);
+                const gz0 = Math.floor((Math.min(az, bz) - pad) / 40);
+                const gz1 = Math.floor((Math.max(az, bz) + pad) / 40);
+                for (let gx = gx0; gx <= gx1; gx++) {
+                    for (let gz = gz0; gz <= gz1; gz++) {
+                        const cell = treeGrid[gx + "," + gz];
                         if (!cell) {
                             continue;
                         }
-                        for (var i = 0; i < cell.length; i++) {
+                        for (let i = 0; i < cell.length; i++) {
                             consider(cell[i], detailedTreeFadeSpec(cell[i]));
                         }
                     }
                 }
                 // Streamed forest trees around the segment midpoint.
                 if (typeof forestStreamer !== "undefined" && forestStreamer) {
-                    var midX = (ax + bx) / 2, midZ = (az + bz) / 2;
-                    var reach = Math.hypot(bx - ax, bz - az) / 2 + 12;
+                    const midX = (ax + bx) / 2, midZ = (az + bz) / 2;
+                    const reach = Math.hypot(bx - ax, bz - az) / 2 + 12;
                     forestStreamer.entriesNear(midX, midZ, reach).forEach(function (entry) {
                         consider(entry, streamedTreeFadeSpec(entry));
                     });
                 }
             }
             // Smooth every fading/restoring tree toward its target; no popping.
-            var step = 1 - Math.exp(-dt * 6.5);
+            const step = 1 - Math.exp(-dt * 6.5);
             fadedTrees.forEach(function (state, tree) {
                 if ((searching || ownEyes) && !targets.has(tree)) {
                     state.goal.fill(1);
@@ -510,16 +516,19 @@
             });
             // Trees of single meshes fade through their materials' uniforms.
             fadeUniformTrees.forEach(function (tree) {
-                var goals = new Map();
+                const goals = new Map();
                 tree.meshes().forEach(function (mesh) {
-                    var e = mesh.matrixWorld.elements, goal = 1, wood = mesh.material.userData.fadeWood;
+                    const e = mesh.matrixWorld.elements;
+                    let goal = 1;
+                    const wood = mesh.material.userData.fadeWood;
                     if (!ownEyes && Math.hypot(e[12] - bx, e[14] - bz) < 90) {
                         goal = pieceFade(mesh.matrixWorld, boxOf(mesh.geometry), wood, ax, ay, az, bx, by, bz);
                     }
                     goals.set(mesh.material, Math.min(goal, goals.has(mesh.material) ? goals.get(mesh.material) : 1));
                 });
                 goals.forEach(function (goal, material) {
-                    var now = tree.now.has(material) ? tree.now.get(material) : 1, next = now + (goal - now) * step;
+                    const now = tree.now.has(material) ? tree.now.get(material) : 1;
+                    let next = now + (goal - now) * step;
                     if (Math.abs(next - goal) < 0.01) {
                         next = goal;
                     }

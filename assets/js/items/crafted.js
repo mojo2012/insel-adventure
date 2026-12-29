@@ -3,11 +3,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Items) {
         require("../item.js");
     }
-    var { Item, Items } = InselAdventure, { Recipe, InBook, GivesLight, LaysOut, LeansOn, LaysInWater } = InselAdventure.ItemAbilities;
+    const { Item, Items } = InselAdventure, { Recipe, InBook, GivesLight, LaysOut, LeansOn, LaysInWater } = InselAdventure.ItemAbilities;
 
     /* Cord is twisted from long grass or, just as well, from reeds. */
     Items.add(class Rope extends Item {

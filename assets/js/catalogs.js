@@ -12,7 +12,7 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.itemOrder)) {
         require("./data/items.js");
         require("./texts.js");
@@ -114,7 +114,7 @@
 
     /** Every entry of a table with its texts. An unknown text is left out here and found by the test. */
     function joined(table, texts, defaults) {
-        var out = {};
+        const out = {};
         Object.keys(table).forEach(function (key) {
             out[key] = Object.freeze(Object.assign({}, defaults, table[key], texts[key]));
         });
@@ -137,7 +137,7 @@
     }
     /** The classes of things that can be built, as entries of the building book; the texts their abilities ask for have to be there. */
     function built(/** @type {any[]} */ kinds, /** @type {Record<string, any>} */ texts) {
-        var /** @type {Record<string, any>} */ out = {}, { BuildPlan, Placement } = InselAdventure.Abilities, of = InselAdventure.Entities.settings;
+        const /** @type {Record<string, any>} */ out = {}, { BuildPlan, Placement } = InselAdventure.Abilities, of = InselAdventure.Entities.settings;
         kinds.forEach(function (Kind) {
             worded(InselAdventure.Entities, Kind, "buildings", texts[Kind.id]);
             if (of(Kind.id, BuildPlan)) {
@@ -165,19 +165,19 @@
      * @param {any} data @param {any} texts
      */
     function carried(data, texts) {
-        var { Items, ItemAbilities: { Recipe, Used } } = InselAdventure, /** @type {Record<string, any>} */ items = {}, /** @type {Record<string, any>} */ recipes = {};
+        const { Items, ItemAbilities: { Recipe, Used } } = InselAdventure, /** @type {Record<string, any>} */ items = {}, /** @type {Record<string, any>} */ recipes = {};
         function named(/** @type {(Kind: any) => any} */ test) {
             return Items.all().filter(test).map(function (/** @type {any} */ Kind) {
                 return Kind.id;
             });
         }
-        var all = named(function () {
+        const all = named(function () {
                 return true;
             }), made = named(function (Kind) {
                 return Items.settings(Kind.id, Recipe);
             });
         ordered(data.itemOrder, all, "itemOrder").forEach(function (id) {
-            var Kind = Items.get(id);
+            const Kind = Items.get(id);
             worded(Items, Kind, "items", texts.items[id]);
             if (Kind.abilities.filter(function (/** @type {any} */ a) {
                 return a instanceof Used;
@@ -187,7 +187,7 @@
             items[id] = { category: Kind.category };
         });
         ordered(data.recipeOrder, made, "recipeOrder").forEach(function (id) {
-            var recipe = recipes[id] = Items.settings(id, Recipe), who = "Thing \"" + id + "\": Recipe";
+            const recipe = recipes[id] = Items.settings(id, Recipe), who = "Thing \"" + id + "\": Recipe";
             function there(/** @type {string} */ field, /** @type {string[]} */ names, /** @type {string[]} */ known, /** @type {string} */ what) {
                 names.forEach(function (name) {
                     if (known.indexOf(name) < 0) {
@@ -214,9 +214,9 @@
     }
 
     function build(data, texts) {
-        var things = carried(data, texts), items = joined(things.items, texts.items);
+        const things = carried(data, texts), items = joined(things.items, texts.items);
         /* The tools in the order of the belt, with what they cost and their names. */
-        var /** @type {Record<string, any>} */ made = {}, Tools = InselAdventure.Tools, Craft = InselAdventure.ToolAbilities.Craft;
+        const /** @type {Record<string, any>} */ made = {}, Tools = InselAdventure.Tools, Craft = InselAdventure.ToolAbilities.Craft;
         Tools.all().forEach(function (/** @type {any} */ Kind) {
             worded(Tools, Kind, "tools", texts.tools[Kind.id]);
             made[Kind.id] = Tools.settings(Kind.id, Craft);
@@ -231,34 +231,34 @@
                 }
             });
         });
-        var tools = joined(made, texts.tools), recipes = joined(things.recipes, texts.recipes),
+        const tools = joined(made, texts.tools), recipes = joined(things.recipes, texts.recipes),
             buildings = joined(built(InselAdventure.Entities.all(), texts.buildings), texts.buildings);
-        var all = function () {
+        const all = function () {
             return true;
         };
         /* Every class of things, also what is not in the building book. */
-        var /** @type {Record<string, any>} */ standing = {};
+        const /** @type {Record<string, any>} */ standing = {};
         InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) {
             standing[Kind.id] = /** @type {any} */ (buildings)[Kind.id] || Object.freeze(texts.buildings[Kind.id]);
         });
         /* What is made where: { forge: { makes: ["ironBar", ...] } }. */
-        var /** @type {Record<string, any>} */ workshops = {}, Workshop = InselAdventure.Abilities.Workshop;
+        const /** @type {Record<string, any>} */ workshops = {}, Workshop = InselAdventure.Abilities.Workshop;
         Workshop.kinds().forEach(function (/** @type {string} */ id) {
             workshops[id] = InselAdventure.Entities.settings(id, Workshop);
         });
         /* The pieces of a base with their names, in the order of the building book. */
-        var /** @type {Record<string, any>} */ pieces = {}, Pieces = InselAdventure.Pieces;
+        const /** @type {Record<string, any>} */ pieces = {}, Pieces = InselAdventure.Pieces;
         Pieces.all().forEach(function (/** @type {any} */ Kind) {
             worded(Pieces, Kind, "pieces", texts.pieces[Kind.id]);
             pieces[Kind.id] = Object.freeze(Object.assign({}, Pieces.settings(Kind.id, InselAdventure.PieceAbilities.PartPlan), texts.pieces[Kind.id]));
         });
         /* What the player reads about ladders and ropes that are put up. */
-        var Gears = InselAdventure.Gears;
+        const Gears = InselAdventure.Gears;
         Gears.all().forEach(function (/** @type {any} */ Kind) {
             worded(Gears, Kind, "gear", texts.gear[Kind.id]);
         });
         /* What the player reads about the animals. */
-        var Animals = InselAdventure.Animals;
+        const Animals = InselAdventure.Animals;
         Animals.all().forEach(function (/** @type {any} */ Kind) {
             worded(Animals, Kind, "animals", texts.animals[Kind.id]);
             if (!texts.animals[Kind.id].label) {
@@ -266,9 +266,9 @@
             }
         });
         /* What the player reads about what grows and lies there, and what can be sown. */
-        var { Wilds, WildAbilities: { Gives, OnFields, Crumbles, Vein } } = InselAdventure, { Items, ItemAbilities: { Seed } } = InselAdventure;
+        const { Wilds, WildAbilities: { Gives, OnFields, Crumbles, Vein } } = InselAdventure, { Items, ItemAbilities: { Seed } } = InselAdventure;
         Wilds.all().forEach(function (/** @type {any} */ Kind) {
-            var gives = Wilds.settings(Kind.id, Gives);
+            const gives = Wilds.settings(Kind.id, Gives);
             worded(Wilds, Kind, "wilds", texts.wilds[Kind.id]);
             if (!gives && (Wilds.ability(Kind.id, Crumbles) || Wilds.ability(Kind.id, Vein))) {
                 throw new Error("Thing \"" + Kind.id + "\": what Crumbles or is a Vein needs the ability Gives, which says what comes out of it.");
@@ -278,20 +278,20 @@
             }
         });
         Items.all().forEach(function (/** @type {any} */ Kind) {
-            var seed = Items.settings(Kind.id, Seed);
+            const seed = Items.settings(Kind.id, Seed);
             if (seed && !Wilds.settings(seed.grows, OnFields)) {
                 throw new Error("Thing \"" + Kind.id + "\": Seed.grows: nothing called \"" + seed.grows + "\" grows OnFields.");
             }
         });
         /* What there is to find, and what is written about it. */
-        var { Relics, RelicAbilities: { Tells, Holds, IsTool } } = InselAdventure, /** @type {string[]} */ places = [], /** @type {Record<string, number>} */ many = {};
+        const { Relics, RelicAbilities: { Tells, Holds, IsTool } } = InselAdventure, /** @type {string[]} */ places = [], /** @type {Record<string, number>} */ many = {};
         data.world.places.forEach(function (/** @type {any} */ entry) {
-            var before = many[entry.kind] || 0;   // cave, cave1, cave2, as in terrain-places.js
+            const before = many[entry.kind] || 0;   // cave, cave1, cave2, as in terrain-places.js
             places.push(entry.kind + (before || ""));
             many[entry.kind] = before + 1;
         });
         Relics.all().forEach(function (/** @type {any} */ Kind) {
-            var who = "Thing \"" + Kind.id + "\": ", holds = Relics.settings(Kind.id, Holds), tool = Relics.settings(Kind.id, IsTool);
+            const who = "Thing \"" + Kind.id + "\": ", holds = Relics.settings(Kind.id, Holds), tool = Relics.settings(Kind.id, IsTool);
             worded(Relics, Kind, "relics", texts.relics[Kind.id]);
             if (!holds && !Relics.ability(Kind.id, Tells)) {
                 throw new Error(who + "a find needs the ability Tells or Holds, else there is nothing in it for the player.");

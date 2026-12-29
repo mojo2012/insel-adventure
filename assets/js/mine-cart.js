@@ -9,22 +9,23 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(THREE, game) {
-        var {
+        const {
             scene, places, groundH, S, noiseBurst, tone, toast, refreshHUD, wishedDirection, resting, input
         } = game;
-        var Plan = InselAdventure.MinePlan, line = Plan.main, SEAT = 0.52, WHEELS = 0.17, FIRST = 4.6;
-        var mine = places.caves.filter(function (c) {
+        const Plan = InselAdventure.MinePlan, line = Plan.main, SEAT = 0.52, WHEELS = 0.17, FIRST = 4.6;
+        const mine = places.caves.filter(function (c) {
                 return c.place.kind === "colliery";
             })[0], cart = { s: Plan.START, v: 0 };
-        var toWorld = mine.field.toWorld.bind(mine.field), root = new THREE.Group(), body = places.model("props/lorry"), riding = false, joint = 0, lean = 0;
+        const toWorld = mine.field.toWorld.bind(mine.field), root = new THREE.Group(), body = places.model("props/lorry");
+        let riding = false, joint = 0, lean = 0;
         root.add(body);
         scene.add(root);
         /* A cell of the solid boxes is large; the lorry is taken out and put in again where it stops. */
-        var box = null;
+        let box = null;
         function solid(on) {
             if (box) {
                 places.boxes.remove(box); box = null;
@@ -34,7 +35,7 @@
             }
         }
         function height(p) {
-            var w = toWorld(p.x, p.z);
+            const w = toWorld(p.x, p.z);
             return p.z < 1 ? mine.place.h + mine.field.floorLocal(p.x, p.z) + 0.03 : groundH(w.x, w.z);
         }
         function last() {
@@ -42,7 +43,7 @@
         }
         /** Puts the lorry on its place on the rails; returns the rise per metre there. */
         function put() {
-            var p = line.at(cart.s), w = toWorld(p.x, p.z), back = height(line.at(cart.s - 0.7)), front = height(line.at(cart.s + 0.7));
+            const p = line.at(cart.s), w = toWorld(p.x, p.z), back = height(line.at(cart.s - 0.7)), front = height(line.at(cart.s + 0.7));
             root.position.set(w.x, (back + front) / 2 + WHEELS, w.z);
             root.rotation.set(-Math.atan2(front - back, 1.4), mine.place.rot + Math.atan2(p.dx, p.dz), 0, "YXZ");
             return (front - back) / 1.4;
@@ -65,22 +66,24 @@
             place();
         }
         function place() {
-            var back = root.rotation.y + (facing < 0 ? Math.PI : 0);
+            const back = root.rotation.y + (facing < 0 ? Math.PI : 0);
             S.px = root.position.x; S.pz = root.position.z; S.py = root.position.y + SEAT;
             S.px -= Math.sin(back) * 0.34; S.pz -= Math.cos(back) * 0.34;
             S.face = back;
             S.vy = 0; S.grounded = true;
         }
-        var facing = 1;
+        let facing = 1;
         function leave() {
             if (!riding) {
                 return;
             }
             riding = false;
             cart.v = 0;
-            var side = root.rotation.y + Math.PI / 2, y = root.position.y - WHEELS, x = root.position.x, z = root.position.z, /** @type {any} */ best = null;
+            const side = root.rotation.y + Math.PI / 2, y = root.position.y - WHEELS, x = root.position.x, z = root.position.z;
+            /** @type {any} */
+            let best = null;
             [1, -1].forEach(function (d) {
-                var at = places.resolve(x + Math.sin(side) * d * 1.05, z + Math.cos(side) * d * 1.05, y, 0.42, 1.7), off = Math.hypot(at.x - x, at.z - z);
+                const at = places.resolve(x + Math.sin(side) * d * 1.05, z + Math.cos(side) * d * 1.05, y, 0.42, 1.7), off = Math.hypot(at.x - x, at.z - z);
                 if (!best || Math.abs(off - 1.05) < best.miss) {
                     best = { x: at.x, z: at.z, miss: Math.abs(off - 1.05) };
                 }
@@ -95,14 +98,14 @@
             if (!riding) {
                 return;
             }
-            var wish = wishedDirection(), turned = root.rotation.y, along = Math.cos(S.yaw + Math.PI - turned);
+            const wish = wishedDirection(), turned = root.rotation.y, along = Math.cos(S.yaw + Math.PI - turned);
             /* Forward is where the view goes. */
             if (Math.abs(along) > 0.2) {
                 facing = along < 0 ? -1 : 1;
             }
             input.stance.reset();
-            for (var left = Math.min(dt, 0.1); left > 1e-5; left -= 0.02) {
-                var slope = put(), bump = Plan.roll(cart, Math.min(left, 0.02), wish.z * facing, slope, FIRST, last());
+            for (let left = Math.min(dt, 0.1); left > 1e-5; left -= 0.02) {
+                const slope = put(), bump = Plan.roll(cart, Math.min(left, 0.02), wish.z * facing, slope, FIRST, last());
                 if (bump > 1) {
                     noiseBurst(0.22, 240, Math.min(0.4, bump * 0.07)); tone(120, 0.12, "square", 70, 0.05);
                 }
@@ -110,10 +113,10 @@
             put();
             /* The view turns with the rails. */
             S.yaw += InselAdventure.MathUtils.turn(turned, root.rotation.y);
-            var speed = Math.abs(cart.v);
+            const speed = Math.abs(cart.v);
             joint += speed * dt;
             if (joint > 2) {
-                joint -= 2; var loud = Math.min(1, speed / 5); noiseBurst(0.045, 1500, 0.05 + loud * 0.09); setTimeout(function () {
+                joint -= 2; const loud = Math.min(1, speed / 5); noiseBurst(0.045, 1500, 0.05 + loud * 0.09); setTimeout(function () {
                     noiseBurst(0.05, 900, 0.04 + loud * 0.07);
                 }, 1000 * 0.92 / Math.max(1, speed));
             }

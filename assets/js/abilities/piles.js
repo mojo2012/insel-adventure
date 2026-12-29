@@ -9,11 +9,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Wilds) {
         require("../wild.js");
     }
-    var { Ability, fields: f } = InselAdventure, { between } = InselAdventure.WildAbilities;
+    const { Ability, fields: f } = InselAdventure, { between } = InselAdventure.WildAbilities;
 
     /** @param {any} one */
     function range(one) {
@@ -52,14 +52,14 @@
         });
         /** Metres from the trunk it may lie. @param {number} size of the palm */
         drip(size) {
-            var set = this.settings; return Math.min(set.under[1], Math.max(set.under[0], set.reach * (size || 1)));
+            const set = this.settings; return Math.min(set.under[1], Math.max(set.under[0], set.reach * (size || 1)));
         }
         /** @param {Island} island @param {Tree} palm @returns {Place} */
         below(island, palm) {
-            var drip = this.drip(palm.s);
-            for (var i = 0; i < 14; i++) {
-                var a = island.random() * Math.PI * 2, d = 0.65 + island.random() * Math.max(0.3, drip - 0.65);
-                var x = palm.x + Math.cos(a) * d, z = palm.z + Math.sin(a) * d;
+            const drip = this.drip(palm.s);
+            for (let i = 0; i < 14; i++) {
+                const a = island.random() * Math.PI * 2, d = 0.65 + island.random() * Math.max(0.3, drip - 0.65);
+                const x = palm.x + Math.cos(a) * d, z = palm.z + Math.sin(a) * d;
                 if (island.free(x, z)) {
                     return { x: x, z: z };
                 }
@@ -72,7 +72,7 @@
         }
         /** @param {Island} island @param {number} count @override */
         strew(island, count) {
-            for (var i = 0; i < count; i++) {
+            for (let i = 0; i < count; i++) {
                 island.put(this.below(island, /** @type {Tree} */ (island.palms[Math.floor(island.random() * island.palms.length)])));
             }
         }
@@ -89,13 +89,13 @@
         });
         /** @param {number} distance to the tree @param {number} forest how dense, 0 to 1 */
         fits(distance, forest) {
-            var close = this.settings.close; return distance <= close.wood && forest >= close.forest || distance <= close.anywhere;
+            const close = this.settings.close; return distance <= close.wood && forest >= close.forest || distance <= close.anywhere;
         }
         /** @param {Island} island @param {Tree} tree @returns {Place} */
         beside(island, tree) {
-            for (var i = 0; i < 16; i++) {
-                var a = island.random() * Math.PI * 2, d = between(this.settings.away, island.random());
-                var x = tree.x + Math.cos(a) * d, z = tree.z + Math.sin(a) * d;
+            for (let i = 0; i < 16; i++) {
+                const a = island.random() * Math.PI * 2, d = between(this.settings.away, island.random());
+                const x = tree.x + Math.cos(a) * d, z = tree.z + Math.sin(a) * d;
                 if (island.free(x, z) && this.fits(d, island.forest(x, z))) {
                     return { x: x, z: z };
                 }
@@ -108,12 +108,13 @@
         }
         /** @param {Island} island @param {number} count @override */
         strew(island, count) {
-            var placed = 0, guard = count * 40, alone = this.settings.meadow;
+            let placed = 0, guard = count * 40;
+            const alone = this.settings.meadow;
             function any() {
                 return /** @type {Tree} */ (island.trees[Math.floor(island.random() * island.trees.length)]);
             }
             while (placed < count && guard-- > 0) {
-                var tree = any();
+                const tree = any();
                 if (island.random() > alone + island.forest(tree.x, tree.z) * (1 - alone)) {
                     continue;
                 }
@@ -138,7 +139,7 @@
         });
         /** @param {{ height: number, coast: number, moisture: number }} spot @param {Island} island @returns {boolean} */
         suits(spot, island) {
-            var set = this.settings, rocky = set.rocky;
+            const set = this.settings, rocky = set.rocky;
             if (spot.height <= set.above || set.below != null && spot.height >= island.scaled(set.below) || set.moist != null && spot.moisture <= set.moist) {
                 return false;
             }
@@ -146,9 +147,10 @@
         }
         /** @param {Island} island @param {number} count @override */
         strew(island, count) {
-            var self = this, guard = count * 60;
+            const self = this;
+            let guard = count * 60;
             while (count > 0 && guard-- > 0) {
-                var at = island.open(this.settings.volcano, function (spot) {
+                const at = island.open(this.settings.volcano, function (spot) {
                     return self.suits(spot, island);
                 });
                 if (at) {
@@ -173,7 +175,7 @@
         lay(_ground, _x, _z, _models) {}
     }
     /** Of so many pieces, all within so many metres. */
-    var LOOSE = Object.assign({}, Pile.fields, { pieces: f.whole(1, 30), spread: f.metres(0, 4) });
+    const LOOSE = Object.assign({}, Pile.fields, { pieces: f.whole(1, 30), spread: f.metres(0, 4) });
     /** A random step to the side. @param {Ground} ground @param {number} spread */
     function step(ground, spread) {
         return (ground.random() - 0.5) * spread;
@@ -185,9 +187,9 @@
         static fields = Object.assign({}, LOOSE, { size: f.number(0.05, 10), lift: f.metres(0, 2), green: f.whole(0, 0xffffff), ripe: f.whole(0, 0xffffff) });
         /** @param {Ground} ground @param {number} x @param {number} z @param {string[]} models @override */
         lay(ground, x, z, models) {
-            var set = this.settings;
-            for (var k = 0; k < set.pieces; k++) {
-                var px = x + step(ground, this.settings.spread), pz = z + step(ground, this.settings.spread);
+            const set = this.settings;
+            for (let k = 0; k < set.pieces; k++) {
+                const px = x + step(ground, this.settings.spread), pz = z + step(ground, this.settings.spread);
                 ground.add(/** @type {string} */ (models[0]), [px, ground.height(px, pz) + set.lift, pz], [1.35, ground.random() * 6.283, 0.3 * k], [set.size, set.size, set.size], k ? set.ripe : set.green);
             }
         }
@@ -199,16 +201,17 @@
         static fields = Object.assign({}, LOOSE, { berries: f.whole(1, 100), size: f.number(0.05, 10), bush: range(f.metres(0.1, 5)) });   // size: of a berry
         /** @param {Ground} ground @param {number} x @param {number} z @param {string[]} models @override */
         lay(ground, x, z, models) {
-            var set = this.settings, bushes = [], k;
+            const set = this.settings, bushes = [];
+            let k;
             for (k = 0; k < set.pieces; k++) {
-                var r = between(set.bush, ground.random()), bx = x + step(ground, this.settings.spread), bz = z + step(ground, this.settings.spread);
+                const r = between(set.bush, ground.random()), bx = x + step(ground, this.settings.spread), bz = z + step(ground, this.settings.spread);
                 bushes.push(ground.add(/** @type {string} */ (models[0]), [bx, ground.height(bx, bz) + r * 0.62, bz],
                     [ground.random() * 0.2 - 0.1, ground.random() * 3, ground.random() * 0.2 - 0.1], [r, r * 0.85, r], ground.leaf(), false));
             }
             for (k = 0; k < set.berries; k++) {
-                var a = ground.random() * Math.PI * 2, out = 0.55 + ground.random() * 0.5;
+                const a = ground.random() * Math.PI * 2, out = 0.55 + ground.random() * 0.5;
                 /* On the outside of the foliage, in the upper half. */
-                var bush = bushes[k % bushes.length], high = ground.random() * 0.75, flat = Math.sqrt(1 - high * high) * bush.sx * (0.86 + (out - 0.55) * 0.24);
+                const bush = bushes[k % bushes.length], high = ground.random() * 0.75, flat = Math.sqrt(1 - high * high) * bush.sx * (0.86 + (out - 0.55) * 0.24);
                 ground.add(/** @type {string} */ (models[1]), [bush.x + Math.cos(a) * flat, bush.y + high * bush.sy * 0.95, bush.z + Math.sin(a) * flat], [0, a, 0], [set.size, set.size, set.size], null);
             }
         }
@@ -222,9 +225,9 @@
             branches: f.list({ along: f.number(-3, 3), across: f.number(-3, 3), up: f.metres(0, 3), turn: f.number(-4, 4), size: f.number(0.05, 10), back: f.optional(f.flag()) }) });
         /** @param {Ground} ground @param {number} x @param {number} z @param {string[]} models @override */
         lay(ground, x, z, models) {
-            var turn = ground.random() * Math.PI * 2, ca = Math.cos(turn), sa = Math.sin(turn);
+            const turn = ground.random() * Math.PI * 2, ca = Math.cos(turn), sa = Math.sin(turn);
             this.settings.branches.forEach(function (/** @type {any} */ b) {
-                var px = x + b.along * ca - b.across * sa, pz = z + b.along * sa + b.across * ca;
+                const px = x + b.along * ca - b.across * sa, pz = z + b.along * sa + b.across * ca;
                 ground.add(/** @type {string} */ (models[0]), [px, ground.height(px, pz) + b.up, pz], [b.turn * 1.2 + (b.back ? Math.PI : 0), -turn - b.turn, 0], [b.size, b.size, b.size], null);
             });
         }
@@ -236,8 +239,8 @@
         static fields = Object.assign({}, LOOSE, { size: range(f.metres(0.02, 3)) });
         /** @param {Ground} ground @param {number} x @param {number} z @param {string[]} models @override */
         lay(ground, x, z, models) {
-            for (var k = 0; k < this.settings.pieces; k++) {
-                var s = between(this.settings.size, ground.random()), px = x + step(ground, this.settings.spread), pz = z + step(ground, this.settings.spread);
+            for (let k = 0; k < this.settings.pieces; k++) {
+                const s = between(this.settings.size, ground.random()), px = x + step(ground, this.settings.spread), pz = z + step(ground, this.settings.spread);
                 ground.add(/** @type {string} */ (models[0]), [px, ground.base(px, pz, s * 0.6) + s * 0.34, pz],
                     [ground.random() * 3, ground.random() * 3, ground.random() * 3], [s, s * 0.8, s], ground.rock());
             }

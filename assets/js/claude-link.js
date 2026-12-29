@@ -11,14 +11,14 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var FILE = "claude-link.key.js", LOOK = 4000, MOST_NOTES = 60, REPLACED = 4000;   // ms between two looks
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const FILE = "claude-link.key.js", LOOK = 4000, MOST_NOTES = 60, REPLACED = 4000;   // ms between two looks
 
     /* ---------- What went wrong ---------- */
-    var notes = [];
+    const notes = [];
     function note(kind, text) {
         text = String(text).slice(0, 1200);
-        var same = notes.filter(function (n) {
+        const same = notes.filter(function (n) {
             return n.kind === kind && n.text === text;
         })[0];
         if (same) {
@@ -42,7 +42,7 @@
             note("error", told(e.reason));
         });
         [["error", "error"], ["warn", "warning"]].forEach(function (pair) {
-            var before = target.console[pair[0]];
+            const before = target.console[pair[0]];
             target.console[pair[0]] = function () {
                 try {
                     note(pair[1], Array.prototype.map.call(arguments, told).join(" "));
@@ -53,7 +53,7 @@
     }
 
     /* ---------- Which line of the program put a thing into the world ---------- */
-    var origins = new WeakMap();
+    const origins = new WeakMap();
     /** The two innermost places in the files of the game, from the text of a stack. */
     function placesIn(stack) {
         return String(stack).split("\n").map(function (line) {
@@ -66,10 +66,10 @@
             }).join(" < ");
     }
     function watchScene(scene) {
-        var add = scene.add;
+        const add = scene.add;
         scene.add = function () {
-            var from = placesIn(new Error().stack);
-            for (var i = 0; i < arguments.length; i++) {
+            const from = placesIn(new Error().stack);
+            for (let i = 0; i < arguments.length; i++) {
                 if (!origins.has(arguments[i])) {
                     origins.set(arguments[i], from);
                 }
@@ -87,7 +87,7 @@
     function clean(name) {
         return typeof name === "string" ? name.replace(/\p{Cc}/gu, " ").trim().slice(0, 40) || "Claude" : "Claude";
     }
-    var current = null;
+    let current = null;
     class ClaudeLink {
     /**
      * o: { wanted(): is the debug mode on, handle(tool, input, who): promise
@@ -95,7 +95,7 @@
      * once; each gets its own line and its name on the sign.
      */
         constructor(o) {
-            var self = this;
+            const self = this;
             this.o = o; this.lines = new Map(); this.gaveWay = new Set();
             current = this;
             if (!atHome(global.location)) {
@@ -130,7 +130,7 @@
             if (!this.o.wanted()) {
                 this.hangUp(); return;
             }
-            var doc = global.document, script = doc.createElement("script");
+            const doc = global.document, script = doc.createElement("script");
             script.src = FILE + "?" + Date.now();
             script.onload = script.onerror = function () {
                 script.remove();
@@ -138,7 +138,7 @@
             doc.head.appendChild(script);
         }
         hangUp() {
-            var had = this.lines.size > 0;
+            const had = this.lines.size > 0;
             this.lines.forEach(function (line) {
                 line.socket.onclose = null; line.socket.close();
             });
@@ -152,10 +152,10 @@
             if (!this.o.wanted()) {
                 return;
             }
-            var self = this, addresses = (Array.isArray(found) ? found : [found]).filter(function (at) {
+            const self = this, addresses = (Array.isArray(found) ? found : [found]).filter(function (at) {
                 return at && at.port && at.key;
             });
-            var keys = new Set(addresses.map(function (at) {
+            const keys = new Set(addresses.map(function (at) {
                 return at.key;
             }));
             this.lines.forEach(function (line, key) {
@@ -167,8 +167,8 @@
                 if (self.gaveWay.has(address.key) || self.lines.has(address.key)) {
                     return;
                 }
-                var socket = new global.WebSocket("ws://127.0.0.1:" + Number(address.port) + "/?key=" + encodeURIComponent(address.key));
-                var line = { socket: socket, who: clean(address.who) };
+                const socket = new global.WebSocket("ws://127.0.0.1:" + Number(address.port) + "/?key=" + encodeURIComponent(address.key));
+                const line = { socket: socket, who: clean(address.who) };
                 self.lines.set(address.key, line);
                 socket.onopen = function () {
                     self.o.changed(true);
@@ -187,7 +187,8 @@
             });
         }
         answer(line, message) {
-            var asked, handle = this.o.handle, socket = line.socket;
+            let asked;
+            const handle = this.o.handle, socket = line.socket;
             try {
                 asked = JSON.parse(message);
             } catch (e) {

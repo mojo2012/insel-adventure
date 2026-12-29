@@ -9,12 +9,12 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     /** Where the slip goes: centred over the point, below it near the top. */
     function place(width, height, x, y, viewWidth, viewHeight) {
-        var left = Math.max(8, Math.min(x - width / 2, viewWidth - width - 8));
-        var top = y - height - 14;
+        const left = Math.max(8, Math.min(x - width / 2, viewWidth - width - 8));
+        let top = y - height - 14;
         if (top < 8) {
             top = y + 18;
         }
@@ -24,12 +24,12 @@
 
     /** The nearest point with a tip within radius pixels of x, y, or null. */
     function pick(points, x, y, radius) {
-        var best = null, bestD = radius;
+        let best = null, bestD = radius;
         points.forEach(function (p) {
             if (!p.tip) {
                 return;
             }
-            var d = Math.hypot(p.px - x, p.py - y);
+            const d = Math.hypot(p.px - x, p.py - y);
             if (d <= bestD) {
                 best = p; bestD = d;
             }
@@ -37,7 +37,7 @@
         return best;
     }
 
-    var slip = null;
+    let slip = null;
     function element() {
         if (slip || !global.document) {
             return slip;
@@ -52,21 +52,21 @@
 
     /** Show title + text on the slip, anchored at the client point x, y. */
     function show(title, text, x, y) {
-        var el = element();
+        const el = element();
         if (!el) {
             return;
         }
         el.textContent = "";
-        var head = global.document.createElement("b");
+        const head = global.document.createElement("b");
         head.textContent = title;
         el.appendChild(head);
         if (text) {
-            var body = global.document.createElement("span");
+            const body = global.document.createElement("span");
             body.textContent = text;
             el.appendChild(body);
         }
         el.hidden = false;
-        var at = place(el.offsetWidth, el.offsetHeight, x, y, global.innerWidth, global.innerHeight);
+        const at = place(el.offsetWidth, el.offsetHeight, x, y, global.innerWidth, global.innerHeight);
         el.style.left = at.left + "px";
         el.style.top = at.top + "px";
     }
@@ -87,7 +87,7 @@
      * the click handler asks whether this click was that release.
      */
     function longPress(el, onLong) {
-        var timer = null, start = null, fired = false;
+        let timer = null, start = null, fired = false;
         function cancel() {
             if (timer) {
                 clearTimeout(timer);
@@ -117,7 +117,7 @@
             e.preventDefault();
         });
         return function swallowClick() {
-            var was = fired;
+            const was = fired;
             fired = false;
             return was;
         };

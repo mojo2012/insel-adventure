@@ -5,11 +5,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(game) {
-        var {
+        const {
             S, terrain, hunting, angling, work, home, minimap, forest, felling, instancing, meadow, hud, saving, freeBody, syncSwimTool
         } = game;
 
@@ -36,7 +36,7 @@
             if (S.mode !== "playing" || S.sleeping) {
                 return false;
             }
-            var wp = InselAdventure.MapRules.normalizeWaypoint(place, minimap.MAP_RANGE);
+            const wp = InselAdventure.MapRules.normalizeWaypoint(place, minimap.MAP_RANGE);
             if (!wp) {
                 return false;
             }
@@ -50,8 +50,8 @@
             S.px = wp.x; S.pz = wp.z;
             /* Ground level at the cross: terrain, pit and hut floor count, a
                roof or deck above it does not. */
-            var ground = home.standingHeight(wp.x, wp.z);
-            var landing = InselAdventure.MapRules.teleportLanding(ground,
+            const ground = home.standingHeight(wp.x, wp.z);
+            const landing = InselAdventure.MapRules.teleportLanding(ground,
                 terrain.waterLevelAt(wp.x, wp.z), terrain.waterDepthAt(wp.x, wp.z),
                 game.drinking.SWIM_ENTER_DEPTH);
             S.py = landing.y;

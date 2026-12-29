@@ -12,11 +12,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
-    var HALO = 0, FLAME = 1, SPARK = 2, SPARKS = 9;
+    const HALO = 0, FLAME = 1, SPARK = 2, SPARKS = 9;
 
-    var VERTEX = [
+    const VERTEX = [
         "attribute vec2 aPart;",   // kind, seed
         "uniform float uTime, uPower;",
         "uniform vec3 uLean;",
@@ -50,7 +50,7 @@
         "}"
     ].join("\n");
 
-    var FRAGMENT = [
+    const FRAGMENT = [
         "uniform float uTime, uPower, uGlow;",
         "varying vec2 vUv;",
         "varying vec2 vPart;",
@@ -96,24 +96,24 @@
 
     /** Halo, flame (in slices, so that it can bend) and sparks. */
     function flameGeometry(THREE) {
-        var pos = [], uv = [], part = [], index = [];
+        const pos = [], uv = [], part = [], index = [];
         function sheet(width, low, high, slices, kind, seed) {
-            for (var i = 0; i <= slices; i++) {
+            for (let i = 0; i <= slices; i++) {
                 [0, 1].forEach(function (u) {
                     pos.push((u - 0.5) * width, low + (high - low) * i / slices, 0);
                     uv.push(u, i / slices); part.push(kind, seed);
                     if (i && u) {
-                        var c = pos.length / 3 - 1; index.push(c - 3, c - 2, c, c - 3, c, c - 1);
+                        const c = pos.length / 3 - 1; index.push(c - 3, c - 2, c, c - 3, c, c - 1);
                     }
                 });
             }
         }
         sheet(1.0, -0.5, 0.5, 1, HALO, 0);
         sheet(0.34, -0.06, 0.46, 10, FLAME, 0);
-        for (var s = 0; s < SPARKS; s++) {
+        for (let s = 0; s < SPARKS; s++) {
             sheet(0.013, -0.0065, 0.0065, 1, SPARK, (s * 0.618 + 0.13) % 1);
         }
-        var g = new THREE.BufferGeometry();
+        const g = new THREE.BufferGeometry();
         g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
         g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
         g.setAttribute("aPart", new THREE.Float32BufferAttribute(part, 2));
@@ -124,8 +124,9 @@
 
     /** How far the tip trails: against the way of the hand, and with the wind. */
     function leanTowards(lean, vx, vy, vz, windX, windZ, dt) {
-        var x = windX - vx * 0.045, z = windZ - vz * 0.045, y = -vy * 0.02;
-        var far = Math.hypot(x, z), most = 0.24, k = 1 - Math.exp(-dt * 9);
+        let x = windX - vx * 0.045, z = windZ - vz * 0.045;
+        const y = -vy * 0.02;
+        const far = Math.hypot(x, z), most = 0.24, k = 1 - Math.exp(-dt * 9);
         if (far > most) {
             x *= most / far; z *= most / far;
         }
@@ -141,15 +142,17 @@
 
     /** Returns { mesh, update(dt, env) -> flicker }; env: { power 0..1, night 0..1, windX, windZ }. */
     function create(THREE, options) {
-        var speed = options && options.reducedMotion ? 0.35 : 1, clock = 0;
-        var uniforms = { uTime: { value: 0 }, uPower: { value: 1 }, uGlow: { value: 0.2 }, uLean: { value: new THREE.Vector3() } };
-        var mesh = new THREE.Mesh(flameGeometry(THREE), new THREE.ShaderMaterial({
+        const speed = options && options.reducedMotion ? 0.35 : 1;
+        let clock = 0;
+        const uniforms = { uTime: { value: 0 }, uPower: { value: 1 }, uGlow: { value: 0.2 }, uLean: { value: new THREE.Vector3() } };
+        const mesh = new THREE.Mesh(flameGeometry(THREE), new THREE.ShaderMaterial({
             uniforms: uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
             /* Light is added, and the flame also covers what is behind it. */
             blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor
         }));
         mesh.renderOrder = 6;
-        var here = new THREE.Vector3(), last = null;
+        const here = new THREE.Vector3();
+        let last = null;
         return {
             mesh: mesh,
             /** Just lit: it does not trail from where the last one went out. */
@@ -158,7 +161,7 @@
             },
             update: function (dt, env) {
                 clock += dt * speed;
-                var flicker = speed < 1 ? 1 : flickerAt(clock);
+                const flicker = speed < 1 ? 1 : flickerAt(clock);
                 mesh.getWorldPosition(here);
                 if (dt > 0) {
                     if (!last || last.distanceTo(here) > 3) {

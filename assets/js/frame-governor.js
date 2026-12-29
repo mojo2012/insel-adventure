@@ -13,17 +13,17 @@
 (function (global) {
     "use strict";
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
-    var SCALES = [1, 0.9, 0.8, 0.72, 0.64];
-    var WINDOW = 1.0;        // seconds that make one measurement
-    var SLOW = 1 / 54;       // slower than this on average: too slow
-    var SMOOTH = 1 / 57.5;   // faster than this: a step up may be tried
-    var LOW_PIXELS = 1.2e6;  // drawn on the simplest level
-    var FEW_PIXELS = 0.9e6;  // small screens are drawn in full
-    var UPSCALE = 0.77;      // 60 % of the pixels
-    var LEAST = 0.5;
-    var PIXELS = 3e6;        // more are not drawn, however fine the screen is
+    const SCALES = [1, 0.9, 0.8, 0.72, 0.64];
+    const WINDOW = 1.0;        // seconds that make one measurement
+    const SLOW = 1 / 54;       // slower than this on average: too slow
+    const SMOOTH = 1 / 57.5;   // faster than this: a step up may be tried
+    const LOW_PIXELS = 1.2e6;  // drawn on the simplest level
+    const FEW_PIXELS = 0.9e6;  // small screens are drawn in full
+    const UPSCALE = 0.77;      // 60 % of the pixels
+    const LEAST = 0.5;
+    const PIXELS = 3e6;        // more are not drawn, however fine the screen is
 
     class FrameGovernor {
         constructor() {
@@ -52,7 +52,7 @@
             if (pixels < FEW_PIXELS) {
                 return 1;
             }   // nothing to spare
-            var most = level === "high" ? 1 : level === "medium" ? UPSCALE : Math.min(UPSCALE, Math.max(0.6, Math.sqrt(LOW_PIXELS / pixels)));
+            const most = level === "high" ? 1 : level === "medium" ? UPSCALE : Math.min(UPSCALE, Math.max(0.6, Math.sqrt(LOW_PIXELS / pixels)));
             return Math.max(LEAST, most * scale);
         }
         get scale() {
@@ -77,7 +77,7 @@
             if (this.time < WINDOW) {
                 return null;
             }
-            var mean = this.mean = this.time / this.frames;
+            const mean = this.mean = this.time / this.frames;
             this.time = this.frames = 0;
             if (this.capped) {
                 if (mean > this.before * 0.9 && mean < this.before * 1.15) {
@@ -110,7 +110,7 @@
                 this.step = Math.min(this.step + (mean > 1 / 45 ? 2 : 1), SCALES.length - 1);
                 return "scale";
             }
-            var helped = mean < this.before * 0.94;
+            const helped = mean < this.before * 0.94;
             if (this.lowered && !helped) {
                 /* Neither pixels nor scenery: the screen or a battery saver sets the pace. */
                 this.capped = true; this.lowered = 0; this.step = 0;

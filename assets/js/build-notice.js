@@ -10,10 +10,10 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
-    var FILE = "assets/js/build-info.js";
-    var EVERY = 5 * 60 * 1000, PAUSE = 60 * 1000;   // regular check, shortest gap (ms)
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const FILE = "assets/js/build-info.js";
+    const EVERY = 5 * 60 * 1000, PAUSE = 60 * 1000;   // regular check, shortest gap (ms)
 
     /** The build that counts: after a merge the file may list several. */
     function newest(builds) {
@@ -23,7 +23,7 @@
     }
     /** Highest build number in the text of build-info.js, 0 without any. */
     function numberIn(text) {
-        var hits = /** @type {string[]} */ (String(text).match(/number:\s*\d+/g) || []);
+        const hits = /** @type {string[]} */ (String(text).match(/number:\s*\d+/g) || []);
         return hits.reduce(function (best, hit) {
             return Math.max(best, Number(hit.replace(/\D/g, "")));
         }, 0);
@@ -33,7 +33,7 @@
     }
     /** "Build 76 · 24.12.2026 20:15" in the time zone of the player. */
     function label(build) {
-        var at = new Date(build.time);
+        const at = new Date(build.time);
         return phrase("buildNotice.buildNumberGetFull", { number: build.number, two: two(at.getDate()), two2: two(at.getMonth() + 1), getFullYear: at.getFullYear(), two3: two(at.getHours()), two4: two(at.getMinutes()) });
     }
 
@@ -43,7 +43,9 @@
         if (!/^http/.test(global.location.protocol) || !global.fetch) {
             return;
         }
-        var notice = document.getElementById("updateNotice"), last = Date.now(), timer = setInterval(check, EVERY);
+        const notice = document.getElementById("updateNotice");
+        let last = Date.now();
+        const timer = setInterval(check, EVERY);
         notice.addEventListener("click", function () {
             global.location.reload();
         });   // leaving saves the game
@@ -68,7 +70,7 @@
 
     InselAdventure.BuildNotice = { newest: newest, numberIn: numberIn, label: label };
     if (global.document) {
-        var running = newest(global.InselBuilds || []);
+        const running = newest(global.InselBuilds || []);
         if (running) {
             start(global.document, running);
         }

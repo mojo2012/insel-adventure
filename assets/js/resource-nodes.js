@@ -5,10 +5,10 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     function create(game) {
-        var {
+        const {
             mulberry, config, terrain, D, H, LAKES, VOLCANO, SPAWN, LANDMARKS, coastRadius, islandPoint, moisture, riverInfo, coastDist, inLake, groundH,
             groundSlope, groundBaseY, siteTaken, qEuler, addInstance, writeEntry, countOf, LEAF_COLS, ROCK_COLS, pick, treeRegistry, pruneInlandPalms, thinTrees,
             fruitTrees, boulders, stoneFields, stoneStats, stoneRng, stoneFieldPoint, withStoneRng, trailDist, landmarkDist, partOf
@@ -16,12 +16,12 @@
 
         /* ================= Resource nodes =================
            Spread over the whole island so food, wood and stone can be found inland too. */
-        var PILES = InselAdventure.GameData.finds.piles, ITEMS = InselAdventure.Catalogs.items;
-        var Wilds = InselAdventure.Wilds, { Strewn, Pile, OnBeach, treeCan } = InselAdventure.WildAbilities;
-        var nodes = [], nodeCells = {};
+        const PILES = InselAdventure.GameData.finds.piles, ITEMS = InselAdventure.Catalogs.items;
+        const Wilds = InselAdventure.Wilds, { Strewn, Pile, OnBeach, treeCan } = InselAdventure.WildAbilities;
+        const nodes = [], nodeCells = {};
         /* What a pile needs to lay itself out; entries go to the node that is being made. */
-        var /** @type {any[]} */ laid = [];
-        var laying = {
+        let /** @type {any[]} */ laid = [];
+        const laying = {
             random: function () {
                 return game.rng();
             }, height: groundH, base: groundBaseY,
@@ -31,7 +31,7 @@
                 return pick(ROCK_COLS);
             },
             add: function (model, at, turned, size, colour, gone) {
-                var ref = { stays: gone === false, entry: null };
+                const ref = { stays: gone === false, entry: null };
                 laid.push(ref);
                 return addInstance(partOf(model), at[0], at[1], at[2], qEuler(turned[0], turned[1], turned[2]), size[0], size[1], size[2], colour, ref);
             }
@@ -41,19 +41,19 @@
             if (terrain.waterDepthAt(x, z) > 0.2 || siteTaken(x, z)) {
                 return;
             }
-            var pile = Wilds.ability(type, Pile);
+            const pile = Wilds.ability(type, Pile);
             laid = [];
             pile.lay(laying, x, z, Wilds.get(type).models);
-            var cell = Math.floor(x / 4) + "," + Math.floor(z / 4);
+            const cell = Math.floor(x / 4) + "," + Math.floor(z / 4);
             (nodeCells[cell] = nodeCells[cell] || []).push(x, z);
             nodes.push({ type: type, x: x, z: z, refs: laid, hand: pile.settings.hand, marker: pile.settings.marker, available: true, timer: 0 });
         }
         /** Is this spot covered by a pile of things to gather? */
         function nodeCovers(x, z) {
-            for (var gx = Math.floor((x - 0.8) / 4); gx <= Math.floor((x + 0.8) / 4); gx++) {
-                for (var gz = Math.floor((z - 0.8) / 4); gz <= Math.floor((z + 0.8) / 4); gz++) {
-                    var cell = nodeCells[gx + "," + gz];
-                    for (var i = 0; cell && i < cell.length; i += 2) {
+            for (let gx = Math.floor((x - 0.8) / 4); gx <= Math.floor((x + 0.8) / 4); gx++) {
+                for (let gz = Math.floor((z - 0.8) / 4); gz <= Math.floor((z + 0.8) / 4); gz++) {
+                    const cell = nodeCells[gx + "," + gz];
+                    for (let i = 0; cell && i < cell.length; i += 2) {
                         if (Math.hypot(cell[i] - x, cell[i + 1] - z) < 0.75) {
                             return true;
                         }
@@ -87,17 +87,17 @@
            the forest floor instead of in the middle of meadows. */
         pruneInlandPalms();
         thinTrees();
-        var placementRng = mulberry(20261224);
-        var palmTrees = treeRegistry.filter(function (t) {
+        const placementRng = mulberry(20261224);
+        const palmTrees = treeRegistry.filter(function (t) {
             return treeCan(t, OnBeach) && !t.removed;
         });
-        var looseWoodTrees = treeRegistry.filter(function (t) {
+        const looseWoodTrees = treeRegistry.filter(function (t) {
             return !treeCan(t, OnBeach) && !t.removed;
         });
         function nearestTreeOf(list, x, z) {
-            var best = null, bestD = Infinity;
+            let best = null, bestD = Infinity;
             list.forEach(function (t) {
-                var d = Math.hypot(t.x - x, t.z - z);
+                const d = Math.hypot(t.x - x, t.z - z);
                 if (d < bestD) {
                     bestD = d; best = t;
                 }
@@ -105,20 +105,20 @@
             return best;
         }
         function nodeSpotOk(x, z) {
-            var h = groundH(x, z);
+            const h = groundH(x, z);
             if (h < 0.45 || inLake(x, z) || groundSlope(x, z) > 0.85) {
                 return false;
             }
-            var ri = riverInfo(x, z);
+            const ri = riverInfo(x, z);
             return !(ri && !ri.dry && ri.dist < 8);
         }
         function openSpot(volcano, fits) {
-            var at = islandPoint(0, 0.99), x = at.x, z = at.z;
-            var h = groundH(x, z);
+            const at = islandPoint(0, 0.99), x = at.x, z = at.z;
+            const h = groundH(x, z);
             if (inLake(x, z)) {
                 return null;
             }
-            var river = riverInfo(x, z);
+            const river = riverInfo(x, z);
             if (river && river.dist < 15) {
                 return null;
             }
@@ -133,7 +133,8 @@
             } }) ? { x: x, z: z } : null;
         }
         /* What a kind has to know to find its places (Strewn). */
-        var strewing = "", island = {
+        let strewing = "";
+        const island = {
             random: placementRng, chance: function () {
                 return game.rng();
             }, palms: palmTrees, trees: looseWoodTrees, nearest: nearestTreeOf,
@@ -145,7 +146,7 @@
         };
         /** One pile at a place, or where its kind lies near there: coconuts and wood under the nearest tree. */
         function addPile(type, x, z) {
-            var spot = Wilds.ability(type, Strewn).near(island, x, z);
+            const spot = Wilds.ability(type, Strewn).near(island, x, z);
             addNode(type, spot.x, spot.z);
         }
         /* Starting area on the south beach: something to gather right away.
@@ -167,7 +168,7 @@
         /* No coconut at the lake: palms (and their fallen nuts) only grow
            at the sea coast, so the lake shore gets loose wood instead. */
         PILES.lakes.forEach(function (o) {
-            var lake = LAKES[o[0]];
+            const lake = LAKES[o[0]];
             addPile(o[1], lake.x + lake.r * o[2], lake.z + lake.r * o[3]);
         });
         /* Every fruit tree is a node: picking removes only the fruit. An apple
@@ -189,19 +190,19 @@
            mountain slopes, river banks, rocky coast, dry ground - hardly
            any in moist flat meadows, none on trails or at the spawn). */
         withStoneRng(function () {
-            var rand = stoneRng, rule = PILES.moreStone, chance = rule.chance;
-            var placedHere = [];
+            const rand = stoneRng, rule = PILES.moreStone, chance = rule.chance;
+            const placedHere = [];
             /* Spatial grids keep the spacing checks fast on huge islands. */
-            var placedGrid = {}, boulderGrid = {};
+            const placedGrid = {}, boulderGrid = {};
             boulders.forEach(function (b) {
-                var key = Math.floor(b.x / 24) + "," + Math.floor(b.z / 24);
+                const key = Math.floor(b.x / 24) + "," + Math.floor(b.z / 24);
                 if (!boulderGrid[key]) {
                     boulderGrid[key] = [];
                 }
                 boulderGrid[key].push(b);
             });
             function stoneNodeSpot(x, z) {
-                var h = groundH(x, z);
+                const h = groundH(x, z);
                 if (h < 0.6 || inLake(x, z) || groundSlope(x, z) > 0.92) {
                     return false;
                 }
@@ -217,24 +218,24 @@
                 if (landmarkDist(x, z) < rule.sights) {
                     return false;
                 }
-                var ri = riverInfo(x, z);
+                const ri = riverInfo(x, z);
                 if (ri && !ri.dry && ri.dist < rule.river) {
                     return false;
                 }
-                var cx = Math.floor(x / 24), cz = Math.floor(z / 24);
-                for (var gx = cx - 1; gx <= cx + 1; gx++) {
-                    for (var gz = cz - 1; gz <= cz + 1; gz++) {
-                        var cell = placedGrid[gx + "," + gz];
+                const cx = Math.floor(x / 24), cz = Math.floor(z / 24);
+                for (let gx = cx - 1; gx <= cx + 1; gx++) {
+                    for (let gz = cz - 1; gz <= cz + 1; gz++) {
+                        const cell = placedGrid[gx + "," + gz];
                         if (cell) {
-                            for (var i = 0; i < cell.length; i++) {
+                            for (let i = 0; i < cell.length; i++) {
                                 if (Math.hypot(x - cell[i].x, z - cell[i].z) < rule.apart) {
                                     return false;
                                 }
                             }
                         }
-                        var bcell = boulderGrid[gx + "," + gz];
+                        const bcell = boulderGrid[gx + "," + gz];
                         if (bcell) {
-                            for (var b = 0; b < bcell.length; b++) {
+                            for (let b = 0; b < bcell.length; b++) {
                                 if (Math.hypot(x - bcell[b].x, z - bcell[b].z) <
                     bcell[b].s + 2.0) {
                                     return false;
@@ -247,9 +248,9 @@
             }
             function addStoneNode(x, z, inField) {
                 addNode(rule.what, x, z);
-                var placed = { x: x, z: z };
+                const placed = { x: x, z: z };
                 placedHere.push(placed);
-                var key = Math.floor(x / 24) + "," + Math.floor(z / 24);
+                const key = Math.floor(x / 24) + "," + Math.floor(z / 24);
                 if (!placedGrid[key]) {
                     placedGrid[key] = [];
                 }
@@ -261,9 +262,9 @@
                 }
             }
             stoneFields.forEach(function (field) {
-                var want = countOf(rule.field);
-                for (var i = 0; i < want * 14 && want > 0; i++) {
-                    var p = stoneFieldPoint(field);
+                let want = countOf(rule.field);
+                for (let i = 0; i < want * 14 && want > 0; i++) {
+                    const p = stoneFieldPoint(field);
                     if (stoneNodeSpot(p.x, p.z)) {
                         addStoneNode(p.x, p.z, true); want--;
                     }
@@ -271,21 +272,21 @@
             });
             /* A few extra piles on the way inland from the starting beach. */
             rule.onTheWay.forEach(function (o) {
-                var x = SPAWN.x + o[0], z = SPAWN.z + o[1];
+                const x = SPAWN.x + o[0], z = SPAWN.z + o[1];
                 if (stoneNodeSpot(x, z)) {
                     addStoneNode(x, z, false);
                 }
             });
-            var scatterTarget = config.areaCount(rule.number);
-            var placed = 0;
-            for (var j = 0; j < scatterTarget * 32 && placed < scatterTarget; j++) {
-                var a2 = rand() * Math.PI * 2;
-                var d2 = Math.sqrt(rand()) * 0.99;
-                var x2 = Math.cos(a2) * coastRadius(a2) * d2;
-                var z2 = Math.sin(a2) * coastRadius(a2) * d2;
-                var h2 = groundH(x2, z2), slope2 = groundSlope(x2, z2);
-                var ri2 = riverInfo(x2, z2);
-                var accept = chance.always + slope2 * chance.steep + (h2 > H(45) ? chance.mountain : 0) +
+            const scatterTarget = config.areaCount(rule.number);
+            let placed = 0;
+            for (let j = 0; j < scatterTarget * 32 && placed < scatterTarget; j++) {
+                const a2 = rand() * Math.PI * 2;
+                const d2 = Math.sqrt(rand()) * 0.99;
+                const x2 = Math.cos(a2) * coastRadius(a2) * d2;
+                const z2 = Math.sin(a2) * coastRadius(a2) * d2;
+                const h2 = groundH(x2, z2), slope2 = groundSlope(x2, z2);
+                const ri2 = riverInfo(x2, z2);
+                let accept = chance.always + slope2 * chance.steep + (h2 > H(45) ? chance.mountain : 0) +
           (d2 > 0.92 && slope2 > 0.15 ? chance.coast : 0) +
           (ri2 && ri2.dist >= 14 && ri2.dist < 105 ? chance.river : 0) +
           (moisture(x2, z2) < -0.2 ? chance.dry : 0);

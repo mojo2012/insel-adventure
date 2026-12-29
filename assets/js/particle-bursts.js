@@ -5,24 +5,24 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     function create(THREE, game) {
-        var {
+        const {
             clamp, scene, groundH
         } = game;
 
-        var bursts = [];
+        const bursts = [];
         function chipBurst(x, y, z, color, n, spread, up) {
-            var pos = new Float32Array(n * 3), vel = [];
-            for (var i = 0; i < n; i++) {
+            const pos = new Float32Array(n * 3), vel = [];
+            for (let i = 0; i < n; i++) {
                 pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
                 vel.push([(Math.random() - 0.5) * spread, Math.random() * up,
                     (Math.random() - 0.5) * spread]);
             }
-            var geo = new THREE.BufferGeometry();
+            const geo = new THREE.BufferGeometry();
             geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-            var pts = new THREE.Points(geo, new THREE.PointsMaterial({
+            const pts = new THREE.Points(geo, new THREE.PointsMaterial({
                 color: color, size: 0.16, transparent: true, opacity: 0.95, depthWrite: false }));
             pts.renderOrder = 5;
             pts.frustumCulled = false;
@@ -30,11 +30,11 @@
             bursts.push({ pts: pts, vel: vel, life: 0.85 });
         }
         function updateBursts(dt) {
-            for (var i = bursts.length - 1; i >= 0; i--) {
-                var b = bursts[i];
+            for (let i = bursts.length - 1; i >= 0; i--) {
+                const b = bursts[i];
                 b.life -= dt;
-                var pos = b.pts.geometry.attributes.position;
-                for (var k = 0; k < pos.count; k++) {
+                const pos = b.pts.geometry.attributes.position;
+                for (let k = 0; k < pos.count; k++) {
                     b.vel[k][1] -= 9.5 * dt;
                     pos.setXYZ(k,
                         pos.getX(k) + b.vel[k][0] * dt,

@@ -17,11 +17,11 @@
 (function (global) {
     "use strict";
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
-    var LEAST = 6, MOST = 60, SHARE = 0.25;   // ms per picture for writing shaders, by how long pictures take; one is always written
-    var JUMP = 15;     // metres between two pictures after which nothing may be missing
-    var AT_ONCE = 3;   // the first pictures wait for everything
+    const LEAST = 6, MOST = 60, SHARE = 0.25;   // ms per picture for writing shaders, by how long pictures take; one is always written
+    const JUMP = 15;     // metres between two pictures after which nothing may be missing
+    const AT_ONCE = 3;   // the first pictures wait for everything
 
     /** Time for new shaders in one picture. Pure logic. */
     class Budget {
@@ -67,7 +67,7 @@
         }
         /** done: promise that is settled once the card has drawn the picture. */
         add(done) {
-            var self = this;
+            const self = this;
             function gone() {
                 self.waiting--;
             }
@@ -76,7 +76,7 @@
         }
     }
 
-    var places = null;
+    let places = null;
     /** Placeholders for what belongs to one instanced mesh. */
     function placeholders(THREE) {
         if (!places) {
@@ -86,7 +86,7 @@
     }
     /** The matrix of an instance as a node, for any mesh. */
     function matrixNode(THREE) {
-        var T = THREE.TSL, from = placeholders(THREE).matrix;
+        const T = THREE.TSL, from = placeholders(THREE).matrix;
         return T.mat4.apply(T, [0, 4, 8, 12].map(function (at) {
             return T.instancedBufferAttribute(from, "vec4", 16, at);
         }));
@@ -110,19 +110,19 @@
 
     /** One drawable thing for every kind of shader below these roots. */
     function samplesOf(roots) {
-        var known = new Set(), list = [];
+        const known = new Set(), list = [];
         roots.forEach(function (root) {
             root.traverse(function (o) {
                 if (!(o.isMesh || o.isPoints || o.isLine) || !o.geometry || !o.geometry.attributes.position || !o.material) {
                     return;
                 }
-                var materials = [].concat(o.material);
+                const materials = [].concat(o.material);
                 if (materials.some(function (m) {
                     return !m.visible;
                 })) {
                     return;
                 }
-                var key = [materials.map(function (m) {
+                const key = [materials.map(function (m) {
                     return m.uuid;
                 }), o.isInstancedMesh ? kindOf(o) : "", !!o.isSkinnedMesh, !!o.castShadow, !!o.receiveShadow, Object.keys(o.geometry.attributes).sort()].join("|");
                 if (known.has(key)) {
@@ -142,7 +142,7 @@
             this.takeObjects(); this.takePipelines(); this.takeDrawing();
         }
         begin(camera) {
-            var at = this.eye.setFromMatrixPosition(camera.matrixWorld); this.budget.begin(performance.now(), at.x, at.z);
+            const at = this.eye.setFromMatrixPosition(camera.matrixWorld); this.budget.begin(performance.now(), at.x, at.z);
         }
 
         waitForAll() {
@@ -157,7 +157,7 @@
          * that are not in it yet). Returns a function that puts everything back.
          */
         showAll(more) {
-            var scene = this.scene, stage = new this.THREE.Group(), list = samplesOf([scene].concat(more || [])), before = list.map(function (o) {
+            const scene = this.scene, stage = new this.THREE.Group(), list = samplesOf([scene].concat(more || [])), before = list.map(function (o) {
                 return { o: o, visible: o.visible, culled: o.frustumCulled, children: o.children, count: o.geometry.instanceCount };
             });
             stage.name = "samples";
@@ -187,9 +187,9 @@
 
         /** Every drawn thing gets its own data where the shader has placeholders. */
         takeObjects() {
-            var self = this, objects = this.renderer._objects, create = objects.createRenderObject;
+            const self = this, objects = this.renderer._objects, create = objects.createRenderObject;
             objects.createRenderObject = function () {
-                var made = create.apply(objects, arguments);
+                const made = create.apply(objects, arguments);
                 if (made.object.isInstancedMesh) {
                     self.adopt(made);
                 }
@@ -204,7 +204,7 @@
          * Three.js remembers them and would free them while others still use them.
          */
         goQuietly(made) {
-            var nodes = this.renderer._nodes, clear = made.onDispose;
+            const nodes = this.renderer._nodes, clear = made.onDispose;
             made.onDispose = function () {
                 if (!nodes.get(made).nodeBuilderState) {
                     made.getBindings = function () {
@@ -213,14 +213,15 @@
                 }
                 clear();
             };
-            var attributes = made.getAttributes;
+            const attributes = made.getAttributes;
             made.getAttributes = function () {
                 return made.geometry.attributes.position ? attributes.call(made) : [];
             };
         }
         adopt(made) {
-            var self = this, mesh = made.object, kind = Object.getPrototypeOf(made), pooled = !!mesh.userData.pool;
-            var needsUpdate = /** @type {any} */ (Object.getOwnPropertyDescriptor(kind, "needsUpdate")).get, mapped = null, matrix = null, color = null;
+            const self = this, mesh = made.object, kind = Object.getPrototypeOf(made), pooled = !!mesh.userData.pool;
+            const needsUpdate = /** @type {any} */ (Object.getOwnPropertyDescriptor(kind, "needsUpdate")).get;
+            let mapped = null, matrix = null, color = null;
             Object.defineProperty(made, "needsUpdate", { get: function () {
                 return pooled !== !!mesh.userData.pool || needsUpdate.call(made);
             } });
@@ -228,7 +229,7 @@
                 if (made.attributes && (matrix !== mesh.instanceMatrix || color !== mesh.instanceColor)) {
                     made.attributes = null;
                 }
-                var list = kind.getAttributes.call(made);
+                const list = kind.getAttributes.call(made);
                 if (list !== mapped) {
                     matrix = mesh.instanceMatrix; color = mesh.instanceColor;
                     self.use(matrix, mesh); if (color) {
@@ -256,13 +257,13 @@
         }
         /** The matrices of a mesh as one buffer with four columns. */
         own(attribute) {
-            var known = this.buffers.get(attribute);
+            let known = this.buffers.get(attribute);
             if (known) {
                 return known;
             }
-            var THREE = this.THREE, buffer = new THREE.InstancedInterleavedBuffer(attribute.array, 16, 1);
+            const THREE = this.THREE, buffer = new THREE.InstancedInterleavedBuffer(attribute.array, 16, 1);
             known = { buffer: buffer, parts: [0, 4, 8, 12].map(function (at) {
-                var part = new THREE.InterleavedBufferAttribute(buffer, 4, at);
+                const part = new THREE.InterleavedBufferAttribute(buffer, 4, at);
                 part.isInstancedBufferAttribute = true;
                 return part;
             }) };
@@ -271,14 +272,14 @@
         }
         /** Levels of detail share their matrices: the buffer goes with the last of them. */
         use(attribute, mesh) {
-            var users = this.users.get(attribute);
+            let users = this.users.get(attribute);
             if (!users) {
                 this.users.set(attribute, users = new Set());
             }
             users.add(mesh);
         }
         leave(attribute, mesh) {
-            var users = this.users.get(attribute), known = this.buffers.get(attribute), store = this.renderer._attributes;
+            const users = this.users.get(attribute), known = this.buffers.get(attribute), store = this.renderer._attributes;
             if (!users || !users.delete(mesh) || users.size) {
                 return;
             }
@@ -291,7 +292,7 @@
         }
 
         takePipelines() {
-            var self = this, pipelines = this.renderer._pipelines;
+            const self = this, pipelines = this.renderer._pipelines;
             pipelines.updateForRender = function (made) {
                 /* What was already in the picture must not vanish from it while a new shader is compiled. */
                 pipelines.getForRender(made, self.budget.running && !self.seen.has(made.object) && self.isPart(made.scene, made.material) ? [] : null);
@@ -302,8 +303,9 @@
         }
         /** Shader and pipeline stay until their material goes. */
         keep(made) {
-            var nodes = this.renderer._nodes, pipelines = this.renderer._pipelines, material = made.material, key = made.initialCacheKey;
-            var state = made.getNodeBuilderState(), pipeline = pipelines.get(made).pipeline, kept = material.userData.kept;
+            const nodes = this.renderer._nodes, pipelines = this.renderer._pipelines, material = made.material, key = made.initialCacheKey;
+            const state = made.getNodeBuilderState(), pipeline = pipelines.get(made).pipeline;
+            let kept = material.userData.kept;
             if (!kept) {
                 Object.defineProperty(material.userData, "kept", { value: kept = new Set(), configurable: true });   // not copied with the material
                 material.addEventListener("dispose", function gone() {
@@ -325,7 +327,7 @@
                 });
             }
             if (!kept.has(pipeline)) {
-                var programs = [pipeline.vertexProgram, pipeline.fragmentProgram];
+                const programs = [pipeline.vertexProgram, pipeline.fragmentProgram];
                 pipeline.usedTimes++; programs.forEach(function (p) {
                     p.usedTimes++;
                 });
@@ -347,16 +349,16 @@
         }
 
         takeDrawing() {
-            var self = this, renderer = this.renderer, direct = renderer._renderObjectDirect, budget = this.budget;
+            const self = this, renderer = this.renderer, direct = renderer._renderObjectDirect, budget = this.budget;
             renderer._renderObjectDirect = function (object, material, scene, camera, lights, group, clipping, pass) {
-                var fresh = budget.running && !self.seen.has(object) && self.isPart(scene, material);
+                const fresh = budget.running && !self.seen.has(object) && self.isPart(scene, material);
                 if (fresh && !budget.open) {
-                    var made = renderer._objects.get(object, material, scene, camera, lights, renderer._currentRenderContext, clipping, pass);
+                    const made = renderer._objects.get(object, material, scene, camera, lights, renderer._currentRenderContext, clipping, pass);
                     if (!renderer._nodes.nodeBuilderCache.has(made.initialCacheKey)) {
                         return;
                     }
                 }
-                var from = fresh ? performance.now() : 0;
+                const from = fresh ? performance.now() : 0;
                 direct.call(renderer, object, material, scene, camera, lights, group, clipping, pass);
                 if (fresh) {
                     budget.spent += performance.now() - from; if (!Array.isArray(object.material)) {
@@ -368,7 +370,7 @@
     }
     /** A texture is to be read in another way, with the same picture: nothing is sent to the card again. */
     WebGpuSteady.resample = function (renderer, texture) {
-        var known = renderer._textures.has(texture) && renderer._textures.get(texture);
+        const known = renderer._textures.has(texture) && renderer._textures.get(texture);
         if (!known || !known.initialized || known.version !== texture.version) {
             texture.needsUpdate = true; return;
         }

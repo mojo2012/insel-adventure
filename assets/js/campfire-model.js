@@ -15,7 +15,7 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     /* Particle counts by quality; software rendering stays cheapest. */
     function qualityCounts(quality, software) {
@@ -28,7 +28,7 @@
         return { sparks: 88, smoke: 34 };
     }
 
-    var NOISE = [
+    const NOISE = [
         "float hash21(vec2 p) {",
         "  p = fract(p * vec2(234.34, 435.345));",
         "  p += dot(p, p + 34.23);",
@@ -47,7 +47,7 @@
         "}"
     ].join("\n");
 
-    var FLAME_VERTEX = [
+    const FLAME_VERTEX = [
         "attribute float aLayer;",
         "attribute float aPhase;",
         "uniform float uTime;",
@@ -71,7 +71,7 @@
         "}"
     ].join("\n");
 
-    var FLAME_FRAGMENT = [
+    const FLAME_FRAGMENT = [
         "uniform float uTime;",
         "uniform float uSeed;",
         "uniform float uGlow;",
@@ -113,7 +113,7 @@
         "}"
     ].join("\n");
 
-    var EMBER_FRAGMENT = [
+    const EMBER_FRAGMENT = [
         "uniform float uTime;",
         "uniform float uSeed;",
         "uniform float uEmber;",
@@ -138,7 +138,7 @@
         "}"
     ].join("\n");
 
-    var SPARK_VERTEX = [
+    const SPARK_VERTEX = [
         "attribute vec4 aSeed;",
         "uniform float uTime;",
         "uniform vec2 uWind;",
@@ -162,7 +162,7 @@
         "}"
     ].join("\n");
 
-    var SPARK_FRAGMENT = [
+    const SPARK_FRAGMENT = [
         "uniform float uGlow;",
         "varying float vLife;",
         "varying float vAlpha;",
@@ -177,7 +177,7 @@
         "}"
     ].join("\n");
 
-    var SMOKE_VERTEX = [
+    const SMOKE_VERTEX = [
         "attribute vec4 aSeed;",
         "uniform float uTime;",
         "uniform vec2 uWind;",
@@ -199,7 +199,7 @@
         "}"
     ].join("\n");
 
-    var SMOKE_FRAGMENT = [
+    const SMOKE_FRAGMENT = [
         "uniform float uTime;",
         "uniform float uNight;",
         "uniform float uSmoke;",
@@ -220,7 +220,7 @@
     ].join("\n");
 
     function mulberry(seed) {
-        var a = Math.floor(Math.abs(seed || 1) * 100000) % 2147483647 || 1;
+        let a = Math.floor(Math.abs(seed || 1) * 100000) % 2147483647 || 1;
         return function () {
             a = (a * 48271) % 2147483647;
             return (a - 1) / 2147483646;
@@ -229,17 +229,17 @@
 
     /** Crossed flame planes: three outer, two brighter inner. */
     function flameGeometry(THREE) {
-        var planes = [
+        const planes = [
             { angle: 0.0, width: 2.02, height: 1.84, base: 0.18, layer: 0 },
             { angle: Math.PI / 3, width: 1.90, height: 1.76, base: 0.20, layer: 0 },
             { angle: 2 * Math.PI / 3, width: 1.96, height: 1.80, base: 0.19, layer: 0 },
             { angle: Math.PI / 6, width: 1.06, height: 1.24, base: 0.26, layer: 1 },
             { angle: Math.PI / 2, width: 0.98, height: 1.16, base: 0.28, layer: 1 }
         ];
-        var pos = [], uv = [], layer = [], phase = [], idx = [];
+        const pos = [], uv = [], layer = [], phase = [], idx = [];
         planes.forEach(function (plane, i) {
-            var dx = Math.cos(plane.angle), dz = Math.sin(plane.angle);
-            var hw = plane.width / 2, at = pos.length / 3;
+            const dx = Math.cos(plane.angle), dz = Math.sin(plane.angle);
+            const hw = plane.width / 2, at = pos.length / 3;
             [[-hw, 0], [hw, 0], [hw, 1], [-hw, 1]].forEach(function (corner) {
                 pos.push(dx * corner[0],
                     plane.base + corner[1] * plane.height, dz * corner[0]);
@@ -249,7 +249,7 @@
             });
             idx.push(at, at + 1, at + 2, at, at + 2, at + 3);
         });
-        var geo = new THREE.BufferGeometry();
+        const geo = new THREE.BufferGeometry();
         geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
         geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
         geo.setAttribute("aLayer", new THREE.Float32BufferAttribute(layer, 1));
@@ -260,9 +260,9 @@
     }
 
     function pointsGeometry(THREE, count, rand, spread, sizeMin, sizeMax) {
-        var pos = new Float32Array(count * 3), seed = new Float32Array(count * 4);
-        for (var i = 0; i < count; i++) {
-            var a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * spread;
+        const pos = new Float32Array(count * 3), seed = new Float32Array(count * 4);
+        for (let i = 0; i < count; i++) {
+            const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * spread;
             pos[i * 3] = Math.cos(a) * r;
             pos[i * 3 + 1] = 0.42 + rand() * 0.25;
             pos[i * 3 + 2] = Math.sin(a) * r;
@@ -271,7 +271,7 @@
             seed[i * 4 + 2] = rand() * Math.PI * 2;
             seed[i * 4 + 3] = sizeMin + rand() * (sizeMax - sizeMin);
         }
-        var geo = new THREE.BufferGeometry();
+        const geo = new THREE.BufferGeometry();
         geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
         geo.setAttribute("aSeed", new THREE.BufferAttribute(seed, 4));
         geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 2.6, 0), 7);
@@ -288,13 +288,13 @@
      */
     function create(THREE, options) {
         options = options || {};
-        var counts = qualityCounts(options.quality, options.software);
-        var seed = options.seed == null ? Math.random() : options.seed;
-        var rand = mulberry(seed * 7919 + 13);
-        var group = new THREE.Group();
-        var clock = rand() * 100;
+        const counts = qualityCounts(options.quality, options.software);
+        const seed = options.seed == null ? Math.random() : options.seed;
+        const rand = mulberry(seed * 7919 + 13);
+        const group = new THREE.Group();
+        let clock = rand() * 100;
 
-        var uniforms = {
+        const uniforms = {
             uTime: { value: clock }, uSeed: { value: seed },
             uWind: { value: new THREE.Vector2(0.05, 0.03) },
             uRain: { value: 0 }, uFlicker: { value: 0.9 },
@@ -303,7 +303,7 @@
             uPixelScale: { value: 650 }
         };
 
-        var flames = new THREE.Mesh(flameGeometry(THREE), new THREE.ShaderMaterial({
+        const flames = new THREE.Mesh(flameGeometry(THREE), new THREE.ShaderMaterial({
             uniforms: uniforms, vertexShader: FLAME_VERTEX,
             fragmentShader: FLAME_FRAGMENT, transparent: true,
             depthWrite: false, side: THREE.DoubleSide,
@@ -313,7 +313,7 @@
         group.add(flames);
 
         /* Ember bed under the logs. */
-        var emberBed = new THREE.Mesh(options.shapes.bed,
+        const emberBed = new THREE.Mesh(options.shapes.bed,
             new THREE.ShaderMaterial({
                 uniforms: uniforms,
                 vertexShader: "varying vec2 vUv; void main() { vUv = uv;" +
@@ -325,17 +325,17 @@
         group.add(emberBed);
 
         /* Coals: dark lumps, some of them glowing; no two fires have them turned alike. */
-        var coalMat = new THREE.MeshStandardMaterial({
+        const coalMat = new THREE.MeshStandardMaterial({
             roughness: 1, metalness: 0, vertexColors: true,
             emissive: new THREE.Color(0xff4400), emissiveIntensity: 0.35
         });
-        var coals = new THREE.Mesh(options.shapes.coals, coalMat);
+        const coals = new THREE.Mesh(options.shapes.coals, coalMat);
         coals.rotation.y = rand() * Math.PI * 2;
         coals.castShadow = true;
         group.add(coals);
 
         /* The charred ends of the logs glow with the fire. */
-        var charMat = null;
+        let charMat = null;
         if (options.embers) {
             options.embers.traverse(function (o) {
                 if (o.isMesh) {
@@ -345,7 +345,7 @@
         }
 
         /* Heat glow around the flames and warm light pool on the ground. */
-        var glow = null, groundGlow = null;
+        let glow = null, groundGlow = null;
         if (options.softTexture) {
             glow = new THREE.Sprite(new THREE.SpriteMaterial({
                 map: options.softTexture, color: 0xff7a26, transparent: true,
@@ -366,7 +366,7 @@
             group.add(groundGlow);
         }
 
-        var sparks = new THREE.Points(
+        const sparks = new THREE.Points(
             pointsGeometry(THREE, counts.sparks, rand, 0.42, 0.035, 0.075),
             new THREE.ShaderMaterial({
                 uniforms: uniforms, vertexShader: SPARK_VERTEX,
@@ -376,7 +376,7 @@
         sparks.renderOrder = 6;
         group.add(sparks);
 
-        var smoke = new THREE.Points(
+        const smoke = new THREE.Points(
             pointsGeometry(THREE, counts.smoke, rand, 0.42, 0.8, 1.25),
             new THREE.ShaderMaterial({
                 uniforms: uniforms, vertexShader: SMOKE_VERTEX,
@@ -386,18 +386,18 @@
         smoke.renderOrder = 7;
         group.add(smoke);
 
-        var speed = options.reducedMotion ? 0.4 : 1;
+        const speed = options.reducedMotion ? 0.4 : 1;
         return {
             group: group,
             /** Advance the fire; returns the flicker for the point light. */
             update: function (dt, env) {
                 env = env || {};
                 clock += dt * speed;
-                var night = Math.max(0, Math.min(1, env.night || 0));
-                var rain = Math.max(0, Math.min(1, env.rain || 0));
-                var wind = Math.max(0, Math.min(1, env.wind == null ? 0.2 : env.wind));
-                var dir = env.windDir || { x: 0.87, z: 0.49 };
-                var flicker = 0.88
+                const night = Math.max(0, Math.min(1, env.night || 0));
+                const rain = Math.max(0, Math.min(1, env.rain || 0));
+                const wind = Math.max(0, Math.min(1, env.wind == null ? 0.2 : env.wind));
+                const dir = env.windDir || { x: 0.87, z: 0.49 };
+                let flicker = 0.88
           + Math.sin(clock * 11.3 + seed * 40) * 0.085
           + Math.sin(clock * 23.7 + seed * 71) * 0.055
           + Math.sin(clock * 5.1 + seed * 23) * 0.045
@@ -426,7 +426,7 @@
                 if (groundGlow) {
                     groundGlow.material.opacity = (0.055 + night * 0.12) * flicker;
                 }
-                var distance = env.distance == null ? 0 : env.distance;
+                const distance = env.distance == null ? 0 : env.distance;
                 sparks.visible = smoke.visible = distance < 78;
                 if (glow) {
                     glow.visible = distance < 150;

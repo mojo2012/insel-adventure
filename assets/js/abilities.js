@@ -10,11 +10,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Ability) {
         require("./entity.js");
     }
-    var Ability = InselAdventure.Ability, f = InselAdventure.fields;
+    const Ability = InselAdventure.Ability, f = InselAdventure.fields;
 
     /** Can be built: page of the building book, what it costs, seconds of work and tools. */
     class BuildPlan extends Ability {
@@ -52,7 +52,7 @@
         /** @type {any} */
         box = null;
         placed() {
-            var e = this.entity, body = e.body || {}, scale = e.group.scale;
+            const e = this.entity, body = e.body || {}, scale = e.group.scale;
             if (this.settings.shape === "round") {
                 if (e.y == null) {
                     this.collider = this.game.collisionGrid.add(e.x, e.z, this.settings.radius || body.radius, true);
@@ -61,7 +61,7 @@
                 }
                 return;
             }
-            var half = body.hz - body.hx, dx = Math.sin(e.rot) * half, dz = Math.cos(e.rot) * half;
+            const half = body.hz - body.hx, dx = Math.sin(e.rot) * half, dz = Math.cos(e.rot) * half;
             this.collider = this.game.collisionGrid.addCapsule(e.x - dx, e.z - dz, e.x + dx, e.z + dz, body.hx, { built: true, floor: e.y });
         }
         removed() {
@@ -102,9 +102,9 @@
         /** @type {any[]} */
         moving = [];
         shaped() {
-            var e = this.entity;
+            const e = this.entity;
             this.moving = this.settings.parts.map(function (/** @type {any} */ one) {
-                var part = e.part(one.part);
+                const part = e.part(one.part);
                 if (!part) {
                     throw new Error("Thing \"" + e.kind + "\": the model has no part \"" + one.part + "\" to open.");
                 }
@@ -112,7 +112,7 @@
             });
         }
         placed() {
-            var self = this;
+            const self = this;
             this.entity.on("opened", function () {
                 self.target = 1;
             });
@@ -125,7 +125,7 @@
             if (Math.abs(this.open - this.target) <= 0.005) {
                 return;
             }
-            var open = this.open += (this.target - this.open) * Math.min(1, dt * 6), moving = this.moving;
+            const open = this.open += (this.target - this.open) * Math.min(1, dt * 6), moving = this.moving;
             this.settings.parts.forEach(function (/** @type {any} */ one, /** @type {number} */ i) {
                 moving[i].rotation[one.axis] = open * one.angle;
             });
@@ -158,7 +158,7 @@
             }
         }
         placed() {
-            var self = this;
+            const self = this;
             this.entity.on("dismantling", function (/** @type {{ against: string }} */ asked) {
                 if (self.storage.usedSlots()) {
                     asked.against = self.words.emptyFirst;
@@ -171,7 +171,7 @@
     class Dismantle extends Ability {
     /** Why it has to stay, asked of the other abilities with the event "dismantling"; "" when it can go. */
         against() {
-            var asked = { against: "" };
+            const asked = { against: "" };
             this.entity.emit("dismantling", asked);
             return asked.against;
         }
@@ -180,14 +180,14 @@
             if (from !== "floor") {
                 return [];
             }
-            var self = this, against = this.against(), phrase = InselAdventure.phrase;
+            const self = this, against = this.against(), phrase = InselAdventure.phrase;
             return [{ icon: this.game.ICONS[this.entity.kind], title: phrase("partBuilding.dismantleLabel", { label: this.words.label }), desc: against || phrase("partBuilding.getHalfWoodBack"), enabled: !against,
                 run: function () {
                     self.dismantle();
                 } }];
         }
         dismantle() {
-            var game = this.game, e = this.entity;
+            const game = this.game, e = this.entity;
             if (this.against() || !e.world.remove(e)) {
                 return;
             }
@@ -204,15 +204,15 @@
         /** @type {any[]} */
         bent = [];
         shaped() {
-            var e = this.entity, groundH = this.game.groundH, bent = this.bent, y = e.group.position.y, c = Math.cos(e.rot), s = Math.sin(e.rot);
+            const e = this.entity, groundH = this.game.groundH, bent = this.bent, y = e.group.position.y, c = Math.cos(e.rot), s = Math.sin(e.rot);
             e.group.position.y += this.settings.lift;
             if (e.y == null) {
                 e.group.traverse(function (/** @type {any} */ o) {
                     if (!o.isMesh) {
                         return;
                     }
-                    var at = (o.geometry = o.geometry.clone()).attributes.position;
-                    for (var i = 0; i < at.count; i++) {
+                    const at = (o.geometry = o.geometry.clone()).attributes.position;
+                    for (let i = 0; i < at.count; i++) {
                         at.setY(i, at.getY(i) + groundH(e.x + at.getX(i) * c + at.getZ(i) * s, e.z - at.getX(i) * s + at.getZ(i) * c) - y);
                     }
                     o.geometry.computeBoundingSphere();
@@ -242,18 +242,18 @@
         placed() {
             /* The seed comes from the spot, so a restored fire burns like the one that was saved,
                and two fires never flicker in step. */
-            var e = this.entity, seed = Math.abs(Math.sin(e.x * 12.9898 + e.z * 78.233) * 43758.5453) % 1;
-            var made = this.game.kindle(e, seed);
+            const e = this.entity, seed = Math.abs(Math.sin(e.x * 12.9898 + e.z * 78.233) * 43758.5453) % 1;
+            const made = this.game.kindle(e, seed);
             this.flames = made.flames; this.lamp = made.lamp;
         }
         /** @param {number} dt */
         update(dt) {
-            var e = this.entity, S = this.game.S, far = Math.hypot(e.x - S.px, e.z - S.pz), light = this.settings.light;
+            const e = this.entity, S = this.game.S, far = Math.hypot(e.x - S.px, e.z - S.pz), light = this.settings.light;
             this.flames.group.visible = far <= this.settings.seen;
             if (far > this.settings.seen) {
                 this.lamp.intensity = 0; return;
             }
-            var air = this.game.air();
+            const air = this.game.air();
             this.lamp.intensity = (air.dark ? light.night : light.day) * this.flames.update(dt, Object.assign(air, { distance: far }));
         }
         /** The nearest one the player can cook at, or null. @param {any} world */
@@ -286,7 +286,7 @@
         take(_sips) {}
         /** The nearest one with water in reach of the player, those that never run out first; or null. @param {any} world */
         static near(world) {
-            var S = world.game.S, find = function (/** @type {boolean} */ endless) {
+            const S = world.game.S, find = function (/** @type {boolean} */ endless) {
                 return world.nearest(WaterSource, { x: S.px, z: S.pz }, function (/** @type {WaterSource} */ source) {
                     return source.endless === endless && source.sips() !== null ? source.settings.reach : 0;
                 });
@@ -319,13 +319,13 @@
         static fields = { item: f.text() };
         static texts = ["pack", "packHint", "packed", "laidOut", "noRoom"];
         actions() {
-            var self = this;
+            const self = this;
             return [{ icon: this.game.ICONS[this.settings.item], title: this.words.pack, desc: this.words.packHint, enabled: true, run: function () {
                 self.pack();
             } }];
         }
         pack() {
-            var game = this.game, S = game.S, e = this.entity, item = this.settings.item, words = this.words;
+            const game = this.game, S = game.S, e = this.entity, item = this.settings.item, words = this.words;
             if (!e.world.holds(e) || S.sleeping) {
                 return;
             }
@@ -343,19 +343,19 @@
         }
         /** The kind of thing an item becomes, or null. @param {string} item @returns {string | null} */
         static thingOf(item) {
-            var Kind = InselAdventure.Entities.all().find(function (/** @type {any} */ kind) {
+            const Kind = InselAdventure.Entities.all().find(function (/** @type {any} */ kind) {
                 return (InselAdventure.Entities.settings(kind.id, Portable) || {}).item === item;
             });
             return Kind ? Kind.id : null;
         }
         /** Lays an item from the inventory out right in front of the player. @param {any} world @param {string} item */
         static layOut(world, item) {
-            var game = world.game, S = game.S, id = Portable.thingOf(item);
+            const game = world.game, S = game.S, id = Portable.thingOf(item);
             if (!id || S.mode !== "playing" || S.sleeping || S.skid || S.swimming || game.climbs() || !(S.inv[item] > 0)) {
                 return;
             }
-            var words = InselAdventure.Catalogs.buildings[id], room = InselAdventure.Entities.settings(id, Placement);
-            var spot = room.floor && game.floorSpot(id) || { x: S.px + Math.sin(S.face) * (room.radius + 0.4), z: S.pz + Math.cos(S.face) * (room.radius + 0.4) };
+            const words = InselAdventure.Catalogs.buildings[id], room = InselAdventure.Entities.settings(id, Placement);
+            const spot = room.floor && game.floorSpot(id) || { x: S.px + Math.sin(S.face) * (room.radius + 0.4), z: S.pz + Math.cos(S.face) * (room.radius + 0.4) };
             if (!game.spotValid(spot, id)) {
                 game.toast(words.noRoom);
                 game.sfx.denied();

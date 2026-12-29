@@ -12,12 +12,12 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
     /** Colour (RGB) and height or relief picture to one RGBA array, height in alpha. */
     function combine(colour, relief, channel) {
-        var out = new Uint8Array(colour.length);
-        for (var i = 0; i < out.length; i += 4) {
+        const out = new Uint8Array(colour.length);
+        for (let i = 0; i < out.length; i += 4) {
             out[i] = colour[i]; out[i + 1] = colour[i + 1]; out[i + 2] = colour[i + 2];
             out[i + 3] = relief[i + channel];
         }
@@ -28,16 +28,16 @@
      * height (blue) around 0.5. Slopes stay the same whatever the resolution.
      */
     function rockMask(relief, size) {
-        var out = new Uint8Array(relief.length), steep = 1.7 * size / 512;
+        const out = new Uint8Array(relief.length), steep = 1.7 * size / 512;
         function height(x, y) {
             return relief[(((y + size) % size) * size + (x + size) % size) * 4 + 2] / 255;
         }
         function pack(slope) {
             return Math.max(0, Math.min(255, Math.round(255 * (0.5 - slope * steep))));
         }
-        for (var y = 0; y < size; y++) {
-            for (var x = 0; x < size; x++) {
-                var i = (y * size + x) * 4;
+        for (let y = 0; y < size; y++) {
+            for (let x = 0; x < size; x++) {
+                const i = (y * size + x) * 4;
                 out[i] = relief[i]; out[i + 1] = relief[i + 1];
                 out[i + 2] = pack(height(x + 1, y) - height(x - 1, y));
                 out[i + 3] = pack(height(x, y + 1) - height(x, y - 1));
@@ -47,7 +47,7 @@
     }
 
     /* Leaves on the sheet, tip on top: x, y, width, height. See the bake script. */
-    var LEAVES = {
+    const LEAVES = {
             fern: [[0, 0, 128, 640], [128, 0, 128, 640], [256, 0, 128, 640]],
             fir: [[384, 0, 320, 320], [704, 0, 320, 320], [384, 320, 320, 320], [704, 320, 320, 320]],
             broad: [[0, 640, 96, 192], [96, 640, 96, 192], [192, 640, 96, 192], [288, 640, 96, 192]],
@@ -67,7 +67,7 @@
         }, SHEET = [1024, 1408];
     /** Where a leaf lies in a texture of the sheet, v = 0 at the stalk: [u0, u1, v at stalk, v at tip]. */
     function leafUv(kind, index) {
-        var c = LEAVES[kind][index % LEAVES[kind].length];
+        const c = LEAVES[kind][index % LEAVES[kind].length];
         return [c[0] / SHEET[0], (c[0] + c[2]) / SHEET[0], (c[1] + c[3] - 1) / SHEET[1], (c[1] + 1) / SHEET[1]];
     }
     /** Draws photographed leaves in any colour on a canvas; sheet: canvas of the leaves. */
@@ -76,13 +76,14 @@
     }
     /** Stalk at x, y; angle and hue in the units of the canvas, light in percent. */
     LeafStamps.prototype.draw = function (ctx, kind, index, x, y, angle, len, hue, sat, light) {
-        var c = LEAVES[kind][index % LEAVES[kind].length], h = Math.round(hue / 5) * 5, l = Math.max(2, Math.round(light / 3) * 3), s = Math.round(sat / 8) * 8;
-        var key = [kind, index % LEAVES[kind].length, h, s, l].join(), leaf = this.tinted[key];
+        const c = LEAVES[kind][index % LEAVES[kind].length], h = Math.round(hue / 5) * 5, l = Math.max(2, Math.round(light / 3) * 3), s = Math.round(sat / 8) * 8;
+        const key = [kind, index % LEAVES[kind].length, h, s, l].join();
+        let leaf = this.tinted[key];
         if (!leaf) {
             leaf = this.tinted[key] = global.document.createElement("canvas");
-            var shrink = kind === "fir" ? 1 : 0.5;
+            const shrink = kind === "fir" ? 1 : 0.5;
             leaf.width = c[2] * shrink; leaf.height = c[3] * shrink;
-            var g = /** @type {CanvasRenderingContext2D} */ (leaf.getContext("2d"));
+            const g = /** @type {CanvasRenderingContext2D} */ (leaf.getContext("2d"));
             g.imageSmoothingQuality = "high";
             g.drawImage(this.sheet, c[0], c[1], c[2], c[3], 0, 0, leaf.width, leaf.height);
             g.globalCompositeOperation = "multiply";
@@ -91,7 +92,7 @@
             g.globalCompositeOperation = "destination-in";
             g.drawImage(this.sheet, c[0], c[1], c[2], c[3], 0, 0, leaf.width, leaf.height);
         }
-        var wide = len * c[2] / c[3];
+        const wide = len * c[2] / c[3];
         ctx.save();
         ctx.translate(x, y); ctx.rotate(angle + Math.PI / 2);
         ctx.drawImage(leaf, -wide / 2, -len, wide, len);
@@ -100,7 +101,7 @@
 
     /* ---------- Things made of wood, clay, cloth ... ---------- */
     /** Edge of a small scan in the world (m), depth of its relief. */
-    var SURFACES = {
+    const SURFACES = {
         wood: [1.3, 2.2], clay: [1.4, 1.4], thatch: [1.6, 2.5], soil: [1.5, 3], iron: [0.7, 0.5], cloth: [0.55, 1.2],
         palm: [1.6, 3], pineBark: [1.2, 4]
     };
@@ -113,9 +114,10 @@
         if (this.made[kind]) {
             return this.made[kind];
         }
-        var tools = InselAdventure.NatureModels.textureTools, data = this.pixels[kind], sum = [0, 0, 0], n = 0;
-        for (var i = 0; i < data[0].length; i += 52) {
-            for (var k = 0; k < 3; k++) {
+        const tools = InselAdventure.NatureModels.textureTools, data = this.pixels[kind], sum = [0, 0, 0];
+        let n = 0;
+        for (let i = 0; i < data[0].length; i += 52) {
+            for (let k = 0; k < 3; k++) {
                 sum[k] += Math.pow(data[0][i + k] / 255, 2.2);
             }
             n++;
@@ -132,10 +134,10 @@
         if (material.userData.scan) {
             return material;
         }
-        var made = this.get(THREE, kind);
+        const made = this.get(THREE, kind);
         material.map = made.map; material.bumpMap = made.bump; material.bumpScale = SURFACES[kind][1];
         if (kind === "wood") {   // weathered in the open
-            var grey = material.color.r * 0.3 + material.color.g * 0.55 + material.color.b * 0.15;
+            const grey = material.color.r * 0.3 + material.color.g * 0.55 + material.color.b * 0.15;
             material.color.lerp(new THREE.Color().setRGB(grey * 1.18, grey, grey * 0.76, THREE.ColorManagement.workingColorSpace), 0.34);
         }
         material.color.setRGB(material.color.r / made.mean[0], material.color.g / made.mean[1], material.color.b / made.mean[2], THREE.ColorManagement.workingColorSpace);
@@ -148,9 +150,10 @@
      * Models from files keep their own texture coordinates.
      */
     Surfaces.prototype.dress = function (THREE, group) {
-        var self = this, seed = 1;
+        const self = this;
+        let seed = 1;
         group.traverse(function (mesh) {
-            var kind = mesh.isMesh && mesh.material.userData && mesh.material.userData.surface;
+            const kind = mesh.isMesh && mesh.material.userData && mesh.material.userData.surface;
             if (!kind) {
                 return;
             }
@@ -164,17 +167,18 @@
     };
     /** Texture coordinates from three sides, u along the longest edge of the shape. */
     function boxUv(position, scale, shift) {
-        var low = [1e9, 1e9, 1e9], high = [-1e9, -1e9, -1e9], uv = new Float32Array(position.length / 3 * 2), i, k;
+        const low = [1e9, 1e9, 1e9], high = [-1e9, -1e9, -1e9], uv = new Float32Array(position.length / 3 * 2);
+        let i, k;
         for (i = 0; i < position.length; i++) {
             k = i % 3; low[k] = Math.min(low[k], position[i]); high[k] = Math.max(high[k], position[i]);
         }
-        var size = [0, 1, 2].map(function (a) {
+        const size = [0, 1, 2].map(function (a) {
             return high[a] - low[a];
         });
         for (i = 0; i < position.length; i += 9) {
-            var p = position, ax = p[i + 3] - p[i], ay = p[i + 4] - p[i + 1], az = p[i + 5] - p[i + 2], bx = p[i + 6] - p[i], by = p[i + 7] - p[i + 1], bz = p[i + 8] - p[i + 2];
-            var n = [Math.abs(ay * bz - az * by), Math.abs(az * bx - ax * bz), Math.abs(ax * by - ay * bx)];
-            var face = n[0] > n[1] && n[0] > n[2] ? 0 : n[1] > n[2] ? 1 : 2, axes = [0, 1, 2].filter(function (a) {
+            const p = position, ax = p[i + 3] - p[i], ay = p[i + 4] - p[i + 1], az = p[i + 5] - p[i + 2], bx = p[i + 6] - p[i], by = p[i + 7] - p[i + 1], bz = p[i + 8] - p[i + 2];
+            const n = [Math.abs(ay * bz - az * by), Math.abs(az * bx - ax * bz), Math.abs(ax * by - ay * bx)];
+            const face = n[0] > n[1] && n[0] > n[2] ? 0 : n[1] > n[2] ? 1 : 2, axes = [0, 1, 2].filter(function (a) {
                 return a !== face;
             });
             if (size[axes[1]] > size[axes[0]]) {
@@ -188,19 +192,19 @@
         return uv;
     }
     function wrapped(THREE, geometry, scale, shift) {
-        var g = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+        const g = geometry.index ? geometry.toNonIndexed() : geometry.clone();
         g.setAttribute("uv", new THREE.BufferAttribute(boxUv(g.attributes.position.array, scale, shift), 2));
         return g;
     }
 
     function draw(url, width, height) {
         return new Promise(function (resolve, reject) {
-            var image = new global.Image();
+            const image = new global.Image();
             image.onload = function () {
                 try {
-                    var canvas = global.document.createElement("canvas");
+                    const canvas = global.document.createElement("canvas");
                     canvas.width = width; canvas.height = height;
-                    var ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d", { willReadFrequently: true }));
+                    const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d", { willReadFrequently: true }));
                     ctx.imageSmoothingQuality = "high";
                     ctx.drawImage(image, 0, 0, width, height);
                     resolve(canvas);
@@ -219,19 +223,20 @@
             return /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d")).getImageData(0, 0, size, size).data;
         });
     }
-    var LARGE = ["meadow", "litter", "sand", "gravel", "rock", "bark"], SMALL = 512;
+    const LARGE = ["meadow", "litter", "sand", "gravel", "rock", "bark"], SMALL = 512;
     /**
      * Resolves to { size, leaves (LeafStamps), surfaces (Surfaces), meadow, litter, sand, gravel,
      * bark, barkHeight, rock, rockMask, mud (light in the colour, height in alpha; mudSize) } or null.
      */
     function load(size) {
-        var data = InselAdventure.PhotoTextureData;
+        const data = InselAdventure.PhotoTextureData;
         if (!data) {
             return Promise.resolve(null);
         }
-        var names = Object.keys(data).filter(function (name) {
-                return name !== "leaves";
-            }), sheet = null;
+        const names = Object.keys(data).filter(function (name) {
+            return name !== "leaves";
+        });
+        let sheet = null;
         return draw(data.leaves[0], SHEET[0], SHEET[1]).then(function (canvas) {
             sheet = canvas;
             return Promise.all(names.map(function (name) {
@@ -240,7 +245,7 @@
                 }));
             }));
         }).then(function (pairs) {
-            var out = { size: size, leaves: new LeafStamps(sheet), mudSize: SMALL }, small = {};
+            const out = { size: size, leaves: new LeafStamps(sheet), mudSize: SMALL }, small = {};
             names.forEach(function (name, i) {
                 if (LARGE.indexOf(name) < 0) {
                     small[name] = pairs[i].map(function (a) {
@@ -255,7 +260,7 @@
             out.mud = combine(small.mud[0], small.mud[1], 0);
             out.rockMask = rockMask(pairs[names.indexOf("rock")][1], size);
             out.barkHeight = new Uint8Array(pairs[names.indexOf("bark")][1]);
-            for (var i = 3; i < out.bark.length; i += 4) {
+            for (let i = 3; i < out.bark.length; i += 4) {
                 out.bark[i] = 255;
             }
             InselAdventure.PhotoTextureData = null;   // several megabytes of text

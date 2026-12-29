@@ -5,18 +5,18 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(THREE, game) {
-        var {
+        const {
             clamp, models, waterLevelAt, groundH, scene, camera, tire, forestStreamer, treeRegistry, boulders, refreshToolVisibility, seaLife,
             ITEMS, controlHeading, S, hunt, wildlife, noiseBurst, sfx, discoverItem, recordDiscovery, equipTool, toast, refreshHUD, bumpChip, beginAction,
             absHours, chipBurst
         } = game;
 
-        var Hunt = InselAdventure.Hunt, HUNTING = InselAdventure.GameData.hunting, BODY = HUNTING.body;
-        var Tools = InselAdventure.Tools, { Butchers, Throws, Weapon } = InselAdventure.ToolAbilities, Animals = InselAdventure.Animals,
+        const Hunt = InselAdventure.Hunt, HUNTING = InselAdventure.GameData.hunting, BODY = HUNTING.body;
+        const Tools = InselAdventure.Tools, { Butchers, Throws, Weapon } = InselAdventure.ToolAbilities, Animals = InselAdventure.Animals,
             { Grabbed, Health, LeavesCarcass, Meat, Schools, ShiesAway } = InselAdventure.AnimalAbilities;
         /** The weapon this flies from. @param {string} kind "arrow", "spear" */
         function weaponOf(kind) {
@@ -26,10 +26,10 @@
         }
 
         /* ---------- Hunting: bow, spear, projectiles ---------- */
-        var projectiles = [];
-        var thrownSpear = null;
+        let projectiles = [];
+        let thrownSpear = null;
         function projectileMesh(kind) {
-            var g = new THREE.Group(), made = models.piece("tools/" + kind).group;
+            const g = new THREE.Group(), made = models.piece("tools/" + kind).group;
             /* Tools stand upright in their files, here the tip flies ahead. */
             made.rotation.x = Math.PI / 2;
             g.add(made);
@@ -37,7 +37,7 @@
             return g;
         }
         function aimDirection() {
-            var flat = Math.cos(S.pitch);
+            const flat = Math.cos(S.pitch);
             return {
                 x: -Math.sin(S.yaw) * flat,
                 y: -Math.sin(S.pitch) + 0.06,
@@ -45,12 +45,12 @@
             };
         }
         function launchProjectile(kind, speed, velocity, from, remote) {
-            var dir = aimDirection();
-            var len = Math.hypot(dir.x, dir.y, dir.z) || 1;
+            const dir = aimDirection();
+            const len = Math.hypot(dir.x, dir.y, dir.z) || 1;
             if (!remote) {
                 S.face = Math.atan2(dir.x, dir.z);
             }
-            var p = {
+            const p = {
                 kind: kind,
                 x: from ? from.x : S.px + dir.x * 0.6,
                 y: from ? from.y : S.py + 1.45,
@@ -83,7 +83,7 @@
            dots, Esc / right mouse / tool switch lowers the weapon
            without spending anything. A spear still thrusts in melee
            when game stands close in front (interaction-prompt). */
-        var /** @type {any} */ bowAim = {
+        const /** @type {any} */ bowAim = {
             draw: new InselAdventure.BowAim.Draw(), source: null, kind: null, weapon: null,
             elevation: 0.05, releasedAt: 0, loose: false
         };
@@ -103,7 +103,7 @@
             if (bowDrawing() || !canAim(kind)) {
                 return false;
             }
-            var weapon = Tools.skill(kind, Weapon);
+            const weapon = Tools.skill(kind, Weapon);
             if (weapon.missile !== kind && (S.inv[weapon.missile] || 0) < 1) {
                 toast(weapon.says("empty"));
                 sfx.denied();
@@ -157,12 +157,12 @@
          * always agree.
          */
         function aimShot(tNow) {
-            var sway = bowAim.draw.sway();
-            var yaw = S.yaw + Math.sin(tNow / 0.64) * sway;
-            var pitch = -bowAim.elevation + Math.cos(tNow / 0.53) * sway * 0.7;
-            var dir = InselAdventure.BowAim.direction(yaw, pitch);
-            var speed = InselAdventure.BowAim.speedFor(bowAim.weapon.settings, bowAim.draw.power);
-            var shoulderY = S.py - game.footing.sink + game.input.stance.eye - 0.07;
+            const sway = bowAim.draw.sway();
+            const yaw = S.yaw + Math.sin(tNow / 0.64) * sway;
+            const pitch = -bowAim.elevation + Math.cos(tNow / 0.53) * sway * 0.7;
+            const dir = InselAdventure.BowAim.direction(yaw, pitch);
+            const speed = InselAdventure.BowAim.speedFor(bowAim.weapon.settings, bowAim.draw.power);
+            const shoulderY = S.py - game.footing.sink + game.input.stance.eye - 0.07;
             return {
                 from: { x: S.px + dir.x * 0.45, y: shoulderY + dir.y * 0.45,
                     z: S.pz + dir.z * 0.45 },
@@ -172,7 +172,7 @@
         }
         /** What a point of the flight would hit, in projectile order. */
         function flightStop(p) {
-            var hit = null;
+            let hit = null;
             wildlife.list().forEach(function (a) {
                 if (hit || a.dead) {
                     return;
@@ -187,7 +187,7 @@
             if (projectileSolid(p.x, p.y, p.z)) {
                 return "solid";
             }
-            var wl = waterLevelAt(p.x, p.z);
+            const wl = waterLevelAt(p.x, p.z);
             if (p.y <= wl && wl > groundH(p.x, p.z)) {
                 return "water";
             }
@@ -202,18 +202,18 @@
            side camera each dot is a step of the flight, and the gaps
            between them show how fast and how far it still carries.
            The dot has a dark rim so it reads against a bright sky. */
-        var TRAJ_MAX = 160;
-        var trajGeo = new THREE.BufferGeometry();
+        const TRAJ_MAX = 160;
+        const trajGeo = new THREE.BufferGeometry();
         trajGeo.setAttribute("position", new THREE.BufferAttribute(
             new Float32Array(TRAJ_MAX * 3), 3));
-        var trajLine = (function () {
-            var cv = document.createElement("canvas"); cv.width = cv.height = 64;
-            var c = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d"));
+        const trajLine = (function () {
+            const cv = document.createElement("canvas"); cv.width = cv.height = 64;
+            const c = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d"));
             c.beginPath(); c.arc(32, 32, 26, 0, 6.2832);
             c.fillStyle = "rgba(30,26,20,0.55)"; c.fill();
             c.beginPath(); c.arc(32, 32, 19, 0, 6.2832);
             c.fillStyle = "rgba(255,255,255,0.98)"; c.fill();
-            var dots = new THREE.Points(trajGeo, new THREE.PointsMaterial({
+            const dots = new THREE.Points(trajGeo, new THREE.PointsMaterial({
                 map: new THREE.CanvasTexture(cv), size: 0.30, sizeAttenuation: true,
                 transparent: true, opacity: 0.95, depthTest: false,
                 depthWrite: false }));
@@ -222,12 +222,12 @@
             scene.add(dots);
             return dots;
         })();
-        var impactMark = new THREE.Group();
-        var impactRing = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.23, 28),
+        const impactMark = new THREE.Group();
+        const impactRing = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.23, 28),
             new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true,
                 opacity: 0.95, depthTest: false, depthWrite: false,
                 side: THREE.DoubleSide }));
-        var impactDot = new THREE.Mesh(new THREE.CircleGeometry(0.05, 16),
+        const impactDot = new THREE.Mesh(new THREE.CircleGeometry(0.05, 16),
             impactRing.material);
         impactMark.add(impactRing, impactDot);
         impactMark.visible = false; impactMark.renderOrder = 21;
@@ -238,16 +238,18 @@
             impactMark.visible = false;
         }
         function updateTrajectory(tNow) {
-            var shot = aimShot(tNow);
-            var path = InselAdventure.BowAim.trajectory(shot.from, shot.velocity,
+            const shot = aimShot(tNow);
+            const path = InselAdventure.BowAim.trajectory(shot.from, shot.velocity,
                 flightStop, bowAim.weapon.settings.range);
             /* One dot every step of the flight, a little wider apart the
                farther it flies, so the whole arc stays a readable row. */
-            var pos = trajGeo.attributes.position.array, count = 0;
+            const pos = trajGeo.attributes.position.array;
+            let count = 0;
             /* The first dot waits until the shot has left the figure. */
-            var spacing = bowAim.weapon.settings.dots, walked = -1.1;
-            for (var i = 1; i < path.points.length && count < TRAJ_MAX; i++) {
-                var a = path.points[i - 1], b = path.points[i];
+            const spacing = bowAim.weapon.settings.dots;
+            let walked = -1.1;
+            for (let i = 1; i < path.points.length && count < TRAJ_MAX; i++) {
+                const a = path.points[i - 1], b = path.points[i];
                 walked += Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
                 if (walked < spacing) {
                     continue;
@@ -264,10 +266,10 @@
             impactMark.quaternion.copy(camera.quaternion);
             /* The ring grows with its distance, so a far landing point
                reads as clearly as a near one. */
-            var far = Math.hypot(path.impact.x - camera.position.x,
+            const far = Math.hypot(path.impact.x - camera.position.x,
                 path.impact.y - camera.position.y,
                 path.impact.z - camera.position.z);
-            var pulse = (1 + Math.sin(tNow * 6) * 0.12) *
+            const pulse = (1 + Math.sin(tNow * 6) * 0.12) *
         Math.max(1, Math.min(3.2, far * 0.055));
             impactMark.scale.set(pulse, pulse, pulse);
             impactMark.visible = !!path.hit;
@@ -278,8 +280,8 @@
             if (!bowDrawing()) {
                 return false;
             }
-            var kind = bowAim.kind, weapon = bowAim.weapon, itself = weapon.missile === kind;
-            var shot = aimShot(performance.now() / 1000);
+            const kind = bowAim.kind, weapon = bowAim.weapon, itself = weapon.missile === kind;
+            const shot = aimShot(performance.now() / 1000);
             bowAim.draw.release();
             bowAim.source = null;
             bowAim.kind = null;
@@ -297,14 +299,14 @@
             }
             S.face = Math.atan2(shot.dir.x, shot.dir.z);
             noiseBurst(0.12, weapon.settings.sound + 300, 0.14);
-            var p = launchProjectile(weapon.missile,
+            const p = launchProjectile(weapon.missile,
                 shot.speed, shot.velocity, shot.from);
             if (itself) {
                 thrownSpear = p;
                 refreshToolVisibility();
             }
             if (game.session.mp.role) {
-                var msg = { t: "shot", id: game.session.mp.myId,
+                const msg = { t: "shot", id: game.session.mp.myId,
                     shot: { kind: p.kind, x: p.x, y: p.y, z: p.z,
                         vx: p.vx, vy: p.vy, vz: p.vz } };
                 if (game.session.mp.role === "host") {
@@ -348,12 +350,12 @@
             if (!canAim(bowAim.kind)) {
                 cancelAim(true); return;
             }
-            var cost = bowAim.draw.step(dt);
+            const cost = bowAim.draw.step(dt);
             tire(cost);
             S.face = S.yaw + Math.PI;
             /* Arrow keys aim while holding: left/right turn, up/down raise
                and lower the shot (WASD still walks, slowly). */
-            var keys = game.input && game.input.keys;
+            const keys = game.input && game.input.keys;
             if (keys) {
                 if (keys.ArrowLeft) {
                     S.yaw += dt * 1.6;
@@ -370,7 +372,7 @@
                 bowAim.elevation = clamp(bowAim.elevation, -0.6, 1.0);
             }
             if (S.stamina <= 0) {
-                var tired = bowAim.weapon;
+                const tired = bowAim.weapon;
                 cancelAim(true);
                 toast(tired.says("tired"));
                 return;
@@ -382,13 +384,13 @@
         }
         /** @param {number} maxDist @param {boolean} [frontOnly] */
         function nearestAnimal(maxDist, frontOnly) {
-            var /** @type {any} */ best = null, bestD = maxDist;
+            let /** @type {any} */ best = null, bestD = maxDist;
             wildlife.list().forEach(function (/** @type {any} */ a) {
                 /* Nobody reaches birds high up. */
                 if (a.dead || a.y - S.py > 4) {
                     return;
                 }
-                var d = Math.hypot(a.x - S.px, a.z - S.pz);
+                const d = Math.hypot(a.x - S.px, a.z - S.pz);
                 if (d >= bestD) {
                     return;
                 }
@@ -406,7 +408,7 @@
         }
         /** Does a point of the flight touch this animal? */
         function hitsAnimal(p, a) {
-            var c = animalCentre(a);
+            const c = animalCentre(a);
             return Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) <= BODY.radius * a.size + BODY.more;
         }
         /** What the player calls it. @param {any} a @returns {string} */
@@ -424,9 +426,9 @@
             if (S.swimming || game.climbing.climb || S.resting || !S.grounded) {
                 return null;
             }
-            var /** @type {any} */ near = null, least = HUNTING.butcher;
+            let /** @type {any} */ near = null, least = HUNTING.butcher;
             gameAround().forEach(function (a) {
-                var d = Math.hypot(a.x - S.px, a.z - S.pz);
+                const d = Math.hypot(a.x - S.px, a.z - S.pz);
                 if (a.dead && d < least && Math.abs(a.y - S.py) < 2) {
                     least = d; near = a;
                 }
@@ -434,7 +436,7 @@
             if (!near) {
                 return null;
             }
-            var name = nameOf(near), can = Tools.choose(S, Butchers);
+            const name = nameOf(near), can = Tools.choose(S, Butchers);
             return { kind: can ? "butcher" : "info", animal: near,
                 label: can ? phrase("huntingActions.butcherName", { name }) : name, x: near.x, z: near.z, markerScale: 1.2,
                 prompt: can ? phrase("huntingActions.butcherName2", { name })
@@ -443,7 +445,7 @@
         }
         /** Its meat goes into the bag and it is gone, for some days also from its herd. @param {any} animal @returns {number} pieces */
         function takeMeat(animal) {
-            var meat = animal.has(Meat) ? animal.get(Meat).amount : 0;
+            const meat = animal.has(Meat) ? animal.get(Meat).amount : 0;
             hunt.take(animal.herd.key, absHours());
             wildlife.remove(animal);
             if (meat) {
@@ -470,7 +472,7 @@
             if (!a || a.dead) {
                 return;
             }
-            var danger = from || { x: S.px, z: S.pz };
+            const danger = from || { x: S.px, z: S.pz };
             if (a.has(ShiesAway) || !a.has(Health)) {
                 a.frighten(danger);
                 if (!a.has(ShiesAway)) {
@@ -481,8 +483,8 @@
                 return;
             }
             /* A hit on game that is calm counts more. */
-            var stays = a.has(LeavesCarcass), calm = stays && a.state !== "flee" && a.state !== "alert", centre = animalCentre(a);
-            var down = a.get(Health).hurt(strike.damage * (calm ? strike.unaware : 1));
+            const stays = a.has(LeavesCarcass), calm = stays && a.state !== "flee" && a.state !== "alert", centre = animalCentre(a);
+            const down = a.get(Health).hurt(strike.damage * (calm ? strike.unaware : 1));
             chipBurst(centre.x, centre.y, centre.z, 0xb8433a, 10, 1.6, 1.4);
             if (stays) {
                 noiseBurst(0.12, 300, 0.3);
@@ -497,7 +499,7 @@
                     toast(Tools.choose(S, Butchers) ? phrase("huntingActions.animalDownPressButcher", { animal: nameOf(a) })
                         : phrase("huntingActions.animalDownNeedKnife", { animal: nameOf(a) }));
                 } else {
-                    var meat = takeMeat(a);
+                    const meat = takeMeat(a);
                     toast(meat ? phrase("huntingActions.namesBroughtDownList", { names: nameOf(a), list: meat + " " + (meat === 1 ? ITEMS.meat.label : ITEMS.meat.plural) })
                         : phrase("huntingActions.noLoot"));
                 }
@@ -512,11 +514,11 @@
             game.saving.saveGame("action");
         }
         function thrustSpear(a) {
-            var throws = Tools.held(S, Throws);
+            const throws = Tools.held(S, Throws);
             if (!a || !throws || thrownSpear) {
                 return;
             }
-            var thrust = throws.settings.thrust;
+            const thrust = throws.settings.thrust;
             beginAction("thrust", { x: a.x, z: a.z, r: 0.5 }, function () {
                 tire(thrust.stamina);
                 noiseBurst(0.12, 1200, 0.14);
@@ -530,12 +532,12 @@
         }
         /** Nearest stuck arrow of one's own, for picking it back up. */
         function stuckArrowNear() {
-            var best = null, least = 2.0;
+            let best = null, least = 2.0;
             projectiles.forEach(function (p) {
                 if (!ITEMS[p.kind] || !p.stuck || p.remote) {
                     return;
                 }
-                var d = Math.hypot(p.x - S.px, p.z - S.pz);
+                const d = Math.hypot(p.x - S.px, p.z - S.pz);
                 if (d < least && Math.abs(p.y - S.py) < 2.4) {
                     least = d; best = p;
                 }
@@ -561,28 +563,28 @@
         }
         /** Trunk or boulder at a point, or null: arrows stick in both. */
         function projectileSolid(x, y, z) {
-            var entries = forestStreamer.entriesNear(x, z, 1.2);
-            for (var i = 0; i < entries.length; i++) {
-                var e = entries[i], gy = groundH(e.x, e.z);
+            const entries = forestStreamer.entriesNear(x, z, 1.2);
+            for (let i = 0; i < entries.length; i++) {
+                const e = entries[i], gy = groundH(e.x, e.z);
                 if (Math.hypot(x - e.x, z - e.z) < Math.max(0.20, e.r || 0.3) &&
             y > gy && y < gy + Math.min(e.height || 8, 14) * 0.8) {
                     return "tree";
                 }
             }
-            for (var k = 0; k < treeRegistry.length; k++) {
-                var t = treeRegistry[k];
+            for (let k = 0; k < treeRegistry.length; k++) {
+                const t = treeRegistry[k];
                 if (t.felled || Math.abs(t.x - x) > 1.2 || Math.abs(t.z - z) > 1.2) {
                     continue;
                 }
-                var tg = groundH(t.x, t.z);
+                const tg = groundH(t.x, t.z);
                 if (Math.hypot(x - t.x, z - t.z) <
               Math.max(0.20, t.collider ? t.collider.r : 0.3) &&
             y > tg && y < tg + Math.min(t.height || 8, 14) * 0.8) {
                     return "tree";
                 }
             }
-            for (var b = 0; b < boulders.length; b++) {
-                var rock = boulders[b];
+            for (let b = 0; b < boulders.length; b++) {
+                const rock = boulders[b];
                 if (rock.gone || Math.abs(rock.x - x) > 2 || Math.abs(rock.z - z) > 2) {
                     continue;
                 }
@@ -597,7 +599,7 @@
             if (!thrownSpear || !thrownSpear.stuck) {
                 return;
             }
-            var p = thrownSpear;
+            const p = thrownSpear;
             beginAction("pick", { x: p.x, z: p.z, r: 0.2 }, function () {
                 scene.remove(p.mesh);
                 projectiles = projectiles.filter(function (q) {
@@ -613,18 +615,18 @@
             });
         }
         function updateProjectiles(dt) {
-            for (var i = projectiles.length - 1; i >= 0; i--) {
-                var p = projectiles[i];
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                const p = projectiles[i];
                 if (p.stuck) {
                     continue;
                 }
                 p.life -= dt;
                 /* Substeps keep a fast arrow from tunnelling through a trunk
                    or an animal between two frames. */
-                var speed = Math.hypot(p.vx, p.vy, p.vz);
-                var steps = Math.max(3, Math.min(16, Math.ceil(speed * dt / 0.16)));
-                var done = false, stuckIn = null;
-                for (var step = 0; step < steps && !done; step++) {
+                const speed = Math.hypot(p.vx, p.vy, p.vz);
+                const steps = Math.max(3, Math.min(16, Math.ceil(speed * dt / 0.16)));
+                let done = false, stuckIn = null;
+                for (let step = 0; step < steps && !done; step++) {
                     /* Past its carrying range the shot is spent: it sheds its
                        speed and drops where the white dots ended, and game
                        beyond that point is safe from it. */
@@ -632,7 +634,7 @@
                         p.spent = true;
                     }
                     if (p.spent) {
-                        var drag = Math.exp(-5 * dt / steps);
+                        const drag = Math.exp(-5 * dt / steps);
                         p.vx *= drag; p.vz *= drag;
                         if (p.vy > 0) {
                             p.vy *= drag;
@@ -640,7 +642,7 @@
                     }
                     Hunt.fly(p, dt / steps);
                     if (!p.remote && !p.spent) {
-                        var hit = null;
+                        let hit = null;
                         wildlife.list().forEach(function (a) {
                             if (hit || a.dead) {
                                 return;
@@ -655,7 +657,7 @@
                             break;
                         }
                     }
-                    var solid = projectileSolid(p.x, p.y, p.z);
+                    const solid = projectileSolid(p.x, p.y, p.z);
                     if (solid) {
                         if (!p.remote) {
                             chipBurst(p.x, p.y, p.z, solid === "tree" ? 0x8a6544 : 0x9a8a72,
@@ -671,11 +673,11 @@
                         done = true;
                         break;
                     }
-                    var wl = waterLevelAt(p.x, p.z);
+                    const wl = waterLevelAt(p.x, p.z);
                     if (p.y <= wl && wl > groundH(p.x, p.z)) {
                         if (!p.remote) {
-                            var seen = seaLife.visibleFishNear(p.x, p.z, 1.5);
-                            var item = seen.kind && (Animals.settings(seen.kind, Grabbed) || {}).item;
+                            const seen = seaLife.visibleFishNear(p.x, p.z, 1.5);
+                            const item = seen.kind && (Animals.settings(seen.kind, Grabbed) || {}).item;
                             if (item) {
                                 S.inv[item] = (S.inv[item] || 0) + 1;
                                 S.totals.sea = (S.totals.sea || 0) + 1;
@@ -726,11 +728,11 @@
                             p.y = Math.max(p.y, groundH(p.x, p.z) + 0.12);
                         }
                         p.mesh.position.set(p.x, p.y, p.z);
-                        var stuck = projectiles.filter(function (q) {
+                        const stuck = projectiles.filter(function (q) {
                             return ITEMS[q.kind] && q.stuck && !q.remote;
                         });
                         while (stuck.length > HUNTING.arrowsKept) {
-                            var oldest = stuck.shift();
+                            const oldest = stuck.shift();
                             scene.remove(oldest.mesh);
                             projectiles = projectiles.filter(function (q) {
                                 return q !== oldest;

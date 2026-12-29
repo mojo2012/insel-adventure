@@ -20,20 +20,20 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
-    var FLOAT = 5126, SHORT = 5123, WIDTH = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 }, ITEMS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
+    const FLOAT = 5126, SHORT = 5123, WIDTH = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 }, ITEMS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
 
     function bytesOf(text) {
-        var raw = global.atob(text), bytes = new Uint8Array(raw.length);
-        for (var i = 0; i < raw.length; i++) {
+        const raw = global.atob(text), bytes = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) {
             bytes[i] = raw.charCodeAt(i);
         }
         return bytes;
     }
     function textOf(bytes) {
-        var raw = "";
-        for (var i = 0; i < bytes.length; i += 8192) {
+        let raw = "";
+        for (let i = 0; i < bytes.length; i += 8192) {
             raw += String.fromCharCode.apply(null, bytes.slice(i, i + 8192));
         }
         return global.btoa(raw);
@@ -44,7 +44,7 @@
      * editor only: its mesh is left out, and what no other object needs.
      */
     function withoutPreviews(json) {
-        var kept = { meshes: [], materials: [], accessors: [] }, now = { meshes: {}, materials: {}, accessors: {} };
+        const kept = { meshes: [], materials: [], accessors: [] }, now = { meshes: {}, materials: {}, accessors: {} };
         if (!(json.nodes || []).some(function (node) {
             return node.extras && node.extras.model && node.mesh != null;
         })) {
@@ -66,7 +66,7 @@
             if (node.mesh == null) {
                 return;
             }
-            var first = now.meshes[node.mesh] == null, mesh = json.meshes[node.mesh];
+            const first = now.meshes[node.mesh] == null, mesh = json.meshes[node.mesh];
             node.mesh = keep("meshes", node.mesh);
             if (first) {
                 mesh.primitives.forEach(function (p) {
@@ -90,7 +90,7 @@
     }
     /** What each accessor is for: "INDEX" or the name of the attribute. */
     function uses(json) {
-        var use = [];
+        const use = [];
         (json.meshes || []).forEach(function (mesh) {
             mesh.primitives.forEach(function (p) {
                 Object.keys(p.attributes).forEach(function (name) {
@@ -115,7 +115,7 @@
     }
     /** How the numbers of an accessor are kept: bytes each, and whether as steps. */
     function way(use) {
-        var bytes = use === "REST" ? 4 : /^(NORMAL|JOINTS_0|WEIGHTS_0|COLOR_0|_COLOR_.*)$/.test(use) ? 1 : 2;
+        const bytes = use === "REST" ? 4 : /^(NORMAL|JOINTS_0|WEIGHTS_0|COLOR_0|_COLOR_.*)$/.test(use) ? 1 : 2;
         return { bytes: bytes, top: bytes === 1 ? 255 : 65535, steps: use === "INDEX" || use === "TEXCOORD_0", whole: use === "INDEX" || use === "JOINTS_0" };
     }
 
@@ -136,12 +136,12 @@
 
     /** bytes: a .glb file (Uint8Array). */
     function pack(bytes) {
-        var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), length = view.getUint32(12, true), body = 28 + length;
-        var json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + length))), data = [], known = {};
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), length = view.getUint32(12, true), body = 28 + length;
+        const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + length))), data = [], known = {};
         if (!json.images && !json.skins && !json.animations) {
             withoutPreviews(json);
         }
-        var use = uses(json);
+        const use = uses(json);
         if (!plain(json, use)) {
             return textOf(bytes);
         }
@@ -152,13 +152,16 @@
             return textOf(bytes);
         }
         json.accessors = json.accessors.map(function (a, i) {
-            var from = json.bufferViews[a.bufferView], items = ITEMS[a.type], width = WIDTH[a.componentType], stride = from.byteStride || items * width;
-            var start = body + (from.byteOffset || 0) + (a.byteOffset || 0), kept = way(use[i]), numbers = [], own = [], n;
+            const from = json.bufferViews[a.bufferView], items = ITEMS[a.type], width = WIDTH[a.componentType], stride = from.byteStride || items * width;
+            const start = body + (from.byteOffset || 0) + (a.byteOffset || 0), kept = way(use[i]);
+            let numbers = [];
+            const own = [];
+            let n;
             for (n = 0; n < a.count * items; n++) {
-                var at = start + Math.floor(n / items) * stride + n % items * width;
+                const at = start + Math.floor(n / items) * stride + n % items * width;
                 numbers.push(width === 1 ? view.getUint8(at) : a.componentType === SHORT ? view.getUint16(at, true) : a.componentType === FLOAT ? view.getFloat32(at, true) : view.getUint32(at, true));
             }
-            var made = { componentType: kept.whole ? SHORT : FLOAT, count: a.count, type: a.type };
+            const made = { componentType: kept.whole ? SHORT : FLOAT, count: a.count, type: a.type };
             if (use[i] === "REST") {
                 numbers = Array.from(new Uint8Array(new Float32Array(numbers).buffer));
             } else if (use[i] === "NORMAL") {
@@ -167,8 +170,8 @@
                 });
             } else if (!kept.whole) {
                 made.min = []; made.max = [];
-                for (var c = 0; c < items; c++) {
-                    var low = Infinity, high = -Infinity;
+                for (let c = 0; c < items; c++) {
+                    let low = Infinity, high = -Infinity;
                     for (n = c; n < numbers.length; n += items) {
                         low = Math.min(low, numbers[n]); high = Math.max(high, numbers[n]);
                     }
@@ -188,7 +191,7 @@
                     own.push(v >> 8);
                 }
             });
-            var key = kept.steps + ":" + kept.bytes + ":" + own.join();
+            const key = kept.steps + ":" + kept.bytes + ":" + own.join();
             if (known[key] != null) {
                 made.like = known[key]; return made;
             }
@@ -211,38 +214,40 @@
         if (typeof packed === "string") {
             return bytesOf(packed).buffer;
         }
-        var data = bytesOf(packed.data), json = Object.assign({}, packed.json), use = uses(json), starts = [], next = 0, size = 0;
+        const data = bytesOf(packed.data), json = Object.assign({}, packed.json), use = uses(json), starts = [];
+        let next = 0, size = 0;
         /* Floats before shorts, so that everything lies where its width allows. */
-        var places = [], order = json.accessors.map(function (_a, i) {
+        const places = [], order = json.accessors.map(function (_a, i) {
             return i;
         }).sort(function (a, b) {
             return json.accessors[b].componentType - json.accessors[a].componentType || a - b;
         });
         order.forEach(function (i) {
-            var a = json.accessors[i]; places[i] = size; size += a.count * ITEMS[a.type] * WIDTH[a.componentType];
+            const a = json.accessors[i]; places[i] = size; size += a.count * ITEMS[a.type] * WIDTH[a.componentType];
         });
         size = Math.ceil(size / 4) * 4;
-        var body = new ArrayBuffer(size);
+        const body = new ArrayBuffer(size);
         json.accessors = json.accessors.map(function (a, i) {
-            var items = ITEMS[a.type], count = a.count * items, kept = way(use[i]), last = [0, 0, 0, 0];
+            const items = ITEMS[a.type], count = a.count * items, kept = way(use[i]), last = [0, 0, 0, 0];
             if (a.like == null) {
                 starts[i] = next; next += Math.ceil(count * kept.bytes / 3) * 3;
             } else {
                 starts[i] = starts[a.like];
             }
-            var out = new (a.componentType === FLOAT ? Float32Array : Uint16Array)(body, places[i], count);
+            const out = new (a.componentType === FLOAT ? Float32Array : Uint16Array)(body, places[i], count);
             if (use[i] === "REST") {
                 new Uint8Array(body, places[i], count * 4).set(data.subarray(starts[i], starts[i] + count * 4));
             } else {
-                for (var n = 0, at = starts[i]; n < count; n++, at += kept.bytes) {
-                    var c = n % items, v = kept.bytes === 2 ? data[at] | data[at + 1] << 8 : data[at];
+                for (let n = 0, at = starts[i]; n < count; n++, at += kept.bytes) {
+                    const c = n % items;
+                    let v = kept.bytes === 2 ? data[at] | data[at + 1] << 8 : data[at];
                     if (kept.steps) {
                         v = last[c] = last[c] + v & 65535;
                     }
                     out[n] = kept.whole ? v : use[i] === "NORMAL" ? (v > 127 ? v - 256 : v) / 127 : a.min[c] + v / kept.top * (a.max[c] - a.min[c]);
                 }
             }
-            var made = Object.assign({ bufferView: 0, byteOffset: places[i] }, a);
+            const made = Object.assign({ bufferView: 0, byteOffset: places[i] }, a);
             delete made.like;
             /* As the numbers themselves are: three.js takes the box of a shape from here. */
             if (a.min) {
@@ -252,7 +257,7 @@
         });
         json.bufferViews = [{ buffer: 0, byteLength: size }];
         json.buffers = [{ byteLength: size }];
-        var text = new TextEncoder().encode(JSON.stringify(json)), length = Math.ceil(text.length / 4) * 4, file = new ArrayBuffer(28 + length + size), head = new DataView(file), all = new Uint8Array(file);
+        const text = new TextEncoder().encode(JSON.stringify(json)), length = Math.ceil(text.length / 4) * 4, file = new ArrayBuffer(28 + length + size), head = new DataView(file), all = new Uint8Array(file);
         all.fill(32, 20, 20 + length);
         all.set(text, 20);
         all.set(new Uint8Array(body), 28 + length);

@@ -5,25 +5,25 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(game) {
-        var {
+        const {
             seaLife, forage, S, places, parts, sameLevel, home, ICONS, crafting, toast, refreshHUD, isNight, setTorch, angling, absHours,
             regrowCheck, pits, menus, winGame
         } = game;
-        var { SleepingPlace, House } = InselAdventure.Abilities;
-        var $ = function (id) {
+        const { SleepingPlace, House } = InselAdventure.Abilities;
+        const $ = function (id) {
             return document.getElementById(id);
         };
 
 
         /* ================= Sleeping ================= */
         function nearestSleepSpot() {
-            var nearest = null, away = Infinity;
+            let nearest = null, away = Infinity;
             game.entities.with(SleepingPlace).forEach(function (/** @type {any} */ e) {
-                var d = Math.hypot(e.x - S.px, e.z - S.pz);
+                const d = Math.hypot(e.x - S.px, e.z - S.pz);
                 if (d < away && d < e.get(SleepingPlace).settings.reach && sameLevel(e)) {
                     nearest = { kind: e.kind, x: e.x, z: e.z, ref: e }; away = d;
                 }
@@ -31,20 +31,20 @@
             if (nearest) {
                 return nearest;
             }
-            var house = House.near(game.entities), at = house && house.entity;
+            const house = House.near(game.entities), at = house && house.entity;
             if (at) {
                 return { kind: at.kind, x: at.x, z: at.z, ref: at };
             }
             return null;
         }
         function formatClock(hour) {
-            var total = Math.round(hour * 60) % 1440;
-            var hh = Math.floor(total / 60), mm = total % 60;
+            const total = Math.round(hour * 60) % 1440;
+            const hh = Math.floor(total / 60), mm = total % 60;
             return (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm;
         }
         function formatSleepDuration(hours) {
-            var total = Math.round(hours * 60);
-            var hh = Math.floor(total / 60), mm = total % 60;
+            const total = Math.round(hours * 60);
+            const hh = Math.floor(total / 60), mm = total % 60;
             if (hh && mm) {
                 return phrase("sleeping.hhMmMin", { hh, mm });
             }
@@ -89,12 +89,12 @@
         }
         /** Timers that run in real seconds, advanced by the slept game time. */
         function advanceCraftingForSleep(seconds) {
-            var remaining = seconds;
+            let remaining = seconds;
             while (remaining > 0 && (crafting.craftQueue.length || crafting.activeBuild)) {
-                var step = remaining, canProgress = false;
+                let step = remaining, canProgress = false;
                 if (crafting.craftQueue.length) {
-                    var job = crafting.craftQueue[0];
-                    var jobCanProgress = job.kind !== "item" ||
+                    const job = crafting.craftQueue[0];
+                    const jobCanProgress = job.kind !== "item" ||
             InselAdventure.BirchRules.jobCanProgress(job.type,
                 home.craftContext());
                     if (jobCanProgress) {
@@ -126,7 +126,7 @@
          * 20 real minutes, so one game hour is 50 real seconds).
          */
         function advanceWorldForSleep(plan) {
-            var seconds = plan.hours * 50;
+            const seconds = plan.hours * 50;
             pits.updatePlanted();
             regrowCheck();
             game.motion.regrowNodes(seconds);
@@ -149,14 +149,14 @@
             }
             /* Recompute from now: time kept running while the dialog was open. */
             plan = InselAdventure.SleepRules.plan(S, plan.id) || plan;
-            var start = absHours();
-            var crossedNight = InselAdventure.SleepRules.nightHours(start, plan.hours) > 0;
+            const start = absHours();
+            const crossedNight = InselAdventure.SleepRules.nightHours(start, plan.hours) > 0;
             if (!S.resting || game.resting.restMove && game.resting.restMove.leaving) {
                 game.resting.sitDownAt(spot);
             }
             S.sleeping = true;
             /* Lie down and nod off before the picture fades; a page in the background does not wait for that. */
-            var began = Date.now(), watch = setInterval(function () {
+            const began = Date.now(), watch = setInterval(function () {
                 if (S.sleeping && !game.resting.noddedOff() && Date.now() - began < 12000) {
                     return;
                 }

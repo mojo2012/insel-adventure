@@ -16,18 +16,18 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
-    var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
     function hash(n, seed) {
-        var h = Math.imul(n ^ (seed * 374761393), 668265263) | 0;
+        let h = Math.imul(n ^ (seed * 374761393), 668265263) | 0;
         h = Math.imul(h ^ (h >>> 13), 1274126177) | 0;
         return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
     }
 
     /* cloud: cover of the sky; rain and fog: 0..1; wind: 0.15 breeze, 1 gale. */
-    var KINDS = {
+    const KINDS = {
         clear:    { cloud: 0.00, rain: 0.00, wind: 0.18, fog: 0.00, storm: 0, label: phrase("weather.clear") },
         fair:     { cloud: 0.25, rain: 0.00, wind: 0.30, fog: 0.00, storm: 0, label: phrase("weather.partlyCloudy") },
         overcast: { cloud: 0.85, rain: 0.00, wind: 0.42, fog: 0.15, storm: 0, label: phrase("weather.overcast") },
@@ -42,7 +42,7 @@
      * the weights. Fine weather dominates everywhere; autumn leans to
      * overcast and fog, winter to drizzle and rain.
      */
-    var NEXT = [
+    const NEXT = [
         { /* spring */
             clear: ["clear", "clear", "fair", "fair", "fair"],
             fair: ["clear", "clear", "fair", "fair", "fair", "overcast"],
@@ -81,14 +81,14 @@
         }
     ];
     /* Morning-fog odds per season; autumn also fogs in the evening. */
-    var FOG_MORNING = [0.35, 0.15, 0.65, 0.3];
+    const FOG_MORNING = [0.35, 0.15, 0.65, 0.3];
 
     /** Season index (0 spring .. 3 winter) of an absolute game hour. */
     function seasonOf(hours) {
-        var day = Math.floor(Math.max(0, hours) / 24);
+        const day = Math.floor(Math.max(0, hours) / 24);
         return Math.floor(day % 60 / 15);
     }
-    var BLOCK = 3, CHANGE = 0.7;   // hours a weather lasts, hours a change takes
+    const BLOCK = 3, CHANGE = 0.7;   // hours a weather lasts, hours a change takes
 
     class WeatherModel {
         constructor(seed) {
@@ -100,13 +100,14 @@
         }
         kindOf(block) {
             while (this.kinds.length <= block) {
-                var i = this.kinds.length, r = hash(i, this.seed);
-                var season = seasonOf(i * BLOCK), list = NEXT[season][this.kinds[i - 1]];
-                var kind = list[Math.floor(r * list.length)], hour = i * BLOCK % 24;
+                const i = this.kinds.length, r = hash(i, this.seed);
+                const season = seasonOf(i * BLOCK), list = NEXT[season][this.kinds[i - 1]];
+                let kind = list[Math.floor(r * list.length)];
+                const hour = i * BLOCK % 24;
                 /* Fog belongs to still early mornings -- in autumn it also
                    lingers past nine and comes back in the evening. */
                 if (KINDS[kind].rain === 0) {
-                    var fog = hour === 6 ? FOG_MORNING[season]
+                    const fog = hour === 6 ? FOG_MORNING[season]
                         : season === 2 && hour === 9 && this.kinds[i - 1] === "mist" ? 0.3
                             : season === 2 && (hour === 18 || hour === 21) ? 0.25
                                 : season === 2 && hour === 3 ? 0.3 : 0;
@@ -120,12 +121,12 @@
         }
         /** Weather without wetness at an absolute game hour. */
         sky(hours) {
-            var block = Math.max(0, Math.floor(hours / BLOCK)), into = hours - block * BLOCK;
-            var now = this.kindOf(block), before = this.kindOf(Math.max(0, block - 1));
-            var a = KINDS[before], b = KINDS[now];
-            var out = { kind: now, label: b.label, season: seasonOf(hours) };
+            const block = Math.max(0, Math.floor(hours / BLOCK)), into = hours - block * BLOCK;
+            const now = this.kindOf(block), before = this.kindOf(Math.max(0, block - 1));
+            const a = KINDS[before], b = KINDS[now];
+            const out = { kind: now, label: b.label, season: seasonOf(hours) };
             /* Clouds come before the rain and leave after it. */
-            var early = smooth(0, CHANGE * 0.7, into), late = smooth(CHANGE * 0.4, CHANGE, into), rising = b.rain > a.rain;
+            const early = smooth(0, CHANGE * 0.7, into), late = smooth(CHANGE * 0.4, CHANGE, into), rising = b.rain > a.rain;
             out.cloud = mix(a.cloud, b.cloud, rising ? early : smooth(0, CHANGE * 1.6, into));
             out.rain = mix(a.rain, b.rain, rising ? late : early);
             out.wind = mix(a.wind, b.wind, early);
@@ -140,10 +141,12 @@
             return Object.assign({ kind: kind, season: seasonOf(hours), wet: KINDS[kind].rain ? 1 : 0 }, KINDS[kind]);
         }
         at(hours) {
-            var out = this.sky(hours), wet = 0, step = 0.25;
+            const out = this.sky(hours);
+            let wet = 0;
+            const step = 0.25;
             /* Ground gets wet within minutes and needs about two hours to dry. */
-            for (var h = hours - 3; h < hours - step / 2; h += step) {
-                var rain = h < 0 ? 0 : this.sky(h).rain;
+            for (let h = hours - 3; h < hours - step / 2; h += step) {
+                const rain = h < 0 ? 0 : this.sky(h).rain;
                 wet = rain > 0.05 ? Math.min(1, wet + rain * step * 6) : Math.max(0, wet - step * 0.5);
             }
             out.wet = clamp(wet, 0, 1);
@@ -166,8 +169,8 @@
      * or null.
      */
         static snowShare(height, heightScale, volcano) {
-            var scale = heightScale || 1;
-            var share = smooth(150 * scale, 190 * scale, height);
+            const scale = heightScale || 1;
+            let share = smooth(150 * scale, 190 * scale, height);
             if (share && volcano) {
                 share *= smooth(volcano.radius * 0.92, volcano.radius * 1.05, volcano.distance);
             }
@@ -186,12 +189,12 @@
     class WindRules {
     /** Gusts of a thunderstorm, 0..1: swelling, breaking off, with lulls between. */
         static gust(weather, seconds) {
-            var storm = smooth(0.4, 0.9, weather.storm);
+            const storm = smooth(0.4, 0.9, weather.storm);
             if (!storm) {
                 return 0;
             }
-            var swell = 0.5 + 0.5 * Math.sin(seconds * 0.55 + 2.1 * Math.sin(seconds * 0.17));
-            var flutter = 0.12 * Math.sin(seconds * 2.3 + Math.sin(seconds * 1.1));
+            const swell = 0.5 + 0.5 * Math.sin(seconds * 0.55 + 2.1 * Math.sin(seconds * 0.17));
+            const flutter = 0.12 * Math.sin(seconds * 2.3 + Math.sin(seconds * 1.1));
             return storm * clamp(smooth(0.35, 0.95, swell) + flutter * swell, 0, 1);
         }
         /** Share of the wind that reaches someone; woods: 0 open .. 1 dense forest. */
@@ -218,16 +221,16 @@
          * Without a gradient (flat floor, water) the full shove applies.
          */
         static shove(way, wind, gradient) {
-            var x = wind.x * way, z = wind.z * way;
+            const x = wind.x * way, z = wind.z * way;
             if (!gradient) {
                 return { x: x, z: z };
             }
-            var slope = Math.hypot(gradient.x, gradient.z);
+            const slope = Math.hypot(gradient.x, gradient.z);
             if (!slope) {
                 return { x: x, z: z };
             }
-            var upX = gradient.x / slope, upZ = gradient.z / slope;
-            var uphill = x * upX + z * upZ;
+            const upX = gradient.x / slope, upZ = gradient.z / slope;
+            const uphill = x * upX + z * upZ;
             if (uphill <= 0) {
                 return { x: x, z: z };
             }
@@ -241,9 +244,9 @@
      * thunder(delay, strength). Returns { group, update }.
      */
     function create(THREE, options) {
-        var low = options.quality === "low", DROPS = low ? 1400 : options.quality === "high" ? 9000 : 5500;
-        var BOX = 36, HEIGHT = 22, group = new THREE.Group();
-        var uniforms = {
+        const low = options.quality === "low", DROPS = low ? 1400 : options.quality === "high" ? 9000 : 5500;
+        const BOX = 36, HEIGHT = 22, group = new THREE.Group();
+        const uniforms = {
             uTime: { value: 0 }, uRain: { value: 0 }, uSnow: { value: 0 }, uWind: { value: new THREE.Vector2() }, uDrift: { value: new THREE.Vector2() },
             uCenter: { value: new THREE.Vector3() }, uLight: { value: new THREE.Color(1, 1, 1) },
             /* Roof overhead: middle x/z, half width and depth; sin, cos, eaves. */
@@ -252,7 +255,8 @@
         };
 
         /* Rain: a box of falling streaks that travels with the camera. */
-        var quad = new THREE.InstancedBufferGeometry(), seeds = new Float32Array(DROPS * 4), i;
+        const quad = new THREE.InstancedBufferGeometry(), seeds = new Float32Array(DROPS * 4);
+        let i;
         quad.instanceCount = DROPS;
         quad.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
         quad.setIndex([0, 1, 2, 0, 2, 3]);
@@ -260,7 +264,7 @@
             seeds[i] = hash(i, 91);
         }
         quad.setAttribute("aSeed", new THREE.InstancedBufferAttribute(seeds, 4));
-        var rain = new THREE.Mesh(quad, new THREE.ShaderMaterial({
+        const rain = new THREE.Mesh(quad, new THREE.ShaderMaterial({
             uniforms: uniforms, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
             vertexShader: [
                 "attribute vec4 aSeed; uniform float uTime, uRain; uniform vec2 uWind, uDrift; uniform vec3 uCenter; uniform vec4 uRoof; uniform vec3 uRoofTurn; uniform float uPixel;",
@@ -297,8 +301,8 @@
 
         /* Snow: soft flakes drifting down, only up where snow already lies
            (state.snow, see PrecipitationRules). Same travelling box. */
-        var FLAKES = low ? 900 : options.quality === "high" ? 5000 : 3200;
-        var flakeQuad = new THREE.InstancedBufferGeometry(), flakeSeeds = new Float32Array(FLAKES * 4);
+        const FLAKES = low ? 900 : options.quality === "high" ? 5000 : 3200;
+        const flakeQuad = new THREE.InstancedBufferGeometry(), flakeSeeds = new Float32Array(FLAKES * 4);
         flakeQuad.instanceCount = FLAKES;
         flakeQuad.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
         flakeQuad.setIndex([0, 1, 2, 0, 2, 3]);
@@ -306,7 +310,7 @@
             flakeSeeds[i] = hash(i, 137);
         }
         flakeQuad.setAttribute("aSeed", new THREE.InstancedBufferAttribute(flakeSeeds, 4));
-        var snow = new THREE.Mesh(flakeQuad, new THREE.ShaderMaterial({
+        const snow = new THREE.Mesh(flakeQuad, new THREE.ShaderMaterial({
             uniforms: uniforms, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
             vertexShader: [
                 "attribute vec4 aSeed; uniform float uTime, uSnow; uniform vec2 uWind; uniform vec3 uCenter; uniform vec4 uRoof; uniform vec3 uRoofTurn; uniform float uPixel;",
@@ -343,18 +347,18 @@
         group.add(snow);
 
         /* Drops bursting on the ground (kind 0) and rings on water (kind 1). */
-        var HITS = low ? 90 : options.quality === "high" ? 420 : 260, hits = [];
-        var card = new THREE.InstancedBufferGeometry();
+        const HITS = low ? 90 : options.quality === "high" ? 420 : 260, hits = [];
+        const card = new THREE.InstancedBufferGeometry();
         card.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
         card.setIndex([0, 1, 2, 0, 2, 3]);
-        var place = new THREE.InstancedBufferAttribute(new Float32Array(HITS * 4), 4), look = new THREE.InstancedBufferAttribute(new Float32Array(HITS * 2), 2);
+        const place = new THREE.InstancedBufferAttribute(new Float32Array(HITS * 4), 4), look = new THREE.InstancedBufferAttribute(new Float32Array(HITS * 2), 2);
         place.setUsage(THREE.DynamicDrawUsage); look.setUsage(THREE.DynamicDrawUsage);
         card.setAttribute("aPlace", place); card.setAttribute("aLook", look);
         card.instanceCount = HITS;
         for (i = 0; i < HITS; i++) {
             hits.push({ age: Math.random(), life: 0.2 });
         }
-        var splash = new THREE.Mesh(card, new THREE.ShaderMaterial({
+        const splash = new THREE.Mesh(card, new THREE.ShaderMaterial({
             uniforms: uniforms, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
             vertexShader: [
                 "attribute vec4 aPlace; attribute vec2 aLook; varying vec2 vUv; varying float vAge; varying float vRing;",
@@ -392,22 +396,23 @@
         group.add(splash);
 
         /* Lightning: a forked channel far away, rebuilt for every stroke. */
-        var bolt = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({
+        const bolt = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({
             color: new THREE.Color(5, 5.6, 7), transparent: true, opacity: 0, fog: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
         }));
         bolt.frustumCulled = false; bolt.visible = false;
         group.add(bolt);
-        var flash = { t: 9, next: 6, power: 0 }, right = new THREE.Vector3(), tmp = new THREE.Vector3();
+        const flash = { t: 9, next: 6, power: 0 }, right = new THREE.Vector3(), tmp = new THREE.Vector3();
         /** Lightning somewhere, or at a given spot { x, z }. */
         function strike(camera, target) {
-            var a = Math.random() * 6.283, d = Math.random() < 0.25 ? 160 + Math.random() * 300 : 550 + Math.random() * 1500, pos = [], idx = [];
+            let a = Math.random() * 6.283, d = Math.random() < 0.25 ? 160 + Math.random() * 300 : 550 + Math.random() * 1500;
+            const pos = [], idx = [];
             if (Math.random() < 0.7) {
                 /* Most strokes are seen: somewhere in front of the camera. */
                 camera.getWorldDirection(tmp);
                 a = Math.atan2(tmp.z, tmp.x) + (Math.random() - 0.5) * 1.1;
             }
-            var x = camera.position.x + Math.cos(a) * d, z = camera.position.z + Math.sin(a) * d;
-            var joint = 26;   // metres between two bends; finer when it strikes close by
+            let x = camera.position.x + Math.cos(a) * d, z = camera.position.z + Math.sin(a) * d;
+            let joint = 26;   // metres between two bends; finer when it strikes close by
             if (target) {
                 joint = 7;
                 x = target.x; z = target.z;
@@ -416,12 +421,12 @@
             }
             right.set(-Math.sin(a), 0, Math.cos(a));
             function branch(s, y, end, width, depth) {
-                var steps = Math.max(4, Math.round((y - end) / joint)), dy = (y - end) / steps, lean = (Math.random() - 0.5) * 0.6;
+                const steps = Math.max(4, Math.round((y - end) / joint)), dy = (y - end) / steps, lean = (Math.random() - 0.5) * 0.6;
                 /* The main stroke is pulled back a little at every joint, so that it
                    wanders on its way but ends at its spot. */
-                var home = depth === 2 && target;
-                for (var k = 0; k <= steps; k++) {
-                    var w = width * (1 - 0.55 * k / steps), n = pos.length / 3;
+                const home = depth === 2 && target;
+                for (let k = 0; k <= steps; k++) {
+                    const w = width * (1 - 0.55 * k / steps), n = pos.length / 3;
                     pos.push(x + right.x * (s - w), y, z + right.z * (s - w), x + right.x * (s + w), y, z + right.z * (s + w));
                     if (k < steps) {
                         idx.push(n, n + 1, n + 2, n + 2, n + 1, n + 3);
@@ -446,21 +451,22 @@
             }
         }
 
-        var center = uniforms.uCenter.value, clock = 0;
+        const center = uniforms.uCenter.value;
+        let clock = 0;
         return {
             group: group, uniforms: uniforms, strike: strike,
             /** Brightness of the current flash, 0..1. */
             flash: 0,
             /** hut: { x, z, w, d, rot, top } above the player or null. */
             update: function (dt, state, camera, light, hut) {
-                var k = state.rain, snowShare = state.snow || 0;
+                const k = state.rain, snowShare = state.snow || 0;
                 clock += dt;
                 uniforms.uTime.value = clock % 4000;
                 /* state.rain is the precipitation amount; state.snow says how
                    much of it falls as snow up on the peak instead of rain. */
                 uniforms.uRain.value = k * (1 - snowShare);
                 uniforms.uSnow.value = k * snowShare;
-                var blow = state.wind + (state.gust || 0) * 0.7, drift = uniforms.uDrift.value;
+                const blow = state.wind + (state.gust || 0) * 0.7, drift = uniforms.uDrift.value;
                 uniforms.uWind.value.set(1.2 + blow * 5.2, 0.4 + blow * 2.2);
                 /* Summed up, so that the drops do not jump when the wind changes. */
                 drift.addScaledVector(uniforms.uWind.value, dt);
@@ -477,15 +483,15 @@
                 rain.visible = splash.visible = k * (1 - snowShare) > 0.02;
                 snow.visible = k * snowShare > 0.02;
                 if (splash.visible) {
-                    for (var i = 0; i < HITS; i++) {
-                        var h = hits[i];
+                    for (let i = 0; i < HITS; i++) {
+                        const h = hits[i];
                         h.age += dt / h.life;
                         if (h.age >= 1 && i < HITS * Math.min(1, 0.25 + k)) {
                             /* Denser close to the camera's view, sparse further out. */
                             camera.getWorldDirection(tmp);
-                            var a = Math.atan2(tmp.z, tmp.x) + (Math.random() - 0.5) * 2.4, r = 2 + Math.pow(Math.random(), 0.8) * 17;
-                            var x = camera.position.x + Math.cos(a) * r, z = camera.position.z + Math.sin(a) * r;
-                            var y = options.ground(x, z), w = options.water(x, z), ring = w > y + 0.03;
+                            const a = Math.atan2(tmp.z, tmp.x) + (Math.random() - 0.5) * 2.4, r = 2 + Math.pow(Math.random(), 0.8) * 17;
+                            const x = camera.position.x + Math.cos(a) * r, z = camera.position.z + Math.sin(a) * r;
+                            const y = options.ground(x, z), w = options.water(x, z), ring = w > y + 0.03;
                             h.age = Math.random() * 0.15; h.life = ring ? 0.55 : 0.2;
                             if (hut && Math.abs((x - hut.x) * Math.cos(hut.rot) - (z - hut.z) * Math.sin(hut.rot)) < hut.w &&
                   Math.abs((x - hut.x) * Math.sin(hut.rot) + (z - hut.z) * Math.cos(hut.rot)) < hut.d) {
@@ -506,7 +512,7 @@
                         flash.next = 5 + Math.random() * 13; strike(camera);
                     }
                 }
-                var f = flash.t, glow = f > 0.6 ? 0 : Math.exp(-f * 9) + (f > 0.11 ? 0.8 * Math.exp(-(f - 0.11) * 11) : 0) + (f > 0.24 ? 0.4 * Math.exp(-(f - 0.24) * 12) : 0);
+                const f = flash.t, glow = f > 0.6 ? 0 : Math.exp(-f * 9) + (f > 0.11 ? 0.8 * Math.exp(-(f - 0.11) * 11) : 0) + (f > 0.24 ? 0.4 * Math.exp(-(f - 0.24) * 12) : 0);
                 this.flash = clamp(glow, 0, 1) * flash.power;
                 bolt.visible = f < 0.45;
                 bolt.material.opacity = clamp(glow, 0, 1);

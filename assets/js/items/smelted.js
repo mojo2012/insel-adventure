@@ -3,11 +3,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Items) {
         require("../item.js");
     }
-    var { Item, Items } = InselAdventure, { Secret, Recipe, InBook, Lasting } = InselAdventure.ItemAbilities;
+    const { Item, Items } = InselAdventure, { Secret, Recipe, InBook, Lasting } = InselAdventure.ItemAbilities;
 
     /* Fired in the furnace, wood first, so that rare coal is kept. */
     Items.add(class Brick extends Item {

@@ -3,11 +3,11 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !InselAdventure.Abilities) {
         require("../abilities.js");
     }
-    var { BuildPlan, Placement, Solid, SmallerIndoors, Opens, Container, Dismantle, MapSign } = InselAdventure.Abilities;
+    const { BuildPlan, Placement, Solid, SmallerIndoors, Opens, Container, Dismantle, MapSign } = InselAdventure.Abilities;
 
     class Cabinet extends InselAdventure.Entity {
         static id = "cabinet";

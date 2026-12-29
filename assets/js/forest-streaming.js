@@ -5,14 +5,14 @@
     "use strict";
 
     /** @type {GameParts} */
-    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(THREE, game) {
-        var {
+        const {
             config, terrain, D, H, scene, phone, TREE_LOD, LARGEST, lodNeeded, largeness, qEuler, qDir, setTint, tinted, treeFormAt, rockWithin
         } = game;
-        var { Wilds, WildAbilities: { TreeShape, OwnLimbs, Timber, Broadleaf, Conifer, treeCan } } = InselAdventure;
+        const { Wilds, WildAbilities: { TreeShape, OwnLimbs, Timber, Broadleaf, Conifer, treeCan } } = InselAdventure;
 
 
         /**
@@ -82,9 +82,9 @@
              * addLeafy()/addPine() anchor their crowns via axisPoint().
              */
             buildEntryParts(entry, lists) {
-                var H = entry.height;
-                var cosY = Math.cos(entry.yaw), sinY = Math.sin(entry.yaw);
-                var self = this;
+                const H = entry.height;
+                const cosY = Math.cos(entry.yaw), sinY = Math.sin(entry.yaw);
+                const self = this;
                 // Rotate a tree-local offset into world space around the trunk base.
                 function place(lx, ly, lz) {
                     return {
@@ -100,25 +100,25 @@
                     });
                 }
                 function pickCol(cols, salt) {
-                    var i = Math.floor(self.hash01(entry.gx, entry.gz, salt) * cols.length);
+                    const i = Math.floor(self.hash01(entry.gx, entry.gz, salt) * cols.length);
                     return cols[Math.min(i, cols.length - 1)];
                 }
-                var form = entry.form, shade = InselAdventure.TreeSpecies.colourRoll(form, entry.x, entry.z);
-                var shape = treeCan(form, TreeShape).constructor.parts, own = Wilds.settings(form.kind, OwnLimbs);
-                var trunkCol = own ? pickCol(own.bark, 8)
+                const form = entry.form, shade = InselAdventure.TreeSpecies.colourRoll(form, entry.x, entry.z);
+                const shape = treeCan(form, TreeShape).constructor.parts, own = Wilds.settings(form.kind, OwnLimbs);
+                const trunkCol = own ? pickCol(own.bark, 8)
                     : tinted(pickCol(this.trunkCols, 8), form.bark, shade);
                 /* Age-coherent proportions: saplings have slim stems and small
                    crowns, veterans massive trunks and broad crowns - not a
                    uniform scale of every part. */
-                var age = entry.ageFactor || 1;
-                var widthF = InselAdventure.TreeAgeRules.trunkWidthFactor(age);
-                var crownF = InselAdventure.TreeAgeRules.crownFactor(age);
-                var trunkH = form.trunkFrac * H, trunkW = form.trunkWidth * H * widthF;
-                var { trunk: trunkPart, limb: limbPart, crown: plainCrown } = own || shape;
+                const age = entry.ageFactor || 1;
+                const widthF = InselAdventure.TreeAgeRules.trunkWidthFactor(age);
+                const crownF = InselAdventure.TreeAgeRules.crownFactor(age);
+                const trunkH = form.trunkFrac * H, trunkW = form.trunkWidth * H * widthF;
+                const { trunk: trunkPart, limb: limbPart, crown: plainCrown } = own || shape;
                 push(trunkPart, { x: entry.x, y: entry.y, z: entry.z },
                     qEuler(0, entry.yaw, 0), trunkW, trunkH, trunkW, trunkCol);
-                var byRock = !!game.cliffs && game.cliffs.crags.near(entry.x, entry.z, 3.2);
-                var mound = game.moundAt(function (x, z) {
+                const byRock = !!game.cliffs && game.cliffs.crags.near(entry.x, entry.z, 3.2);
+                const mound = game.moundAt(function (x, z) {
                     return self.terrain.groundHeightAt(x, z);
                 }, entry.x, entry.z, trunkW, byRock ? Infinity : 0);
                 if (mound) {
@@ -130,19 +130,19 @@
                 }
                 if (form.tiers) {
                     // The needle tiers wrap the trunk axis, which bends with the height.
-                    var along = form.tiers.from / form.trunkFrac, tierRad = form.tiers.rad * H * crownF;
+                    const along = form.tiers.from / form.trunkFrac, tierRad = form.tiers.rad * H * crownF;
                     push("pine", place(0.06 * along * along * trunkW, form.tiers.from * H, 0), qEuler(0, entry.yaw, 0),
                         tierRad, form.tiers.height * H, tierRad, tinted(pickCol(this.pineCols, 9), form.leaf, shade));
                     return;
                 }
-                var leafCols = entry.pine ? this.pineCols : entry.dry ? this.dryCols : this.leafCols;
+                const leafCols = entry.pine ? this.pineCols : entry.dry ? this.dryCols : this.leafCols;
                 function leafCol(salt) {
                     return tinted(pickCol(leafCols, salt), form.leaf, shade);
                 }
                 // Main crown centred exactly over the bent trunk end.
-                var top = place(0.06 * trunkW, trunkH, 0);
-                var mainRad = form.mainRad * H * crownF;
-                var sink = form.sink || 0.58, cy = top.y + mainRad * form.squash * sink, crownPart = form.crown || plainCrown;
+                const top = place(0.06 * trunkW, trunkH, 0);
+                const mainRad = form.mainRad * H * crownF;
+                const sink = form.sink || 0.58, cy = top.y + mainRad * form.squash * sink, crownPart = form.crown || plainCrown;
                 if (!form.bare) {
                     push(crownPart, { x: top.x, y: cy, z: top.z },
                         qEuler(form.tilt, entry.yaw + form.spin, -form.tilt * 0.7),
@@ -151,22 +151,22 @@
                 // Side crowns, each carried by a branch from inside the trunk into
                 // the underside of its foliage mass.
                 /* Young trees carry fewer side crowns; veterans the full set. */
-                var sideCount = own ? form.sides.length : age < 0.42 ? 1 : age < 0.78 ? 2 : form.sides.length;
-                var sides = form.sides.slice(0, sideCount);
+                const sideCount = own ? form.sides.length : age < 0.42 ? 1 : age < 0.78 ? 2 : form.sides.length;
+                const sides = form.sides.slice(0, sideCount);
                 sides.forEach(function (side, i) {
-                    var rad = side.rad * H * crownF;
-                    var blob = place(
+                    const rad = side.rad * H * crownF;
+                    const blob = place(
                         0.06 * trunkW + Math.cos(side.angle) * side.dist * H,
                         trunkH + mainRad * form.squash * sink + side.dy * H,
                         Math.sin(side.angle) * side.dist * H);
-                    var base = place(
+                    const base = place(
                         0.06 * side.baseFrac * side.baseFrac * trunkW,
                         side.baseFrac * trunkH, 0);
-                    var dx = blob.x - base.x;
-                    var dy = blob.y - rad * form.squash * 0.25 - base.y;
-                    var dz = blob.z - base.z;
-                    var len = Math.hypot(dx, dy, dz);
-                    var thick = game.limbWidth(trunkPart, trunkW, side.baseFrac, 0.215 * H * widthF, limbPart);
+                    const dx = blob.x - base.x;
+                    const dy = blob.y - rad * form.squash * 0.25 - base.y;
+                    const dz = blob.z - base.z;
+                    const len = Math.hypot(dx, dy, dz);
+                    const thick = game.limbWidth(trunkPart, trunkW, side.baseFrac, 0.215 * H * widthF, limbPart);
                     push(limbPart, base, qDir(dx, dy, dz), thick, len * 1.18, thick, trunkCol);
                     if (!form.bare) {
                         push(crownPart, blob,
@@ -177,7 +177,7 @@
                 });
             }
             hash01(a, b, c) {
-                var n = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) +
+                let n = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) +
           Math.imul(c | 0, 974634211);
                 n = Math.imul(n ^ (n >>> 13), 1274126177);
                 return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
@@ -200,9 +200,9 @@
                 if (this.terrain.places && this.terrain.places.opened && this.terrain.places.late(x, z, 1)) {
                     return true;
                 }
-                for (var i = 0; i < this.exclusions.length; i++) {
-                    var e = this.exclusions[i];
-                    var dx = x - e.x, dz = z - e.z;
+                for (let i = 0; i < this.exclusions.length; i++) {
+                    const e = this.exclusions[i];
+                    const dx = x - e.x, dz = z - e.z;
                     if (dx > e.r || dx < -e.r || dz > e.r || dz < -e.r) {
                         continue;
                     }
@@ -217,8 +217,8 @@
              * Only depends on the cell, so neighbouring chunks agree about it.
              */
             candidateAt(gx, gz) {
-                var key = (gx + 32768) * 65536 + gz + 32768;
-                var spot = this.candidates.get(key);
+                const key = (gx + 32768) * 65536 + gz + 32768;
+                let spot = this.candidates.get(key);
                 if (spot !== undefined) {
                     return spot;
                 }
@@ -227,9 +227,9 @@
                 return spot;
             }
             maskAt(x, z) {
-                var mx = Math.round(x / 12), mz = Math.round(z / 12);
-                var key = -((mx + 32768) * 65536 + mz + 32768) - 1;
-                var mask = this.candidates.get(key);
+                const mx = Math.round(x / 12), mz = Math.round(z / 12);
+                const key = -((mx + 32768) * 65536 + mz + 32768) - 1;
+                let mask = this.candidates.get(key);
                 if (mask === undefined) {
                     mask = this.terrain.forestMaskAt(mx * 12, mz * 12);
                     this.candidates.set(key, mask);
@@ -237,34 +237,34 @@
                 return mask;
             }
             makeCandidate(gx, gz) {
-                var steps = Math.floor(this.chunkSize / this.spacing);
-                var cx = Math.floor(gx / steps), cz = Math.floor(gz / steps);
-                var x = cx * this.chunkSize + (gx - cx * steps + 0.5 + (this.hash01(gx, gz, 1) - 0.5) * 0.92) * this.spacing;
-                var z = cz * this.chunkSize + (gz - cz * steps + 0.5 + (this.hash01(gx, gz, 2) - 0.5) * 0.92) * this.spacing;
-                var mask = this.maskAt(x, z);
+                const steps = Math.floor(this.chunkSize / this.spacing);
+                const cx = Math.floor(gx / steps), cz = Math.floor(gz / steps);
+                const x = cx * this.chunkSize + (gx - cx * steps + 0.5 + (this.hash01(gx, gz, 1) - 0.5) * 0.92) * this.spacing;
+                const z = cz * this.chunkSize + (gz - cz * steps + 0.5 + (this.hash01(gx, gz, 2) - 0.5) * 0.92) * this.spacing;
+                const mask = this.maskAt(x, z);
                 if (this.hash01(gx, gz, 3) > mask) {
                     return null;
                 }
-                var y = this.terrain.groundHeightAt(x, z);
+                const y = this.terrain.groundHeightAt(x, z);
                 if (y < 2.2 || this.terrain.slopeAt(x, z) > 1.05) {
                     return null;
                 }
-                var isPine = y > H(52) || (z < D(-650) && this.hash01(gx, gz, 4) < 0.55);
-                var group = isPine ? Conifer : Broadleaf;
+                const isPine = y > H(52) || (z < D(-650) && this.hash01(gx, gz, 4) < 0.55);
+                const group = isPine ? Conifer : Broadleaf;
                 /* Organic age distribution: per-tree roll mixed with grove
                    noise (age clusters) and a forest-edge bias (saplings near
                    clearings/edges where the forest mask is low). */
-                var grove = this.terrain.noise.value(
+                const grove = this.terrain.noise.value(
                     (x / this.config.scale) * 0.0038 + 13.7,
                     (z / this.config.scale) * 0.0038 + 7.1);
-                var ageRoll = this.hash01(gx, gz, 12) + grove * 0.22 - (mask < 0.45 ? 0.08 : 0);
-                var age = InselAdventure.TreeAgeRules.ageFor(ageRoll, this.hash01(gx, gz, 13));
-                var height = group.height * age.factor * (0.92 + this.hash01(gx, gz, 5) * 0.16);
+                const ageRoll = this.hash01(gx, gz, 12) + grove * 0.22 - (mask < 0.45 ? 0.08 : 0);
+                const age = InselAdventure.TreeAgeRules.ageFor(ageRoll, this.hash01(gx, gz, 13));
+                const height = group.height * age.factor * (0.92 + this.hash01(gx, gz, 5) * 0.16);
                 /* An ancient giant's trunk is metres wide: never on a trail. */
                 if (age.factor > 2.3 && this.terrain.trailDistanceAt(x, z) < 14) {
                     return null;
                 }
-                var room = InselAdventure.TreeSpacingRules.radiusFor(height, group.room);
+                const room = InselAdventure.TreeSpacingRules.radiusFor(height, group.room);
                 return {
                     gx: gx, gz: gz, x: x, y: y, z: z, pine: isPine, age: age, height: height, room: room,
                     grows: game.planting.treeRoomAt(x, z, room) && !rockWithin(x, z, 0.5 + height * 0.02) ? undefined : false
@@ -278,14 +278,14 @@
                 if (spot.grows !== undefined) {
                     return spot.grows;
                 }
-                var reach = Math.ceil((spot.room + 8.5) / this.spacing) + 1;
-                for (var dz = -reach; dz <= reach; dz++) {
-                    for (var dx = -reach; dx <= reach; dx++) {
-                        var other = dx || dz ? this.candidateAt(spot.gx + dx, spot.gz + dz) : null;
+                const reach = Math.ceil((spot.room + 8.5) / this.spacing) + 1;
+                for (let dz = -reach; dz <= reach; dz++) {
+                    for (let dx = -reach; dx <= reach; dx++) {
+                        const other = dx || dz ? this.candidateAt(spot.gx + dx, spot.gz + dz) : null;
                         if (!other || other.height <= spot.height || other.grows === false) {
                             continue;
                         }
-                        var min = spot.room + other.room, ox = other.x - spot.x, oz = other.z - spot.z;
+                        const min = spot.room + other.room, ox = other.x - spot.x, oz = other.z - spot.z;
                         if (ox * ox + oz * oz < min * min && this.grows(other)) {
                             return (spot.grows = false);
                         }
@@ -294,40 +294,42 @@
                 return (spot.grows = true);
             }
             generateChunk(cx, cz) {
-                var key = cx + "," + cz;
+                const key = cx + "," + cz;
                 if (this.chunks[key]) {
                     return this.chunks[key];
                 }
                 if (this.candidates.size > 150000) {
                     this.candidates.clear();
                 }
-                var size = this.chunkSize;
-                var steps = Math.floor(size / this.spacing);
-                var self = this;
-                var entries = [];
-                var partLists = { trunk: [], pineTrunk: [], birchTrunk: [], birchBranch: [], canopyBirch: [], canopyWillow: [], treeSoil: [], treeRoots: [], branch: [], pineBranch: [], canopy: [], pine: [] };
-                for (var iz = 0; iz < steps; iz++) {
-                    for (var ix = 0; ix < steps; ix++) {
-                        var gx = cx * steps + ix, gz = cz * steps + iz;
-                        var spot = this.candidateAt(gx, gz);
+                const size = this.chunkSize;
+                const steps = Math.floor(size / this.spacing);
+                const self = this;
+                const entries = [];
+                const partLists = { trunk: [], pineTrunk: [], birchTrunk: [], birchBranch: [], canopyBirch: [], canopyWillow: [], treeSoil: [], treeRoots: [], branch: [], pineBranch: [], canopy: [], pine: [] };
+                for (let iz = 0; iz < steps; iz++) {
+                    for (let ix = 0; ix < steps; ix++) {
+                        const gx = cx * steps + ix, gz = cz * steps + iz;
+                        const spot = this.candidateAt(gx, gz);
                         if (!spot || !this.grows(spot) || this.excluded(spot.x, spot.z) || this.terrain.waterDepthAt(spot.x, spot.z) > 0.05) {
                             continue;
                         }
-                        var id = gx + ":" + gz, isPine = spot.pine, height = spot.height;
+                        const id = gx + ":" + gz, isPine = spot.pine;
+                        let height = spot.height;
                         if (this.cleared.has(id)) {
                             continue;
                         }
-                        var ageFactor = spot.age.factor, ageClass = spot.age.ageClass;
-                        var form = treeFormAt(spot.x, spot.z, spot.y, isPine, this.hash01(gx, gz, 7)), timber = Wilds.settings(form.kind, Timber);
-                        var hp = InselAdventure.TreeAgeRules.hitsFor(ageFactor, timber.hits);
+                        const ageFactor = spot.age.factor, ageClass = spot.age.ageClass;
+                        let form = treeFormAt(spot.x, spot.z, spot.y, isPine, this.hash01(gx, gz, 7));
+                        const timber = Wilds.settings(form.kind, Timber);
+                        const hp = InselAdventure.TreeAgeRules.hitsFor(ageFactor, timber.hits);
                         /* Beside the lava only a charred trunk is left, and it burns. */
-                        var burnt = !!game.lava && game.lava.plan.edge(spot.x, spot.z) < InselAdventure.LavaContact.BURNS;
+                        const burnt = !!game.lava && game.lava.plan.edge(spot.x, spot.z) < InselAdventure.LavaContact.BURNS;
                         if (burnt) {
                             form = InselAdventure.TreeSpecies.BARE;
                         }
                         /* Small kinds stay below their neighbours; the room they keep does not change. */
                         height *= form.size || 1;
-                        var entry = {
+                        const entry = {
                             id: id, gx: gx, gz: gz, x: spot.x, z: spot.z, y: spot.y - 0.12, height: height,
                             ageFactor: ageFactor, ageClass: ageClass,
                             pine: isPine,
@@ -349,7 +351,7 @@
                         this.buildEntryParts(entry, partLists);
                     }
                 }
-                var chunk = {
+                const chunk = {
                     cx: cx, cz: cz, entries: entries, meshes: [], parts: {}, genCamX: 0, genCamZ: 0
                 };
                 // One bounding sphere for the whole chunk, shared by every part
@@ -357,7 +359,7 @@
                 // frustum-culled together, never independently. Per-part spheres
                 // dropped the canopy of near chunks while their trunks stayed
                 // visible, leaving bare trunks without crowns.
-                var minY = 1e9, maxY = -1e9;
+                let minY = 1e9, maxY = -1e9;
                 entries.forEach(function (entry) {
                     minY = Math.min(minY, entry.y);
                     maxY = Math.max(maxY, entry.y + entry.height);
@@ -371,11 +373,11 @@
                     Math.hypot(size / 2, size / 2, (maxY - minY) / 2) + 52);
                 // Matrices and colours once per tree part; meshes only copy them.
                 Object.keys(partLists).forEach(function (part) {
-                    var list = partLists[part];
+                    const list = partLists[part];
                     if (!list.length) {
                         return;
                     }
-                    var data = chunk.parts[part] = {
+                    const data = chunk.parts[part] = {
                         entries: list.map(function (inst) {
                             return inst.entry;
                         }),
@@ -402,8 +404,8 @@
             }
             /** Distances of the nearest and farthest tree a chunk can hold. */
             chunkRange(chunk) {
-                var half = this.chunkSize / 2;
-                var dx = Math.abs(this.camX - (chunk.cx + 0.5) * this.chunkSize), dz = Math.abs(this.camZ - (chunk.cz + 0.5) * this.chunkSize);
+                const half = this.chunkSize / 2;
+                const dx = Math.abs(this.camX - (chunk.cx + 0.5) * this.chunkSize), dz = Math.abs(this.camZ - (chunk.cz + 0.5) * this.chunkSize);
                 return { min: Math.hypot(Math.max(0, dx - half), Math.max(0, dz - half)), max: Math.hypot(dx + half, dz + half) };
             }
             onlyFar(chunk) {
@@ -415,7 +417,7 @@
              * between the levels by distance.
              */
             buildMeshes(chunk) {
-                var self = this, margin = this.lodMargin;
+                const self = this, margin = this.lodMargin;
                 chunk.genCamX = this.camX; chunk.genCamZ = this.camZ;
                 chunk.onlyFar = this.onlyFar(chunk);
                 chunk.entries.forEach(function (entry) {
@@ -423,11 +425,11 @@
                     entry.camDist = Math.hypot(entry.x - self.camX, entry.z - self.camZ);
                 });
                 Object.keys(chunk.parts).forEach(function (part, share) {
-                    var data = chunk.parts[part], def = self.parts[part];
+                    const data = chunk.parts[part], def = self.parts[part];
                     [{ role: "near", geo: def.geo, material: def.material }].concat(def.lods).forEach(function (lod) {
-                        var picked = [];
+                        const picked = [];
                         data.entries.forEach(function (entry, i) {
-                            var large = largeness(data.matrix, i, def.wide);
+                            const large = largeness(data.matrix, i, def.wide);
                             if ((!entry.felled || InselAdventure.TreeSpecies.FOOT_PARTS[part]) && lodNeeded(lod.role, (entry.camDist - margin) / large, (entry.camDist + margin) / large)) {
                                 picked.push(i);
                             }
@@ -438,11 +440,12 @@
                         picked.sort(function (a, b) {
                             return data.entries[a].camDist - data.entries[b].camDist;
                         });   // near ones hide far ones
-                        var mesh = new THREE.InstancedMesh(lod.geo, lod.material, picked.length);
+                        const mesh = new THREE.InstancedMesh(lod.geo, lod.material, picked.length);
                         game.fading.ensureFadeAttribute(mesh, picked.length, part);
-                        var colors = new Float32Array(picked.length * 3);
+                        const colors = new Float32Array(picked.length * 3);
                         picked.forEach(function (from, to) {
-                            var entry = data.entries[from], k;
+                            const entry = data.entries[from];
+                            let k;
                             for (k = 0; k < 16; k++) {
                                 mesh.instanceMatrix.array[to * 16 + k] = data.matrix[from * 16 + k];
                             }
@@ -476,11 +479,11 @@
             }
             /** Call every frame: grow the next missing chunk or refresh one that is out of date. */
             step() {
-                var next = this.missing.shift();
+                const next = this.missing.shift();
                 if (next) {
                     this.generateChunk(next.gx, next.gz); return;
                 }
-                var item = this.stale.shift();
+                const item = this.stale.shift();
                 if (!item || this.chunks[item.chunk.cx + "," + item.chunk.cz] !== item.chunk) {
                     return;
                 }
@@ -494,7 +497,7 @@
                 });
             }
             disposeChunk(key) {
-                var chunk = this.chunks[key];
+                const chunk = this.chunks[key];
                 if (!chunk) {
                     return;
                 }
@@ -510,14 +513,14 @@
             update(cx, cz, force) {
                 this.camX = cx;
                 this.camZ = cz;
-                var size = this.chunkSize;
-                var radius = Math.ceil(this.viewRadius / size);
-                var ccx = Math.floor(cx / size), ccz = Math.floor(cz / size);
-                var missing = [];
-                for (var dz = -radius; dz <= radius; dz++) {
-                    for (var dx = -radius; dx <= radius; dx++) {
-                        var gx = ccx + dx, gz = ccz + dz;
-                        var centerX = (gx + 0.5) * size, centerZ = (gz + 0.5) * size;
+                const size = this.chunkSize;
+                const radius = Math.ceil(this.viewRadius / size);
+                const ccx = Math.floor(cx / size), ccz = Math.floor(cz / size);
+                const missing = [];
+                for (let dz = -radius; dz <= radius; dz++) {
+                    for (let dx = -radius; dx <= radius; dx++) {
+                        const gx = ccx + dx, gz = ccz + dz;
+                        const centerX = (gx + 0.5) * size, centerZ = (gz + 0.5) * size;
                         if (Math.hypot(centerX - cx, centerZ - cz) > this.viewRadius + size * 0.72) {
                             continue;
                         }
@@ -530,19 +533,19 @@
                     return a.d - b.d;
                 });
                 this.missing = missing;
-                var self = this;
+                const self = this;
                 Object.keys(this.chunks).forEach(function (key) {
-                    var chunk = self.chunks[key];
-                    var centerX = (chunk.cx + 0.5) * size, centerZ = (chunk.cz + 0.5) * size;
+                    const chunk = self.chunks[key];
+                    const centerX = (chunk.cx + 0.5) * size, centerZ = (chunk.cz + 0.5) * size;
                     if (Math.hypot(centerX - cx, centerZ - cz) > self.viewRadius + size * 1.6) {
                         self.disposeChunk(key);
                     }
                 });
                 // Refresh which trees have which level of detail once the camera has
                 // moved, nearest chunks first; step() works them off one per frame.
-                var stale = [];
+                const stale = [];
                 Object.keys(this.chunks).forEach(function (key) {
-                    var chunk = self.chunks[key];
+                    const chunk = self.chunks[key];
                     if (Math.hypot(cx - chunk.genCamX, cz - chunk.genCamZ) < 5) {
                         return;
                     }
@@ -564,12 +567,12 @@
                 });
             }
             entriesNear(x, z, radius) {
-                var result = [];
-                var size = this.chunkSize;
-                var ccx = Math.floor(x / size), ccz = Math.floor(z / size);
-                for (var dz = -1; dz <= 1; dz++) {
-                    for (var dx = -1; dx <= 1; dx++) {
-                        var chunk = this.chunks[(ccx + dx) + "," + (ccz + dz)];
+                const result = [];
+                const size = this.chunkSize;
+                const ccx = Math.floor(x / size), ccz = Math.floor(z / size);
+                for (let dz = -1; dz <= 1; dz++) {
+                    for (let dx = -1; dx <= 1; dx++) {
+                        const chunk = this.chunks[(ccx + dx) + "," + (ccz + dz)];
                         if (!chunk) {
                             continue;
                         }
@@ -586,16 +589,16 @@
                 return this.entriesNear(x, z, radius).length > 0;
             }
             nearestTree(x, z, heading) {
-                var best = null, bestScore = 1e9;
+                let best = null, bestScore = 1e9;
                 this.entriesNear(x, z, 7.5).forEach(function (entry) {
-                    var d = Math.hypot(entry.x - x, entry.z - z);
+                    const d = Math.hypot(entry.x - x, entry.z - z);
                     /* Reach grows with the trunk: an ancient giant is chopped
                        from beside its wide trunk, not from its centre. Only the
                        forward sector counts, nearest the centre line first. */
                     if (d > Math.max(3.6, entry.r + 1.7)) {
                         return;
                     }
-                    var score = InselAdventure.ActionSector.score(x, z, heading, entry.x, entry.z, entry.r);
+                    const score = InselAdventure.ActionSector.score(x, z, heading, entry.x, entry.z, entry.r);
                     if (score >= bestScore) {
                         return;
                     }
@@ -605,8 +608,8 @@
             }
             /** Trunk radius of a tree returned by nearestTree. */
             trunkRadius(tree) {
-                var entries = this.entriesNear(tree.x, tree.z, 1);
-                for (var i = 0; i < entries.length; i++) {
+                const entries = this.entriesNear(tree.x, tree.z, 1);
+                for (let i = 0; i < entries.length; i++) {
                     if (Math.hypot(entries[i].x - tree.x, entries[i].z - tree.z) < 0.05) {
                         return entries[i].r;
                     }
@@ -616,11 +619,11 @@
             /** Push a moving point out of streamed trunks. */
             collide(nx, nz) {
                 /* Wide enough for an ancient giant's trunk radius. */
-                var entries = this.entriesNear(nx, nz, 6.5);
-                for (var i = 0; i < entries.length; i++) {
-                    var entry = entries[i];
-                    var dx = nx - entry.x, dz = nz - entry.z;
-                    var d = Math.hypot(dx, dz), min = entry.r + 0.42;
+                const entries = this.entriesNear(nx, nz, 6.5);
+                for (let i = 0; i < entries.length; i++) {
+                    const entry = entries[i];
+                    const dx = nx - entry.x, dz = nz - entry.z;
+                    const d = Math.hypot(dx, dz), min = entry.r + 0.42;
                     if (d < min && d > 0.001) {
                         nx = entry.x + dx / d * min;
                         nz = entry.z + dz / d * min;
@@ -630,10 +633,10 @@
             }
             /** Part instances of one tree: [{part, matrix, color}]. */
             partsOf(entry) {
-                var chunk = this.chunks[Math.floor(entry.x / this.chunkSize) + "," + Math.floor(entry.z / this.chunkSize)];
-                var result = [];
+                const chunk = this.chunks[Math.floor(entry.x / this.chunkSize) + "," + Math.floor(entry.z / this.chunkSize)];
+                const result = [];
                 Object.keys(chunk ? chunk.parts : {}).forEach(function (part) {
-                    var data = chunk.parts[part];
+                    const data = chunk.parts[part];
                     data.entries.forEach(function (owner, i) {
                         if (owner === entry) {
                             result.push({
@@ -655,7 +658,7 @@
                 entry.felled = true;
                 this.felled.set(entry.id, { at: felledAt, dir: null });
                 // Hide every part instance of this tree (trunk, branches, crown); the earth stays around the stump.
-                var self = this;
+                const self = this;
                 (entry.parts || []).forEach(function (part) {
                     if (part.mesh.material === self.parts.treeSoil.material || part.mesh.material === self.parts.treeRoots.material) {
                         return;
@@ -671,15 +674,15 @@
             }
             /** Regrow due trees and return their ids. */
             regrow(nowHours) {
-                var regrown = [], stale = {};
-                var steps = Math.floor(this.chunkSize / this.spacing);
+                const regrown = [], stale = {};
+                const steps = Math.floor(this.chunkSize / this.spacing);
                 this.felled.forEach((info, id) => {
                     if (nowHours - info.at < 72) {
                         return;
                     }
                     this.felled.delete(id);
                     regrown.push(id);
-                    var g = id.split(":");
+                    const g = id.split(":");
                     stale[Math.floor(g[0] / steps) + "," + Math.floor(g[1] / steps)] = true;
                 });
                 this.rebuild(Object.keys(stale));
@@ -687,7 +690,7 @@
             }
             rebuild(keys) {
                 keys.forEach((key) => {
-                    var chunk = this.chunks[key];
+                    const chunk = this.chunks[key];
                     if (!chunk) {
                         return;
                     }
@@ -703,12 +706,12 @@
                 this.rebuildAround(x, z, r);
             }
             rebuildAround(x, z, r) {
-                var affected = [];
-                var self = this;
+                const affected = [];
+                const self = this;
                 Object.keys(this.chunks).forEach(function (key) {
-                    var chunk = self.chunks[key];
-                    var centerX = (chunk.cx + 0.5) * self.chunkSize;
-                    var centerZ = (chunk.cz + 0.5) * self.chunkSize;
+                    const chunk = self.chunks[key];
+                    const centerX = (chunk.cx + 0.5) * self.chunkSize;
+                    const centerZ = (chunk.cz + 0.5) * self.chunkSize;
                     if (Math.hypot(centerX - x, centerZ - z) < r + self.chunkSize) {
                         affected.push(key);
                     }
@@ -716,7 +719,7 @@
                 this.rebuild(affected);
             }
             serializeFelled() {
-                var result = [];
+                const result = [];
                 this.felled.forEach(function (info, id) {
                     result.push([id, info.at, info.dir == null ? null : Math.round(info.dir * 100) / 100,
                         info.windfall || 0, info.segs == null ? null : info.segs]);
@@ -743,7 +746,7 @@
                 this.rebuildLoaded();
             }
         }
-        var forestStreamer = new ForestStreamer(scene, terrain, config, game.softwareRenderer, game.PARTS);
+        const forestStreamer = new ForestStreamer(scene, terrain, config, game.softwareRenderer, game.PARTS);
 
         return {
             forestStreamer
