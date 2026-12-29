@@ -479,8 +479,10 @@
       vineRocks.giveWay(everyBuilding(), 1);
       rockArches.giveWay(everyBuilding(), 1);
       game.crags.giveWay(everyBuilding(), 1).forEach(function (c) {
-        c.entry.gone = true;
-        writeEntry(c.entry);
+        [c.entry].concat(c.grown).filter(function (entry) { return entry.mesh; }).forEach(function (entry) {
+          entry.gone = true;
+          writeEntry(entry);
+        });
       });
       /* In a world that has changed since, no tree may stand in a building. */
       if (!sameWorld) treeRegistry.forEach(function (tree) {

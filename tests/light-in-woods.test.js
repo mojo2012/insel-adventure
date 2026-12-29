@@ -40,3 +40,17 @@ test("trees of the streamed forest receive shadows, and crowns look the same fro
   assert.match(read("forest-streaming.js"), /mesh\.receiveShadow = !!def\.receive && lod\.role !== "far"/);
   assert.match(read("nature-models.js"), /crownUp = clamp\(dot\(normalize\(vNormal\), viewMatrix\[1\]\.xyz\)/);
 });
+test("every part of a tree receives shadows, trunks as well as crowns", () => {
+  const parts = read("instancing.js");
+  for (const part of ["trunk", "pineTrunk", "palmTrunk", "birchTrunk", "birchBranch", "branch", "pineBranch", "palmHeart", "canopy", "canopyBig", "canopyBirch", "canopyWillow", "pine", "frond", "shrub"]) {
+    assert.match(parts, new RegExp("\\n\\s+" + part + ":\\s*\\{[^\\n]*receive: true"), part);
+  }
+});
+test("the sun shines only through leaves that it reaches", () => {
+  for (const file of ["nature-models.js", "ground-cover.js"]) assert.match(read(file), /directionalLights\[0\]\.color \* sunLit \* through/, file);
+  /* WebGL gets the share from this line of Three.js: a new version must still have it. */
+  const line = /directLight\\?\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]*;/;
+  assert.match(fs.readFileSync(__dirname + "/../assets/three.min.js", "utf8"), line);
+  assert.match(read("webgpu-shadow.js"), /T\.property\("float", "sunLit"\)/);
+  assert.match(read("webgpu-materials.js"), /sunLit\.assign\(1\)/);
+});

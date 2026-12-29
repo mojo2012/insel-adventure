@@ -1393,7 +1393,8 @@ Three.js dependency and can be tested in Node.
   (`assets/models/nature/crag-*`, one object for every block; mesh, collision, floor and
   ledges come from the blocks), `plan` finds the places, `CragField` answers what stands
   where (both domain, no DOM). Farther away one uneven skin over all blocks is drawn, the
-  object `far` of the file (`tools/models/crag-skin.js`)
+  object `far` of the file (`tools/models/crag-skin.js`). After moving blocks in Blender,
+  `tools/models/crag-settle.js` sets those down that hang loose in the air
 - `assets/js/vine-rocks.js` — tall rocks overgrown with vines (shapes in
   `assets/models/nature/vine-rock-*`, places in `data/world.js`): `TowerRock` measures the
   shape once, and collision, ground, climbing and the vines (pieces in `parts/ivy`) follow it

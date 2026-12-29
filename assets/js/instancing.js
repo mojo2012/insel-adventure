@@ -97,11 +97,11 @@
       /* lods: simpler twins of tree parts that every tree blends into with
          distance (see TREE_LOD). far: twin for whole distant chunks. */
       PARTS = {
-        trunk:    { geo: treeGeo.trunk, material: barkMat, cast: true, wide: 2.6, lods: [{ role: "rest", geo: treeGeo.trunkFar, material: barkFarMat }] },
-        pineTrunk:{ geo: treeGeo.pineTrunk, material: pineMat, cast: true, wide: 2.6, lods: [{ role: "rest", geo: treeGeo.pineTrunkFar, material: pineFarMat }] },
-        palmTrunk:{ geo: treeGeo.palmTrunk, material: palmMaterial(true), cast: true, lods: [{ role: "rest", geo: treeGeo.palmTrunkFar, material: palmMaterial(true) }] },
-        birchTrunk:{ geo: treeGeo.birchTrunk, material: birchMat, cast: true, wide: 1.6, lods: [{ role: "rest", geo: treeGeo.birchTrunkFar, material: birchFarMat }] },
-        birchBranch:{ geo: treeGeo.birchBranch, material: birchLimbMat, cast: true, lods: [{ role: "rest", geo: treeGeo.birchBranchFar, material: birchLimbFarMat }] },
+        trunk:    { geo: treeGeo.trunk, material: barkMat, cast: true, receive: true, wide: 2.6, lods: [{ role: "rest", geo: treeGeo.trunkFar, material: barkFarMat }] },
+        pineTrunk:{ geo: treeGeo.pineTrunk, material: pineMat, cast: true, receive: true, wide: 2.6, lods: [{ role: "rest", geo: treeGeo.pineTrunkFar, material: pineFarMat }] },
+        palmTrunk:{ geo: treeGeo.palmTrunk, material: palmMaterial(true), cast: true, receive: true, lods: [{ role: "rest", geo: treeGeo.palmTrunkFar, material: palmMaterial(true) }] },
+        birchTrunk:{ geo: treeGeo.birchTrunk, material: birchMat, cast: true, receive: true, wide: 1.6, lods: [{ role: "rest", geo: treeGeo.birchTrunkFar, material: birchFarMat }] },
+        birchBranch:{ geo: treeGeo.birchBranch, material: birchLimbMat, cast: true, receive: true, lods: [{ role: "rest", geo: treeGeo.birchBranchFar, material: birchLimbFarMat }] },
         canopyBirch:{ geo: treeGeo.canopyBirch, material: nature.birchLeafMaterial(), cast: true, receive: true, wide: 3, lods: [
           { role: "mid", geo: treeGeo.canopyBirchMid, material: nature.birchLeafMaterial() }, { role: "far", geo: treeGeo.canopyBirchFar, material: nature.farMaterial("canopyBirchFar") }] },
         canopyWillow:{ geo: treeGeo.canopyWillow, material: nature.willowLeafMaterial(), cast: true, receive: true, wide: 4.5, lods: [
@@ -112,13 +112,13 @@
         pineBranch:{ geo: treeGeo.branch, material: limbMaterial(nature.pineBark, 4), cast: true, receive: true, lods: [{ role: "rest", geo: treeGeo.branchFar, material: limbMaterial(nature.pineBark) }] },
         frond:    { geo: treeGeo.frond, material: nature.frondMaterial(), cast: true, receive: true, lods: [
           { role: "mid", geo: treeGeo.frondMid, material: nature.frondMaterial() }, { role: "far", geo: treeGeo.frondFar, material: nature.frondMaterial(true) }] },
-        palmHeart:{ geo: treeGeo.palmHeart, material: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), cast: true },
+        palmHeart:{ geo: treeGeo.palmHeart, material: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), cast: true, receive: true },
         canopy:   { geo: treeGeo.canopy, material: nature.leafMaterial(), cast: true, receive: true, wide: 4.5, lods: [
           { role: "mid", geo: treeGeo.canopyMid, material: crownMidMat }, { role: "far", geo: treeGeo.canopyFar, material: crownFarMat }] },
         canopyBig:{ geo: treeGeo.canopyBig, material: nature.leafMaterial(), cast: true, receive: true, wide: 4.5, lods: [{ role: "rest", geo: treeGeo.canopyBigMid, material: nature.leafMaterial() }] },
         pine:     { geo: treeGeo.pine, material: nature.leafMaterial(), cast: true, receive: true, wide: 4.5, lods: [
           { role: "mid", geo: treeGeo.pineMid, material: nature.leafMaterial() }, { role: "far", geo: treeGeo.pineFar, material: nature.farMaterial("pineFar") }] },
-        shrub:    { geo: treeGeo.shrub, material: nature.leafMaterial(), wide: 4.5, lods: [
+        shrub:    { geo: treeGeo.shrub, material: nature.leafMaterial(), receive: true, wide: 4.5, lods: [
           { role: "mid", geo: treeGeo.shrubMid, material: crownMidMat }, { role: "far", geo: treeGeo.shrubFar, material: nature.farMaterial("shrubFar") }] },
         rock:     { geo: nature.geo.rock, material: rockMat, cast: true, receive: true, far: { geo: nature.geo.rockFar, material: rockMat } },
         coconut:  { geo: treeGeo.coconut, material: new THREE.MeshLambertMaterial({ vertexColors: true }), cast: true },
