@@ -206,3 +206,34 @@ test("the ground sinks after a stroke instead of being lower at once", () => {
     view.refresh(t.fill(8, 3));
     assert.ok(lowest() > 4.5, "at once when nobody watches");
 });
+
+test("a trench in sand stays sand, one in the meadow shows dark earth", () => {
+    /** @param {number} meadowShare how much of the ground is meadow @returns {any} its colour, cover and soft ground at the deepest point */
+    function dugIn(meadowShare) {
+        const t = meadow(() => 5.5), points = 33 * 33, up = new Float32Array(points * 3), colors = new Float32Array(points * 3), cover = new Float32Array(points * 3), soft = new Uint8Array(points * 4);
+        for (let i = 0; i < points; i++) {
+            up[i * 3 + 1] = 1;
+            colors.set([0.8, 0.7, 0.4], i * 3);
+            cover.set([meadowShare, 1 - meadowShare, 0], i * 3);
+            soft[i * 4 + 3] = 255;
+        }
+        const view = Trenches.view(THREE, { trenches: t, scene: { add() {}, remove() {} }, cut() {}, ground: { normals: up, colors, cover, soft } });
+        view.refresh(t.dig(8, 3));
+        const { attributes } = [...view.tiles.values()][0].geometry, heights = attributes.position.array;
+        let low = 0;
+        for (let i = 0; i < heights.length / 3; i++) {
+            if (heights[i * 3 + 1] < heights[low * 3 + 1]) {
+                low = i;
+            }
+        }
+        return { color: [...attributes.color.array.slice(low * 3, low * 3 + 3)], cover: [...attributes.aGround.array.slice(low * 3, low * 3 + 3)], soft: [...attributes.aSoft.array.slice(low * 4, low * 4 + 4)] };
+    }
+    const sand = dugIn(0), turf = dugIn(1);
+    assert.ok(sand.color[0] > 0.3 && sand.color[0] < 0.7, "damp, so darker than the beach");
+    assert.ok(Math.abs(sand.color[0] / sand.color[2] - 2) < 0.3, "still the colour of the sand");
+    assert.deepEqual(sand.cover, [-1, 1, 0]);
+    assert.deepEqual(sand.soft, [0, 0, 0, 255], "no mud");
+    assert.ok(turf.color[0] < 0.11);
+    assert.deepEqual(turf.cover, [0, 0, 0]);
+    assert.deepEqual(turf.soft, [255, 0, 0, 255]);
+});

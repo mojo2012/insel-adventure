@@ -13,6 +13,10 @@
     var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Behoben", title: "Gräben im Sand",
+            text: "Wer am Strand oder im Kies einen Graben zog, stand in dunkler Walderde. Jetzt bleiben Boden und Wände Sand und Kies, nur feuchter und nach unten hin dunkler, wie bei den Löchern.",
+            en: { title: "Trenches in the sand",
+                text: "A trench dug on the beach or in gravel was lined with dark forest soil. Now its floor and walls stay sand and gravel, only damper and darker further down, just like the holes." } },
         { tag: "Verbessert", title: "Graben mit drei Stichen",
             text: "Ein neues Loch bläht sich nicht mehr auf: Die Figur sticht dreimal zu, jedes Mal wird es breiter und tiefer, die Erde fliegt zur Seite, und dort wächst der Haufen. Auch beim Tiefergraben und in Gräben sinkt der Boden jetzt sichtbar ab.",
             en: { title: "Digging in three strokes",

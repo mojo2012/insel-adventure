@@ -524,6 +524,17 @@
     var TILE = 11, GROUND = 88;          // grid cells drawn together here, and in the ground mesh
     var GIVES = 0.35;                    // seconds until the ground has given way to a stroke
     var EARTH = [0.098, 0.068, 0.041];   // freshly dug, linear
+    /** Sand and gravel stay what they are when dug, only damp: their colour becomes this share of itself. */
+    var DAMP = [1, 0.965, 0.92];
+
+    /** Share of the ground that is sand or gravel, not turf over earth: 0 to 1, as for pits (pit-work.js). @param {number} meadow @param {number} mud */
+    function looseShare(meadow, mud) {
+        return smooth(0.55, 0.35, meadow) * (1 - smooth(0.2, 0.4, mud));
+    }
+    /** Brightness of damp sand that deep in a trench, or on a dam. @param {number} depth */
+    function dampLight(depth) {
+        return depth < 0 ? 0.92 : (0.80 - 0.20 * smooth(0.15, 0.45, depth)) * (1 - 0.4 * smooth(0, 1.2, depth));
+    }
 
     /**
      * options: trenches, material (of the ground), water (material), scene,
@@ -595,13 +606,15 @@
                         var nz = mixed(ground.normals, 3, 2) / up + (gz ? (t.depth(gx, gz + 1) - t.depth(gx, gz - 1)) / e : 0);
                         var length = Math.hypot(nx, 1, nz);
                         normal[v * 3] = nx / length; normal[v * 3 + 1] = 1 / length; normal[v * 3 + 2] = nz / length;
+                        var loose = looseShare(mixed(ground.cover, 3, 0), mixed(ground.soft, 4, 0) / 255), damp = dampLight(depth);
                         for (var k = 0; k < 3; k++) {
-                            var c = mixed(ground.colors, 3, k);
-                            color[v * 3 + k] = c + (EARTH[k] - c) * dug;
-                            cover[v * 3 + k] = mixed(ground.cover, 3, k) * (1 - dug);
+                            var c = mixed(ground.colors, 3, k), covered = mixed(ground.cover, 3, k);
+                            color[v * 3 + k] = c + (EARTH[k] + (c * damp * DAMP[k] - EARTH[k]) * loose - c) * dug;
+                            /* Meadow below 0 tells the shader: dug in sand or gravel, on steep walls too (GroundCover.surface). */
+                            cover[v * 3 + k] = covered + ([-1, 1, 0][k] * loose - covered) * dug;
                         }
                         for (k = 0; k < 4; k++) {
-                            var amount = mixed(ground.soft, 4, k), goal = k === 0 || k === 3 ? 255 : 0;
+                            var amount = mixed(ground.soft, 4, k), earthy = k === 0 || k === 3 ? 255 : 0, goal = earthy + ((k === 3 ? amount : 0) - earthy) * loose;
                             soft[v * 4 + k] = Math.round(amount + (goal - amount) * dug);
                             if (from) {
                                 from.aSoft[v * 4 + k] = Math.round(amount);
