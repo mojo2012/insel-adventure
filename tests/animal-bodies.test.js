@@ -22,7 +22,7 @@ function depthIn(animal, solids) {
 }
 /** A wood with a trunk in every square of that many metres. @param {number} square @param {number} seed */
 function wood(square, seed) {
-    const roll = random(seed), trees = [];
+    const roll = random(seed), trees = /** @type {any[]} */ ([]);
     for (let x = -120; x < 120; x += square) {
         for (let z = -120; z < 120; z += square) {
             trees.push({ x: x + roll() * square, z: z + roll() * square, r: 0.25 + roll() * 0.3 });

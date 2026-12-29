@@ -133,9 +133,9 @@
                 return free;
             },
             /* Trees of the wood, and all else that stands or lies around but bushes. */
-            solids: function (x, z, reach) {
+            solids: function (/** @type {number} */ x, /** @type {number} */ z, /** @type {number} */ reach) {
                 const /** @type {any[]} */ all = forestStreamer.entriesNear(x, z, reach).slice();
-                instancing.collisionGrid.near(x, z, function (c) {
+                instancing.collisionGrid.near(x, z, function (/** @type {any} */ c) {
                     if (!c.soft && InselAdventure.CollisionGrid.distance(c, x, z) < reach) {
                         all.push(c);
                     }

@@ -16,6 +16,8 @@
     }
     const { Nature, range } = InselAdventure.AnimalAbilities, f = InselAdventure.fields;
 
+    /** Least and most of the numbers of a part, metres; the largest animal is 25 m long. */
+    const ENDS = [-20, 20], WIDE = [0.02, 5];
     /** Seconds after which it looks again at what stands around it. */
     const LOOK = 0.5;
     /** Metres around it in which it knows what stands there, besides its own length. */
@@ -32,7 +34,7 @@
         static fields = {
             /* Metres of one of size 1, as in its model: z from back to front, x to the side (both sides),
                r half its width, up from where to where above its feet; swimmers from their middle. */
-            parts: f.list({ z: range(f.number(-20, 20)), x: f.optional(f.metres(0, 10), 0), r: f.metres(0.02, 5), up: range(f.number(-5, 20)) })
+            parts: f.list({ z: range(f.number(ENDS[0], ENDS[1])), x: f.optional(f.metres(0, WIDE[1]), 0), r: f.metres(WIDE[0], WIDE[1]), up: range(f.number(ENDS[0], ENDS[1])) })
         };
         /** What stands around it. @type {any[]} */
         around = [];
