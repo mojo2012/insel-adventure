@@ -2,15 +2,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/js/core.js");
-require("../assets/js/terrain-erosion.js");
-require("../assets/js/terrain-places.js");
-const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
+const { theIsland } = require("./island.js");
 const { Relics, RelicAbilities } = globalThis.InselAdventure;
 const DayAndNeeds = require("../assets/js/day-and-needs.js");
 const fs = require("node:fs"), path = require("node:path");
 
 const { finds } = require("./scene-file.js");
-const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND));
+const terrain = theIsland();
 const [ship] = terrain.places.find("capsized"), ashore = terrain.places.find("flotsam");
 const out = (x, z) => Math.hypot(x, z) - terrain.coastRadius(Math.atan2(z, x));
 const world = (p, x, z) => ({ x: p.x + x * p.uz + z * p.ux, z: p.z - x * p.ux + z * p.uz });
@@ -61,17 +59,15 @@ function cameraAt(x, y, z, tx, ty, tz) {
         matrixWorldInverse: { elements: [r[0], u[0], b[0], 0, r[1], u[1], b[1], 0, r[2], u[2], b[2], 0, at(r), at(u), at(b), 1] } };
 }
 test("the ship is discovered by seeing it from the beach, not through forest, hills, fog or behind one's back", () => {
-    for (const size of ["small", "normal", "large", "huge"]) {
-        const land = new TerrainModel(new GameConfig(size)), [wreck] = land.places.find("capsized"), ground = (x, z) => land.groundHeightAt(x, z);
-        const sight = { x: wreck.x, z: wreck.z, seen: { from: 900, top: 8 } };
-        const look = (x, z, tx, tz, clear = 9999) => DayAndNeeds.sees(cameraAt(x, Math.max(0, ground(x, z)) + 2.4, z, tx, 4, tz), sight, ground, clear);
-        const s = land.spawn;
-        assert.ok(look(s.x, s.z, wreck.x, wreck.z), size + ": from the start");
-        assert.ok(!look(s.x, s.z, 2 * s.x - wreck.x, 2 * s.z - wreck.z), size + ": behind the back");
-        assert.ok(!look(s.x, s.z, wreck.x, wreck.z, 300), size + ": in thick fog");
-        assert.ok(!look(s.x * 0.8, s.z * 0.8, wreck.x, wreck.z), size + ": from the forest");
-        assert.ok(!look(-s.x, -s.z, wreck.x, wreck.z), size + ": from the other coast");
-    }
+    const land = theIsland(), [wreck] = land.places.find("capsized"), ground = (x, z) => land.groundHeightAt(x, z);
+    const sight = { x: wreck.x, z: wreck.z, seen: { from: 900, top: 8 } };
+    const look = (x, z, tx, tz, clear = 9999) => DayAndNeeds.sees(cameraAt(x, Math.max(0, ground(x, z)) + 2.4, z, tx, 4, tz), sight, ground, clear);
+    const s = land.spawn;
+    assert.ok(look(s.x, s.z, wreck.x, wreck.z), "from the start");
+    assert.ok(!look(s.x, s.z, 2 * s.x - wreck.x, 2 * s.z - wreck.z), "behind the back");
+    assert.ok(!look(s.x, s.z, wreck.x, wreck.z, 300), "in thick fog");
+    assert.ok(!look(s.x * 0.8, s.z * 0.8, wreck.x, wreck.z), "from the forest");
+    assert.ok(!look(-s.x, -s.z, wreck.x, wreck.z), "from the other coast");
 });
 test("the ship comes last among the places, so that old saves keep the others", () => {
     const code = fs.readFileSync(path.join(__dirname, "../assets/js/places.js"), "utf8");

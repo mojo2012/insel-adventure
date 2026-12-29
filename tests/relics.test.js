@@ -2,9 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/js/core.js");
-require("../assets/js/terrain-erosion.js");
-require("../assets/js/terrain-places.js");
-const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
+const { theIsland } = require("./island.js");
 const { RelicLog } = require("../assets/js/relics.js");
 const { Relic, Relics, RelicAbilities: A, Catalogs } = /** @type {any} */ (globalThis).InselAdventure;
 const ids = (/** @type {any} */ Skill) => Relics.able(Skill).map((/** @type {any} */ relic) => relic.id);
@@ -23,7 +21,7 @@ test("finds are taken once and survive a save", () => {
 });
 
 test("every find has a unique id, a text and a place on the island", () => {
-    const places = new TerrainModel(new GameConfig("small")).places.list.map((p) => p.id);
+    const places = theIsland().places.list.map((p) => p.id);
     assert.equal(ids(A.Tells).length, 48);
     assert.equal(ids(A.Holds).length, 27);
     for (const relic of Relics.all()) {

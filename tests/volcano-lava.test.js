@@ -2,13 +2,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/js/core.js");
-require("../assets/js/terrain-erosion.js");
-require("../assets/js/terrain-places.js");
-const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
+const { theIsland } = require("./island.js");
 const { LavaPlan } = require("../assets/js/volcano-lava.js");
 const { LavaTouch, Slots } = require("../assets/js/lava-contact.js");
 
-const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND)), volcano = terrain.volcano;
+const terrain = theIsland(), volcano = terrain.volcano;
 const ground = (x, z) => terrain.groundHeightAt(x, z);
 const plan = new LavaPlan(ground, volcano);
 

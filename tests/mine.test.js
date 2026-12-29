@@ -2,31 +2,23 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const IA = require("../assets/js/core.js") && globalThis.InselAdventure;
-require("../assets/js/terrain-erosion.js");
-require("../assets/js/terrain-places.js");
-const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
+const { theIsland } = require("./island.js");
 const { Rails } = require("../assets/js/mine-plan.js");
 const { CaveField } = require("../assets/js/interiors.js");
 const { RelicLog } = require("../assets/js/relics.js");
 const rails = new Rails(IA.GameData.caves.colliery.rails), lorry = IA.Fixtures.ability("lorry", IA.FixtureAbilities.RollsOnRails);
 
 function mine() {
-    const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND)), before = Float32Array.from(terrain.heights), changed = terrain.places.open();
+    const terrain = theIsland(), before = Float32Array.from(terrain.heights), changed = terrain.places.open();
     const place = terrain.places.find("colliery")[0];
     return { terrain, before, changed, place, field: new CaveField(place, "colliery", (x, z) => terrain.groundHeightAt(x, z), terrain.noise) };
 }
 
-test("late places change the ground only after planting and only around them", () => {
-    const { terrain, before, changed } = mine(), late = terrain.places.list.filter(p => p.late);
-    assert.ok(changed.length > 50);
-    const touched = new Set(changed), row = terrain.terrainSegments + 1;
-    for (let i = 0; i < before.length; i++) {
-        if (!touched.has(i)) {
-            assert.equal(terrain.heights[i], before[i]); continue;
-        }
-        const x = i % row * terrain.terrainStep - terrain.terrainSize / 2, z = Math.floor(i / row) * terrain.terrainStep - terrain.terrainSize / 2;
-        assert.ok(late.some(p => Math.hypot(x - p.x, z - p.z) < 230));
-    }
+test("the ground of the island is already as the late places need it", () => {
+    const { terrain, before, changed } = mine();
+    assert.ok(terrain.places.list.some((/** @type {any} */ place) => place.late));
+    assert.equal(changed.length, 0);
+    assert.deepEqual(terrain.heights, before);
 });
 
 test("rails run through open galleries", () => {

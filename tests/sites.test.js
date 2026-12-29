@@ -2,9 +2,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-["core", "terrain-erosion", "terrain-places", "terrain-model"].forEach((name) => require("../assets/js/" + name + ".js"));
-const { Site, Sites, SiteAbilities: A, Catalogs, GameConfig, TerrainModel } = /** @type {any} */ (globalThis).InselAdventure;
-const land = new TerrainModel(new GameConfig("small")).places;
+const { theIsland } = require("./island.js");
+const { Site, Sites, SiteAbilities: A, Catalogs } = /** @type {any} */ (globalThis).InselAdventure;
+const land = theIsland().places;
 
 test("every kind of place is on the island, and every place stands there or can be entered", () => {
     assert.equal(Sites.all().length, 15);

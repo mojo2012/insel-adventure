@@ -2,14 +2,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/js/core.js");
-require("../assets/js/terrain-erosion.js");
-require("../assets/js/terrain-places.js");
-const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
+const { theIsland } = require("./island.js");
 const Plan = require("../assets/js/temple-plan.js");
 const { CaveField } = require("../assets/js/interiors.js");
 const { RelicLog } = require("../assets/js/relics.js");
 
-const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND));
+const terrain = theIsland();
 terrain.places.open();
 const place = terrain.places.find("firetemple")[0];
 const field = new CaveField(place, "firetemple", (x, z) => terrain.groundHeightAt(x, z), terrain.noise);

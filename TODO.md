@@ -272,11 +272,11 @@ still there. Measured on 29 December 2026 while the game loads: about 950 of the
 these 11 files do not run any more. A small part of them only runs later while playing (sinking into mud in `Footing`,
 `cutGround` for trenches, `findSafePosition`) and has to stay: check each function before it goes.
 
-- [ ] Decide: without it the island can only be changed by its pictures and lists. `tools/island-maps.js --calculate` and
-      `tools/plant-island.js` go, and a second island would have to be painted and planted from nothing. The old code
+- [x] Decided: it goes. The island can then only be changed by its pictures and lists; `tools/island-maps.js --calculate` and
+      `tools/plant-island.js` go too, and a second island would have to be painted and planted from nothing. The old code
       stays in the history of git.
-- [ ] First the tests that use a small calculated island (`GameConfig("small")`, `"normal"`: terrain, world, sites, relics,
-      palm-habitat, rock-arches, soft-ground, island-maps): onto the real map.
+- [x] The tests stand on the real map (`theIsland()` in `tests/island.js`). What only tests the calculation is in
+      `tests/calculated-island.test.js` and goes with it, as do two lines about other sizes in `tests/island-maps.test.js`.
 - [ ] Planting by rules: `plantIsland` (`tree-planting.js`), `plantBoulders` and `plantStoneFields` (`stone-planting.js`),
       `plantReedBelts`, `plantRiverBanks`, `dressSlopes` and `plantMireReeds` (`shore-planting.js`), the branches for a
       planter without a list, `tools/plant-island.js`, and what only they read in `data/planting.js`.
@@ -286,6 +286,11 @@ these 11 files do not run any more. A small part of them only runs later while p
       what only they read in `data/world.js`.
 - [ ] After every step the island has to be exactly the same: compare heights, colours and everything planted with before.
 - [ ] README, `CLAUDE.md` and the heads of the files: no word of calculating the island any more.
+
+Found by the tests on the real map:
+
+- [ ] The Westbach (-1327 / 559) flows into the Westfluss 0.9 m below its water: let a stream rise to the river it joins (`water-ways.js`).
+- [ ] The ford of the Seeabfluss at -693 / 1545 lies 15 m beside the river since the rivers find their own way (`island.js`).
 
 ### Speed
 

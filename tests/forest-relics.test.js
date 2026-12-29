@@ -2,12 +2,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/js/core.js");
-require("../assets/js/terrain-erosion.js");
-require("../assets/js/terrain-places.js");
-const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
+const { theIsland } = require("./island.js");
 const { Relics } = globalThis.InselAdventure;
 
-const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND));
+const terrain = theIsland();
 const relics = terrain.places.find("relic");
 
 test("relics stand scattered in the woods on dry, fairly level ground", () => {

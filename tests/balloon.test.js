@@ -2,16 +2,14 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/js/core.js");
-require("../assets/js/terrain-erosion.js");
-require("../assets/js/terrain-places.js");
-const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
+const { theIsland } = require("./island.js");
 const { Relics, RelicAbilities } = globalThis.InselAdventure;
 const IA = globalThis.InselAdventure;
 require("../assets/js/balloon.js");
 const { Balloon } = IA;
 
 const { finds } = require("./scene-file.js");
-const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND));
+const terrain = theIsland();
 const [place] = terrain.places.find("balloon");
 const world = (x, z) => ({ x: place.x + x * place.uz + z * place.ux, z: place.z - x * place.ux + z * place.uz });
 

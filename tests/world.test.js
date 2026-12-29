@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 require("../assets/js/core.js");
 require("../assets/js/terrain-erosion.js");
 const { TerrainPlaces } = require("../assets/js/terrain-places.js");
-const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
+const { theIsland } = require("./island.js");
 const world = globalThis.InselAdventure.GameData.world;
 
 test("the world is plain JSON, no code in it", () => {
@@ -12,7 +12,7 @@ test("the world is plain JSON, no code in it", () => {
 });
 
 test("names in the world lead somewhere", () => {
-    const terrain = new TerrainModel(new GameConfig("small"));
+    const terrain = theIsland();
     const rivers = world.rivers.map((river) => river.name);
     for (const river of world.rivers) {
         if (river.joins) {
@@ -38,7 +38,7 @@ test("names in the world lead somewhere", () => {
 });
 
 test("every place of the world comes to a spot on the island", () => {
-    const { list } = new TerrainModel(new GameConfig("small")).places;
+    const { list } = theIsland().places;
     assert.equal(list.length, world.places.length);
     assert.equal(new Set(list.map((place) => place.id)).size, list.length);
     for (const place of list) {

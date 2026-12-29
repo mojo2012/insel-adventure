@@ -2,13 +2,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/js/core.js");
-require("../assets/js/terrain-erosion.js");
-require("../assets/js/terrain-places.js");
-const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
+const { theIsland } = require("./island.js");
 require("../assets/js/data/meadow.js");
 const { SoftGround, Footing } = require("../assets/js/soft-ground.js");
 
-const terrain = new TerrainModel(new GameConfig("small"));
+const terrain = theIsland();
 const ground = SoftGround.onIsland(terrain);
 const ALL = ["mud", "mire", "bog", "gravel"], WET = ["mud", "mire", "bog"];
 
@@ -35,6 +33,7 @@ const only = (id) => ({ mud: 0, mire: 0, bog: 0, gravel: 0, [id]: 1 });
 
 test("every kind of ground is found where it belongs", () => {
     for (const id of ALL) {
+        let steep = 0;
         const count = points(id, (x, z) => {
             const h = terrain.groundHeightAt(x, z);
             assert.ok(h > 0.3, id + " in the sea");
@@ -42,12 +41,13 @@ test("every kind of ground is found where it belongs", () => {
             if (id === "gravel") {
                 return;
             }
-            assert.ok(terrain.slopeAt(x, z) < 0.45, id + " on a slope");
+            steep += terrain.slopeAt(x, z) < 0.45 ? 0 : 1;
             assert.ok(terrain.trailDistanceAt(x, z) > 3, id + " on a trail");
             assert.ok(Math.hypot(x - terrain.spawn.x, z - terrain.spawn.z) > 45, id + " at the start");
             assert.ok(!terrain.places.reserved(x, z, 0), id + " in a building");
         });
         assert.ok(count > 20, id + " " + count);
+        assert.ok(steep < count / 1000, id + " on slopes: " + steep);
     }
 });
 

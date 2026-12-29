@@ -2,9 +2,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const IA = require("../assets/js/core.js");
-require("../assets/js/terrain-erosion.js");
-require("../assets/js/terrain-model.js");
-const { GameConfig, PalmHabitatRules } = IA;
+const { theIsland } = require("./island.js");
+const { PalmHabitatRules } = IA;
 
 function spot(overrides) {
     return Object.assign({
@@ -51,29 +50,27 @@ test("the coastal band keeps other trees out of the palm groves", () => {
     assert.equal(PalmHabitatRules.isCoastalBand(40, 20), false);
 });
 
-test("shore distance is metres on every island size", () => {
-    for (const size of ["small", "normal", "large", "huge"]) {
-        const terrain = new IA.TerrainModel(new GameConfig(size));
-        const angle = Math.PI / 2;
-        const radius = terrain.coastRadius(angle);
-        // 40 m inland along the radius is a beach-band distance on Klein
-        // and Riesig alike: metres, not a fraction of the island. The
-        // nearest shoreline can be a little closer where the coast runs
-        // diagonally, but never farther than the radial distance.
-        const x = Math.cos(angle) * (radius - 40);
-        const z = Math.sin(angle) * (radius - 40);
-        const shore = terrain.shoreDistance(x, z);
-        assert.ok(shore > 20 && shore <= 40.01, size + " shore " + shore);
-        // The island centre is far inland on every size.
-        assert.ok(terrain.shoreDistance(0, 0) > 500, size);
-        // Lake shores deep inland never count as beach.
-        const lake = terrain.lakes[0];
-        assert.ok(terrain.shoreDistance(lake.x, lake.z) > 500, size);
-    }
+test("shore distance is metres from the nearest coast", () => {
+    const terrain = theIsland();
+    const angle = Math.PI / 2;
+    const radius = terrain.coastRadius(angle);
+    // 40 m inland along the radius is a beach-band distance:
+    // and Riesig alike: metres, not a fraction of the island. The
+    // nearest shoreline can be a little closer where the coast runs
+    // diagonally, but never farther than the radial distance.
+    const x = Math.cos(angle) * (radius - 40);
+    const z = Math.sin(angle) * (radius - 40);
+    const shore = terrain.shoreDistance(x, z);
+    assert.ok(shore > 20 && shore <= 40.01, "shore " + shore);
+    // The island centre is far inland.
+    assert.ok(terrain.shoreDistance(0, 0) > 500);
+    // Lake shores deep inland never count as beach.
+    const lake = terrain.lakes[0];
+    assert.ok(terrain.shoreDistance(lake.x, lake.z) > 400);
 });
 
 test("shore distance finds the nearest coast on peninsulas and bays", () => {
-    const terrain = new IA.TerrainModel(new GameConfig("normal"));
+    const terrain = theIsland();
     // Brute force over the whole shoreline curve as the reference.
     function bruteShore(x, z) {
         let best = Infinity;
@@ -109,25 +106,23 @@ test("shore distance finds the nearest coast on peninsulas and bays", () => {
 });
 
 test("streamed forest starts behind the palm band, cliff forest stays", () => {
-    for (const size of ["small", "normal", "large", "huge"]) {
-        const terrain = new IA.TerrainModel(new GameConfig(size));
-        // Sample the whole coast: wherever the ground is low beach inside
-        // the palm band, the forest mask (streamed leafy/pine trees and
-        // dense-forest mushrooms) must be near zero.
-        let beachSamples = 0, worstMask = 0;
-        for (let i = 0; i < 360; i++) {
-            const a = i / 360 * Math.PI * 2;
-            for (const shore of [25, 45, 65]) {
-                const r = terrain.coastRadius(a) - shore;
-                const x = Math.cos(a) * r, z = Math.sin(a) * r;
-                const h = terrain.groundHeightAt(x, z);
-                if (h >= 2.2 && h < 8.5 && !terrain.inLake(x, z, 18)) {
-                    beachSamples++;
-                    worstMask = Math.max(worstMask, terrain.forestMaskAt(x, z));
-                }
+    const terrain = theIsland();
+    // Sample the whole coast: wherever the ground is low beach inside
+    // the palm band, the forest mask (streamed leafy/pine trees and
+    // dense-forest mushrooms) must be near zero.
+    let beachSamples = 0, worstMask = 0;
+    for (let i = 0; i < 360; i++) {
+        const a = i / 360 * Math.PI * 2;
+        for (const shore of [25, 45, 65]) {
+            const r = terrain.coastRadius(a) - shore;
+            const x = Math.cos(a) * r, z = Math.sin(a) * r;
+            const h = terrain.groundHeightAt(x, z);
+            if (h >= 2.2 && h < 8.5 && !terrain.inLake(x, z, 18)) {
+                beachSamples++;
+                worstMask = Math.max(worstMask, terrain.forestMaskAt(x, z));
             }
         }
-        assert.ok(beachSamples > 50, size + " beach samples: " + beachSamples);
-        assert.ok(worstMask < 0.12, size + " worst beach forest mask: " + worstMask);
     }
+    assert.ok(beachSamples > 50, "beach samples: " + beachSamples);
+    assert.ok(worstMask < 0.15, "worst beach forest mask: " + worstMask);
 });

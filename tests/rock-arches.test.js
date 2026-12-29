@@ -7,7 +7,7 @@ const asset = (file) => require(path.join(__dirname, "..", "assets", file));
 const loaded = asset("three.min.js"), THREE = loaded.Color ? loaded : globalThis.THREE;
 /** @type {any} */ (globalThis).self = globalThis;
 ["gltf-loader.min.js", "js/core.js", "js/mesh-tools.js", "js/terrain-erosion.js", "js/terrain-places.js"].forEach(asset);
-const { TerrainModel } = asset("js/terrain-model.js"), { RockArch, RockArchField, CELL } = asset("js/rock-arches.js"), { MeshSolid } = asset("js/mesh-solid.js");
+const { theIsland } = require("./island.js"), { RockArch, RockArchField, CELL } = asset("js/rock-arches.js"), { MeshSolid } = asset("js/mesh-solid.js");
 const { load } = asset("js/model-store.js"), { read, MODELS } = require("../tools/models/pack.js");
 const PLACES = globalThis.InselAdventure.GameData.world.arches;
 
@@ -16,7 +16,7 @@ let island;
 test.before(async () => {
     const wanted = PLACES.map((/** @type {any} */ place) => place.model);
     globalThis.InselAdventure.ModelData = Object.fromEntries(Object.entries(read(MODELS)).filter(([name]) => wanted.includes(name)));
-    const models = await load(THREE), terrain = new TerrainModel(new globalThis.InselAdventure.GameConfig("normal"));
+    const models = await load(THREE), terrain = theIsland();
     const ground = (/** @type {number} */ x, /** @type {number} */ z) => terrain.groundHeightAt(x, z);
     const arches = PLACES.map((/** @type {any} */ place) => {
         const shape = models.shape(place.model);
