@@ -250,9 +250,9 @@
           lerp(fishing.wl, tip2.y - 0.25, rf) + Math.sin(rf * Math.PI) * 1.1,
           lerp(fishing.z, tip2.z, rf));
         if (rf >= 1) {
-          var wasCaught = fishing.caught;
+          var wasCaught = fishing.caught && seaLife.onHook(fishing.x, fishing.z, RULES.seen);
           endFishing();
-          if (wasCaught) collectSea("fish");
+          if (wasCaught) collectSea(wasCaught);
         }
       }
       /* Line from the rod tip to the bobber, with a gentle sag. */

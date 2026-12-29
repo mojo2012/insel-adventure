@@ -238,12 +238,12 @@
   }
 
   /* ----- Animals ----- */
-  /** Catches frogs and butterflies. */
+  /** Catches small animals; what is said about each is with the animal (Netted). */
   class Nets extends Skill {
     static fields = { stamina: f.number(0, 50) };
-    static texts = ["take", "frogTake", "frogSwitch", "frogPrompt", "flyTake", "flyPrompt", "flySits"];
+    static texts = ["take"];
     /** @override */
-    get targets() { return ["frog", "butterfly"]; }
+    get targets() { return ["smallAnimal"]; }
   }
 
   /** Butchers game that is down. */

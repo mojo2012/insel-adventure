@@ -15,6 +15,9 @@ test("every animal has its texts in every language, a place to live and somebody
       for (const text of ["label", ...Animals.texts(Kind)]) assert.ok(language.animals[Kind.id][text], `${name}.animals.${Kind.id} has no "${text}"`);
       assert.deepEqual(Object.keys(language.animals).sort(), all.map((one) => one.id).sort(), name);
     }
+    /* Small ones are entries of a list, looked after by a file of their own. */
+    const small = Kind.abilities.filter((/** @type {any} */ one) => one instanceof A.Swarm).length;
+    if (small) { assert.ok(small === 1 && !Animals.ability(Kind.id, A.Herd), Kind.id); continue; }
     for (const group of [homes, minds]) assert.equal(group.filter((Skill) => Animals.ability(Kind.id, Skill)).length, 1, Kind.id);
     assert.ok(Animals.ability(Kind.id, A.Herd), Kind.id + " needs a Herd, which says how many come");
     const mind = Animals.settings(Kind.id, A.Roams), herd = Animals.settings(Kind.id, A.Herd);
@@ -36,9 +39,61 @@ test("the shares of the coats add up", () => {
   }
 });
 
+test("what is caught becomes an item that exists", () => {
+  for (const Skill of [A.Netted, A.Grabbed]) for (const kind of kindsWith(Skill)) assert.ok(IA.Catalogs.items[Animals.settings(kind, Skill).item], kind);
+  for (const { item } of IA.Items.able(IA.ItemAbilities.FliesOff)) {
+    assert.ok(kindsWith(A.Flutters).some((kind) => Animals.settings(kind, A.Netted).item === item), item + " can be let go");
+  }
+  /* The places of caught ones are saved: one kind at most has no mark. */
+  const marks = kindsWith(A.Hops).map((kind) => Animals.settings(kind, A.Hops).mark || "");
+  assert.equal(new Set(marks).size, marks.length);
+});
+
+/** A bag, a net and one swarm around the player. @param {string} kind @param {boolean} holds the net @param {any} [animal] */
+function catching(kind, holds, animal) {
+  const file = "gathering.js", nuts = "palm-nuts.js";
+  require("../assets/js/" + nuts);
+  const said = /** @type {string[]} */ ([]), scared = /** @type {number[]} */ ([]), rest = () => {};
+  const S = { px: 0, pz: 0, py: 0, face: 0, stamina: 50, inv: /** @type {any} */ ({}), totals: { food: 0 }, tools: { equipped: holds ? "net" : "hand", net: true, hand: true } };
+  const one = Object.assign({ kind, x: 1, y: 0, z: 1 }, animal);
+  const swarm = { nearest: () => one, net: () => one.away ? null : one, startle: (/** @type {number} */ _x, /** @type {number} */ _z, /** @type {number} */ reach) => scared.push(reach), release: () => one };
+  const bag = require("../assets/js/" + file).create({
+    S, swarms: [swarm], waterDepthAt: () => 0, waterLevelAt: () => 0, tire: rest, noiseBurst: rest, chipBurst: rest, refreshHUD: rest, bumpChip: rest, recordDiscovery: rest, discoverItem: () => false,
+    sfx: { pickup: rest, denied: rest }, toast: (/** @type {string} */ text) => said.push(text), ITEMS: IA.Catalogs.items, climbing: {}, saving: { saveGame: rest },
+    work: { beginAction: (/** @type {string} */ _kind, /** @type {any} */ _at, /** @type {() => void} */ done) => done() }
+  });
+  return { bag, S, said, scared };
+}
+
+test("the net catches every small animal, and each says its own words", () => {
+  for (const kind of kindsWith(A.Netted)) {
+    const words = IA.Catalogs.animals[kind], { item, always } = Animals.settings(kind, A.Netted);
+    const { bag, S, said, scared } = catching(kind, true), act = bag.netAction(null);
+    assert.equal(act.kind, "netAnimal");
+    assert.equal(act.label, words.catch);
+    bag.netAnimal(act);
+    assert.equal(S.inv[item], 1);
+    assert.equal(said[0], IA.fillText(words.caught, { count: 1 }));
+    assert.equal(scared.length, always ? 1 : 0);
+    const missed = catching(kind, true, { away: true });
+    missed.bag.netAnimal(missed.bag.netAction(null));
+    assert.deepEqual([missed.said[0], missed.scared.length, missed.S.inv[item]], [words.missed, 1, undefined]);
+    const bare = catching(kind, false);
+    assert.equal(bare.bag.netAction(null).prompt, words.netTake);
+    assert.equal(bare.bag.netAction({ kind: "chop", prompt: "x" }).prompt, "x", "no word while there is something else to do");
+    assert.equal(bare.bag.netAction({ kind: "drink", prompt: "x" }).prompt !== "x", !!words.netSwitch);
+  }
+  const { bag, S, said } = catching("butterfly", true);
+  S.inv.butterfly = 2;
+  bag.release("butterfly");
+  assert.equal(S.inv.butterfly, 1);
+  assert.equal(said[0], IA.fillText(IA.Catalogs.animals.butterfly.released, { count: 1 }));
+});
+
 test("no other file asks for an animal by its name", () => {
   const names = all.map((Kind) => Kind.id).join("|"), asks = new RegExp(`(kind|id|animal)\\s*[!=]==?\\s*"(${names})"|"(${names})"\\s*[!=]==?`);
-  for (const file of fs.readdirSync(JS)) if (file.endsWith(".js")) assert.doesNotMatch(fs.readFileSync(path.join(JS, file), "utf8"), asks, file);
+  /* In cooking-model.js "fish" is the item in the pan. */
+  for (const file of fs.readdirSync(JS)) if (file.endsWith(".js") && file !== "cooking-model.js") assert.doesNotMatch(fs.readFileSync(path.join(JS, file), "utf8"), asks, file);
   for (const file of fs.readdirSync(path.join(JS, "abilities"))) assert.doesNotMatch(fs.readFileSync(path.join(JS, "abilities", file), "utf8"), asks, file);
 });
 

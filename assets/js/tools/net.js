@@ -1,4 +1,4 @@
-/** Insel Adventure - the landing net: frogs and butterflies. */
+/** Insel Adventure - the landing net: for small animals. */
 (function (global) {
   "use strict";
 

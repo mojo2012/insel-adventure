@@ -33,7 +33,7 @@ test("the campfire offers dishes that are possible, bread always, glue from the 
 test("every button does what its item says", () => {
   const /** @type {string[]} */ did = [];
   const game = {
-    finds: { toggleTorch: () => did.push("light") }, gathering: { releaseButterfly: (/** @type {string} */ item) => did.push(item) },
+    finds: { toggleTorch: () => did.push("light") }, gathering: { release: (/** @type {string} */ item) => did.push(item) },
     climbing: { leanHere: (/** @type {string} */ item) => did.push(item) }, hud: {}, sfx: {}
   };
   for (const item of ["torch", "butterfly", "ladder"]) Items.trait(item, A.Used).use(game);
@@ -53,7 +53,7 @@ test("an item with a mistake is refused, with a word on what is wrong", () => {
   assert.equal(Items.get("soup"), null);
 });
 
-/* What grows, lies and swims follows with the plants and animals (TODO.md); until then these ask what a find is,
+/* What grows, lies and swims follows with the plants (TODO.md); until then these ask what a find is,
    and cooking-model.js how a fish lies in the pan. */
 const LATER = ["action-menu.js", "aim-view.js", "climb-feel.js", "climbing.js", "cooking-model.js", "crag-scenery.js", "diagnostics.js",
   "felled-trees.js", "gathering.js", "interaction-prompt.js", "mine-plan.js", "multiplayer-session.js", "photo-scans.js", "planted-models.js",

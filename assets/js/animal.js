@@ -22,7 +22,7 @@
  * Abilities do not know each other. One decides (Roams, Swims, Circles) and writes to the animal
  * what it does: x, y, z, heading, speed, state. Others read that and move the bones (Walks,
  * Undulates), call or beat the hooves. Small animals that come in swarms (fish, butterflies)
- * have no animal of their own; whoever draws them asks the class for its numbers.
+ * are plain entries of a list, see abilities/swarms.js.
  */
 (function (global) {
   "use strict";
@@ -306,7 +306,14 @@
 
   /* ---------- All animals ---------- */
   var kinds = InselAdventure.kindsOf(Animal, "Animals", { id: About.id, model: About.model, middle: f.metres(0, 10), seen: f.metres(10, 2000) });
+  var /** @type {Map<string, Animal>} */ specimens = new Map();
   var Animals = Object.assign(kinds, {
+    /** What a kind can do, with its words, or null: for those that come in swarms. @param {string} id @param {typeof Ability} Skill @returns {any} */
+    trait: function (id, Skill) {
+      var made = specimens.get(id);
+      if (!made) specimens.set(id, made = new (kinds.get(id))({ game: null }, { x: 0, z: 0 }));
+      return /** @type {Animal} */ (made).get(Skill);
+    },
     /** Every kind that can do this, in the order they were added. @param {typeof Ability} Skill @returns {{ kind: string, ability: any }[]} */
     able: function (Skill) {
       return kinds.all().map(function (/** @type {any} */ Kind) { return { kind: Kind.id, ability: kinds.ability(Kind.id, Skill) }; })

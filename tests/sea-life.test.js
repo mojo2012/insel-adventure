@@ -33,8 +33,8 @@ test("diving finds are likely with a visible find, rare without", () => {
 });
 
 test("sea life is life-size and smaller than a coconut", () => {
-  const { animals, finds } = globalThis.InselAdventure.GameData, coconut = 0.26;
-  const sizes = { fish: animals.fish.size, crab: animals.crabs.size, ...finds.shore.size };
+  const { Animals, AnimalAbilities, GameData: { finds } } = /** @type {any} */ (globalThis).InselAdventure, coconut = 0.26;
+  const sizes = { fish: Animals.settings("fish", AnimalAbilities.Schools).size, crab: Animals.settings("crab", AnimalAbilities.Scuttles).size, ...finds.shore.size };
   assert.deepEqual([...sizes.fish], [0.12, 0.30]);
   assert.deepEqual([...sizes.crab], [0.08, 0.16]);
   assert.deepEqual([...sizes.starfish], [0.08, 0.15]);

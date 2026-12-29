@@ -154,7 +154,7 @@
   /** Flies away again. */
   class FliesOff extends Used {
     /** @param {any} game @override */
-    use(game) { game.gathering.releaseButterfly(this.item); }
+    use(game) { game.gathering.release(this.item); }
   }
 
   /* ---------- All items ---------- */

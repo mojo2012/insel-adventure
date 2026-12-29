@@ -16,7 +16,7 @@
       waterLevelAt, isBirch, forestStreamer, treeGrid, reedBeds, seaLife, forage, ITEMS, nodes, controlHeading, markerGoal, hideActionSector,
       updateActionSector, places, S, parts, craftContext, TOOLS,
       nearCampfire, partName, placingAction, sitingAction, rockFaceHere, pruneLeft, bowAim, nearestAnimal, nameOf, gameAround, huntAction, stuckArrowNear,
-      nutsLeft, isPlantedAppleHole, plantedAppleTree, applesLeft, appleReserve, nearestFallenApple, frogAction, butterflyAction, fishing, castSpot, nearestCabinet,
+      nutsLeft, isPlantedAppleHole, plantedAppleTree, applesLeft, appleReserve, nearestFallenApple, netAction, fishing, castSpot, nearestCabinet,
       absHours, nearestWindfall, nearestBoulder, barkStripsLeft, REED_REACH, tallGrassAhead, fieldAction, isGiantTree,
       digSpot, digBlockReason, trenchAction, choiceMenuOpen, actionsHere, nearestSleepSpot, freshWaterNear, drinkContext,
       boundCode, isCollect
@@ -554,8 +554,7 @@
         x: grassSpot.x, z: grassSpot.z, markerScale: grassSpot.r };
       act = huntAction() || fieldAction(act) || act;
       act = trenchAction(act) || act;
-      act = frogAction(act, forward) || act;
-      act = butterflyAction(act, forward) || act;
+      act = netAction(act, forward);
       /* The sector is the truth about where E and F act: a target outside
          it is no target, however near it stands. Sleeping where one stands
          and reeling in a cast line stay exempt - both happen here, not
@@ -604,7 +603,7 @@
            Nothing to point at where the player already stands. */
         markerGoal.on = Math.hypot(act.x - S.px, act.z - S.pz) > 0.35;
         markerGoal.x = act.x; markerGoal.z = act.z;
-        markerGoal.y = act.kind === "catchButterfly" ? act.y
+        markerGoal.y = act.kind === "netAnimal" ? act.y
           : act.kind === "sleep" && act.spot.ref.has(House)
           ? act.spot.ref.get(House).floorY + 0.15
           : act.kind === "sleep" && act.spot.ref.y != null ? act.spot.ref.y + 0.15

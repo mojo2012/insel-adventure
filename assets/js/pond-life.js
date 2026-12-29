@@ -22,14 +22,14 @@
 
   if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.animals)) require("./data/animals.js");
   var RULE = InselAdventure.GameData.animals.ponds;
+  if (typeof require === "function" && !(InselAdventure.AnimalAbilities && InselAdventure.AnimalAbilities.Hops)) require("./catalogs.js");
+  var Animals = InselAdventure.Animals, { Hops, Netted } = InselAdventure.AnimalAbilities;
   /** 0 at the first end of a pair in the data, 1 at the second. */
   function full(pair, value) { return pair[0] < pair[1] ? smooth(pair[0], pair[1], value) : 1 - smooth(pair[1], pair[0], value); }
   function countOf(range, roll) { return range[0] + Math.floor(roll * (range[1] - range[0] + 1)); }
 
   var CELL = RULE.square;            // metres; at most one colony of lilies per cell
-  var BACK_HOURS = RULE.backHours;      // a caught frog is replaced after a day
   var FRESH = RULE.fresh;         // below this height river water is brackish
-  var CATCH_REACH = 2.6, HOOP = 0.8;
 
   /* ---------- Where they live ---------- */
   /** How much a spot suits water lilies, 0..1. */
@@ -85,26 +85,27 @@
       spots.push({ x: x, z: z, pad: null });
     }
     if (!spots.length) return out;
-    var many = countOf(RULE.frogs, r());
-    for (i = 0; i < many; i++) {
-      var at = spots[Math.floor(r() * spots.length)];
-      out.push({ id: cx + "," + cz + "," + i, x: at.x, z: at.z, spot: at, refuge: { x: home.x, z: home.z }, spots: spots, size: mix(RULE.frog[0], RULE.frog[1], r()), tone: r() });
-    }
+    Animals.able(Hops).forEach(function (/** @type {any} */ one) {
+      var set = one.ability.settings, many = countOf(set.count, r());
+      for (var i = 0; i < many; i++) {
+        var at = spots[Math.floor(r() * spots.length)];
+        out.push({ kind: one.kind, set: set, id: (set.mark || "") + cx + "," + cz + "," + i, x: at.x, z: at.z, spot: at, refuge: { x: home.x, z: home.z }, spots: spots, size: mix(set.size[0], set.size[1], r()), tone: r() });
+      }
+    });
     return out;
   }
 
   /* ---------- Frog ---------- */
-  var HOP = 0.95, HOP_TIME = 0.42, SWIM = 0.75;
   class Frog {
     constructor(home, world, random) {
-      this.home = home; this.world = world; this.random = random || Math.random;
+      this.home = home; this.kind = home.kind; this.world = world; this.random = random || Math.random;
       this.x = home.x; this.z = home.z; this.heading = this.random() * 6.283;
       this.pad = home.spot && home.spot.pad || null;
       this.mode = "sit"; this.wait = 1 + this.random() * 5; this.alarm = 0;
       this.stretch = 0; this.breath = 0; this.goal = null; this.hop = null; this.fleeing = false;
       this.y = this.rest(this.x, this.z);
     }
-    /** Height at which it sits or swims. */
+    /** Height at which it sits or swims. @param {number} x @param {number} z */
     rest(x, z) {
       if (this.pad && Math.hypot(this.pad.x - x, this.pad.z - z) < this.pad.r) return this.pad.y + 0.025;
       return this.inWater(x, z) ? this.world.levelAt(x, z) - 0.045 : this.world.groundAt(x, z);
@@ -158,10 +159,10 @@
     go() {
       var g = this.goal, dx = g.x - this.x, dz = g.z - this.z, d = Math.hypot(dx, dz);
       if (d < 0.08) { this.arrive(); return null; }
-      var step = Math.min(d, HOP * (this.fleeing ? 1.15 : 0.75 + this.random() * 0.25)), last = step > d - 0.05;
+      var step = Math.min(d, this.home.set.hop * (this.fleeing ? 1.15 : 0.75 + this.random() * 0.25)), last = step > d - 0.05;
       this.heading = Math.atan2(dx, dz);
       var tx = this.x + dx / d * step, tz = this.z + dz / d * step;
-      this.hop = { t: 0, x: this.x, z: this.z, y: this.y, tx: tx, tz: tz, pad: last ? g.pad : null, high: 0.12 + step * 0.22 };
+      this.hop = { t: 0, time: this.home.set.hopTime, x: this.x, z: this.z, y: this.y, tx: tx, tz: tz, pad: last ? g.pad : null, high: 0.12 + step * 0.22 };
       return null;
     }
     arrive() {
@@ -169,7 +170,7 @@
     }
     fly(dt) {
       var /** @type {any} */ h = this.hop;
-      h.t = Math.min(1, h.t + dt / HOP_TIME);
+      h.t = Math.min(1, h.t + dt / h.time);
       this.x = mix(h.x, h.tx, h.t); this.z = mix(h.z, h.tz, h.t);
       if (h.t < 1) {
         if (h.ty == null) { this.pad = h.pad; h.ty = this.rest(h.tx, h.tz); }
@@ -196,10 +197,16 @@
       if (d < 0.75 || !this.inWater(this.x + dx / d * 0.35, this.z + dz / d * 0.35)) { this.mode = "sit"; this.wait = 0; return this.go(); }
       this.breath += dt * 5;
       this.stretch = 0.5 + 0.5 * Math.sin(this.breath);
-      var by = SWIM * dt * (0.6 + 0.8 * this.stretch);
+      var by = this.home.set.swim * dt * (0.6 + 0.8 * this.stretch);
       this.x += dx / d * by; this.z += dz / d * by; this.y = this.rest(this.x, this.z);
       return null;
     }
+  }
+
+  /** After so many hours there is another where this one was caught. @param {string} id of its place */
+  function backHours(id) {
+    var all = Animals.able(Hops), own = all.find(function (/** @type {any} */ one) { var mark = one.ability.settings.mark; return mark && id.indexOf(mark) === 0; });
+    return (own || all.find(function (/** @type {any} */ one) { return !one.ability.settings.mark; }) || { ability: { settings: { backHours: 0 } } }).ability.settings.backHours;
   }
 
   /* ---------- All of them around the player ---------- */
@@ -218,7 +225,7 @@
     /** Choose which frogs are awake. */
     gather(x, z, reach) {
       var self = this, list = [];
-      this.caught.forEach(function (at, id) { if (self.now - at >= BACK_HOURS || at > self.now + 1) self.caught.delete(id); });
+      this.caught.forEach(function (at, id) { if (self.now - at >= backHours(id) || at > self.now + 1) self.caught.delete(id); });
       this.cells.forEach(function (cell) {
         if (!cell.colony) return;
         if (Math.hypot(cell.colony.x - x, cell.colony.z - z) > reach) { cell.frogs = null; return; }
@@ -227,18 +234,18 @@
       });
       return (this.frogs = list);
     }
-    /** Closest visible frog; accept(x, z) may refuse a direction. */
-    nearest(x, z, reach, accept) {
-      var /** @type {any} */ best = null, least = reach == null ? CATCH_REACH : reach;
+    /** Closest visible one the net could reach, by the numbers of its kind; accept(x, z) may refuse a direction. @param {string} [way] "reach" or "hoop" */
+    nearest(x, z, accept, way) {
+      var /** @type {any} */ best = null, least = Infinity;
       this.frogs.forEach(function (frog) {
-        var d = Math.hypot(frog.x - x, frog.z - z);
-        if (!frog.hidden && d < least && (!accept || accept(frog.x, frog.z))) { best = frog; least = d; }
+        var net = Animals.settings(frog.kind, Netted), d = Math.hypot(frog.x - x, frog.z - z);
+        if (net && !frog.hidden && d < least && d < net[way || "reach"] && (!accept || accept(frog.x, frog.z))) { best = frog; least = d; }
       });
       return best;
     }
     /** The net comes down at a place: the frog under it, or null. */
     net(x, z) {
-      var frog = this.nearest(x, z, HOOP);
+      var frog = this.nearest(x, z, null, "hoop");
       if (!frog) return null;
       this.caught.set(frog.home.id, this.now);
       this.frogs.splice(this.frogs.indexOf(frog), 1);
@@ -253,7 +260,7 @@
       var self = this;
       this.caught.clear(); this.now = now;
       (Array.isArray(list) ? list : []).slice(0, 500).forEach(function (e) {
-        if (Array.isArray(e) && typeof e[0] === "string" && typeof e[1] === "number" && e[1] <= now + 1 && now - e[1] < BACK_HOURS) self.caught.set(e[0], e[1]);
+        if (Array.isArray(e) && typeof e[0] === "string" && typeof e[1] === "number" && e[1] <= now + 1 && now - e[1] < backHours(e[0])) self.caught.set(e[0], e[1]);
       });
     }
   }
@@ -282,14 +289,18 @@
       return mesh;
     }
     var pads = pool(options.models.shape("plants/lily-pad"), padMat, MAX_PADS), flowers = pool(options.models.shape("plants/water-lily"), flowerMat, MAX_FLOWERS);
-    var frogGeo = options.models.shape("animals/frog"), stretch = new THREE.InstancedBufferAttribute(new Float32Array(MAX_FROGS), 1);
-    /* The leap is a shape key of the file; a frog is one of many in its mesh, so the shader blends. */
-    frogGeo.setAttribute("aLeap", frogGeo.morphAttributes.position[0]);
-    frogGeo.morphAttributes = {};
-    stretch.setUsage(THREE.DynamicDrawUsage);
-    frogGeo.setAttribute("aStretch", stretch);
-    var frogs = pool(frogGeo, frogMat, MAX_FROGS);
-    frogs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    /** Every kind that hops: { kind, mesh, stretch, used }. */
+    var hoppers = Animals.able(Hops).map(function (/** @type {any} */ one) {
+      var frogGeo = options.models.shape(Animals.get(one.kind).model), stretch = new THREE.InstancedBufferAttribute(new Float32Array(MAX_FROGS), 1);
+      /* The leap is a shape key of the file; a frog is one of many in its mesh, so the shader blends. */
+      frogGeo.setAttribute("aLeap", frogGeo.morphAttributes.position[0]);
+      frogGeo.morphAttributes = {};
+      stretch.setUsage(THREE.DynamicDrawUsage);
+      frogGeo.setAttribute("aStretch", stretch);
+      var mesh = pool(frogGeo, frogMat, MAX_FROGS);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      return { kind: one.kind, mesh: mesh, stretch: stretch, used: 0 };
+    });
     var m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), tint = new THREE.Color();
 
     function plants(cx, cz) {
@@ -329,28 +340,40 @@
       if (dirty) { plants(cx, cz); dirty = false; awake = 0; }
       awake -= dt;
       if (awake <= 0) { awake = 1; pond.gather(player.x, player.z, 55); }
-      var n = 0;
+      hoppers.forEach(function (/** @type {any} */ hopper) { hopper.used = 0; });
       pond.frogs.forEach(function (frog) {
         var event = frog.update(Math.min(dt, 0.1), player), d = Math.hypot(frog.x - player.x, frog.z - player.z);
         if (event === "splash" && options.onSplash) options.onSplash(frog.x, options.world.levelAt(frog.x, frog.z), frog.z, d);
         /* By day they only call now and then. */
         if (event === "croak" && options.onCroak && (night || frog.home.tone < 0.3)) options.onCroak(d, frog.home.tone);
-        if (frog.hidden || n >= MAX_FROGS) return;
-        var size = 0.20 * frog.home.size;
+        var hopper = hoppers.find(function (/** @type {any} */ one) { return one.kind === frog.kind; });
+        if (frog.hidden || hopper.used >= MAX_FROGS) return;
+        var size = frog.home.size, n = hopper.used++;
         q.setFromEuler(e.set(frog.hop ? -0.45 * Math.cos(frog.hop.t * Math.PI) : 0, frog.heading, 0, "YXZ"));
-        frogs.setMatrixAt(n, m.compose(p.set(frog.x, frog.y, frog.z), q, s.set(size, size, size)));
-        frogs.setColorAt(n, tint.setRGB(mix(0.8, 1.9, frog.home.tone), mix(1.05, 0.9, frog.home.tone), 0.9));
-        stretch.setX(n++, frog.stretch);
+        hopper.mesh.setMatrixAt(n, m.compose(p.set(frog.x, frog.y, frog.z), q, s.set(size, size, size)));
+        hopper.mesh.setColorAt(n, tint.setRGB(mix(0.8, 1.9, frog.home.tone), mix(1.05, 0.9, frog.home.tone), 0.9));
+        hopper.stretch.setX(n, frog.stretch);
       });
-      frogs.count = n; frogs.visible = n > 0;
-      frogs.instanceMatrix.needsUpdate = true; stretch.needsUpdate = true;
-      if (frogs.instanceColor) frogs.instanceColor.needsUpdate = true;
+      hoppers.forEach(function (/** @type {any} */ hopper) {
+        hopper.mesh.count = hopper.used; hopper.mesh.visible = hopper.used > 0;
+        hopper.mesh.instanceMatrix.needsUpdate = true; hopper.stretch.needsUpdate = true;
+        if (hopper.mesh.instanceColor) hopper.mesh.instanceColor.needsUpdate = true;
+      });
     }
-    return { update: update, pond: pond, reset: function () { pond.caught.clear(); awake = 0; } };
+    return { update: update, pond: pond,
+      /* What the net asks, see gathering.js. */
+      swarm: {
+        nearest: function (/** @type {number} */ x, /** @type {number} */ z, /** @type {any} */ accept) { return pond.nearest(x, z, accept); },
+        net: function (/** @type {number} */ x, /** @type {number} */ z) { return pond.net(x, z); },
+        startle: function (/** @type {number} */ x, /** @type {number} */ z, /** @type {number} */ reach) { pond.startle(x, z, reach); },
+        /** One in the net calls. */
+        cry: function (/** @type {any} */ frog) { if (options.onCroak) options.onCroak(7, frog.home.tone); }
+      },
+      reset: function () { pond.caught.clear(); awake = 0; } };
   }
 
   InselAdventure.PondLife = {
-    CELL: CELL, REACH: CATCH_REACH, HOOP: HOOP, BACK_HOURS: BACK_HOURS, lilySite: lilySite, siteAt: siteAt, colony: colony, frogHomes: frogHomes,
+    CELL: CELL, lilySite: lilySite, siteAt: siteAt, colony: colony, frogHomes: frogHomes,
     Frog: Frog, Pond: Pond, create: create
   };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.PondLife;

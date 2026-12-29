@@ -9,8 +9,8 @@
 
   function create(game) {
     var {
-      camera, atmosphere, waterLook, birds, writeEntry, updateButterflies, lava, lavaContact, windDir, seaLife, pondLife, forage, nodes, setNodeScale,
-      seaRocks, riverLook, S, parts, wildlife, noiseBurst, crafting, isNight, apples, absHours, input, weatherView, updateWeather
+      camera, atmosphere, waterLook, songbirds, writeEntry, updateButterflies, lava, lavaContact, windDir, seaLife, pondLife, forage, nodes, setNodeScale,
+      seaRocks, riverLook, S, parts, wildlife, noiseBurst, crafting, apples, absHours, input, weatherView, updateWeather
     } = game;
 
     /* A bush the player pushes through shakes and rustles. */
@@ -42,14 +42,7 @@
       game.riverView.update(tNow, camera, atmosphere.drawnHeight);
       lava.clock.value = tNow;
       if (game.volcanoSmoke) game.volcanoSmoke.value = game.volcanoEmbers.value = tNow;
-      birds.forEach(function (b) {
-        var a = tNow * b.sp * Math.PI * 2 + b.ph;
-        b.g.position.set(S.px + Math.cos(a) * b.r, S.py + b.h + Math.sin(tNow * 0.8 + b.ph) * 1.8, S.pz + Math.sin(a) * b.r);
-        b.g.rotation.y = -a;
-        var flap = Math.sin(tNow * 9 + b.ph * 3) * 0.65;
-        b.lp.rotation.z = flap; b.rp.rotation.z = -flap;
-        b.g.visible = !isNight();
-      });
+      songbirds.fly(tNow, S);
       updateWeather(dt);
       var eye = camera.position;
       lavaContact.update(dt, {

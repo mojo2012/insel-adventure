@@ -1029,6 +1029,10 @@ Three.js dependency and can be tested in Node.
   `LeavesCarcass`, `ShiesAway`. In `abilities/`: `roams.js` (`Roams`: grazes, wanders, looks up, flees; `Drinks`;
   `MovesOn`), `swims.js` (`Swims`, `Undulates`, `BeatsWings`, `Paddles`), `circles.js` (`Circles`: birds over the trees)
   and `walks.js` (`Walks`: legs, head and tail). One ability decides, others read what the animal does and move its bones
+- `assets/js/abilities/swarms.js` — small animals that come in swarms (`fish.js`, `crab.js`, `butterfly.js`, `frog.js`,
+  `songbird.js` in `animals/`): `Schools`, `Scuttles`, `Flutters`, `Hops`, `Overhead`, and how one catches them: `Netted`,
+  `Grabbed`. They are plain entries of a list; `sea-life.js`, `butterfly-meadows.js`, `pond-life.js` and `songbirds.js`
+  move and draw them by the numbers of their class, several kinds of each if there are
 - `assets/js/abilities.js` — `Abilities`: what things can do, each once for all of them:
   `BuildPlan`, `Placement`, `Solid`, `LiesFlat`, `Heap`, `SmallerIndoors`, `Opens`, `Container`,
   `Fire`, `WaterSource`, `SleepingPlace`, `Portable`, `Dismantle`, `MapSign`.
@@ -1072,7 +1076,7 @@ Three.js dependency and can be tested in Node.
 - `assets/js/data/finds.js` — piles of coconuts, berries, wood and stones, mushrooms, flowers and
   trunks that fell long ago, shells and starfish: how many, how large and where
 - `assets/js/data/animals.js` — the animals of the island: who is always there, how the map is
-  divided among them, and small ones in swarms (fish, crabs, birds, butterflies, frogs)
+  divided among them, where flower meadows and water lilies are
 - `assets/js/data/hunting.js` — how bow and spear are drawn and fly (their own numbers are in `tools/`)
 - `assets/js/data/fishing.js` — rod, fish trap, worms for bait and diving for finds
 - `assets/js/data/forestry.js` — age and size of trees, blows, wood and bark, and the fruit that is planted
@@ -1387,6 +1391,7 @@ Three.js dependency and can be tested in Node.
   `assets/models/horizon`, land and woods in one draw call, the foam in another; places in `data/world.js`
 - `assets/js/pond-life.js` — `PondLife`: where water lilies and frogs live, how
   frogs hop, flee and are caught with the net, and their models
+- `assets/js/songbirds.js` — `Songbirds`: small birds circling over the player by day
 - `assets/js/sea-life.js` — `SeaLife`: life-size fish schools, crabs,
   starfish and shells (instanced/pooled, habitat-streamed around the
   player), visible-fish scoring for fishing, beach/underwater pickups

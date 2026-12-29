@@ -106,7 +106,7 @@ test("animals live where the island has a place for them, and butterflies have f
   for (const Kind of Animals.all()) assert.ok(file("models/" + Kind.model + ".glb"), Kind.id);
   const places = GameData.world.places.map((place) => place.id || place.kind);
   for (const [kind, place, , , count] of animals.homes) assert.ok(Animals.get(kind) && places.includes(place) && count > 0, kind + " at " + place);
-  for (const flower of animals.butterflies.flowers) assert.ok(meadow.some((plant) => plant.kind === flower), flower);
+  for (const flower of animals.meadows.flowers) assert.ok(meadow.some((plant) => plant.kind === flower), flower);
 });
 
 test("every weapon and its missile are things of the game", () => {

@@ -104,7 +104,8 @@ Abilities (each written once, used by many):
       `Fishes`, `Shoots`, `Throws` and others
 - [x] Animals (`animal.js`): `Herd`, `Family`, where they live (`LivesOnLand`, `LivesInSea`, `LivesOverWoods`, `LivesOnMeadows`),
       what they do (`Roams`, `Drinks`, `MovesOn`, `Swims`, `Circles`), how they move (`Walks`, `Undulates`, `BeatsWings`,
-      `Paddles`), `Voice`, `Hooves`, `Meat`, `LeavesCarcass`, `ShiesAway` and others
+      `Paddles`), `Voice`, `Hooves`, `Meat`, `LeavesCarcass`, `ShiesAway` and others.
+      Small ones: `Schools`, `Scuttles`, `Flutters`, `Hops`, `Overhead`, and `Netted`, `Grabbed` for catching them
 - [x] `Health` for animals: life, blows, what is left of it. A file of its own in `abilities/`
 - [ ] `Health` for trees and boulders, with the plants
 - [ ] `Destructible`: taking a building down and what one gets back. That blows or animals destroy
@@ -153,14 +154,14 @@ Items (74) and recipes (30):
 - [x] Carried things with a use: torch, clay pot, pan, arrows, sleeping mat, bait
 - [x] Recipes: what an item is made of is its ability `Recipe`. Classes in `items/`; no other file asks whether one
       carries a certain item (`tests/items.test.js` watches over it). What a find on the ground is, is still asked by
-      name in some files; that goes with the plants and animals
+      name in some files; that goes with the plants
 
 Animals:
 
 - [x] On land: deer, boar, monkey, iguana, horse
 - [x] In the sea: shark, manta, turtle
 - [x] In the air: macaw. Classes in `animals/`; no other file asks for one by name (`tests/animals.test.js` watches over it)
-- [ ] Small ones in swarms, which stay plain entries that refer to their class: fish, crabs, songbirds, butterflies, frogs
+- [x] Small ones in swarms, which stay plain entries that refer to their class: fish, crabs, songbirds, butterflies, frogs
 
 Plants and what one gathers. One class per kind; the thousands of trees and stalks stay plain
 entries that refer to it, or the game gets too slow:

@@ -1,5 +1,5 @@
 /**
- * Insel Adventure - picking up, collecting, eating, frogs, butterflies and digging with the trowel.
+ * Insel Adventure - picking up, collecting, eating, small animals for the net and digging with the trowel.
  */
 (function (global) {
   "use strict";
@@ -10,13 +10,14 @@
 
   function create(game) {
     var {
-      waterLevelAt, waterDepthAt, groundH, tire, RIPE_NUT, writeEntry, isTreeFruit, seaLife, pondLife, forage, ITEMS, setNodeScale,
-      S, noiseBurst, sfx, recordDiscovery, discoverItem, butterflyLife, toast, refreshHUD, bumpChip, absHours, chipBurst
+      waterLevelAt, waterDepthAt, groundH, tire, RIPE_NUT, writeEntry, isTreeFruit, seaLife, swarms, forage, ITEMS, setNodeScale,
+      S, noiseBurst, sfx, recordDiscovery, discoverItem, toast, refreshHUD, bumpChip, absHours, chipBurst
     } = game;
 
 
     var Tools = InselAdventure.Tools, { DigsLittle, Nets } = InselAdventure.ToolAbilities;
     var Items = InselAdventure.Items, { Counts, Food, Gathered, Poisonous } = InselAdventure.ItemAbilities;
+    var Animals = InselAdventure.Animals, { Netted } = InselAdventure.AnimalAbilities;
 
     /* ---------- Digging a little ---------- */
     function trowelDig() {
@@ -180,103 +181,76 @@
       if (S.swimming) { take(); return; }
       game.work.beginAction("pick", { x: pickup.x, z: pickup.z, r: 0, height: pickup.y - S.py }, take);
     }
-    /* ================= Frogs ================= */
-    /** Catch a frog within reach of the net, or a hint what one needs for it. */
-    function frogAction(act, forward) {
-      if (S.swimming || S.diving || game.climbing.climb) return null;
-      var frog = pondLife.pond.nearest(S.px, S.pz, InselAdventure.PondLife.REACH, forward);
-      if (!frog) return null;
-      var nets = Tools.held(S, Nets), stowed = nets || Tools.choose(S, Nets);
-      if (nets) {
-        return { kind: "catchFrog", frog: frog, label: phrase("gathering.catchFrog"), prompt: nets.says("frogPrompt"), x: frog.x, z: frog.z, markerScale: 0.45 };
-      }
-      if (act && act.kind !== "fill" && act.kind !== "drink") return null;
-      if (act) { act.prompt = InselAdventure.hints(act.prompt, stowed ? stowed.says("frogSwitch") : phrase("gathering.frogCatchNeedNet")); return act; }
-      return Object.assign({ x: frog.x, z: frog.z, markerScale: 0.45 }, stowed
-        ? { kind: "equip", tool: stowed.tool, label: stowed.says("take"), prompt: stowed.says("frogTake") }
-        : { kind: "craft", label: phrase("gathering.makeNet"), prompt: phrase("gathering.frogCatchNeedNet") });
+    /* ================= Small animals and the net =================
+       Each of swarms looks after its animals: nearest(x, z, accept) one the net could reach { kind, x, y, z,
+       rests, aloft: in the air }, net(x, z) the one under it, startle(x, z, reach), and maybe cry(animal), release(item, x, z). */
+    /** Catch what is within reach of the net, or a hint what one needs for it. @param {any} act what E would do else @param {any} forward */
+    function netAction(act, forward) {
+      if (S.swimming || S.diving || game.climbing.climb) return act;
+      return swarms.reduce(function (/** @type {any} */ now, /** @type {any} */ swarm) { return netOne(swarm, now, forward) || now; }, act);
     }
-    function catchFrog(frog) {
-      var nets = Tools.held(S, Nets);
+    /** @param {any} swarm @param {any} act @param {any} forward @returns {any} */
+    function netOne(swarm, act, forward) {
+      var animal = swarm.nearest(S.px, S.pz, forward);
+      if (!animal) return null;
+      var small = Animals.trait(animal.kind, Netted), nets = Tools.held(S, Nets), stowed = nets || Tools.choose(S, Nets);
+      var here = { x: animal.x, y: animal.aloft ? animal.y : null, z: animal.z, markerScale: small.settings.marker };
+      if (nets) {
+        return Object.assign({ kind: "netAnimal", animal: animal, swarm: swarm, label: small.says("catch"), prompt: small.says(animal.rests && small.words.netResting ? "netResting" : "netPrompt") }, here);
+      }
+      /* Without the net in hand it only speaks up when nothing else does, or beside the water. */
+      if (act) {
+        if (!small.beside(act.kind)) return null;
+        act.prompt = InselAdventure.hints(act.prompt, small.says(stowed ? "netSwitch" : "needNet"));
+        return act;
+      }
+      return Object.assign(here, stowed
+        ? { kind: "equip", tool: stowed.tool, label: stowed.says("take"), prompt: small.says("netTake") }
+        : { kind: "craft", label: phrase("gathering.makeNet"), prompt: small.says("needNet") });
+    }
+    /** @param {{ animal: any, swarm: any }} act */
+    function netAnimal(act) {
+      var nets = Tools.held(S, Nets), swarm = act.swarm, small = Animals.trait(act.animal.kind, Netted);
       if (!nets) return;
       if (S.stamina < nets.settings.stamina) { toast(phrase("gathering.exhaustedRestSitDown")); sfx.denied(); return; }
-      /* The net comes down where the frog sat when the stroke began. */
-      var x = frog.x, z = frog.z;
+      /* The net comes down where the animal was when the stroke began. */
+      var x = act.animal.x, z = act.animal.z;
       game.work.beginAction("net", { x: x, z: z, r: 0 }, function () {
-        var got = pondLife.pond.net(x, z), wet = waterDepthAt(x, z) > 0.05;
+        var got = swarm.net(x, z), wet = waterDepthAt(x, z) > 0.05;
         tire(nets.settings.stamina);
         noiseBurst(0.12, wet ? 1300 : 2400, 0.2);
         if (wet) chipBurst(x, waterLevelAt(x, z) + 0.05, z, 0xd8ecf2, 12, 1.1, 1.6);
-        pondLife.pond.startle(x, z, 3.5);
+        if (!got || small.settings.always) swarm.startle(x, z, small.settings.scares);
         if (!got) {
-          toast(phrase("gathering.missedFrogWasFaster"));
+          toast(small.says("missed"));
           refreshHUD();
           return;
         }
-        S.inv.frog = (S.inv.frog || 0) + 1;
-        S.totals.food += 1;
-        sfx.pickup();
-        sfx.croak(0.8, got.home.tone);
-        bumpChip("frog");
-        toast(phrase("gathering.n1FrogCaught"));
-        recordDiscovery("milestone", "frog", phrase("logbook.milestones.frog"));
+        bagAnimal(got, swarm);
         refreshHUD();
         game.saving.saveGame("action");
       });
     }
-
-
-    /* ================= Butterflies ================= */
-    /** Catch a butterfly within reach of the net, or a hint what one needs for it. */
-    function butterflyAction(act, forward) {
-      if (S.swimming || S.diving || game.climbing.climb) return null;
-      var fly = butterflyLife.nearestButterfly(S.px, S.pz, butterflyLife.NET_REACH, forward);
-      if (!fly) return null;
-      var nets = Tools.held(S, Nets), stowed = nets || Tools.choose(S, Nets);
-      if (nets) {
-        return { kind: "catchButterfly", label: phrase("gathering.catchButterfly"), prompt: nets.says(fly.rest ? "flySits" : "flyPrompt"),
-          x: fly.x, y: fly.y, z: fly.z, markerScale: 0.4 };
-      }
-      /* Without the net in hand it only speaks up when nothing else does. */
-      if (act) return null;
-      return Object.assign({ x: fly.x, y: fly.y, z: fly.z, markerScale: 0.4 }, stowed
-        ? { kind: "equip", tool: stowed.tool, label: stowed.says("take"), prompt: stowed.says("flyTake") }
-        : { kind: "craft", label: phrase("gathering.makeNet"), prompt: phrase("gathering.butterflyCatchNeedNet") });
+    /** Caught: into the bag with it. @param {any} got @param {any} swarm */
+    function bagAnimal(got, swarm) {
+      var small = Animals.trait(got.kind, Netted), item = small.settings.item, milestone = small.settings.milestone;
+      S.inv[item] = (S.inv[item] || 0) + 1;
+      if (Items.trait(item, Food)) S.totals.food += 1;
+      sfx.pickup();
+      if (swarm.cry) swarm.cry(got);
+      bumpChip(item);
+      /* The discovery toast already spoke when it is the first one. */
+      if (milestone || !discoverItem(item)) toast(small.says("caught", { count: S.inv[item] }));
+      if (milestone) recordDiscovery("milestone", milestone, phrase("logbook.milestones." + milestone));
     }
-    function catchButterfly(fly) {
-      var nets = Tools.held(S, Nets);
-      if (!nets) return;
-      if (S.stamina < nets.settings.stamina) { toast(phrase("gathering.exhaustedRestSitDown")); sfx.denied(); return; }
-      /* The net comes down where the butterfly was when the stroke began. */
-      var x = fly.x, z = fly.z;
-      game.work.beginAction("net", { x: x, z: z, r: 0 }, function () {
-        var got = butterflyLife.netButterfly(x, z);
-        tire(nets.settings.stamina);
-        noiseBurst(0.12, 2400, 0.2);
-        if (!got) {
-          butterflyLife.startleButterflies(x, z, 4);
-          toast(phrase("gathering.missedButterflyWasFaster"));
-          refreshHUD();
-          return;
-        }
-        S.inv.butterfly = (S.inv.butterfly || 0) + 1;
-        sfx.pickup();
-        bumpChip("butterfly");
-        /* The discovery toast already spoke when it is the first one. */
-        if (!discoverItem("butterfly")) {
-          toast(phrase("gathering.n1ButterflyCaughtButterfly", { butterfly: S.inv.butterfly }));
-        }
-        refreshHUD();
-        game.saving.saveGame("action");
-      });
-    }
-    /** Let one from the collection go again, right here. @param {string} item the butterfly in the inventory */
-    function releaseButterfly(item) {
+    /** Let one from the collection go again, right here. @param {string} item in the inventory */
+    function release(item) {
       if (!(S.inv[item] > 0)) return;
+      var x = S.px + Math.sin(S.face || 0) * 1.2, z = S.pz + Math.cos(S.face || 0) * 1.2, /** @type {any} */ free = null;
+      swarms.forEach(function (/** @type {any} */ swarm) { if (!free && swarm.release) free = swarm.release(item, x, z); });
+      if (!free) return;
       S.inv[item]--;
-      var x = S.px + Math.sin(S.face || 0) * 1.2, z = S.pz + Math.cos(S.face || 0) * 1.2;
-      butterflyLife.releaseButterfly(x, z);
-      toast(phrase("gathering.letButterflyGoFlutters", { butterfly: S.inv[item] }));
+      toast(Animals.trait(free.kind, Netted).says("released", { count: S.inv[item] }));
       refreshHUD();
       game.saving.saveGame("action");
     }
@@ -300,8 +274,8 @@
     }
 
     return {
-      trowelDig, collect, smashStonePile, gainItem, palmNuts, nutsLeft, showNuts, pickNut, eat, collectSea, pickupSea, frogAction,
-      catchFrog, butterflyAction, catchButterfly, releaseButterfly, pickupForage
+      trowelDig, collect, smashStonePile, gainItem, palmNuts, nutsLeft, showNuts, pickNut, eat, collectSea, pickupSea, netAction,
+      netAnimal, release, pickupForage
     };
   }
 

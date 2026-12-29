@@ -251,16 +251,7 @@ scene.add(distantIslands);
   }
 })();
 
-/* Birds. */
-var birds = [], BIRDS = IA.GameData.animals.birds;
-function between(range, roll) { return range[0] + (range[1] - range[0]) * roll; }
-(function makeBirds() {
-  for (var i = 0; i < BIRDS.number; i++) {
-    var b = models.file("animals/songbird").clone(true);
-    scene.add(b);
-    birds.push({ g: b, lp: b.getObjectByName("wing-left"), rp: b.getObjectByName("wing-right"), r: between(BIRDS.radius, rng()), h: between(BIRDS.above, rng()), sp: between(BIRDS.rounds, rng()), ph: rng() * 9 });
-  }
-})();
+var songbirds = IA.Songbirds.create({ scene, models, random: rng, isNight: () => isNight(), chirp: () => { if (sound.AC) sound.sfx.chirp(); } });
 var instancing = IA.Instancing.create(THREE, {
   clamp, smooth, D, H, LAKES, vnoise, moisture, riverInfo, groundH, groundSlope, scene, phone, get softwareRenderer() { return softwareRenderer; },
   atmosphere, photoScans, nature, models, updateGroundTiles: ground.updateGroundTiles, treeTex: shapes.treeTex, treeGeo: shapes.treeGeo,
@@ -806,9 +797,9 @@ var hunting = IA.HuntingActions.create(THREE, {
 });
 var gathering = IA.Gathering.create({
   clamp, waterLevelAt, waterDepthAt, groundH, tire, RIPE_NUT: instancing.RIPE_NUT, writeEntry: instancing.writeEntry,
-  isTreeFruit: planting.isTreeFruit, reedBeds: planting.reedBeds, seaLife, pondLife, forage, ITEMS: resources.ITEMS,
+  isTreeFruit: planting.isTreeFruit, reedBeds: planting.reedBeds, seaLife, swarms: [pondLife.swarm, butterflyLife.swarm], forage, ITEMS: resources.ITEMS,
   setNodeScale: resources.setNodeScale, S, noiseBurst: sound.noiseBurst, sfx: sound.sfx, recordDiscovery: logbook.recordDiscovery,
-  discoverItem: bag.discoverItem, butterflyLife, toast: hud.toast,
+  discoverItem: bag.discoverItem, toast: hud.toast,
   refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip, get apples() { return apples; }, get work() { return work; }, absHours, chipBurst: puffs.chipBurst,
   get fields() { return fields; }, get pits() { return pits; }, get saving() { return saving; }, get climbing() { return climbing; }
 });
@@ -1160,7 +1151,7 @@ var sky = IA.WeatherSky.create(THREE, {
 
 /* ================= Update ================= */
 var camDist = IA.CameraDistance.START;
-var hudTimer = 0, chirpTimer = 4, chunkTimer = 0, saveTimer = 8, plantedTimer = 2;
+var hudTimer = 0, chunkTimer = 0, saveTimer = 8, plantedTimer = 2;
 var drinking = IA.Drinking.create({
   entities, clamp, terrain, LAKES, riverInfo, waterLevelAt, groundH, trenches: riverside.trenches, riverCourses: riverside.riverCourses,
   logBridges: riverside.logBridges, places, S, sfx: sound.sfx, syncSwimTool, crafting, canAfford,
@@ -1184,8 +1175,8 @@ var prompt = IA.InteractionPrompt.create({
   get thrownSpear() { return hunting.thrownSpear; }, bowAim: hunting.bowAim, nearestAnimal: hunting.nearestAnimal, nameOf: hunting.nameOf,
   gameAround: hunting.gameAround, huntAction: hunting.huntAction, stuckArrowNear: hunting.stuckArrowNear, nutsLeft: gathering.nutsLeft,
   isPlantedAppleHole: apples.isPlantedAppleHole, plantedAppleTree: apples.plantedAppleTree, applesLeft: apples.applesLeft,
-  appleReserve: apples.appleReserve, nearestFallenApple: apples.nearestFallenApple, frogAction: gathering.frogAction,
-  butterflyAction: gathering.butterflyAction, fishing: angling.fishing,
+  appleReserve: apples.appleReserve, nearestFallenApple: apples.nearestFallenApple, netAction: gathering.netAction,
+  fishing: angling.fishing,
   castSpot: angling.castSpot, get openCabinet() { return storage.openCabinet; }, nearestCabinet: storage.nearestCabinet, absHours,
   nearestWindfall: felling.nearestWindfall, nearestBoulder: felling.nearestBoulder, barkStripsLeft: felling.barkStripsLeft,
   REED_REACH: fields.REED_REACH, tallGrassAhead: fields.tallGrassAhead, fieldAction: fields.fieldAction, isGiantTree: treeWork.isGiantTree,
@@ -1230,12 +1221,12 @@ var lavaContact = IA.LavaContact.create(THREE, scene, {
   }
 });
 var motion = IA.WorldMotion.create({
-  camera, atmosphere, waterLook: waters.waterLook, birds, writeEntry: instancing.writeEntry,
+  camera, atmosphere, waterLook: waters.waterLook, songbirds, writeEntry: instancing.writeEntry,
   updateButterflies: butterflyLife.updateButterflies, lava: sights.lava, lavaContact, windDir: sky.windDir, get volcanoSmoke() { return sights.volcanoSmoke; },
   get volcanoEmbers() { return sights.volcanoEmbers; }, seaLife, pondLife, forage, nodes: resources.nodes, setNodeScale: resources.setNodeScale,
   seaRocks, get riverView() { return riverside.riverView; }, riverLook: riverside.riverLook, S,
   parts, wildlife, home, noiseBurst: sound.noiseBurst, crafting,
-  isNight, apples, get openCabinet() { return storage.openCabinet; }, absHours, get grassHold() { return fields.grassHold; }, input,
+  apples, get openCabinet() { return storage.openCabinet; }, absHours, get grassHold() { return fields.grassHold; }, input,
   get weatherNow() { return sky.weatherNow; }, weatherView: sky.weatherView, updateWeather: sky.updateWeather
 });
 /** Render only what is near the player; grass and forest follow. */
@@ -1372,12 +1363,7 @@ function update(dt, tNow) {
     round.loseGame(downhill.takeFatal() || needs.deathReason(fatalFall));
   }
 
-  /* Birds. */
-  chirpTimer -= dt;
-  if (chirpTimer <= 0) {
-    chirpTimer = between(BIRDS.chirp, Math.random());
-    if (!isNight() && sound.AC) sound.sfx.chirp();
-  }
+  songbirds.sing(dt);
 
   places.update(S.px, S.py, S.pz, dt);
   oldPathsView.update(S.px, S.pz);

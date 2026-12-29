@@ -472,13 +472,7 @@
       net: {
         label: "Kescher",
         desc: "Frösche an ruhigen Fluss- und Seeufern und Schmetterlinge auf Blumenwiesen fangen (Taste Q oder Inventar, dann E). Schleich dich geduckt an (C), sonst springen die Frösche ins Wasser",
-        take: "Kescher nehmen",
-        frogTake: "<b>E</b> — Kescher nehmen und Frosch fangen",
-        frogSwitch: "<b>Q</b> — Kescher wählen und Frosch fangen",
-        frogPrompt: "<b>E</b> — Frosch mit dem Kescher fangen",
-        flyTake: "<b>E</b> — Kescher nehmen und Schmetterling fangen",
-        flyPrompt: "<b>E</b> — Schmetterling mit dem Kescher fangen",
-        flySits: "<b>E</b> — Schmetterling mit dem Kescher fangen, er sitzt auf einer Blüte"
+        take: "Kescher nehmen"
       },
       pickaxe: {
         label: "Spitzhacke",
@@ -893,7 +887,29 @@
       },
       shark: { label: "Hai" },
       manta: { label: "Manta" },
-      turtle: { label: "Meeresschildkröte" }
+      turtle: { label: "Meeresschildkröte" },
+      fish: { label: "Fisch", shot: "+1 Fisch getroffen!" },
+      crab: { label: "Krebs" },
+      butterfly: {
+        label: "Schmetterling", catch: "Schmetterling fangen",
+        needNet: "Schmetterling: zum Fangen brauchst du einen Kescher (Taste <b>B</b>)",
+        netTake: "<b>E</b> — Kescher nehmen und Schmetterling fangen",
+        netPrompt: "<b>E</b> — Schmetterling mit dem Kescher fangen",
+        netResting: "<b>E</b> — Schmetterling mit dem Kescher fangen, er sitzt auf einer Blüte",
+        missed: "Daneben — der Schmetterling war schneller. Warte, bis er sich auf eine Blüte setzt.",
+        caught: "+1 Schmetterling gefangen! ({count} in deiner Sammlung)",
+        released: "Du lässt einen Schmetterling frei — er flattert davon. ({count} noch in deiner Sammlung)"
+      },
+      frog: {
+        label: "Frosch", catch: "Frosch fangen",
+        needNet: "Frosch: zum Fangen brauchst du einen Kescher (Taste <b>B</b>)",
+        netTake: "<b>E</b> — Kescher nehmen und Frosch fangen",
+        netSwitch: "<b>Q</b> — Kescher wählen und Frosch fangen",
+        netPrompt: "<b>E</b> — Frosch mit dem Kescher fangen",
+        missed: "Daneben — der Frosch war schneller. Schleich dich geduckt an (C).",
+        caught: "+1 Frosch gefangen!"
+      },
+      songbird: { label: "Singvogel" }
     },
     pieces: {
       foundation: {
@@ -1576,16 +1592,7 @@
         goodNowWoodStone: "Gut! Jetzt Holz und Stein für das Lagerfeuer — Bäume mit der Axt (1), Felsen in den Steinfeldern mit dem Hammer (3).",
         haveNothingEatGather: "Du hast nichts zu essen. Sammle Kokosnüsse, Obst, Nüsse oder Beeren — oder fange einen Fisch!",
         completelyFull: "Du bist pappsatt.",
-        catchFrog: "Frosch fangen",
-        frogCatchNeedNet: "Frosch: zum Fangen brauchst du einen Kescher (Taste <b>B</b>)",
         makeNet: "Kescher herstellen",
-        missedFrogWasFaster: "Daneben — der Frosch war schneller. Schleich dich geduckt an (C).",
-        n1FrogCaught: "+1 Frosch gefangen!",
-        catchButterfly: "Schmetterling fangen",
-        butterflyCatchNeedNet: "Schmetterling: zum Fangen brauchst du einen Kescher (Taste <b>B</b>)",
-        missedButterflyWasFaster: "Daneben — der Schmetterling war schneller. Warte, bis er sich auf eine Blüte setzt.",
-        n1ButterflyCaughtButterfly: "+1 Schmetterling gefangen! ({butterfly} in deiner Sammlung)",
-        letButterflyGoFlutters: "Du lässt einen Schmetterling frei — er flattert davon. ({butterfly} noch in deiner Sammlung)",
         n1LabelPickedPoisonous: "+1 {label} gepflückt — giftig, nicht essen!",
         n1LabelPicked: "+1 {label} gepflückt."
       },
@@ -1605,7 +1612,6 @@
         arrowPickedUpAgain: "Pfeil wieder aufgehoben ({arrows} Pfeile dabei).",
         arrowStuckTreeGet: "Der Pfeil steckt im Baum — mit F holst du ihn zurück.",
         arrowBouncesOffRock: "Der Pfeil prallt am Felsen ab und bleibt liegen — mit F holst du ihn zurück.",
-        n1FishHit: "+1 Fisch getroffen!",
         arrowSinksIntoWater: "Der Pfeil versinkt im Wasser."
       },
       prompt: {

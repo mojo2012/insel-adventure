@@ -81,6 +81,11 @@
     require("./animals/shark.js");
     require("./animals/manta.js");
     require("./animals/turtle.js");
+    require("./animals/fish.js");
+    require("./animals/crab.js");
+    require("./animals/butterfly.js");
+    require("./animals/frog.js");
+    require("./animals/songbird.js");
   }
 
   /** Every entry of a table with its texts. An unknown text is left out here and found by the test. */

@@ -3,6 +3,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const IA = require("../assets/js/core.js");
 const Pond = require("../assets/js/pond-life.js");
+const { Animals, AnimalAbilities } = /** @type {any} */ (globalThis).InselAdventure;
+const net = Animals.settings("frog", AnimalAbilities.Netted), BACK_HOURS = Animals.settings("frog", AnimalAbilities.Hops).backHours;
 const { Catalogs, CabinetStorage, GameState, ItemCatalog, StarterKit } = IA;
 
 /* A straight river along z, 10 m wide, 0.8 m deep, its surface 5 m above the sea. */
@@ -70,8 +72,8 @@ test("frogs hop about and stay on leaves, bank or water surface", () => {
 test("a runner drives frogs off, someone crouching gets close", () => {
   const run = Pond.Frog.alarmAt({ speed: 6, noise: 1 }), walk = Pond.Frog.alarmAt({ speed: 2.5, noise: 1 }), sneak = Pond.Frog.alarmAt({ speed: 1, noise: 0.35 });
   assert.ok(run > 4 && run > walk);
-  assert.ok(walk > Pond.REACH, "walking up wakes it before the net reaches");
-  assert.ok(sneak < Pond.REACH * 0.6);
+  assert.ok(walk > net.reach, "walking up wakes it before the net reaches");
+  assert.ok(sneak < net.reach * 0.6);
   const pond = frogs(river(), 5), frog = pond.frogs[0];
   let splash = false;
   for (let i = 0; i < 60 * 8 && !frog.hidden; i++) splash = frog.update(1 / 60, { x: frog.x + 1, z: frog.z, speed: 5, noise: 1 }) === "splash" || splash;
@@ -91,7 +93,7 @@ test("the net catches the frog under it; it returns after a day and is saved", (
   assert.equal(copy.gather(0, 70, 200).length, before - 1);
   copy.restore("broken", 101);
   assert.equal(copy.gather(0, 70, 200).length, before);
-  pond.now = 100 + Pond.BACK_HOURS;
+  pond.now = 100 + BACK_HOURS;
   assert.equal(pond.gather(0, 70, 200).length, before);
 });
 

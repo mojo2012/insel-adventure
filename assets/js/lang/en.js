@@ -472,13 +472,7 @@
       net: {
         label: "Net",
         desc: "Catch frogs on quiet river banks and lakeshores, and butterflies in flower meadows (key Q or inventory, then E). Sneak up crouched (C), or the frogs will jump into the water",
-        take: "Take the net",
-        frogTake: "<b>E</b> — take the net and catch the frog",
-        frogSwitch: "<b>Q</b> — choose the net and catch the frog",
-        frogPrompt: "<b>E</b> — catch the frog with the net",
-        flyTake: "<b>E</b> — take the net and catch the butterfly",
-        flyPrompt: "<b>E</b> — catch the butterfly with the net",
-        flySits: "<b>E</b> — catch the butterfly with the net, it is sitting on a flower"
+        take: "Take the net"
       },
       pickaxe: {
         label: "Pickaxe",
@@ -893,7 +887,29 @@
       },
       shark: { label: "Shark" },
       manta: { label: "Manta ray" },
-      turtle: { label: "Sea turtle" }
+      turtle: { label: "Sea turtle" },
+      fish: { label: "Fish", shot: "+1 fish hit!" },
+      crab: { label: "Crab" },
+      butterfly: {
+        label: "Butterfly", catch: "Catch the butterfly",
+        needNet: "Butterfly: to catch it you need a net (key <b>B</b>)",
+        netTake: "<b>E</b> — take the net and catch the butterfly",
+        netPrompt: "<b>E</b> — catch the butterfly with the net",
+        netResting: "<b>E</b> — catch the butterfly with the net, it is sitting on a flower",
+        missed: "Missed — the butterfly was faster. Wait until it settles on a flower.",
+        caught: "+1 butterfly caught! ({count} in your collection)",
+        released: "You let a butterfly go — it flutters away. ({count} left in your collection)"
+      },
+      frog: {
+        label: "Frog", catch: "Catch the frog",
+        needNet: "Frog: to catch it you need a net (key <b>B</b>)",
+        netTake: "<b>E</b> — take the net and catch the frog",
+        netSwitch: "<b>Q</b> — choose the net and catch the frog",
+        netPrompt: "<b>E</b> — catch the frog with the net",
+        missed: "Missed — the frog was faster. Sneak up on it crouched (C).",
+        caught: "+1 frog caught!"
+      },
+      songbird: { label: "Songbird" }
     },
     pieces: {
       foundation: {
@@ -1576,16 +1592,7 @@
         goodNowWoodStone: "Good! Now wood and stone for the campfire — trees with the axe (1), rocks in the boulder fields with the hammer (3).",
         haveNothingEatGather: "You have nothing to eat. Gather coconuts, fruit, nuts or berries — or catch a fish!",
         completelyFull: "You are completely full.",
-        catchFrog: "Catch the frog",
-        frogCatchNeedNet: "Frog: to catch it you need a net (key <b>B</b>)",
         makeNet: "Make a net",
-        missedFrogWasFaster: "Missed — the frog was faster. Sneak up on it crouched (C).",
-        n1FrogCaught: "+1 frog caught!",
-        catchButterfly: "Catch the butterfly",
-        butterflyCatchNeedNet: "Butterfly: to catch it you need a net (key <b>B</b>)",
-        missedButterflyWasFaster: "Missed — the butterfly was faster. Wait until it settles on a flower.",
-        n1ButterflyCaughtButterfly: "+1 butterfly caught! ({butterfly} in your collection)",
-        letButterflyGoFlutters: "You let a butterfly go — it flutters away. ({butterfly} left in your collection)",
         n1LabelPickedPoisonous: "+1 {label} picked — poisonous, don't eat it!",
         n1LabelPicked: "+1 {label} picked."
       },
@@ -1605,7 +1612,6 @@
         arrowPickedUpAgain: "Arrow picked up again (arrows with you: {arrows}).",
         arrowStuckTreeGet: "The arrow is stuck in the tree — get it back with F.",
         arrowBouncesOffRock: "The arrow bounces off the rock and lies there — get it back with F.",
-        n1FishHit: "+1 fish hit!",
         arrowSinksIntoWater: "The arrow sinks into the water."
       },
       prompt: {

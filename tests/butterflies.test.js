@@ -30,35 +30,16 @@ test("butterfly item: hidden until caught, storable, saved, never in the kit", (
   assert.ok(!ItemCatalog.normalizeKnown(null, { butterfly: 0 }, []).includes("butterfly"));
 });
 
-test("the net catches butterflies: prompt, stroke, miss, release", () => {
-  const app = require("./app-source.js").appSource;
-  /* In reach and in front, with the net in hand; otherwise a hint. */
-  assert.match(app, /function butterflyAction\(act, forward\)/);
-  assert.match(app, /nearestButterfly\(S\.px, S\.pz, NET_REACH, forward\)/);
-  assert.match(app, /kind: "catchButterfly"/);
-  assert.match(Catalogs.tools.net.flyPrompt, /Schmetterling mit dem Kescher fangen/);
-  /* The stroke lands where it began; a miss startles the meadow. */
-  assert.match(app, /function catchButterfly\(fly\)/);
-  assert.match(app, /netButterfly\(x, z\)/);
-  assert.match(app, /startleButterflies\(x, z, 4\)/);
-  assert.match(app, /S\.inv\.butterfly = \(S\.inv\.butterfly \|\| 0\) \+ 1/);
-  assert.match(app, /discoverItem\("butterfly"\)/, "first catch is discovered");
-  /* Collection, not food: released from the inventory, never eaten. */
-  assert.match(app, /function releaseButterfly\(item\)/);
-  assert.match(app, /S\.inv\[item\]--/);
-  const panel = read("assets/js/inventory-panel.js");
-  assert.match(panel, /butterfly: '<svg[^']*#f07818/, "orange-blue butterfly icon");
+test("butterflies are a collection: caught with the net, released from the inventory, never eaten", () => {
+  const { ActionSector, Animals, AnimalAbilities } = /** @type {any} */ (globalThis).InselAdventure;
+  assert.equal(Animals.settings("butterfly", AnimalAbilities.Netted).item, "butterfly");
+  assert.match(Catalogs.animals.butterfly.netPrompt, /Schmetterling mit dem Kescher fangen/);
+  assert.match(read("assets/js/inventory-panel.js"), /butterfly: '<svg[^']*#f07818/, "orange-blue butterfly icon");
   assert.match(Catalogs.items.butterfly.desc, /^Auf einer Blumenwiese mit dem Kescher gefangen/);
   assert.equal(Catalogs.items.butterfly.useText, "Freilassen");
   assert.ok(IA.Items.trait("butterfly", IA.ItemAbilities.FliesOff));
-  /* The net's sector and hold-to-repeat know the new target. */
-  assert.deepEqual(/** @type {any} */ (globalThis).InselAdventure.ActionSector.targets("net"), ["frog", "butterfly"]);
-  assert.match(read("assets/js/hold-action.js"), /catchButterfly: true/);
-  assert.match(read("assets/js/aim-view.js"), /ctx\.butterfly = true/);
-  /* The meadow side: reachable height, hoop, startle, release. */
-  const meadows = read("assets/js/butterfly-meadows.js");
-  assert.match(meadows, /function nearestButterfly\(x, z, reach, accept\)/);
-  assert.match(meadows, /function netButterfly\(x, z\)/);
-  assert.match(meadows, /function startleButterflies\(x, z, reach\)/);
-  assert.match(meadows, /function releaseButterfly\(x, z\)/);
+  /* The net's sector and hold-to-repeat know the target. */
+  assert.deepEqual(ActionSector.targets("net"), ["smallAnimal"]);
+  assert.match(read("assets/js/hold-action.js"), /netAnimal: true/);
+  assert.match(read("assets/js/aim-view.js"), /ctx\.smallAnimal = true/);
 });

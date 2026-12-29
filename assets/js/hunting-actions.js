@@ -16,7 +16,8 @@
     } = game;
 
     var Hunt = InselAdventure.Hunt, HUNTING = InselAdventure.GameData.hunting, BODY = HUNTING.body;
-    var Tools = InselAdventure.Tools, { Butchers, Throws, Weapon } = InselAdventure.ToolAbilities, { Health, LeavesCarcass, Meat, ShiesAway } = InselAdventure.AnimalAbilities;
+    var Tools = InselAdventure.Tools, { Butchers, Throws, Weapon } = InselAdventure.ToolAbilities, Animals = InselAdventure.Animals,
+      { Grabbed, Health, LeavesCarcass, Meat, Schools, ShiesAway } = InselAdventure.AnimalAbilities;
     /** The weapon this flies from. @param {string} kind "arrow", "spear" */
     function weaponOf(kind) { return Tools.able(Weapon).find(function (weapon) { return weapon.missile === kind; }); }
 
@@ -544,13 +545,14 @@
           if (p.y <= wl && wl > groundH(p.x, p.z)) {
             if (!p.remote) {
               var seen = seaLife.visibleFishNear(p.x, p.z, 1.5);
-              if (seen.count > 0) {
-                S.inv.fish = (S.inv.fish || 0) + 1;
+              var item = seen.kind && (Animals.settings(seen.kind, Grabbed) || {}).item;
+              if (item) {
+                S.inv[item] = (S.inv[item] || 0) + 1;
                 S.totals.sea = (S.totals.sea || 0) + 1;
-                bumpChip("fish");
+                bumpChip(item);
                 seaLife.scatterFish(p.x, p.z, 4, true, performance.now() / 1000);
                 sfx.splash();
-                toast(phrase("huntingActions.n1FishHit"));
+                toast(Animals.trait(seen.kind, Schools).says("shot"));
                 refreshHUD();
                 game.saving.saveGame("action");
               } else {
