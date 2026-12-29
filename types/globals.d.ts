@@ -35,3 +35,9 @@ interface ParentNode {
   querySelectorAll(selector: string): NodeListOf<any>;
 }
 interface Element { closest(selector: string): any }
+
+/** How big a tree is for the camera (tree-fading.js); crownStart: share of the height, 0 to 1. */
+interface TreeMeasures {
+    x: number; z: number; baseY: number; height: number;
+    crownR: number; trunkR: number; crownStart: number;
+}

@@ -2326,7 +2326,7 @@
             get downhill() {
                 return downhill;
             },
-            clamp, lerp, smooth, reducedMotion, waterLevelAt, groundH, camera, forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry,
+            clamp, lerp, smooth, reducedMotion, waterLevelAt, groundH, camera, fading,
             player, pParts, vineRocks, rockArches, get crags() {
                 return cliffs.crags;
             }, places, S, parts, home, hunting, angling,

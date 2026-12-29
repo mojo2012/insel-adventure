@@ -326,6 +326,24 @@
             };
             return entry.fadeSpec;
         }
+        /**
+         * The measures of every standing tree around a spot, as the camera needs them.
+         * @param {number} x @param {number} z @param {number} radius
+         * @returns {TreeMeasures[]}
+         */
+        function treesNear(x, z, radius) {
+            const found = forestStreamer.entriesNear(x, z, radius).map(streamedTreeFadeSpec);
+            for (let gx = Math.floor((x - radius) / 40); gx <= Math.floor((x + radius) / 40); gx++) {
+                for (let gz = Math.floor((z - radius) / 40); gz <= Math.floor((z + radius) / 40); gz++) {
+                    (treeGrid[gx + "," + gz] || []).forEach(function (/** @type {any} */ tree) {
+                        if (!tree.felled && Math.hypot(tree.x - x, tree.z - z) <= radius) {
+                            found.push(detailedTreeFadeSpec(tree));
+                        }
+                    });
+                }
+            }
+            return found;
+        }
         const fadeDirtyAttrs = new Set();
         function piecesOf(tree) {
             return (tree.streamed ? tree.parts : tree.entries) || [];
@@ -545,7 +563,7 @@
 
         return {
             meadowRng, windTime, windForce, addWind, FADE_PARTS, addTreeFade, ensureFadeAttribute, registerFadeUniformTree,
-            fadedTrees, updateTreeFading
+            fadedTrees, updateTreeFading, treesNear
         };
     }
 
