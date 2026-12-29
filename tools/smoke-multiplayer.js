@@ -12,6 +12,9 @@ const { chromium } = require("playwright");
 
 const ROOT = path.join(__dirname, "..");
 const KEY = "insel-adventure-save-v1";
+/* Two islands are built at once, without a graphics card: on the machines of GitHub that
+   alone takes one to two and a half minutes, depending on which one it is. */
+const LOADING = 300000, ANSWER = 60000;   // ms at most until both are ready, until something happens in the room
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".css": "text/css" };
 
 /** Stands in for PeerJS: the same calls, carried by a BroadcastChannel. */
@@ -117,7 +120,14 @@ async function main() {
             }
         }, [KEY, KEY + "-" + name, save ? JSON.stringify(save) : null]);
         await page.goto(url);
-        await page.waitForFunction(() => window.InselAdventureGame && document.getElementById("menuOverlay").classList.contains("open"), null, { polling: 100 });
+        const from = Date.now();
+        try {
+            await page.waitForFunction(() => window.InselAdventureGame && document.getElementById("menuOverlay").classList.contains("open"), null, { polling: 100, timeout: LOADING });
+        } catch (error) {
+            const at = await page.evaluate(() => ["loadPct", "loadStep", "errBox"].map((id) => document.getElementById(id)?.textContent).join(" "));
+            throw new Error(name + " is not ready after " + Math.round((Date.now() - from) / 1000) + " s, at: " + at + "\n" + errors.join("\n"), { cause: error });
+        }
+        console.log("ok " + name + " is loaded (" + ((Date.now() - from) / 1000).toFixed(1) + " s)");
         return page;
     };
     require("../assets/js/core.js");
@@ -128,10 +138,11 @@ async function main() {
     const click = (page, id) => page.evaluate((id) => document.getElementById(id).click(), id);
     const text = (page) => page.evaluate(() => document.getElementById("mpOverlay").textContent);
     const until = async (what, work) => {
-        for (let i = 0; i < 100; i++) {
+        for (const from = Date.now(); Date.now() - from < ANSWER;) {
             if (await work()) {
                 console.log("ok " + what); return;
-            } await new Promise((done) => setTimeout(done, 200));
+            }
+            await new Promise((done) => setTimeout(done, 200));
         }
         throw new Error(what + " did not happen\n" + errors.join("\n") + "\nhost: " + await text(host) + "\nguest: " + await text(guest));
     };
