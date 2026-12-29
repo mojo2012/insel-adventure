@@ -122,6 +122,13 @@
     set(name, from) { this.lights[name].position.copy(from.position); this.lights[name].target.copy(from.target); }
     /** Before every picture, when the matrices of the scene are up to date. */
     update() {
+      /* The materials read the maps from the first picture on, but at night and deep in
+         a cave nothing is drawn into them. Drawn into later, WebGPU would put another
+         texture in their place, and every picture after that would be refused. */
+      if (!this.begun) {
+        this.begun = true;
+        [this.map, this.still, this.building, this.closeMap].forEach((target) => { this.renderer.initRenderTarget(target); });
+      }
       if (!this.due) return;
       var sun = this.sun, self = this, renderer = this.renderer, children = this.scene.children;
       if (this.mode !== "shared") {
@@ -135,7 +142,6 @@
         this.aim(this.camera, this.lights.building);
         step.shares.forEach(function (share, i) { self.paint(self.shares[share], self.camera, self.building, step.start && !i); });
         if (step.swap) {
-          if (!this.begun) { this.begun = true; renderer.initRenderTarget(this.still); renderer.initRenderTarget(this.map); }
           renderer.copyTextureToTexture(this.building.depthTexture, this.still.depthTexture);
           this.set("still", this.lights.building);
         }

@@ -806,8 +806,9 @@
           "  float level = 0.5 * log2(max(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels))));",
           "  diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + max(level, 0.0) * 0.28));",
           "  diffuseColor.rgb *= mix(0.35, 1.0, smoothstep(0.42, 0.9, diffuseColor.a));",
-          "  float crownUp = clamp(normalize(vNormal).y * 0.5 + 0.5, 0.0, 1.0);",
-          "  diffuseColor.rgb *= mix(vec3(0.42, 0.48, 0.38), vec3(1.18, 1.12, 0.82), crownUp);",
+          /* Up in the world, not on the screen: crowns must not change with the view. */
+          "  float crownUp = clamp(dot(normalize(vNormal), viewMatrix[1].xyz) * 0.5 + 0.5, 0.0, 1.0);",
+          "  diffuseColor.rgb *= mix(vec3(0.62, 0.68, 0.56), vec3(1.18, 1.12, 0.82), crownUp);",
           /* A spray seen edge-on is a line, not leaves: let it go. */
           sprays ? "  vec3 flat_ = cross(dFdx(vViewPosition), dFdy(vViewPosition));\n" +
             "  " + (sprays === "sprays" ? "if (vMapUv.y < 0.5) " : "") + "diffuseColor.a *= smoothstep(" + (sprays === "planes" ? "0.36, 0.62" : "0.10, 0.34") + ", abs(dot(normalize(flat_), normalize(vViewPosition))));" : "",

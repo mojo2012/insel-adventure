@@ -385,6 +385,7 @@
             mesh.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
             /* Every tree within the reach of the shadow map casts one, however simply it is drawn. */
             mesh.castShadow = !!def.cast && lod.role !== "far";
+            mesh.receiveShadow = !!def.receive && lod.role !== "far";
             mesh.userData.shadowShare = share + (chunk.cx & 1) + (chunk.cz & 1) * 2;
             // Shared by all parts: a chunk is culled as a whole, so no tree
             // loses its crown while its trunk stays visible.

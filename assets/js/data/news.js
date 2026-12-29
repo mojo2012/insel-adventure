@@ -13,6 +13,14 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Behoben", title: "Das Bild bleibt nicht mehr stehen",
+      text: "Wer mit WebGPU nachts oder tief in einer Höhle weiterspielte, sah am Morgen oder draußen oft nur noch ein stehendes Bild. Jetzt läuft es weiter.",
+      en: { title: "The picture no longer freezes",
+        text: "Going on with a game at night or deep in a cave with WebGPU, one often saw only a frozen picture in the morning or outside. Now it keeps moving." } },
+    { tag: "Aussehen", title: "Schatten in den Baumkronen",
+      text: "Bäume werfen jetzt auch aufeinander Schatten. Das Laub leuchtet im Gegenlicht nur noch zart, und wer in die Sonne schaut, dessen Augen gewöhnen sich an das helle Licht. Nachts gewöhnen sie sich im Wald an die Dunkelheit.",
+      en: { title: "Shadows in the treetops",
+        text: "Trees now cast shadows on each other, too. Against the light the leaves only glow softly, and when you look into the sun your eyes get used to the bright light. At night in the woods they get used to the dark." } },
     { tag: "Verbessert", title: "Klettern mit festem Griff",
       text: "Beim Klettern sucht sich jede Hand und jeder Fuß einen eigenen Halt am Fels, hält ihn fest und greift dann ruhig und weit nach vorne zum nächsten. Der Körper bleibt nah an der Wand und neigt sich mit ihr. Ein Bein streckt sich, das andere steigt hoch, und am schrägen Hang geht es auf allen vieren hinauf. Auf Leitern greifen Hände und Füße nach den Sprossen, und beim Hochziehen liegen die Hände genau auf der Kante. Auch Mitspieler sehen einander jetzt klettern. Das Werkzeug hängt solange am Gürtel.",
       en: { title: "Climbing with a firm grip",

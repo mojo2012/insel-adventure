@@ -500,6 +500,9 @@
       this.envCover = 0;
       /** 0..1: how much the player is under a closed canopy; the eye adapts and mist hangs there. */
       this.canopy = 0;
+      /** What the eye has got used to (adaptEye), and when that was. */
+      this.eye = 1; this.eyeTime = 0;
+      this.look = new THREE.Vector3();
       /** Colour of the water around the camera and its depth below the surface, 0 = not under water. */
       this.dive = new THREE.Vector4(0, 0, 0, 0);
       /** Deep in a cave with nothing of the outside in the picture. */
@@ -908,15 +911,7 @@
       u.uAoOn.value = this.quality === "high" && !plain ? 1 : 0;
       u.uBloom.value = plain ? 0 : BLOOM;
       u.uShaftColor.value.copy(this.sun.color).multiplyScalar(0.55 * shaft * Math.min(1, this.sun.intensity));
-      /* Eye adaptation: looking toward the bright sky/sun stops down,
-         looking into shade opens up; smoothed so it never pumps. */
-      var look = new THREE.Vector3(); camera.getWorldDirection(look);
-      var sunDir = this.sun.position.clone().normalize();
-      var glare = Math.max(0, look.dot(sunDir)) * Math.min(1, this.sun.intensity / 3);
-      var sky = Math.max(0, look.y) * 0.5;
-      var eyeTarget = 1 - 0.28 * glare - 0.12 * sky + 0.10 * this.canopy;
-      this.eye = this.eye == null ? eyeTarget : this.eye + (eyeTarget - this.eye) * 0.02;
-      u.uExposure.value = renderer.toneMappingExposure * (1 - 0.18 * this.canopy) * this.eye;
+      u.uExposure.value = renderer.toneMappingExposure * this.adaptEye(camera);
       /* Into the history picture, then enlarged to the screen; the other
          history picture is what calm() looks into. */
       u.tHistory.value = t.history[this.historyAt].texture;
@@ -930,6 +925,31 @@
       u.uPrevViewProj.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       this.historyReady = true;
       renderer.autoClear = autoClear;
+    }
+    /**
+     * The eye gets used to the light in about a second, however fast pictures come.
+     * @param {any} camera
+     * @returns {number}
+     */
+    adaptEye(camera) {
+      var look = camera.getWorldDirection(this.look), now = this.uniforms.uTime.value;
+      var wanted = Atmosphere.exposure(this.sheltered ? 0 : look.dot(this.sunDir) * Math.min(1, this.sun.intensity / 3),
+        this.sheltered ? 0 : look.y, this.canopy, this.night);
+      this.eye += (wanted - this.eye) * (1 - Math.exp(-1.2 * Math.max(0, now - this.eyeTime)));
+      this.eyeTime = now;
+      return this.eye;
+    }
+    /**
+     * How bright the picture is made. Towards the sun and the open sky the eye closes a
+     * little; a wood is dark by day, and at night the eye opens wide under its trees.
+     * @param {number} glare how much one looks into the sun, below 0: away from it
+     * @param {number} up height of the view, -1..1
+     * @param {number} canopy 0..1 under trees
+     * @param {number} night 0..1
+     */
+    static exposure(glare, up, canopy, night) {
+      var day = 1 - night;
+      return (1 - 0.20 * Math.max(0, glare) - 0.06 * Math.max(0, up) * day) * (1 + canopy * (0.38 * night - 0.10 * day));
     }
     /** Brings the finished picture to the size of the screen. */
     enlarge(from) {

@@ -1536,7 +1536,7 @@ function frame(now) {
     var dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
     var begun = performance.now();
-    fpsFrames++;
+    if (!cardBehind) fpsFrames++;
     var fpsElapsed = now - fpsWindowStart;
     if (fpsElapsed >= 500) {
       /* A long gap means the tab was hidden; skip that window instead
@@ -1562,6 +1562,8 @@ function frame(now) {
     if (!paused) update(dt, now / 1000);
     fading.updateTreeFading(dt);
     instancing.instanceBatcher.flush();
+    /* Before the time since the last picture is taken: it has to show how slow the card is. */
+    if (cardBehind) return;
     /* End screens and the large map do with half the pictures; a machine
        slower than that draws every one. They say nothing about its speed. */
     var calm = S.mode === "over" || S.mode === "win" || minimap.mapExpanded();
@@ -1576,7 +1578,6 @@ function frame(now) {
     lastRenderT = now;
     if (calm && now - lastPicture < STILL_STEP) return;
     lastPicture = now;
-    if (cardBehind) return;
     var drawn = performance.now();
     if (picture.perfMeter && picture.perfMeter.open) picture.perfMeter.measure(picture.perfMeter.draw, performance.now() - begun, sinceLast); else picture.renderView();
     if (claude.link.connected) claude.frame(sinceLast, drawn - begun, performance.now() - drawn);
