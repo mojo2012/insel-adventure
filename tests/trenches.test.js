@@ -237,3 +237,68 @@ test("a trench in sand stays sand, one in the meadow shows dark earth", () => {
     assert.deepEqual(turf.cover, [0, 0, 0]);
     assert.deepEqual(turf.soft, [255, 0, 0, 255]);
 });
+
+/** A trench along x = 0 with its earth thrown to +x. @param {any} t */
+function walled(t) {
+    for (let z = 4; z <= 12; z += 1) {
+        t.dig(4, z, { x: 1, z: 0 });
+    }
+}
+
+test("the earth of a trench lies beside it as a wall and goes back in", () => {
+    const t = meadow(() => 5.5), at = 4 + Trenches.ASIDE;
+    walled(t);
+    for (let z = 5; z <= 11; z += 0.5) {
+        const high = -t.depthAt(at, z);
+        assert.ok(high > 0.2 && high <= 0.43, "one wall without gaps, " + high + " m at " + z);
+    }
+    assert.equal(t.depthAt(4 - Trenches.ASIDE, 8), 0, "nothing on the other side");
+    assert.ok(t.walled(at, 8, 0.5) && !t.walled(4 - Trenches.ASIDE, 8, 0.5));
+    assert.deepEqual(t.heaped(), [], "no dam for the rivers");
+    for (let k = 0; k < 5; k++) {
+        t.dig(4, 8, { x: 1, z: 0 });
+    }
+    assert.ok(-t.depthAt(at, 8) <= 0.43, "never a barrier");
+    const before = -t.depthAt(at, 8);
+    t.fill(4, 8);
+    assert.ok(t.walled(at, 5, 0.5), "the wall further off stays");
+    let left = 0;
+    for (let z = 6; z <= 10; z += 0.5) {
+        left = Math.max(left, -t.depthAt(at, z));
+    }
+    assert.ok(-t.depthAt(at, 8) < before || left < before);
+    for (let round = 0; round < 6; round++) {
+        for (let z = 3; z <= 13; z += 1) {
+            t.fill(4, z);
+        }
+    }
+    assert.equal(t.depthAt(4, 8), 0, "filled, also when the wall is used up");
+});
+
+test("a stroke on the wall only shovels it away", () => {
+    const t = meadow(() => 5.5), at = 4 + Trenches.ASIDE;
+    walled(t);
+    t.dig(at, 8, { x: 1, z: 0 });
+    assert.ok(Math.abs(t.depthAt(at, 8)) < 1e-6);
+    assert.equal(t.depthAt(at + Trenches.ASIDE, 8), 0);
+});
+
+test("earth thrown into a river is gone", () => {
+    const t = meadow((/** @type {number} */ x) => x < 0 ? 4.7 : 5.5);
+    t.dig(2, 3, { x: -1, z: 0 });
+    for (let x = -4; x < -0.4; x += 0.4) {
+        assert.equal(t.depthAt(x, 3), 0);
+    }
+});
+
+test("walls are saved, and older saves without them still load", () => {
+    const t = meadow(() => 5.5), at = 4 + Trenches.ASIDE;
+    walled(t);
+    const list = JSON.parse(JSON.stringify(t.serialize())), b = meadow(() => 5.5), c = meadow(() => 5.5);
+    b.restore(list);
+    assert.equal(b.depthAt(at, 8), t.depthAt(at, 8));
+    assert.equal(b.restore(list).size, 0);
+    c.restore(list.map((/** @type {any[]} */ entry) => entry.slice(0, 3)));
+    assert.equal(c.depthAt(at, 8), 0);
+    assert.equal(c.depthAt(4, 8), t.depthAt(4, 8));
+});
