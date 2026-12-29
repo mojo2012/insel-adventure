@@ -13,6 +13,10 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Behoben", title: "Durchsichtige Bäume ohne Lücken",
+      text: "Mit WebGPU fehlten einem Baum, der vor der Figur durchsichtig wird, ganze Streifen. Jetzt ist er vollständig zu sehen.",
+      en: { title: "See-through trees without gaps",
+        text: "With WebGPU, whole strips were missing from a tree that turns see-through in front of the player. Now you see all of it." } },
     { tag: "Verbessert", title: "Schatten auch auf den Stämmen",
       text: "Baumstämme und Büsche liegen jetzt im Schatten der Bäume um sie herum. Und gegen die Sonne leuchten nur noch Blätter und Gräser, die sie auch wirklich erreicht.",
       en: { title: "Shadows on the trunks, too",

@@ -49,3 +49,16 @@ test("a tree whose part of the forest was taken away is left out", () => {
   assert.equal([...scene.list][0].visible, false);
   assert.ok([...scene.list][0].geometry.attributes.normal);
 });
+
+test("on WebGPU both drawings put every corner in the very same place", () => {
+  ["webgpu-materials.js"].forEach((file) => require("../assets/js/" + file));
+  const { samePlaceEveryTime } = /** @type {any} */ (globalThis).InselAdventure.WebGpuMaterials;
+  const line = "\t@builtin( position ) builtinClipSpace : vec4<f32>", builder = { getVaryings: (/** @type {string} */ _stage) => line };
+  samePlaceEveryTime(builder);
+  assert.equal(builder.getVaryings("vertex"), "\t@invariant @builtin( position ) builtinClipSpace : vec4<f32>");
+  assert.equal(builder.getVaryings("fragment"), line);
+  /* A new version of Three.js must still write it that way. */
+  const three = require("node:fs").readFileSync(__dirname + "/../assets/three.webgpu.min.js", "utf8");
+  assert.match(three, /getVaryings\(\w+\)\{[^}]{0,80}"vertex"&&this\.getBuiltin\("position","builtinClipSpace"/);
+  assert.match(three, /@builtin\( \$\{\w+\} \)/);
+});
