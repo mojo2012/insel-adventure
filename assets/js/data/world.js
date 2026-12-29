@@ -13,7 +13,7 @@
  *   straight shore. start, lighthouse, wreck: on the shore in a direction; inland: metres
  *   from the sea, share: of the way to it.
  * ground: metres of the darkest (black) and the brightest (white) grey of assets/islands/home/ground.png, the
- *   finished ground of the island. That picture, spots.js and lines.js beside it were made from the plan in here, and
+ *   finished ground of the island. That picture, spots.js and island.js beside it were made from the plan in here, and
  *   they count: outline, calm, start, lighthouse, wreck, peaks, lakes, volcano, ridges, plateaus, rivers, bridges, trails and
  *   the at of sights and places only matter when they are made anew (tools/island-maps.js --calculate ground).
  * peaks: h height, s how wide. lakes, volcano, plateaus: r radius. ridges: from

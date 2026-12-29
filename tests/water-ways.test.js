@@ -3,7 +3,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 
 ["core", "terrain-erosion", "terrain-places", "terrain-model", "water-ways", "river-surface"].forEach((name) => require("../assets/js/" + name + ".js"));
-["maps", "spots", "lines"].forEach((name) => require("../assets/islands/home/" + name + ".js"));
+["maps", "spots", "island"].forEach((name) => require("../assets/islands/home/" + name + ".js"));
 const IA = /** @type {any} */ (globalThis).InselAdventure, { WaterWays, GameConfig, TerrainModel, GameData, LightestFirst } = IA;
 const POINTS = 101, STEP = 6;
 
@@ -70,7 +70,7 @@ test("a dry spring leaves a gorge", () => {
 });
 
 test("on the island all water reaches a river, a lake or the sea", () => {
-    const land = new TerrainModel(new GameConfig(GameConfig.ISLAND)), names = GameData.lines.springs.map((/** @type {any} */ spring) => spring.name);
+    const land = new TerrainModel(new GameConfig(GameConfig.ISLAND)), names = GameData.island.springs.map((/** @type {any} */ spring) => spring.name);
     assert.deepEqual(land.rivers.map((/** @type {any} */ river) => river.name).sort(), names.sort());
     assert.deepEqual(land.lakes.map((/** @type {any} */ lake) => Math.round(lake.level * 10) / 10).sort(), [12.3, 20.6]);
     for (const river of land.rivers) {
@@ -81,14 +81,14 @@ test("on the island all water reaches a river, a lake or the sea", () => {
 });
 
 test("where the sea stands higher the land lies lower", () => {
-    const before = GameData.lines, land = new TerrainModel(new GameConfig(GameConfig.ISLAND));
+    const before = GameData.island, land = new TerrainModel(new GameConfig(GameConfig.ISLAND));
     try {
-        GameData.lines = { ...before, seaLevel: 2 };
+        GameData.island = { ...before, seaLevel: 2 };
         const wet = new TerrainModel(new GameConfig(GameConfig.ISLAND));
         assert.ok(Math.abs(wet.groundHeightAt(300, 300) - land.groundHeightAt(300, 300) + 2) < 0.01);
         assert.ok(Math.abs(wet.places.list[0].h - land.places.list[0].h + 2) < 0.01);
         assert.ok(wet.lakes.some((/** @type {any} */ lake) => Math.abs(lake.level - 18.6) < 0.01));
     } finally {
-        GameData.lines = before;
+        GameData.island = before;
     }
 });

@@ -14,7 +14,7 @@
  *   node tools/island-maps.js                     packs them into maps.js, which the page loads;
  *                                                 needed after every change, .githooks/pre-commit does it too
  *   node tools/island-maps.js --calculate         draws all of them anew from the rules, what was painted is lost:
- *                                                 the ground, spots.js (where the places stand) and lines.js (coast,
+ *                                                 the ground, spots.js (where the places stand) and island.js (coast,
  *                                                 springs, trails) from data/world.js,
  *                                                 everything else by the rules in assets/js/
  *   node tools/island-maps.js --calculate forest  only this one, on the ground as it is painted. Also: ground, tall-grass, soil ...
@@ -28,7 +28,7 @@ const zlib = require("node:zlib");
 ["core", "data/world", "terrain-erosion", "terrain-places", "terrain-model", "soil", "soft-ground"].forEach((name) => require("../assets/js/" + name + ".js"));
 const { IslandMaps, GameConfig, TerrainModel, GameData, PlantCover, Soil, SoftGround } = /** @type {any} */ (globalThis).InselAdventure;
 
-const HOME = path.join(__dirname, "..", "assets", "islands", "home"), PACKED = path.join(HOME, "maps.js"), SPOTS = path.join(HOME, "spots.js"), LINES = path.join(HOME, "lines.js");
+const HOME = path.join(__dirname, "..", "assets", "islands", "home"), PACKED = path.join(HOME, "maps.js"), SPOTS = path.join(HOME, "spots.js"), ISLAND = path.join(HOME, "island.js");
 /** File, how many bits, and the names for the page of what is in it: one grey, or red, green and blue. @type {[string, number, string[]][]} */
 const PICTURES = [
     ["ground", 16, ["ground"]], ["forest", 8, ["forest"]], ["tall-grass", 8, ["tallGrass"]],
@@ -238,7 +238,7 @@ function thinned(line, off) {
 }
 
 /** Coast, water, trails and sights as they lie in the end, as the page loads them. @param {any} land */
-function lines(land) {
+function island(land) {
     const short = (/** @type {number} */ value, digits = 2) => Number(value.toFixed(digits));
     const rows = (/** @type {number[][]} */ points, /** @type {number} */ wide) => points.map((point, i) => (i % wide ? " " : "\n        ") + JSON.stringify(point)).join(",");
     const at = (/** @type {{ x: number, z: number }} */ { x, z }) => JSON.stringify([short(x), short(z)]);
@@ -267,7 +267,7 @@ function lines(land) {
     const trails = land.trails.map((/** @type {number[][]} */ trail) => "    " + JSON.stringify(trail.map((point) => point.map((value) => short(value)))));
     const sights = land.landmarks.map((/** @type {any} */ sight) => `${JSON.stringify(sight.id)}: ${at(sight)}`);
     return `/**
- * Insel Adventure - the island: coast, water, trails and sights as lines and points.
+ * Insel Adventure - the island: its coast, springs, trails and sights.
  *
  * Metres from the middle of the island, [x, z]: x runs east, z south. May be changed by hand. Rivers and lakes are not in here:
  * to move one, paint its trench or its hollow in ground.png.
@@ -293,7 +293,7 @@ function lines(land) {
 "use strict";
 const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 const data = InselAdventure.GameData || (InselAdventure.GameData = {});
-data.lines = {
+data.island = {
 "start": ${at(land.spawn)},
 "lighthouse": ${at(land.lighthouse)},
 "wreck": ${at(land.northWestWreck)},
@@ -331,7 +331,7 @@ function draw(wanted) {
             if (name === "ground") {
                 fs.writeFileSync(file(name), png([{ points: land.terrainSegments + 1, greys: IslandMaps.greys(land.heights, GameData.world.ground) }]));
                 fs.writeFileSync(SPOTS, spots(land));
-                fs.writeFileSync(LINES, lines(land));
+                fs.writeFileSync(ISLAND, island(land));
             } else {
                 fs.writeFileSync(file(name), png(RULES[name]?.(land) || [], bits));
             }
@@ -342,7 +342,7 @@ function draw(wanted) {
     }
 }
 
-module.exports = { lines, calculated, png, read, pictures, packed, PACKED };
+module.exports = { island, calculated, png, read, pictures, packed, PACKED };
 if (require.main === module) {
     const at = process.argv.indexOf("--calculate");
     if (at > 0) {

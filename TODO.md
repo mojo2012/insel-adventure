@@ -356,7 +356,7 @@ number in the grid, so the grid has to keep its size or old saves are carried ov
       `wet.png` (red mud, green morass, blue bog) and `snow.png` (`soil.js`, `soft-ground.js`). The tint of the ground
       (lush, dry, moss, basalt) stays a rule and goes along with what is painted; bare rock follows from the slope.
 - [x] 5. Coast, trails and sights as lines and points in metres that can be edited:
-      `lines.js` (`island-lines.js`), the places of caves and ruins in `spots.js`.
+      `island.js` (`island-coast.js`), the places of caves and ruins in `spots.js`.
 - [x] 6. Rivers and lakes from the ground: only the sea level and the springs are set, the water takes the lowest way and
       fills hollows (`water-ways.js`).
 - [ ] The coast from the ground and the sea level, instead of a line of its own.

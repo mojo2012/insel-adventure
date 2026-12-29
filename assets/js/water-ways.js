@@ -1,7 +1,7 @@
 /**
  * Insel Adventure - where the water of the island runs.
  *
- * Only springs are set (assets/islands/<island>/lines.js). From there the water takes the lowest way over the ground:
+ * Only springs are set (assets/islands/<island>/island.js). From there the water takes the lowest way over the ground:
  * it fills hollows until it runs over their lowest rim, meets other rivers and ends in the sea. A large hollow becomes
  * a lake, whose overflow goes on as a river. Two rivers in one bed carry the water of both.
  *

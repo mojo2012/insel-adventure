@@ -29,8 +29,8 @@
     if (typeof require === "function" && !InselAdventure.GameData.planting) {
         require("./data/planting.js");
     }
-    if (typeof require === "function" && !InselAdventure.IslandLines) {
-        require("./island-lines.js");
+    if (typeof require === "function" && !InselAdventure.IslandCoast) {
+        require("./island-coast.js");
     }
     if (typeof require === "function" && !InselAdventure.WaterWays) {
         require("./water-ways.js");
@@ -494,7 +494,7 @@
             this.terrainStep = this.terrainSize / this.terrainSegments;
             /** Does the ground come finished from the map of the island, or is it calculated from the plan? */
             this.painted = this.readMap();
-            const lines = this.painted && InselAdventure.GameData.lines || null;
+            const island = this.painted && InselAdventure.GameData.island || null;
 
             function place(x, z) {
                 return placeOnIsland(x, z, config);
@@ -507,7 +507,7 @@
                     s: p.s * scale
                 };
             });
-            const ways = lines && this.findWater(lines);
+            const ways = island && this.findWater(island);
             this.lakes = ways ? ways.lakes : WORLD.lakes.map(function (lake) {
                 const at = place(lake.x, lake.z);
                 return {
@@ -516,8 +516,8 @@
                     level: lake.level * heightScale
                 };
             });
-            const cone = lines ? null : place(WORLD.volcano.x, WORLD.volcano.z);
-            this.volcano = !cone ? lines.volcano : {
+            const cone = island ? null : place(WORLD.volcano.x, WORLD.volcano.z);
+            this.volcano = !cone ? island.volcano : {
                 x: cone[0],
                 z: cone[1],
                 r: WORLD.volcano.r * scale,
@@ -541,15 +541,15 @@
                     h: plateau.h * heightScale * config.plateauHeightMultiplier
                 };
             });
-            this.trails = lines ? lines.trails : WORLD.trails.map(function (trail) {
+            this.trails = island ? island.trails : WORLD.trails.map(function (trail) {
                 return trail.map(function (p) {
                     return place(p[0], p[1]);
                 });
             });
             this.riverSystem = new RiverSystem(config, this.lakes, this.trails, ways && ways.rivers);
             this.rivers = this.riverSystem.rivers;
-            if (lines) {
-                this.coastTable = InselAdventure.IslandLines.coastTable(lines.coast, COAST_STEPS);
+            if (island) {
+                this.coastTable = InselAdventure.IslandCoast.coastTable(island.coast, COAST_STEPS);
             } else {
                 this.buildCoastline();
             }
@@ -562,15 +562,15 @@
                 x: Math.cos(wreck.direction) * this.coastRadius(wreck.direction) * wreck.share,
                 z: Math.sin(wreck.direction) * this.coastRadius(wreck.direction) * wreck.share
             };
-            if (lines) {
-                const { start, lighthouse, wreck: other } = lines;
+            if (island) {
+                const { start, lighthouse, wreck: other } = island;
                 this.spawn = { x: start[0], z: start[1] };
                 this.lighthouse = { x: lighthouse[0], z: lighthouse[1] };
                 this.northWestWreck = { x: other[0], z: other[1] };
             }
             /** Where bridges of logs cross a river: [x, z, and roughly the way they lead]. @type {number[][]} */
-            this.bridges = lines ? lines.bridges : WORLD.bridges.map((/** @type {number[]} */ [x = 0, z = 0, ...way]) => [...place(x, z), ...way]);
-            this.landmarks = this.buildLandmarks(lines && lines.sights);
+            this.bridges = island ? island.bridges : WORLD.bridges.map((/** @type {number[]} */ [x = 0, z = 0, ...way]) => [...place(x, z), ...way]);
+            this.landmarks = this.buildLandmarks(island && island.sights);
             if (!this.painted) {
                 this.buildRelief();
                 this.levelLandmarks();
@@ -593,12 +593,12 @@
                 return false;
             }
             /* The sea is 0 for the whole game: where it stands higher, the land lies lower. */
-            const { black, white } = world.ground, sea = this.seaLevel = InselAdventure.GameData.lines?.seaLevel || 0;
+            const { black, white } = world.ground, sea = this.seaLevel = InselAdventure.GameData.island?.seaLevel || 0;
             this.heights = InselAdventure.IslandMaps.heights(maps.ground, { black: black - sea, white: white - sea });
             return true;
         }
 
-        /** Rivers and lakes from the springs of the island. @param {any} lines */
+        /** Rivers and lakes from the springs of the island. @param {any} island */
         findWater({ springs, drains = [], fords }) {
             return new InselAdventure.WaterWays({ heights: this.heights, points: this.terrainSegments + 1, step: this.terrainStep }, {
                 springs, fords, drains: drains.map((/** @type {any} */ drain) => ({ ...drain, level: drain.level - this.seaLevel }))

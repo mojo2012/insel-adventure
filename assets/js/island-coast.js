@@ -1,6 +1,6 @@
 /**
- * Insel Adventure - reads assets/islands/<island>/lines.js: the coast as it lies on the finished
- * island, in metres from its middle (x east, z south). What each entry means is said there.
+ * Insel Adventure - reads assets/islands/<island>/island.js: the coast as it lies on the finished
+ * island, in metres from its middle (x east, z south). Everything else in there is read by terrain-model.js.
  *
  * No DOM and no Three.js in here.
  */
@@ -22,7 +22,7 @@
         const line = around.slice(first).concat(around.slice(0, first));
         line.forEach((point, i) => {
             if (i && point.angle <= (line[i - 1]?.angle ?? 0)) {
-                throw new Error("lines.js: seen from the middle of the island the coast has to go round once, without turning back at " + point.x + ", " + point.z);
+                throw new Error("island.js: seen from the middle of the island the coast has to go round once, without turning back at " + point.x + ", " + point.z);
             }
         });
         const table = new Float32Array(steps + 1), count = line.length;
@@ -39,8 +39,8 @@
         return table;
     }
 
-    InselAdventure.IslandLines = { coastTable };
+    InselAdventure.IslandCoast = { coastTable };
     if (typeof module !== "undefined" && module.exports) {
-        module.exports = InselAdventure.IslandLines;
+        module.exports = InselAdventure.IslandCoast;
     }
 })(typeof window !== "undefined" ? window : globalThis);

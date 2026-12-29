@@ -1,5 +1,5 @@
 /**
- * Insel Adventure - the island: coast, water, trails and sights as lines and points.
+ * Insel Adventure - the island: its coast, springs, trails and sights.
  *
  * Metres from the middle of the island, [x, z]: x runs east, z south. May be changed by hand. Rivers and lakes are not in here:
  * to move one, paint its trench or its hollow in ground.png.
@@ -25,7 +25,7 @@
 "use strict";
 const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 const data = InselAdventure.GameData || (InselAdventure.GameData = {});
-data.lines = {
+data.island = {
 "start": [0,1548.25],
 "lighthouse": [166.75,-1863.65],
 "wreck": [-1290.69,-1504.05],
