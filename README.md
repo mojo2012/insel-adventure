@@ -1140,6 +1140,9 @@ Three.js dependency and can be tested in Node.
 - `assets/js/data/digging.js` — pits, groundwater, clay and rock faces
 - `assets/js/data/movement.js` — how the figure walks, runs, jumps, falls, swims, dives, crouches and slides downhill
 - `assets/js/data/climbing.js` — climbing on rock, vines and trunks, slipping, falling off, pulling oneself over an edge
+- `assets/js/data/soft-ground.js` — how deep one sinks into mud, morass and bog and what that does to walking and jumping
+- `assets/js/data/camera.js` — the camera behind the figure, over the shoulder while aiming and through its eyes
+- `assets/js/data/small-animals.js` — how butterflies fly and flee, how frogs hop, croak and dive
 - `assets/js/data/needs.js` — length of the day and nights, hunger, thirst, stamina, cold, heat and sleep
 - `assets/js/habitat.js` — `Habitat`: chooses what grows at a place by what each kind likes
 - `assets/models/` — objects as glTF files (`.glb`) for Blender and other editors;

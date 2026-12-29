@@ -25,11 +25,14 @@
     if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.animals)) {
         require("./data/animals.js");
     }
-    const RULE = InselAdventure.GameData.animals.ponds;
+    if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.smallAnimals)) {
+        require("./data/small-animals.js");
+    }
+    const RULE = InselAdventure.GameData.animals.ponds, FROG = InselAdventure.GameData.smallAnimals.frogs;
     if (typeof require === "function" && !(InselAdventure.AnimalAbilities && InselAdventure.AnimalAbilities.Hops)) {
         require("./catalogs.js");
     }
-    const Animals = InselAdventure.Animals, { Hops, Netted } = InselAdventure.AnimalAbilities;
+    const Animals = InselAdventure.Animals, { Hops, Netted, between } = InselAdventure.AnimalAbilities;
     /** 0 at the first end of a pair in the data, 1 at the second. */
     function full(pair, value) {
         return pair[0] < pair[1] ? smooth(pair[0], pair[1], value) : 1 - smooth(pair[1], pair[0], value);
@@ -120,9 +123,9 @@
                 spots.push({ x: p.x, z: p.z, pad: p });
             }
         });
-        for (i = 0; i < 40 && spots.length < 40; i++) {
-            const a = r() * Math.PI * 2, d = 1.5 + r() * 8, x = home.x + Math.cos(a) * d, z = home.z + Math.sin(a) * d;
-            if (world.depthAt(x, z) > 0.02 || Math.abs(world.groundAt(x, z) - home.level) > 0.7 || world.blocked && world.blocked(x, z)) {
+        for (i = 0; i < FROG.home.spots && spots.length < FROG.home.spots; i++) {
+            const a = r() * Math.PI * 2, d = between(FROG.home.away, r()), x = home.x + Math.cos(a) * d, z = home.z + Math.sin(a) * d;
+            if (world.depthAt(x, z) > 0.02 || Math.abs(world.groundAt(x, z) - home.level) > FROG.home.high || world.blocked && world.blocked(x, z)) {
                 continue;
             }
             spots.push({ x: x, z: z, pad: null });
@@ -146,7 +149,7 @@
             this.home = home; this.kind = home.kind; this.world = world; this.random = random || Math.random;
             this.x = home.x; this.z = home.z; this.heading = this.random() * 6.283;
             this.pad = home.spot && home.spot.pad || null;
-            this.mode = "sit"; this.wait = 1 + this.random() * 5; this.alarm = 0;
+            this.mode = "sit"; this.wait = between(FROG.first, this.random()); this.alarm = 0;
             this.stretch = 0; this.breath = 0; this.goal = null; this.hop = null; this.fleeing = false;
             this.y = this.rest(this.x, this.z);
         }
@@ -165,7 +168,7 @@
         }
         /** From how far it notices someone: { x, z, speed, noise }. */
         static alarmAt(player) {
-            return 0.7 + (0.5 + Math.min(player.speed || 0, 6) * 0.62) * (player.noise == null ? 1 : player.noise);
+            return FROG.notices.least + (FROG.notices.still + Math.min(player.speed || 0, FROG.notices.fastest) * FROG.notices.speed) * (player.noise == null ? 1 : player.noise);
         }
         /** Returns "splash" when it goes into the water, "croak" when it calls. */
         update(dt, player) {
@@ -175,16 +178,16 @@
                 if (this.wait > 0) {
                     return null;
                 }
-                if (near < 4) {
-                    this.wait = 1.5; return null;
+                if (near < FROG.under.near) {
+                    this.wait = FROG.under.longer; return null;
                 }
-                this.mode = "sit"; this.wait = 1 + this.random() * 2; this.fleeing = false; this.goal = null;
+                this.mode = "sit"; this.wait = between(FROG.under.rests, this.random()); this.fleeing = false; this.goal = null;
                 this.y = this.rest(this.x, this.z);
                 return null;
             }
             if (!this.fleeing && player && near < Frog.alarmAt(player)) {
                 this.alarm += dt;
-                if (this.alarm > 0.45) {
+                if (this.alarm > FROG.alarm) {
                     this.flee();
                 }
             } else if (!this.fleeing) {
@@ -204,8 +207,8 @@
             if (this.goal) {
                 return this.go();
             }
-            if (this.random() < 0.35) {
-                this.wait = 2 + this.random() * 4; return "croak";
+            if (this.random() < FROG.croaks) {
+                this.wait = between(FROG.rests.croaked, this.random()); return "croak";
             }
             this.goal = this.nextSpot();
             return this.go();
@@ -218,12 +221,12 @@
             }
         }
         dive() {
-            this.mode = "under"; this.wait = 7 + this.random() * 7; this.stretch = 0; this.pad = null; this.hop = null;
+            this.mode = "under"; this.wait = between(FROG.under.stays, this.random()); this.stretch = 0; this.pad = null; this.hop = null;
             this.x = this.home.refuge.x; this.z = this.home.refuge.z;
         }
         /** Mostly a place close by, now and then one across the water. */
         nextSpot() {
-            const self = this, far = this.random() < 0.2 ? 9 : 2.2;
+            const self = this, far = this.random() < FROG.wanders.far ? FROG.wanders.most : FROG.wanders.near;
             let near = this.home.spots.filter(function (s) {
                 const d = Math.hypot(s.x - self.x, s.z - self.z); return d > 0.25 && d < far;
             });
@@ -238,14 +241,14 @@
             if (d < 0.08) {
                 this.arrive(); return null;
             }
-            const step = Math.min(d, this.home.set.hop * (this.fleeing ? 1.15 : 0.75 + this.random() * 0.25)), last = step > d - 0.05;
+            const step = Math.min(d, this.home.set.hop * (this.fleeing ? FROG.hop.fleeing : between(FROG.hop.calm, this.random()))), last = step > d - 0.05;
             this.heading = Math.atan2(dx, dz);
             const tx = this.x + dx / d * step, tz = this.z + dz / d * step;
-            this.hop = { t: 0, time: this.home.set.hopTime, x: this.x, z: this.z, y: this.y, tx: tx, tz: tz, pad: last ? g.pad : null, high: 0.12 + step * 0.22 };
+            this.hop = { t: 0, time: this.home.set.hopTime, x: this.x, z: this.z, y: this.y, tx: tx, tz: tz, pad: last ? g.pad : null, high: FROG.hop.high[0] + step * FROG.hop.high[1] };
             return null;
         }
         arrive() {
-            this.goal = null; this.mode = "sit"; this.wait = 1.5 + this.random() * 6;
+            this.goal = null; this.mode = "sit"; this.wait = between(FROG.rests.arrived, this.random());
         }
         fly(dt) {
             const /** @type {any} */ h = this.hop;
@@ -268,7 +271,7 @@
                 }
                 return "splash";
             }
-            this.mode = "sit"; this.wait = this.fleeing ? 0.06 : 0.25 + this.random() * 0.8;
+            this.mode = "sit"; this.wait = this.fleeing ? FROG.rests.fleeing : between(FROG.rests.hop, this.random());
             if (!this.goal || Math.hypot(this.goal.x - this.x, this.goal.z - this.z) < 0.08) {
                 this.arrive();
                 if (this.fleeing) {
@@ -279,7 +282,7 @@
         }
         swim(dt) {
             const g = this.goal || (this.goal = this.nextSpot()), dx = g.x - this.x, dz = g.z - this.z, d = Math.hypot(dx, dz);
-            this.heading += MathUtils.turn(this.heading, Math.atan2(dx, dz)) * Math.min(1, dt * 5);
+            this.heading += MathUtils.turn(this.heading, Math.atan2(dx, dz)) * Math.min(1, dt * FROG.turns);
             /* Close to a leaf or the bank it jumps out. */
             if (d < 0.75 || !this.inWater(this.x + dx / d * 0.35, this.z + dz / d * 0.35)) {
                 this.mode = "sit"; this.wait = 0; return this.go();
@@ -468,7 +471,7 @@
             });
         }
         function update(dt, player, hour, now) {
-            const cx = Math.floor(player.x / CELL), cz = Math.floor(player.z / CELL), key = cx + "," + cz, night = hour < 6.5 || hour > 19.5;
+            const cx = Math.floor(player.x / CELL), cz = Math.floor(player.z / CELL), key = cx + "," + cz, night = hour < FROG.night[0] || hour > FROG.night[1];
             pond.now = now;
             if (key !== lastKey) {
                 lastKey = key; dirty = true; queue = [];
@@ -497,7 +500,7 @@
             }
             awake -= dt;
             if (awake <= 0) {
-                awake = 1; pond.gather(player.x, player.z, 55);
+                awake = 1; pond.gather(player.x, player.z, FROG.awake);
             }
             hoppers.forEach(function (/** @type {any} */ hopper) {
                 hopper.used = 0;
@@ -508,7 +511,7 @@
                     options.onSplash(frog.x, options.world.levelAt(frog.x, frog.z), frog.z, d);
                 }
                 /* By day they only call now and then. */
-                if (event === "croak" && options.onCroak && (night || frog.home.tone < 0.3)) {
+                if (event === "croak" && options.onCroak && (night || frog.home.tone < FROG.deep)) {
                     options.onCroak(d, frog.home.tone);
                 }
                 const hopper = hoppers.find(function (/** @type {any} */ one) {

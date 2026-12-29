@@ -6,6 +6,10 @@
 
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.camera)) {
+        require("./data/camera.js");
+    }
+    const { behind: BEHIND, most: MOST, lower: LOWER, near: NEAR, above: ABOVE, aiming: AIMING, eyes: EYES, ...CAMERA } = InselAdventure.GameData.camera;
 
     function create(THREE, game) {
         const {
@@ -46,7 +50,7 @@
         /* Through the eyes of the figure: when the player wants it, in tight rooms and
            where rock leaves the camera no room behind. share runs from the camera behind
            (0) to the eyes (1); pitch is the outside view to return to. */
-        const SQUEEZED = 2.6, ROOMY = 3.4;   // metres left for the camera
+        const SQUEEZED = EYES.squeezed, ROOMY = EYES.roomy;   // metres left for the camera
         const ownEyes = {
             on: false, wait: 0, share: 0, pitch: 0, wanted: false, refused: false,
             want: function (on) {
@@ -73,7 +77,7 @@
                 return true;
             }
             const room = places.inside(S.px, S.pz, S.py);
-            return !!room && (!room.roof || room.roof - S.py < 4.5);
+            return !!room && (!room.roof || room.roof - S.py < EYES.roof);
         }
         function updateOwnEyes(dt) {
             /* Nothing flips the view while bow or spear are aimed. */
@@ -88,34 +92,34 @@
             const eyes = !S.skid && (ownEyes.wanted || tight && !ownEyes.refused);
             /* A step through a gate or out for a moment does not flip the view. */
             ownEyes.wait = eyes === ownEyes.on ? 0 : ownEyes.wait + dt;
-            if (ownEyes.wait > (ownEyes.wanted ? 0 : eyes ? 0.12 : 0.5)) {
+            if (ownEyes.wait > (ownEyes.wanted ? 0 : eyes ? EYES.wait.in : EYES.wait.out)) {
                 ownEyes.on = eyes; ownEyes.wait = 0;
                 if (eyes) {
-                    ownEyes.pitch = S.pitch; S.pitch = 0.08;
+                    ownEyes.pitch = S.pitch; S.pitch = EYES.pitch;
                 } else {
                     S.pitch = ownEyes.pitch;
                 }
             }
-            ownEyes.share = clamp(ownEyes.share + (ownEyes.on ? dt : -dt) / 0.3, 0, 1);
+            ownEyes.share = clamp(ownEyes.share + (ownEyes.on ? dt : -dt) / EYES.change, 0, 1);
         }
         /* Where the head is against the feet, followed softly so that work does not shake the view. */
-        const head = new THREE.Vector3(), headAt = { x: 0, y: 1.62, z: 0, known: false };
+        const head = new THREE.Vector3(), headAt = { x: 0, y: InselAdventure.GameData.movement.stance.eye[0], z: 0, known: false };
         function followHead(dt) {
             player.updateWorldMatrix(false, true);
             head.setFromMatrixPosition(pParts.head.matrixWorld);
             /* On the feet the eyes keep their height; climbing and in the water they go with the head. */
-            const inBed = (InselAdventure.Abilities.SleepingPlace.of(S.restingOn) || {}).pose === "edge" || game.restMove && game.restMove.lay > 0, free = climbing.climb || S.swimming || S.diving || inBed, follow = headAt.known ? 1 - Math.exp(-dt * (free ? 14 : 9)) : 1;
-            const y = free ? head.y - S.py + 0.10 : (S.resting ? 1.0 : input.stance.eye) - footing.sink;
+            const inBed = (InselAdventure.Abilities.SleepingPlace.of(S.restingOn) || {}).pose === "edge" || game.restMove && game.restMove.lay > 0, free = climbing.climb || S.swimming || S.diving || inBed, follow = headAt.known ? 1 - Math.exp(-dt * (free ? EYES.follows.freely : EYES.follows.walking)) : 1;
+            const y = free ? head.y - S.py + EYES.top : (S.resting ? EYES.sitting : input.stance.eye) - footing.sink;
             /* Sideways and forward the head bobs with every stride; the eyes
                follow that only faintly and slowly, or the picture pumps. */
-            const calm = headAt.known ? 1 - Math.exp(-dt * 1.5) : 1;
-            headAt.x += (clamp(head.x - S.px, -0.9, 0.9) * 0.15 - headAt.x) * calm; headAt.z += (clamp(head.z - S.pz, -0.9, 0.9) * 0.15 - headAt.z) * calm;
+            const calm = headAt.known ? 1 - Math.exp(-dt * EYES.follows.aside) : 1;
+            headAt.x += (clamp(head.x - S.px, -EYES.follows.most, EYES.follows.most) * EYES.follows.share - headAt.x) * calm; headAt.z += (clamp(head.z - S.pz, -EYES.follows.most, EYES.follows.most) * EYES.follows.share - headAt.z) * calm;
             headAt.y += (y - headAt.y) * follow;
             headAt.known = true;
         }
         /** Where the picture through the own eyes begins, metres. Its corners have to stay
             inside the body, which is round at the top (capsule.js): farther off they reach into stone. */
-        const EYES_NEAR = 0.08;
+        const EYES_NEAR = EYES.near;
         /* What hangs on the back would reach into the picture when the body leans. */
         let stowedSeen = true;
         function showStowed(seen) {
@@ -155,11 +159,11 @@
             }
             followHead(dt);
             const share = smooth(0, 1, ownEyes.share), flat = Math.cos(S.pitch);
-            const stride = S.grounded && !S.resting && S.speedNow > 0.1 && !reducedMotion ? Math.sin(tNow * 9) * 0.02 : 0;
-            let ahead = 0.07 + 0.17 * Math.max(0, Math.sin(S.pitch));   // looking down past the chest
+            const stride = S.grounded && !S.resting && S.speedNow > 0.1 && !reducedMotion ? Math.sin(tNow * EYES.stride.rate) * EYES.stride.high : 0;
+            let ahead = EYES.ahead.level + EYES.ahead.down * Math.max(0, Math.sin(S.pitch));   // looking down past the chest
             /* On the front of the head, just ahead of the nose. That is well inside
                the body, which no stone gets into (capsule.js). */
-            ahead = Math.max(ahead, 0.19);
+            ahead = Math.max(ahead, EYES.ahead.least);
             let eyes = places.eyesAt({ x: S.px + headAt.x - Math.sin(S.yaw) * ahead, y: S.py + headAt.y + stride, z: S.pz + headAt.z - Math.cos(S.yaw) * ahead }, S.px, S.pz, S.py);
             /* Next to stone the eyes go back towards the middle of the body: lying in a
                crack they would otherwise be so near that the picture cuts the stone open. */
@@ -236,25 +240,25 @@
         let aimSide = 0;
         function chaseCam(dt, slowOrbit) {
             if (slowOrbit && !reducedMotion) {
-                S.yaw += dt * 0.12;
+                S.yaw += dt * CAMERA.menu;
             }
             const aiming = !slowOrbit && hunting && hunting.bowAim.draw.drawing &&
         S.mode === "playing";
-            aimSide = clamp(aimSide + (aiming ? dt / 0.38 : -dt / 0.30), 0, 1);
+            aimSide = clamp(aimSide + (aiming ? dt / AIMING.in : -dt / AIMING.out), 0, 1);
             const aimBlend = smooth(0, 1, aimSide);
             /* Inside a hut the camera moves closer; while diving it follows
                under water, closer and above the seabed instead of the surface. */
-            const down = (S.diving || S.resting ? 0 : InselAdventure.Stance.at([0, 0.42, 1.05], input.stance.low)) + footing.sink * 0.6;
-            const d = home.playerInHut() ? Math.min(game.camDist, 4.2)
-                : S.diving ? Math.min(game.camDist, 8.5) : game.camDist;
+            const down = (S.diving || S.resting ? 0 : InselAdventure.Stance.at(LOWER.stance, input.stance.low)) + footing.sink * LOWER.sunk;
+            const d = home.playerInHut() ? Math.min(game.camDist, MOST.hut)
+                : S.diving ? Math.min(game.camDist, MOST.diving) : game.camDist;
             /* While looking through the eyes: where the camera would be otherwise. */
             const pitch = ownEyes.on ? ownEyes.pitch : S.pitch;
             let cx = S.px + Math.sin(S.yaw) * Math.cos(pitch) * d;
             let cz = S.pz + Math.cos(S.yaw) * Math.cos(pitch) * d;
-            let cy = S.py + 1.7 - down + Math.sin(pitch) * d;
+            let cy = S.py + BEHIND.turns - down + Math.sin(pitch) * d;
             const room = !S.diving && places.inside(S.px, S.pz, S.py);
             if (!room && !S.diving && !slowOrbit) {
-                const eyes = S.py + 1.55 - down, flat = Math.hypot(cx - S.px, cz - S.pz), rise = Math.min(groundRise(eyes, cx, cz), flat * 1.3);
+                const eyes = S.py + BEHIND.looks - down, flat = Math.hypot(cx - S.px, cz - S.pz), rise = Math.min(groundRise(eyes, cx, cz), flat * ABOVE.hill);
                 if (cy < eyes + rise) {
                     /* Up over the hill, but not farther away. */
                     const share = Math.min(1, d / Math.hypot(flat, rise));
@@ -266,29 +270,29 @@
                     camera.near = near; camera.updateProjectionMatrix();
                 }
             }
-            lens(room ? 0.12 : 0.5);
-            let lookY = S.py + (S.diving ? 1.15 : 1.55 - down);
+            lens(room ? NEAR.inside : NEAR.outside);
+            let lookY = S.py + (S.diving ? BEHIND.diving : BEHIND.looks - down);
             if (room || !slowOrbit) {
                 /* Never behind a wall: come closer instead. */
-                const eyeY = S.py + 1.55 - down, vx = cx - S.px, vy = cy - eyeY, vz = cz - S.pz, reach = Math.hypot(vx, vy, vz);
-                let free = sight(eyeY, vx / reach, vy / reach, vz / reach, Math.min(reach, room ? 5.2 : reach));
+                const eyeY = S.py + BEHIND.looks - down, vx = cx - S.px, vy = cy - eyeY, vz = cz - S.pz, reach = Math.hypot(vx, vy, vz);
+                let free = sight(eyeY, vx / reach, vy / reach, vz / reach, Math.min(reach, room ? MOST.cave : reach));
                 /* A wall of earth steeper than that. */
                 if (!room && !S.diving) {
                     free = groundSight(eyeY, vx / reach, vy / reach, vz / reach, free);
                 }
-                camReach = free < camReach ? free : Math.min(free, camReach + dt * 7);
+                camReach = free < camReach ? free : Math.min(free, camReach + dt * BEHIND.comes);
                 if (camReach < reach - 0.01) {
                     cx = S.px + vx / reach * camReach;
                     cy = eyeY + vy / reach * camReach;
                     cz = S.pz + vz / reach * camReach;
-                    cy = Math.max(cy, waterLevelAt(cx, cz) + 0.3);
+                    cy = Math.max(cy, waterLevelAt(cx, cz) + ABOVE.water);
                     if (!room) {
-                        cy = Math.max(cy, groundH(cx, cz) + 0.4);
-                        if (camReach < 4) {
-                            lens(0.2);
+                        cy = Math.max(cy, groundH(cx, cz) + ABOVE.wall);
+                        if (camReach < NEAR.close) {
+                            lens(NEAR.slope);
                         }   // the slope beside a close camera must not be cut open
                     }
-                    player.visible = camReach > 0.75;
+                    player.visible = camReach > CAMERA.hides;
                 } else {
                     player.visible = true;
                 }
@@ -296,13 +300,13 @@
                 player.visible = true;
             }
             const minY = S.diving
-                ? groundH(cx, cz) + 0.45
-                : Math.max(groundH(cx, cz), waterLevelAt(cx, cz)) + 0.7;
+                ? groundH(cx, cz) + ABOVE.seabed
+                : Math.max(groundH(cx, cz), waterLevelAt(cx, cz)) + ABOVE.ground;
             if (cy < minY) {
                 cy = minY;
             }
             /* Whoever dives keeps the view under water. */
-            const deepest = waterLevelAt(cx, cz) - 0.35;
+            const deepest = waterLevelAt(cx, cz) - ABOVE.under;
             if (S.diving && S.py + 1.2 < deepest && minY < deepest) {
                 cy = Math.min(cy, deepest);
             }
@@ -316,26 +320,26 @@
                    it never ends up inside the hill. */
                 const fx = -Math.sin(S.yaw), fz = -Math.cos(S.yaw);
                 const rx = Math.cos(S.yaw), rz = -Math.sin(S.yaw);
-                let ax = S.px - fx * 3.4 + rx * 2.9;
-                let az = S.pz - fz * 3.4 + rz * 2.9;
-                let ay = S.py + 2.15 - down;
-                const eyeY2 = S.py + 1.55 - down;
+                let ax = S.px - fx * AIMING.back + rx * AIMING.right;
+                let az = S.pz - fz * AIMING.back + rz * AIMING.right;
+                let ay = S.py + AIMING.high - down;
+                const eyeY2 = S.py + BEHIND.looks - down;
                 const wx = ax - S.px, wy = ay - eyeY2, wz = az - S.pz;
                 const want = Math.hypot(wx, wy, wz);
                 let clear = sight(eyeY2, wx / want, wy / want, wz / want, want);
                 clear = groundSight(eyeY2, wx / want, wy / want, wz / want, clear);
                 if (clear < want) {
-                    const pull = Math.max(clear, 0.7) / want;
+                    const pull = Math.max(clear, AIMING.nearest) / want;
                     ax = S.px + wx * pull; ay = eyeY2 + wy * pull; az = S.pz + wz * pull;
                 }
-                ay = Math.max(ay, Math.max(groundH(ax, az), waterLevelAt(ax, az)) + 0.55);
+                ay = Math.max(ay, Math.max(groundH(ax, az), waterLevelAt(ax, az)) + AIMING.ground);
                 const elevation = hunting.bowAim.elevation || 0;
                 cx = lerp(cx, ax, aimBlend);
                 cy = lerp(cy, ay, aimBlend);
                 cz = lerp(cz, az, aimBlend);
-                lookX = lerp(lookX, S.px + fx * 8, aimBlend);
-                lookY = lerp(lookY, S.py + 1.30 - down + elevation * 3.0, aimBlend);
-                lookZ = lerp(lookZ, S.pz + fz * 8, aimBlend);
+                lookX = lerp(lookX, S.px + fx * AIMING.ahead, aimBlend);
+                lookY = lerp(lookY, S.py + AIMING.looks - down + elevation * AIMING.tilt, aimBlend);
+                lookZ = lerp(lookZ, S.pz + fz * AIMING.ahead, aimBlend);
                 player.visible = true;
             }
             /* The ray can pass a gap and still leave the camera in the stone beside it,
@@ -343,10 +347,10 @@
                closer, and the camera keeps out of the stone. */
             let spot = { x: cx, y: cy, z: cz };
             if (!InselAdventure.CameraRoom.free(game.crags, cx, cy, cz, ballOf(camera.near))) {
-                const near = { x: S.px, y: S.py + 1.55 - down, z: S.pz };
+                const near = { x: S.px, y: S.py + BEHIND.looks - down, z: S.pz };
                 /** @type {{ x: number, y: number, z: number } | null} */
                 let found = null;
-                for (let lenses = [0.2, EYES_NEAR], i = 0; i < lenses.length && !found; i++) {
+                for (let lenses = [NEAR.slope, EYES_NEAR], i = 0; i < lenses.length && !found; i++) {
                     lens(Math.min(camera.near, Number(lenses[i])));
                     found = InselAdventure.CameraRoom.clear(game.crags, spot, near, ballOf(camera.near));
                 }

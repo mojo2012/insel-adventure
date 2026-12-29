@@ -19,19 +19,18 @@
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.softGround)) {
+        require("./data/soft-ground.js");
+    }
+    const RULES = InselAdventure.GameData.softGround;
     if (typeof require === "function" && !InselAdventure.MathUtils) {
         require("./core.js");
     }
     const MathUtils = InselAdventure.MathUtils, smooth = MathUtils.smooth, clamp = MathUtils.clamp, lerp = MathUtils.lerp;
 
-    /** In the order of the channels. sink: metres after standing for a while;
-        pace: walking speed left; effort: extra stamina per second while walking. */
-    const KINDS = [
-        { id: "mud", name: phrase("softGround.mud"), sink: 0.16, pace: 0.70, effort: 0.3 },
-        { id: "mire", name: phrase("softGround.mire"), sink: 0.45, pace: 0.45, effort: 0.8 },
-        { id: "bog", name: phrase("softGround.bog"), sink: 0.65, pace: 0.34, effort: 1.0 },
-        { id: "gravel", name: phrase("softGround.gravel"), sink: 0, pace: 1, effort: 0 }
-    ];
+    /** @typedef {{ id: string, name: string, sink: number, pace: number, effort: number, rain: number }} Kind */
+    /** In the order of the channels. @type {Kind[]} */
+    const KINDS = RULES.kinds.map((/** @type {Kind} */ kind) => ({ ...kind, name: phrase(kind.name) }));
 
     class SoftGround {
     /** grid: { size, segments } of the terrain mesh. */
@@ -200,7 +199,7 @@
         }
         /** The kind that covers most of a spot, or null on firm ground. */
         static kind(amounts) {
-            let best = null, most = 0.35;
+            let best = null, most = RULES.counts;
             KINDS.forEach(function (kind) {
                 if (amounts[kind.id] > most) {
                     most = amounts[kind.id]; best = kind;
@@ -231,22 +230,22 @@
             if (amounts) {
                 KINDS.forEach(function (kind) {
                     /* The border zone carries almost like firm ground. */
-                    const share = smooth(0.15, 0.65, amounts[kind.id]);
-                    deep += share * kind.sink * (kind.id === "mud" ? 1 + 0.6 * (o.rain || 0) : 1);
+                    const share = smooth(RULES.border[0], RULES.border[1], amounts[kind.id]);
+                    deep += share * kind.sink * (1 + kind.rain * (o.rain || 0));
                     slow += share * (1 - kind.pace); effort += share * kind.effort;
                 });
             }
             /* Lying down spreads the weight; whoever keeps going sinks less. */
-            const goal = deep * (o.moving ? 0.62 : 1) * (1 - 0.35 * Math.min(2, o.low || 0));
-            const rate = goal > this.sink ? 0.10 + 0.9 * Math.max(0, goal - this.sink) : 0.9;
+            const goal = deep * (o.moving ? RULES.sinks.walking : 1) * (1 - RULES.sinks.crouched * Math.min(2, o.low || 0));
+            const rate = goal > this.sink ? RULES.rate.down + RULES.rate.more * Math.max(0, goal - this.sink) : RULES.rate.up;
             this.sink += clamp(goal - this.sink, -rate * dt, rate * dt);
             /* Being deep in holds back as well, until the legs are out again. */
-            this.pace = Math.max(Footing.SLOWEST, (1 - slow) * (1 - 0.25 * Math.min(1, this.sink / Footing.DEEPEST)));
+            this.pace = Math.max(Footing.SLOWEST, (1 - slow) * (1 - RULES.held * Math.min(1, this.sink / Footing.DEEPEST)));
             this.effort = effort;
         }
         /** Running and full jumps need firm ground. */
         get canSprint() {
-            return this.pace > 0.85;
+            return this.pace > RULES.sprints;
         }
         /**
          * Take-off speed left, as a share of a jump on firm ground. It is the
@@ -265,11 +264,9 @@
             return this.canJump ? this.pace : 0;
         }
     }
-    Footing.DEEPEST = 0.65;
-    Footing.SLOWEST = 0.25;
-    /* At or under this share of walking pace the feet are stuck fast. Pure
-       bog walks at about 0.29 (0.26 standing still), pure morass at 0.40. */
-    Footing.STUCK_PACE = 0.30;
+    Footing.DEEPEST = RULES.deepest;
+    Footing.SLOWEST = RULES.slowest;
+    Footing.STUCK_PACE = RULES.stuck;
 
     InselAdventure.SoftGround = SoftGround;
     InselAdventure.Footing = Footing;

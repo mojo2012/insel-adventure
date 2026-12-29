@@ -4,15 +4,15 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-["core", "data/world", "data/caves", "data/meadow", "data/planting", "data/finds", "data/animals", "data/hunting", "data/fishing", "data/weather", "data/sea-life", "data/forestry", "data/digging", "data/needs", "data/movement", "data/climbing", "lang/de"].forEach((name) => require("../assets/js/" + name + ".js"));
+["core", "data/world", "data/caves", "data/meadow", "data/planting", "data/finds", "data/animals", "data/hunting", "data/fishing", "data/weather", "data/sea-life", "data/forestry", "data/digging", "data/needs", "data/movement", "data/climbing", "data/soft-ground", "data/camera", "data/small-animals", "lang/de"].forEach((name) => require("../assets/js/" + name + ".js"));
 const Habitat = require("../assets/js/habitat.js");
 const { SoftGround } = require("../assets/js/soft-ground.js");
 const { GameData, Languages, phrase } = globalThis.InselAdventure;
-const { caves, meadow, planting, finds, animals, hunting, fishing, forestry, digging, needs, weather, seaLife, movement, climbing } = GameData;
+const { caves, meadow, planting, finds, animals, hunting, fishing, forestry, digging, needs, weather, seaLife, movement, climbing, softGround, camera, smallAnimals } = GameData;
 const file = (/** @type {string} */ name) => fs.existsSync(path.join(__dirname, "../assets", name));
 
 test("caves and plants are plain JSON, no code in them", () => {
-    for (const data of [caves, meadow, planting, finds, animals, hunting, fishing, forestry, digging, needs, weather, seaLife, movement, climbing]) {
+    for (const data of [caves, meadow, planting, finds, animals, hunting, fishing, forestry, digging, needs, weather, seaLife, movement, climbing, softGround, camera, smallAnimals]) {
         assert.deepEqual(JSON.parse(JSON.stringify(data)), data);
     }
 });
@@ -45,6 +45,18 @@ test("movement and climbing: what belongs together fits together", () => {
     assert.ok(climbing.auto.rise > climbing.ledge.rise[1], "a ledge one can jump at does not start a climb");
     assert.equal(climbing.slopes.wall, walk.uphill.wall, "what cannot be walked up can be climbed");
     assert.ok(climbing.feels.cracks > climbing.feels.good && climbing.feels.good > climbing.feels.smooth);
+});
+
+test("soft ground, camera and small animals: what belongs together fits together", () => {
+    /* The order of the pictures and of the bytes on the graphics card. */
+    assert.deepEqual(softGround.kinds.map((/** @type {any} */ kind) => kind.id), ["mud", "mire", "bog", "gravel"]);
+    assert.ok(softGround.kinds.every((/** @type {any} */ kind) => kind.sink <= softGround.deepest && kind.pace > 0 && kind.pace <= 1 && kind.rain >= 0));
+    assert.ok(softGround.slowest < softGround.stuck && softGround.stuck < softGround.sprints);
+    assert.ok(camera.eyes.roomy > camera.eyes.squeezed, "or the view flips to and fro");
+    assert.ok(camera.near.inside < camera.near.outside && camera.eyes.near < camera.near.inside);
+    const { butterflies, frogs } = smallAnimals;
+    assert.ok(butterflies.stream.near < butterflies.stream.far && butterflies.reached < butterflies.lands);
+    assert.ok(frogs.wanders.near < frogs.wanders.most && frogs.night[0] < frogs.night[1]);
 });
 
 test("the passages of a cave hang together", () => {

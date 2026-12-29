@@ -6,6 +6,10 @@
 
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.smallAnimals)) {
+        require("./data/small-animals.js");
+    }
+    const { stream: STREAM, flower: FLOWER, startled: STARTLED, released: RELEASED, ...FLIGHT } = InselAdventure.GameData.smallAnimals.butterflies;
 
     function create(THREE, game) {
         const {
@@ -175,7 +179,7 @@
                 return;
             }
             let /** @type {any} */ best = null, bestScore = -1;
-            for (let tries = 0; tries < 7; tries++) {
+            for (let tries = 0; tries < FLOWER.tries; tries++) {
                 const a = meadowRng() * Math.PI * 2;
                 const r = Math.sqrt(meadowRng()) * hab.radius;
                 const x = hab.x + Math.cos(a) * r, z = hab.z + Math.sin(a) * r;
@@ -184,9 +188,9 @@
                     bestScore = score; best = { x: x, z: z };
                 }
             }
-            const low = meadowRng() < 0.35;
+            const low = meadowRng() < FLOWER.low;
             b.anchor.set(best.x,
-                groundH(best.x, best.z) + (low ? 0.45 : 0.85 + meadowRng() * 1.4),
+                groundH(best.x, best.z) + (low ? FLOWER.sits : between(FLOWER.flies, meadowRng())),
                 best.z);
             b.low = low;
         }
@@ -195,12 +199,12 @@
             /* Keep butterflies whose meadow is still in range; release the
                rest instead of letting them follow the player. */
             butterflies.forEach(function (b) {
-                if (b.home && Math.hypot(b.home.x - game.S.px, b.home.z - game.S.pz) > 300) {
+                if (b.home && Math.hypot(b.home.x - game.S.px, b.home.z - game.S.pz) > STREAM.far) {
                     b.home = null;
                     b.g.visible = false;
                 }
             });
-            const near = habitatsNear(game.S.px, game.S.pz, 260);
+            const near = habitatsNear(game.S.px, game.S.pz, STREAM.near);
             KINDS.forEach(function (/** @type {any} */ one) {
                 fill(near, one.kind, one.ability.settings);
             });
@@ -297,29 +301,29 @@
                     pos.y += (b.anchor.y - pos.y) * Math.min(1, dt * 5);
                     if (b.rest <= 0) {
                         pickButterflyAnchor(b);
-                        b.timer = 4 + meadowRng() * 5;
+                        b.timer = between(FLIGHT.flies, meadowRng());
                     }
                 } else {
-                    if (b.timer <= 0 || distAnchor < 1.3) {
-                        if (b.low && distAnchor < 1.8) {
-                            b.rest = 1.1 + meadowRng() * 1.8;
+                    if (b.timer <= 0 || distAnchor < FLIGHT.reached) {
+                        if (b.low && distAnchor < FLIGHT.lands) {
+                            b.rest = between(FLIGHT.rests, meadowRng());
                         } else {
                             pickButterflyAnchor(b);
-                            b.timer = 4 + meadowRng() * 5;
+                            b.timer = between(FLIGHT.flies, meadowRng());
                         }
                     }
                     /* Fluttering flight: target wobbles around the anchor. */
                     _bfTarget.set(
-                        b.anchor.x + Math.sin(tNow * 0.9 + b.phase) * 1.7,
-                        b.anchor.y + Math.sin(tNow * 2.3 + b.phase * 2) * 0.35,
-                        b.anchor.z + Math.cos(tNow * 0.75 + b.phase * 1.4) * 1.7);
-                    const speed = clamp(distAnchor * 0.55, b.set.speed[0], b.set.speed[1]);
+                        b.anchor.x + Math.sin(tNow * 0.9 + b.phase) * FLIGHT.wobble.wide,
+                        b.anchor.y + Math.sin(tNow * 2.3 + b.phase * 2) * FLIGHT.wobble.high,
+                        b.anchor.z + Math.cos(tNow * 0.75 + b.phase * 1.4) * FLIGHT.wobble.wide);
+                    const speed = clamp(distAnchor * FLIGHT.speed, b.set.speed[0], b.set.speed[1]);
                     _bfDesired.copy(_bfTarget).sub(pos);
                     const dl = _bfDesired.length() || 1;
                     _bfDesired.multiplyScalar(speed / dl);
-                    b.vel.lerp(_bfDesired, Math.min(1, dt * 2.2));
+                    b.vel.lerp(_bfDesired, Math.min(1, dt * FLIGHT.steers));
                     pos.addScaledVector(b.vel, dt);
-                    const groundY = groundH(pos.x, pos.z) + 0.35;
+                    const groundY = groundH(pos.x, pos.z) + FLIGHT.least;
                     if (pos.y < groundY) {
                         pos.y = groundY;
                     }
@@ -329,7 +333,7 @@
                 if (hSpeed > 0.25) {
                     const targetYaw = Math.atan2(b.vel.x, b.vel.z);
                     const diff = InselAdventure.MathUtils.turn(b.yaw, targetYaw);
-                    b.yaw += diff * Math.min(1, dt * 4.5);
+                    b.yaw += diff * Math.min(1, dt * FLIGHT.turns);
                     b.bank += (clamp(-diff * 1.1, -0.6, 0.6) - b.bank) * Math.min(1, dt * 3.5);
                 }
                 b.g.rotation.set(clamp(-b.vel.y * 0.16, -0.35, 0.35), b.yaw, b.bank);
@@ -349,7 +353,7 @@
         /** Within net height above the ground (resting and low ones best). */
         function reachable(b) {
             const y = b.g.position.y - groundH(b.g.position.x, b.g.position.z);
-            return y <= 2.6;
+            return y <= FLIGHT.reach;
         }
         /** Closest one the net could reach, by the numbers of its kind, or null. accept(x, z) may refuse a direction. @param {string} [way] "reach" or "hoop" */
         function closest(x, z, accept, way) {
@@ -396,9 +400,9 @@
                 }
                 b.rest = 0;
                 pickButterflyAnchor(b);
-                b.timer = 3 + meadowRng() * 4;
+                b.timer = between(STARTLED.seconds, meadowRng());
                 if (d > 0.01) {
-                    b.vel.set(dx / d * 2.4, 1.1, dz / d * 2.4);
+                    b.vel.set(dx / d * STARTLED.speed, STARTLED.up, dz / d * STARTLED.speed);
                 }
             });
         }
@@ -419,12 +423,12 @@
             }
             b.home = { key: "released:" + Math.round(x) + "," + Math.round(z) + ":" + Math.round(meadowRng() * 1e6),
                 x: x, z: z, radius: 18, score: 1 };
-            b.g.position.set(x, groundH(x, z) + 1.3, z);
+            b.g.position.set(x, groundH(x, z) + RELEASED.high, z);
             b.g.visible = !isNight();
-            b.vel.set(0, 0.8, 0);
+            b.vel.set(0, RELEASED.up, 0);
             b.rest = 0;
             pickButterflyAnchor(b);
-            b.timer = 4 + meadowRng() * 4;
+            b.timer = between(RELEASED.seconds, meadowRng());
             return b;
         }
 

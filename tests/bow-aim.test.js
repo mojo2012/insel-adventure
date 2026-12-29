@@ -194,10 +194,10 @@ test("aiming slides the camera over the shoulder, easing both ways", () => {
     assert.ok(view.includes("aimSide"), "side blend exists");
     assert.ok(view.includes("hunting.bowAim.draw.drawing"),
         "drawing drives the side camera");
-    assert.ok(view.includes("dt / 0.38") && view.includes("dt / 0.30"),
+    assert.ok(view.includes("dt / AIMING.in") && view.includes("dt / AIMING.out"),
         "eases in and back out");
     // Sideways offset, not just closer behind: a right vector is used.
-    assert.ok(view.includes("rx * 2.9"), "camera stands beside the figure");
+    assert.ok(view.includes("rx * AIMING.right"), "camera stands beside the figure");
     assert.ok(view.includes("groundSight(eyeY2"), "slope collision for the side camera");
     // Still never first person.
     assert.ok(!view.includes("bowAim.share"));

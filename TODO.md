@@ -234,8 +234,9 @@ file get more. The game must not change on the way: compare old and new with the
 - [x] The check itself, part of the checks on every push.
 - [x] Weather and sea life: `data/weather.js`, `data/sea-life.js`.
 - [x] How the player walks, jumps, swims, crouches, slides and climbs: `data/movement.js`, `data/climbing.js`.
-- [ ] More rules of the game as data, file by file: mud and tall grass (`soft-ground.js`, `tall-grass.js`), camera (`player-view.js`),
-      butterflies, frogs and songbirds, felled trees, trenches, balloon and wind, sounds.
+- [x] Mud and bog, camera, butterflies and frogs: `data/soft-ground.js`, `data/camera.js`, `data/small-animals.js`
+      (tall grass and songbirds already had theirs in their classes).
+- [ ] More rules of the game as data, file by file: felled trees, trenches, balloon and wind, sounds.
 - [ ] How things look as data or named constants: waterfall, ground cover, crags, lava, light and sky (`atmosphere.js`).
 - [ ] Movements of the figure (`player-animation.js`) as animations in its model file, to be edited in Blender. A project of its own.
 - [ ] Shapes still drawn in the code (`nature-models.js`, `place-parts.js`, `wreck-model.js`, `trees-leafy.js`): see which of them the
