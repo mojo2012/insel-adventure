@@ -1,8 +1,8 @@
 /**
  * Insel Adventure - the great mine "Sankt Barbara": its rails and its work.
  *
- * How a lorry rolls along the line, for the ride (mine-cart.js), and what the pickaxe
- * brings (rock-work.js). Galleries, rails and the fall of rock are in data/caves.js.
+ * How a lorry rolls along the line, for the ride (mine-cart.js). What a vein gives is in
+ * wilds/stones.js. Galleries, rails and the fall of rock are in data/caves.js.
  * What stands there, the rails too, is in assets/scenes: colliery.glb inside the
  * mountain, settlement.glb before it. Metres in the frame of the mine: x to the
  * side, z out of the mountain, the mouth at z = 0.
@@ -19,15 +19,6 @@
     var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
 
     var PLAN = InselAdventure.GameData.caves.colliery;
-
-    /**
-     * What one blow of the pickaxe brings: mostly the ore, always a chance of
-     * stone; gold is rare even in its vein, and a worked-out vein gives little.
-     */
-    function yieldOf(type, tired, oreRoll, stoneRoll) {
-        var share = (type === "goldNugget" ? 0.18 : type === "coal" ? 0.75 : 0.55) * (tired ? 0.15 : 1);
-        return { ore: oreRoll < share ? 1 : 0, stone: stoneRoll < 0.5 ? 1 : 0 };
-    }
 
     /** A smooth line through points [z, x] with the way along it. */
     class Rails {
@@ -99,7 +90,7 @@
         return hit;
     }
 
-    InselAdventure.MinePlan = { PLAN: PLAN, FALL: PLAN.fall, Rails: Rails, main: main, yieldOf: yieldOf, roll: roll, START: main.nearest(0, 17) };
+    InselAdventure.MinePlan = { PLAN: PLAN, FALL: PLAN.fall, Rails: Rails, main: main, roll: roll, START: main.nearest(0, 17) };
     if (typeof module !== "undefined" && module.exports) {
         module.exports = InselAdventure.MinePlan;
     }

@@ -992,7 +992,7 @@ Three.js dependency and can be tested in Node.
   texts under `items.<id>` (and `recipes.<id>`) in every language and an icon in `inventory-panel.js`; a new
   file also a line in `index.html` and `catalogs.js`
 - `assets/js/wilds/` — what grows and lies on the island by itself and can be gathered: `mushrooms.js`, `flowers.js`,
-  `shore.js` (shells, starfish), `piles.js` (coconuts, berries, wood, stones), `stands.js` (reeds, grain, grass) and the trees: `trees-leafy.js`, `trees-conifers.js`, `trees-palms.js`, `trees-fruit.js`. One class each: its models, how often it is
+  `shore.js` (shells, starfish), `piles.js` (coconuts, berries, wood, stones), `stands.js` (reeds, grain, grass) and the trees: `trees-leafy.js`, `trees-conifers.js`, `trees-palms.js`, `trees-fruit.js`, rocks and ore: `stones.js`, old trunks: `trunks.js`. One class each: its models, how often it is
   met, how large it gets, which item it gives and when there is another. A new one is such a class at the end of its file; the item it gives is one of `items/`
 - `assets/js/wild.js` — `Wild`, an `Entity` of which there are too many to make one each, and what they can do:
   `GrowsInWoods`, `GrowsInMeadows` (both a `Patch`, strewn by `forage.js`), `LiesAtShore` (by `sea-life.js`), `Gives`.
@@ -1011,6 +1011,11 @@ Three.js dependency and can be tested in Node.
   Where: `OnBeach`, `OnSavanna`. What it gives: `Timber`, `Peels` (bark), `BearsFruit`, `HangsFruit`, `Shaken`, `PickedInCrown`.
   A tree is a plain entry with the `kind` of its class; `treeCan(tree, Peels)` asks for what it can do, and no file asks
   whether it is a birch. A new kind of the forest takes places from the others: they become another kind, but no tree moves
+- `assets/js/abilities/stones.js` — `Boulder` (stands alone), `LooseRock` (all the smaller ones), `Crumbles` (blows by size,
+  pieces of each blow), `Vein` (ore in the wall of a mine). Classes in `wilds/stones.js`; which item comes out says `Gives`.
+  A scene marks a vein by its item (`vein: "coal"`); the kind that gives this item is taken
+- `assets/js/abilities/trunks.js` — trunks that fell long ago: `LiesInWoods`, `LiesUnderPalms`, `OldTrunk` (size, wood, its
+  name in save games), `WitheredCrown`. Classes in `wilds/trunks.js`, placed and drawn by `deadwood.js`
 - `assets/js/item.js` — `Item`, an `Entity` of which only the number is known, and what items can do:
   `Recipe` (cost, fuel, place, yield), `Food`, `Poisonous`, `Gathered`, `Rare`, `Secret`, `Counts`, `Bait`, `Seed`,
   `Lasting`, `InBook`, and one button in the inventory: `GivesLight`, `LaysOut`, `LaysInWater`, `LeansOn`, `FliesOff`.
@@ -1100,7 +1105,7 @@ Three.js dependency and can be tested in Node.
 - `assets/js/data/hunting.js` — how bow and spear are drawn and fly (their own numbers are in `tools/`)
 - `assets/js/data/fishing.js` — rod, fish trap, worms for bait and diving for finds
 - `assets/js/data/forestry.js` — age and size of trees, blows, wood and bark, and the fruit that is planted
-- `assets/js/data/digging.js` — pits, groundwater, clay, boulders and rock faces
+- `assets/js/data/digging.js` — pits, groundwater, clay and rock faces
 - `assets/js/data/needs.js` — length of the day and nights, hunger, thirst, stamina, cold, heat and sleep
 - `assets/js/habitat.js` — `Habitat`: chooses what grows at a place by what each kind likes
 - `assets/models/` — objects as glTF files (`.glb`) for Blender and other editors;

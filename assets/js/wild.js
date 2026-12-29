@@ -13,7 +13,8 @@
  * There are thousands of them. So no Wild is made for one; each is a plain entry of a list, and
  * whoever strews and draws them asks the class for its numbers: forage.js what is a Patch,
  * sea-life.js what LiesAtShore, resource-nodes.js every Pile (abilities/piles.js), and what is cut
- * is in abilities/stands.js, trees in abilities/trees.js. What the game says about a kind is under wilds.<id> in lang/. How a place has to be and how many of all kinds
+ * is in abilities/stands.js, trees in abilities/trees.js, rocks and ore in abilities/stones.js, old
+ * trunks in abilities/trunks.js. What the game says about a kind is under wilds.<id> in lang/. How a place has to be and how many of all kinds
  * together are there is a matter of the island: data/finds.js.
  *
  * share: how often one kind is met among those of the same place. Shares need not add up to 1,

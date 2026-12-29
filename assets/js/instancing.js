@@ -588,14 +588,15 @@
            per hammer hit, yields stone (and rarely more) and finally goes;
            its remaining hits persist in the save by registration id, exactly
            like the boulders. */
-        var hammerRocks = [], hammerRockGrid = {};
+        var hammerRocks = [], hammerRockGrid = {}, { LooseRock, Crumbles } = InselAdventure.WildAbilities;
+        var loose = InselAdventure.Wilds.able(LooseRock)[0], crumbles = InselAdventure.Wilds.ability(loose.kind, Crumbles);
         function registerHammerRock(entry) {
             var size = Math.max(entry.sx, entry.sz);
-            if (size < 0.4) {
+            if (size < loose.ability.settings.from) {
                 return;
             }
-            var maxHits = clamp(Math.round(size * size * 2.2), 2, 14);
-            var rock = { id: hammerRocks.length, x: entry.x, z: entry.z, s: size,
+            var maxHits = crumbles.blowsFor(size);
+            var rock = { id: hammerRocks.length, kind: loose.kind, x: entry.x, z: entry.z, s: size,
                 entry: entry, y0: entry.y, maxHits: maxHits, hitsLeft: maxHits,
                 shake: 0, colliderR: entry.collider ? entry.collider.r : 0 };
             entry.hammerRock = rock;
@@ -605,7 +606,7 @@
         }
         /** Shrink a registered rock to its remaining hits, or take it away. */
         function updateHammerRock(rock) {
-            var entry = rock.entry, scale = InselAdventure.BoulderRules.scaleFor(rock.hitsLeft, rock.maxHits);
+            var entry = rock.entry, scale = crumbles.scale(rock.hitsLeft, rock.maxHits);
             entry.gone = rock.hitsLeft <= 0;
             entry.y = rock.y0 - (1 - scale) * rock.s * 0.3;
             if (entry.mesh && !entry.dropped) {

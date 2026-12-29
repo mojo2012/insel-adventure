@@ -928,6 +928,27 @@
             scots: { name: "Scots pine" },
             mountainpine: { name: "Mountain pine" },
             stonepine: { name: "Stone pine" },
+            boulder: {
+                name: "Rock",
+                smash: "Smash",
+                needsTool: "Equip the hammer (key 3), then you can smash big rocks.",
+                got: "+{gained} stone (rock: {blows} {blows|blow|blows} to go)",
+                gotAll: "+{gained} stone — the rock is smashed to pieces!",
+                gotToo: "Plus +{gained} stone from the rock."
+            },
+            rock: {
+                name: "Rock",
+                smash: "Smash",
+                needsTool: "Equip the hammer (key 3), then you can smash big rocks.",
+                got: "+{gained} stone (rock: {blows} {blows|blow|blows} to go)",
+                gotAll: "+{gained} stone — the rock is smashed to pieces!",
+                gotToo: "Plus +{gained} stone from the rock."
+            },
+            mossyTrunk: { name: "Old trunk" },
+            rootedTrunk: { name: "Old trunk" },
+            bareTrunk: { name: "Old trunk" },
+            freshTrunk: { name: "Old trunk" },
+            palmTrunk: { name: "Old palm trunk" },
             coconutPalm: {
                 name: "Palm",
                 pick: "Pick coconuts",
@@ -1442,16 +1463,11 @@
                 labelBlowsBlowsGo: "{label}: {blows} {blows|blow|blows} to go …",
                 lightningStrikeHitLabel: "Lightning strike! Hit: {label}.",
                 stormHasBlownDown: "The storm has blown down a tree: {label}.",
-                oldPalmTrunk: "Old palm trunk",
-                oldTrunk: "Old trunk",
                 exhaustedRestSitDown: "You are exhausted. Rest or sit down (key X).",
                 gainedWoodLabelLeft: "+{gained} wood — {label}: {left} {left|piece|pieces} of trunk left.",
                 gainedWoodExtraLabel: "+{gained} wood and {extra} — {label} is all cut up. The stump and bits of branches stay behind.",
                 gainedWoodLabelAll: "+{gained} wood — {label} is all cut up. The stump and bits of branches stay behind.",
-                gainedWoodLabelAllCut: "+{gained} wood — {label} is all cut up.",
-                plusGainedStoneRock: "Plus +{gained} stone from the rock.",
-                gainedStoneRockSmashed: "+{gained} stone — the rock is smashed to pieces!",
-                gainedStoneRockBlows: "+{gained} stone (rock: {blows} {blows|blow|blows} to go)"
+                gainedWoodLabelAllCut: "+{gained} wood — {label} is all cut up."
             },
             fieldWork: {
                 exhaustedRestSitDown: "You are exhausted. Rest or sit down (key X).",
@@ -1715,9 +1731,6 @@
                 climbDownVines: "<b>E</b> — climb down the vines",
                 pushAgainstWallPress: "<b>Push against the wall</b> or press <b>E</b> — climb up the vines",
                 smashStonePile: "Smash the stone pile",
-                smash: "Smash",
-                rock: "Rock",
-                equipHammerKey3: "Equip the hammer (key 3), then you can smash big rocks.",
                 pickUpArrow: "Pick up the arrow",
                 pickUpArrowAgain: "<b>F</b> — pick up the arrow again",
                 clearRubble: "Clear the rubble",

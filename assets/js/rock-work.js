@@ -24,6 +24,7 @@
            tall grass slows walking until cut, branches prune off living
            trees without felling them. */
         var Tools = InselAdventure.Tools, { Breaks, Mines } = InselAdventure.ToolAbilities;
+        var Wilds = InselAdventure.Wilds, { Vein } = InselAdventure.WildAbilities;
         var mineSpots = [];
         var crackMeshes = new Map();
         var mineCooldownUntil = 0;
@@ -128,10 +129,10 @@
         }
         /** A blow at a vein or at the fall of rock in the great mine. */
         function strikeVein(face) {
-            var now = absHours(), rules = InselAdventure.MiningRules;
+            var now = absHours(), rules = InselAdventure.MiningRules, vein = Wilds.ability(face.kind, Vein);   // none at the fall of rock
             tire(1.8);
             sfx.smash();
-            chipBurst(face.x, face.y, face.z, face.ore === "coal" ? 0x2a2624 : 0x8d8a80, 16, 3.0, 2.4);
+            chipBurst(face.x, face.y, face.z, vein ? vein.settings.chips : 0x8d8a80, 16, 3.0, 2.4);
             if (face.fall) {
                 S.inv.stone += 1; S.totals.stone += 1;
                 bumpChip("stone");
@@ -143,7 +144,7 @@
                 }
             } else {
                 var tired = rules.exhausted(rules.spotNear(mineSpots, face.x, face.y, face.z), now);
-                var got = InselAdventure.MinePlan.yieldOf(face.ore, tired, Math.random(), Math.random());
+                var got = vein.blow(tired, Math.random(), Math.random());
                 refreshCrack(rules.recordHit(mineSpots, face, now));
                 if (got.stone) {
                     S.inv.stone += 1; S.totals.stone += 1; bumpChip("stone");

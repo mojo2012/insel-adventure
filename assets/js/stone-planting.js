@@ -17,28 +17,26 @@
         /* ================= Large boulders (hammer-smashable) =================
            Designated boulder objects only - cliffs, mountains and terrain
            stay indestructible. Each boulder has finite material based on
-           its size (BoulderRules.maxHits); every hammer hit yields a random
-           1-3 stones, cracks and rubble grow, the boulder shrinks (with its
+           its size; what a blow yields says its kind (Crumbles,
+           wilds/stones.js). Cracks and rubble grow, the boulder shrinks (with its
            collider) and finally disappears. Remaining hits persist in the
            save game by deterministic boulder id. */
         var boulders = [];
-        var _boulderGeos = null;
-        function boulderGeometries() {
-            if (_boulderGeos) {
-                return _boulderGeos;
-            }
-            _boulderGeos = nature.geo.boulders;
-            return _boulderGeos;
+        var { Boulder, Crumbles } = InselAdventure.WildAbilities, Wilds = InselAdventure.Wilds;
+        /** Shapes and materials of a kind, made once. @type {Record<string, { shapes: any[], materials: any[] }>} */
+        var looks = {};
+        /** @param {string} kind */
+        function lookOf(kind) {
+            return looks[kind] || (looks[kind] = {
+                shapes: Wilds.get(kind).models.map(nature.stone),
+                materials: Wilds.settings(kind, Boulder).colours.map(function (/** @type {any} */ one) {
+                    return nature.rockMaterial(one.colour, H(118));
+                })
+            });
         }
-        var _boulderMats = null;
+        /** For what is built of them (landmarks.js). */
         function boulderMaterials() {
-            if (!_boulderMats) {
-                _boulderMats = [0x8d8a80, 0x7f7c74, 0x99958a, 0x86817a, 0x8b9296,
-                    0x968d7d, 0x8d7d6d, 0x9a8f7c].map(function (c) {
-                    return nature.rockMaterial(c, H(118));
-                });
-            }
-            return _boulderMats;
+            return lookOf(Boulder.kindOf(0)).materials;
         }
         /* Shared rock material for built/landmark stone (well, foundations,
            chimney, ruins), cached so repeated builds share one program. */
@@ -52,7 +50,7 @@
             return _builtStoneMats[key];
         }
         function updateBoulderVisual(b) {
-            var scale = InselAdventure.BoulderRules.scaleFor(b.hitsLeft, b.maxHits);
+            var scale = Wilds.ability(b.kind, Crumbles).scale(b.hitsLeft, b.maxHits);
             b.group.visible = !b.cleared && b.nearVisible !== false &&
         (b.hitsLeft > 0 || b.rubble.visible);
             b.main.visible = b.hitsLeft > 0;
@@ -81,9 +79,8 @@
         }
         var crackShapes = Object.values(models.shapes("parts/cracks")), crackMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
         function addBoulder(x, z, s) {
-            var geos = boulderGeometries();
-            var mats = boulderMaterials();
-            var id = boulders.length;
+            var id = boulders.length, kind = Boulder.kindOf(id);
+            var { shapes: geos, materials: mats } = lookOf(kind);
             var g = new THREE.Group();
             g.position.set(x, groundBaseY(x, z, s * 0.72) - 0.12, z);
             g.rotation.y = game.rng() * Math.PI * 2;
@@ -142,9 +139,9 @@
             rubble.visible = false;
             g.add(rubble);
             scene.add(g);
-            var maxHits = InselAdventure.BoulderRules.maxHits(s);
+            var maxHits = Wilds.ability(kind, Crumbles).blowsFor(s);
             var b = {
-                id: id, x: x, z: z, s: s, group: g, main: main, cracks: cracks,
+                id: id, kind: kind, x: x, z: z, s: s, group: g, main: main, cracks: cracks,
                 rubble: rubble, maxHits: maxHits, hitsLeft: maxHits, shake: 0,
                 nearVisible: true,
                 collider: collisionGrid.addShape({ x: x, z: z, r: s * 0.92, rock: true })

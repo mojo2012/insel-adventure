@@ -14,24 +14,12 @@
     var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp;
     var TAU = Math.PI * 2;
 
-    if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.finds)) {
-        require("./data/finds.js");
+    if (typeof require === "function" && !(InselAdventure.WildAbilities && InselAdventure.WildAbilities.OldTrunk)) {
+        require("./wilds/trunks.js");
     }
-    var RULE = InselAdventure.GameData.finds.deadwood, KINDS = RULE.kinds;
+    var RULE = InselAdventure.GameData.finds.deadwood, Wilds = InselAdventure.Wilds, { LiesInWoods, LiesUnderPalms, OldTrunk, WitheredCrown } = InselAdventure.WildAbilities;
 
     class DeadwoodRules {
-    /** Kind of a trunk in the forest for a roll of 0..1. */
-        static kindFor(roll) {
-            var sum = 0, last = "mossy";
-            Object.keys(KINDS).some(function (kind) {
-                if (!KINDS[kind].share) {
-                    return false;
-                }
-                last = kind;
-                return roll < (sum += KINDS[kind].share);
-            });
-            return last;
-        }
         /**
          * Trunks lying in the square { x, z, size }. site: forest(x, z) 0..1,
          * palms(x, z) whether palms grow there, height(x, z), and
@@ -45,9 +33,10 @@
             for (var i = 0; i < DeadwoodRules.TRIES && found.length < wanted; i++) {
                 var x = square.x + random() * square.size, z = square.z + random() * square.size;
                 var dir = random() * TAU, roll = random(), scale = RULE.size[0] + random() * (RULE.size[1] - RULE.size[0]);
-                var kind = site.palms(x, z) ? "palm" : site.forest(x, z) > RULE.forest ? DeadwoodRules.kindFor(roll) : null;
                 /* Palms fall more rarely than old forest trees. */
-                if (!kind || kind === "palm" && roll > RULE.palms) {
+                var kind = site.palms(x, z) ? roll > RULE.palms ? null : LiesUnderPalms.kindFor(roll / RULE.palms)
+                    : site.forest(x, z) > RULE.forest ? LiesInWoods.kindFor(roll) : null;
+                if (!kind) {
                     continue;
                 }
                 var /** @type {any} */ log = DeadwoodRules.lay(kind, x, z, dir, scale, square, site);
@@ -61,7 +50,7 @@
         }
         /** Lay one trunk down, or null if it does not fit. */
         static lay(kind, x, z, dir, scale, square, site) {
-            var length = KINDS[kind].length * scale, radius = KINDS[kind].radius * scale;
+            var trunk = Wilds.settings(kind, OldTrunk), length = trunk.length * scale, radius = trunk.radius * scale;
             var dx = Math.sin(dir), dz = Math.cos(dir), ex = x + dx * length, ez = z + dz * length;
             function inside(a, from) {
                 return a > from + 2 && a < from + square.size - 2;
@@ -84,12 +73,11 @@
                 }
             }
             /* Old trunks have sunk in a little. */
-            var sunk = radius * (KINDS[kind].moss > 0.5 ? 0.62 : 0.82);
+            var sunk = radius * trunk.sunk;
             return { kind: kind, x: x, z: z, y: y0 + sunk, dir: dir, pitch: Math.atan2(y1 - y0, length),
                 scale: scale, length: length, radius: radius, ex: ex, ez: ez };
         }
     }
-    DeadwoodRules.KINDS = KINDS;
     DeadwoodRules.TRIES = 40;
 
     class StormRules {
@@ -130,20 +118,26 @@
 
     /**
      * options: models, bark, palmBark (map, bump), leaf, frond ({ geometry, material }),
-     * litter(log, kind or null): what a cut crown leaves on the ground, chunks() -> { key: { cx, cz } } loaded squares, size of a square,
+     * litter(log, its WitheredCrown or null): what a cut crown leaves on the ground, chunks() -> { key: { cx, cz } } loaded squares, size of a square,
      * site (see DeadwoodRules.plan), grid (collisions), distance.
      */
     function create(THREE, options) {
         var MOST = 48, group = new THREE.Group(), squares = {}, dirty = true, seen = { x: 1e9, z: 1e9 };
         var sets = {}, crowns = {}, up = new THREE.Euler(0, 0, 0, "YXZ");
         var matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), place = new THREE.Vector3(), size = new THREE.Vector3();
-        Object.keys(KINDS).forEach(function (kind) {
-            var skin = KINDS[kind].palm ? options.palmBark : options.bark;
-            sets[kind] = instanced(options.models.shape("nature/log-" + kind), new THREE.MeshLambertMaterial({ map: skin.map, bumpMap: skin.bump, bumpScale: 3, vertexColors: true }), MOST);
-            if (!KINDS[kind].crown) {
+        var kinds = Wilds.able(OldTrunk).map(function (/** @type {any} */ one) {
+            return one.kind;
+        });
+        function crownOf(/** @type {string} */ kind) {
+            return Wilds.ability(kind, WitheredCrown);
+        }
+        kinds.forEach(function (/** @type {string} */ kind) {
+            var skin = Wilds.settings(kind, OldTrunk).bark === "palm" ? options.palmBark : options.bark, crown = crownOf(kind);
+            sets[kind] = instanced(options.models.shape(Wilds.get(kind).models[0]), new THREE.MeshLambertMaterial({ map: skin.map, bumpMap: skin.bump, bumpScale: 3, vertexColors: true }), MOST);
+            if (!crown) {
                 return;
             }
-            var from = KINDS[kind].palm ? options.frond : options.leaf;
+            var from = crown.settings.of === "fronds" ? options.frond : options.leaf;
             crowns[kind] = { parts: crownParts(kind), mesh: null };
             crowns[kind].mesh = instanced(from.geometry, from.material, MOST * crowns[kind].parts.length);
         });
@@ -155,18 +149,18 @@
         }
         /** Withering leaves at the tip, in the space of the trunk. */
         function crownParts(kind) {
-            var K = KINDS[kind], random = InselAdventure.SeededRandom.source(97), parts = [], i, m;
-            if (K.palm) {
+            var long = Wilds.settings(kind, OldTrunk).length, random = InselAdventure.SeededRandom.source(97), parts = [], i, m;
+            if (crownOf(kind).settings.of === "fronds") {
                 for (i = 0; i < 13; i++) {
                     var yaw = (i / 12 - 0.5) * 4.4, l = 2.3 + random() * 1.1;
-                    m = new THREE.Matrix4().compose(new THREE.Vector3(0, 0.02 + random() * 0.12, K.length - 0.1),
+                    m = new THREE.Matrix4().compose(new THREE.Vector3(0, 0.02 + random() * 0.12, long - 0.1),
                         new THREE.Quaternion().setFromEuler(new THREE.Euler(0.75 + random() * 0.4, yaw, 0, "YXZ")), new THREE.Vector3(l * 0.42, l, l));
                     parts.push({ matrix: m, color: new THREE.Color([0xe0b48c, 0xe8c48e, 0xcfa878][i % 3]) });
                 }
                 return parts;
             }
             [[0, 0.75, 1.02, 1.9], [1.35, 0.35, 0.86, 1.35], [-1.3, 0.4, 0.80, 1.25], [0.5, 1.1, 0.88, 1.2]].forEach(function (c, n) {
-                m = new THREE.Matrix4().compose(new THREE.Vector3(c[0], c[1], c[2] * K.length),
+                m = new THREE.Matrix4().compose(new THREE.Vector3(c[0], c[1], c[2] * long),
                     new THREE.Quaternion().setFromEuler(new THREE.Euler(n, n * 2.1, 0.4)), new THREE.Vector3(c[3], c[3] * 0.72, c[3]));
                 parts.push({ matrix: m, color: new THREE.Color([0xd8c987, 0xc9d08c, 0xd9b678, 0xcfd596][n]) });
             });
@@ -192,8 +186,9 @@
                 /* A trunk being cut up keeps only its remaining fraction:
                    collider, crown and drawing all follow options.frac. */
                 var frac = options.frac ? options.frac(log) : 1;
-                if (frac < 1 && KINDS[log.kind].crown) {
-                    options.litter(log, KINDS[log.kind]);
+                var crown = crownOf(log.kind);
+                if (frac < 1 && crown) {
+                    options.litter(log, crown);
                 }
                 if (frac <= 0) {
                     return;
@@ -201,7 +196,7 @@
                 colliders.push(options.grid.addCapsule(log.x, log.z,
                     log.x + (log.ex - log.x) * frac, log.z + (log.ez - log.z) * frac,
                     log.radius * 0.95, { fallen: true, top: topOf(log) }));
-                if (frac === 1 && KINDS[log.kind].crown && !KINDS[log.kind].palm) {
+                if (frac === 1 && crown && crown.settings.of === "leaves") {
                     colliders.push(options.grid.addShape({ x: log.ex, z: log.ez, r: 1.8 * log.scale, soft: true, fallen: true }));
                 }
             });
@@ -210,7 +205,7 @@
         }
         function redraw(x, z) {
             var count = {}, crownCount = {}, own = new THREE.Matrix4();
-            Object.keys(KINDS).forEach(function (kind) {
+            kinds.forEach(function (/** @type {string} */ kind) {
                 count[kind] = 0; crownCount[kind] = 0;
             });
             Object.keys(squares).forEach(function (key) {
@@ -240,7 +235,7 @@
                     }
                 });
             });
-            Object.keys(KINDS).forEach(function (kind) {
+            kinds.forEach(function (/** @type {string} */ kind) {
                 show(sets[kind], count[kind]);
                 if (crowns[kind]) {
                     show(crowns[kind].mesh, crownCount[kind] * crowns[kind].parts.length);

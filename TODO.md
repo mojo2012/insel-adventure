@@ -107,7 +107,7 @@ Abilities (each written once, used by many):
       `Paddles`), `Voice`, `Hooves`, `Meat`, `LeavesCarcass`, `ShiesAway` and others.
       Small ones: `Schools`, `Scuttles`, `Flutters`, `Hops`, `Overhead`, and `Netted`, `Grabbed` for catching them
 - [x] `Health` for animals: life, blows, what is left of it. A file of its own in `abilities/`
-- [ ] `Health` for boulders; trees have their blows and wood in `Timber`
+- [x] What is worked blow by blow: trees have `Timber`, boulders and rocks `Crumbles` (more blows by their size)
 - [ ] `Destructible`: taking a building down and what one gets back. That blows or animals destroy
       buildings would be new to the game; ask first
 - [x] Items (`item.js`): `Recipe`, `Food`, `Poisonous`, `Gathered`, `Rare`, `Bait`, `Seed`, `GivesLight` and others
@@ -173,7 +173,9 @@ entries that refer to it, or the game gets too slow:
 - [x] Reeds, tall grass, grain (`wilds/stands.js`, `abilities/stands.js`): one class with the rules per kind, never one per stalk
 - [x] Flowers, mushrooms, shells and starfish (`wild.js`, classes in `wilds/`): `GrowsInWoods`, `GrowsInMeadows`, `LiesAtShore`, `Gives`.
       `tests/forage.test.js` watches that no other file asks for one by name
-- [ ] Boulders, rocks for the hammer, veins of ore, old trunks
+- [x] Boulders, rocks for the hammer, veins of ore (`wilds/stones.js`, `abilities/stones.js`), old trunks (`wilds/trunks.js`,
+      `abilities/trunks.js`). A steep rock face is ground and stays in `data/digging.js`, the fall of rock in the mine goes
+      with the places; `tests/stones.test.js` watches that no other file asks for one by name
 
 Places and story:
 

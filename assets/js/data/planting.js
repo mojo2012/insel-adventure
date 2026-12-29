@@ -1,7 +1,7 @@
 /**
  * Insel Adventure - data: how dense the woods, tall grass, reeds and stones are, and where.
  *
- * What kind of tree stands at a spot is in wilds/trees-*.js, flowers and ferns are in
+ * What kind of tree stands at a spot is in wilds/trees-*.js, what a boulder is like in wilds/stones.js, flowers and ferns are in
  * data/meadow.js. Everything here is strewn at random, but always the same way. Felled
  * trees and broken boulders are saved by their number in that order: a change here
  * makes a different island, on which old saves miss other trees than before.

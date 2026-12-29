@@ -57,18 +57,10 @@
         },
 
         /* Fallen trunks. most: below so many in a square of the forest; apart: metres; forest: how dense it must be; palms:
-           share of those tried under palms, which fall more rarely; steep: most rise per metre. */
+           share of those tried under palms, which fall more rarely; steep: most rise per metre.
+           What kinds there are is in wilds/trunks.js. */
         deadwood: {
-            most: 4.4, apart: 22, forest: 0.3, palms: 0.35, steep: 0.45, size: [0.75, 1.3],
-            /* length, radius: metres at size 1; moss: share of the upper side that is overgrown; share: how often in the forest,
-               all together 1. The trunks themselves are models/nature/log-<kind>. */
-            kinds: {
-                mossy: { length: 8.5, radius: 0.36, moss: 1.0, share: 0.38 },
-                rooted: { length: 10.5, radius: 0.33, moss: 0.62, share: 0.24 },
-                bare: { length: 9.0, radius: 0.25, moss: 0.12, share: 0.20 },
-                fresh: { length: 10.0, radius: 0.27, moss: 0, share: 0.18, crown: true },
-                palm: { length: 8.5, radius: 0.17, moss: 0.08, share: 0, palm: true, crown: true }
-            }
+            most: 4.4, apart: 22, forest: 0.3, palms: 0.35, steep: 0.45, size: [0.75, 1.3]
         }
     };
     if (typeof module !== "undefined" && module.exports) {

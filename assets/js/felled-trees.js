@@ -40,11 +40,11 @@
         /* Trunks that fell long before the player came; see deadwood.js.
            Cut-up deadwood keeps its remaining segments in deadwoodCut
            (key -> segments left), saved with the game. */
-        var deadwoodCut = {};
+        var deadwoodCut = {}, Wilds = InselAdventure.Wilds, { OldTrunk, Crumbles, Gives } = InselAdventure.WildAbilities;
         /** Cut face, torn wood and patch without bark. */
         var woodShapes = models.shapes("parts/cuts");
         function deadwoodKey(log) {
-            return log.kind + ":" + Math.round(log.x * 10) + "," + Math.round(log.z * 10);
+            return Wilds.settings(log.kind, OldTrunk).saved + ":" + Math.round(log.x * 10) + "," + Math.round(log.z * 10);
         }
         function deadwoodSegments(log) {
             var total = InselAdventure.LogRules.segmentsFor(log.length * 1.6, log.length);
@@ -57,11 +57,11 @@
                 if (!crown) {
                     litter.hide(key); return;
                 }
-                var seg = deadwoodSegments(log);
+                var seg = deadwoodSegments(log), fronds = crown.settings.of === "fronds";
                 litter.show(key, {
-                    kind: crown.palm ? "palm" : "leafy", x: log.x, z: log.z, dir: log.dir, length: log.length, radius: log.radius, crown: 2.4 * log.scale, leaf: 2.8,
+                    kind: fronds ? "palm" : "leafy", x: log.x, z: log.z, dir: log.dir, length: log.length, radius: log.radius, crown: 2.4 * log.scale, leaf: 2.8,
                     total: seg.total, left: seg.left, seed: Math.floor(Math.abs(log.x * 31 + log.z * 17)), since: absHours() - 30,
-                    leafPart: crown.palm ? "frond" : "canopy", limbPart: crown.palm ? null : "branch", leafColor: 0xffffff, limbColor: 0xffffff
+                    leafPart: fronds ? "frond" : "canopy", limbPart: fronds ? null : "branch", leafColor: 0xffffff, limbColor: 0xffffff
                 });
             },
             frac: function (log) {
@@ -783,7 +783,7 @@
                     ax: log.x, az: log.z,
                     bx: log.x + (log.ex - log.x) * frac, bz: log.z + (log.ez - log.z) * frac,
                     r: log.radius, left: seg.left, total: seg.total,
-                    label: log.kind === "palm" ? phrase("felledTrees.oldPalmTrunk") : phrase("felledTrees.oldTrunk") });
+                    label: Wilds.says(log.kind, "name") });
             });
             return best;
         }
@@ -823,7 +823,7 @@
                         return;
                     }
                     left = seg.left; total = seg.total;
-                    totalWood = Math.round(at.log.length * (at.log.kind === "fresh" ? 1.8 : 1.3));
+                    totalWood = Wilds.ability(at.log.kind, OldTrunk).woodIn(at.log.length);
                     label = at.label;
                 }
                 tire(cuts.settings.stamina);
@@ -906,8 +906,10 @@
                 return;
             }
             var breaks = Tools.held(S, Breaks);
+            var crumbles = Wilds.ability(b.kind, Crumbles), item = Wilds.settings(b.kind, Gives).item;
+            var counts = InselAdventure.Items.trait(item, InselAdventure.ItemAbilities.Counts);
             if (!breaks) {
-                toast(phrase("prompt.equipHammerKey3"));
+                toast(Wilds.says(b.kind, "needsTool"));
                 sfx.denied();
                 return;
             }
@@ -924,18 +926,20 @@
                 sfx.smash();
                 var gained = 0;
                 for (var blow = 0; blow < breaks.settings.blows && b.hitsLeft > 0; blow++) {
-                    gained += InselAdventure.BoulderRules.yieldFor(Math.random());
+                    gained += crumbles.piecesOf(Math.random());
                     b.hitsLeft--;
                 }
                 b.shake = 1;
                 if (!b.entry) {
                     game.shakingBoulders.add(b);
                 }
-                S.inv.stone += gained;
-                S.totals.stone += gained;
-                bumpChip("stone");
+                S.inv[item] = (S.inv[item] || 0) + gained;
+                if (counts) {
+                    S.totals[counts.settings.as] += gained;
+                }
+                bumpChip(item);
                 var rare = InselAdventure.RareDropRules.roll(Math.random(), 1);
-                chipBurst(game.playerAction.hitX, S.py + 1.25, game.playerAction.hitZ, 0x8d8a80, 16, 3.6, 3.0);
+                chipBurst(game.playerAction.hitX, S.py + 1.25, game.playerAction.hitZ, crumbles.settings.chips, 16, 3.6, 3.0);
                 if (b.entry) {
                     updateHammerRock(b);
                 } else {
@@ -944,13 +948,13 @@
                 if (rare) {
                     gainRare(rare);
                     setTimeout(function () {
-                        toast(phrase("felledTrees.plusGainedStoneRock", { gained }));
+                        toast(Wilds.says(b.kind, "gotToo", { gained }));
                     }, 2600);
                 } else if (b.hitsLeft <= 0) {
-                    toast(phrase("felledTrees.gainedStoneRockSmashed", { gained }));
+                    toast(Wilds.says(b.kind, "gotAll", { gained }));
                     sfx.fell();
                 } else {
-                    toast(phrase("felledTrees.gainedStoneRockBlows", { gained, blows: b.hitsLeft }));
+                    toast(Wilds.says(b.kind, "got", { gained, blows: b.hitsLeft }));
                 }
                 refreshHUD();
                 game.saving.saveGame("action");

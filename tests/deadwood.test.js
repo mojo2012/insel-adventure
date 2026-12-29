@@ -24,11 +24,11 @@ test("no trunks on meadows, on trees or across a hump; palms where palms grow", 
     assert.equal(all(site({ forest: () => 0 })).length, 0);
     assert.equal(all(site({ free: () => false })).length, 0);
     const square = squares[0], x = square.x + 60, z = square.z + 60;
-    const over = (height) => DeadwoodRules.lay("mossy", x, z, 0, 1, square, site({ height }));
+    const over = (height) => DeadwoodRules.lay("mossyTrunk", x, z, 0, 1, square, site({ height }));
     assert.ok(over(() => 3));
     assert.equal(over((_px, pz) => 3 + Math.exp(-((pz - z - 4) ** 2))), null, "a hump in the middle");
     const palms = all(site({ palms: () => true }));
-    assert.ok(palms.length > 5 && palms.every((l) => l.kind === "palm"));
+    assert.ok(palms.length > 5 && palms.every((l) => l.kind === "palmTrunk"));
 });
 
 test("only a real storm fells trees, and never onto the player or a building", () => {

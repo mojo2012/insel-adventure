@@ -59,9 +59,12 @@ test("a lorry rolls, stops by itself and stays on the free track", () => {
 });
 
 test("veins give their ore, worked-out ones little, gold is rare", () => {
-    assert.equal(Plan.yieldOf("coal", false, 0.5, 0.9).ore, 1);
-    assert.equal(Plan.yieldOf("coal", true, 0.5, 0.9).ore, 0);
-    assert.equal(Plan.yieldOf("goldNugget", false, 0.5, 0.1).ore, 0);
+    const { Wilds, WildAbilities: { Vein } } = /** @type {any} */ (globalThis).InselAdventure;
+    const vein = (/** @type {string} */ item) => Wilds.ability(Vein.of(item), Vein);
+    assert.equal(vein("coal").blow(false, 0.5, 0.9).ore, 1);
+    assert.equal(vein("coal").blow(true, 0.5, 0.9).ore, 0);
+    assert.equal(vein("goldNugget").blow(false, 0.5, 0.1).ore, 0);
+    assert.throws(() => Vein.of("silver"), /vein of "silver"/);
 });
 
 test("the cleared gallery survives a save and is no find", () => {

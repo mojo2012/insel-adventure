@@ -1395,10 +1395,7 @@
             frond: shape("palm-frond"),
             palmHeart: shape("palm-heart"),
             rock: stone("rock", false),
-            rockFar: stone("rock", true),
-            boulders: [1, 2, 3, 4].map(function (n) {
-                return stone("boulder-" + n, false);
-            })
+            rockFar: stone("rock", true)
         };
         var maps = { foliage: atlas, leaflet: leafletTexture(THREE, stamps) };
         /* Further away: the crown when its shape key is reached, and photographs of that. Of each: height
@@ -1450,6 +1447,10 @@
             },
             farMaterial: function (kind) {
                 return leaves(maps[kind], null, null, true);
+            },
+            /** The shape of a rock, made round and fine; whole: its file in assets/models. */
+            stone: function (/** @type {string} */ whole) {
+                return stone(whole.replace(/^nature\//, ""), false);
             },
             rockMaterial: function (color, mossTop, rockOptions) {
                 var material = new THREE.MeshStandardMaterial({

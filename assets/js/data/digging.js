@@ -1,5 +1,5 @@
 /**
- * Insel Adventure - data: pits, groundwater, clay, and stone from boulders and rock faces.
+ * Insel Adventure - data: pits, groundwater, clay, and stone from rock faces. Boulders and veins of ore are in wilds/stones.js.
  *
  * What a site is like: height above the sea, metres to fresh water and to the sea; moist:
  * -1 dry to 1 wet; slope: metres of rise per metre. A pair [none, full] runs from where it
@@ -31,13 +31,11 @@
             always: 0.02, wet: 0.52, away: 0.35, nearLow: 0.16, lowland: 0.04, steep: 0.25, beach: 0.18, deeper: 1.18, chance: [0.01, 0.82], second: 0.38
         },
 
-        /* blows: times the square of the size; stones: of one blow; left: size of the last bit. */
-        boulder: { blows: 1.7, range: [6, 20], stones: [1, 3], left: 0.55 },
         /* What counts as a rock face: slope, metres it rises, facing: how squarely one stands before it, up to 1. */
         rockFace: { slope: 1.15, rise: 2.2, facing: 0.45 },
-        /* A worked spot: blows so near count for the same one; after so many it is worn out, one is forgotten after so many
+        /* stones: [from, to] of one blow at a rock face. A worked spot, of a vein, too: blows so near count for the same one; after so many it is worn out, one is forgotten after so many
            hours. worn: chance of a stone there, and share of the rare finds. most: spots that are remembered. */
-        mining: { near: 2.4, blows: 6, backHours: 24, worn: { stone: 0.6, rare: 0.25 }, most: 120 }
+        mining: { stones: [1, 3], near: 2.4, blows: 6, backHours: 24, worn: { stone: 0.6, rare: 0.25 }, most: 120 }
     };
     if (typeof module !== "undefined" && module.exports) {
         module.exports = data;

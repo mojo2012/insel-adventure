@@ -928,6 +928,27 @@
             scots: { name: "Waldkiefer" },
             mountainpine: { name: "Bergkiefer" },
             stonepine: { name: "Schirmkiefer" },
+            boulder: {
+                name: "Felsen",
+                smash: "Zertrümmern",
+                needsTool: "Rüste den Hammer aus (Taste 3), dann kannst du große Felsen zertrümmern.",
+                got: "+{gained} Stein (Felsen: noch {blows} {blows|Schlag|Schläge})",
+                gotAll: "+{gained} Stein — der Felsen ist komplett zertrümmert!",
+                gotToo: "Dazu +{gained} Stein aus dem Felsen."
+            },
+            rock: {
+                name: "Felsen",
+                smash: "Zertrümmern",
+                needsTool: "Rüste den Hammer aus (Taste 3), dann kannst du große Felsen zertrümmern.",
+                got: "+{gained} Stein (Felsen: noch {blows} {blows|Schlag|Schläge})",
+                gotAll: "+{gained} Stein — der Felsen ist komplett zertrümmert!",
+                gotToo: "Dazu +{gained} Stein aus dem Felsen."
+            },
+            mossyTrunk: { name: "Alter Stamm" },
+            rootedTrunk: { name: "Alter Stamm" },
+            bareTrunk: { name: "Alter Stamm" },
+            freshTrunk: { name: "Alter Stamm" },
+            palmTrunk: { name: "Alter Palmenstamm" },
             coconutPalm: {
                 name: "Palme",
                 pick: "Kokosnüsse ernten",
@@ -1442,16 +1463,11 @@
                 labelBlowsBlowsGo: "{label}: noch {blows} {blows|Schlag|Schläge} …",
                 lightningStrikeHitLabel: "Blitzeinschlag! Getroffen: {label}.",
                 stormHasBlownDown: "Der Sturm hat einen Baum umgeworfen: {label}.",
-                oldPalmTrunk: "Alter Palmenstamm",
-                oldTrunk: "Alter Stamm",
                 exhaustedRestSitDown: "Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).",
                 gainedWoodLabelLeft: "+{gained} Holz — {label}: noch {left} {left|Stück Stamm|Stücke Stamm}.",
                 gainedWoodExtraLabel: "+{gained} Holz und {extra} — {label} ist komplett zerlegt. Stumpf und Astreste bleiben liegen.",
                 gainedWoodLabelAll: "+{gained} Holz — {label} ist komplett zerlegt. Stumpf und Astreste bleiben liegen.",
-                gainedWoodLabelAllCut: "+{gained} Holz — {label} ist komplett zerlegt.",
-                plusGainedStoneRock: "Dazu +{gained} Stein aus dem Felsen.",
-                gainedStoneRockSmashed: "+{gained} Stein — der Felsen ist komplett zertrümmert!",
-                gainedStoneRockBlows: "+{gained} Stein (Felsen: noch {blows} {blows|Schlag|Schläge})"
+                gainedWoodLabelAllCut: "+{gained} Holz — {label} ist komplett zerlegt."
             },
             fieldWork: {
                 exhaustedRestSitDown: "Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).",
@@ -1715,9 +1731,6 @@
                 climbDownVines: "<b>E</b> — an den Ranken hinunterklettern",
                 pushAgainstWallPress: "<b>Gegen die Wand drücken</b> oder <b>E</b> — an den Ranken hochklettern",
                 smashStonePile: "Steinhaufen zertrümmern",
-                smash: "Zertrümmern",
-                rock: "Felsen",
-                equipHammerKey3: "Rüste den Hammer aus (Taste 3), dann kannst du große Felsen zertrümmern.",
                 pickUpArrow: "Pfeil aufheben",
                 pickUpArrowAgain: "<b>F</b> — Pfeil wieder aufheben",
                 clearRubble: "Geröll wegräumen",

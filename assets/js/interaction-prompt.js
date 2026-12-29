@@ -228,9 +228,9 @@
             } else if (S.nearBoulder) {
                 var bd = S.nearBoulder, breaker = Tools.needed(S, Breaks);
                 act = Object.assign({ boulder: bd, x: bd.x, z: bd.z, markerScale: 1.1 + bd.s * 0.75 },
-                    breaks ? { kind: "smash", label: phrase("prompt.smash"), prompt: breaks.says("breakRock", { blows: bd.hitsLeft }) }
+                    breaks ? { kind: "smash", label: Wilds.says(bd.kind, "smash"), prompt: breaks.says("breakRock", { blows: bd.hitsLeft }) }
                         : Tools.choose(S, Breaks) && !S.swimming ? { kind: "equip", tool: breaker.tool, aside: true, label: breaker.says("take"), prompt: breaker.says("breakTake") }
-                            : { kind: "info", label: phrase("prompt.rock"), prompt: breaker.says("breakTake"), info: phrase("prompt.equipHammerKey3") });
+                            : { kind: "info", label: Wilds.says(bd.kind, "name"), prompt: breaker.says("breakTake"), info: Wilds.says(bd.kind, "needsTool") });
             } else if (game.thrownSpear && game.thrownSpear.stuck &&
           Math.hypot(game.thrownSpear.x - S.px, game.thrownSpear.z - S.pz) < 3.2) {
                 var thrown = Tools.skill(game.thrownSpear.kind, Throws);

@@ -95,6 +95,8 @@
         require("./wilds/trees-conifers.js");
         require("./wilds/trees-palms.js");
         require("./wilds/trees-fruit.js");
+        require("./wilds/stones.js");
+        require("./wilds/trunks.js");
     }
 
     /** Every entry of a table with its texts. An unknown text is left out here and found by the test. */
@@ -251,10 +253,13 @@
             }
         });
         /* What the player reads about what grows and lies there, and what can be sown. */
-        var { Wilds, WildAbilities: { Gives, OnFields } } = InselAdventure, { Items, ItemAbilities: { Seed } } = InselAdventure;
+        var { Wilds, WildAbilities: { Gives, OnFields, Crumbles, Vein } } = InselAdventure, { Items, ItemAbilities: { Seed } } = InselAdventure;
         Wilds.all().forEach(function (/** @type {any} */ Kind) {
             var gives = Wilds.settings(Kind.id, Gives);
             worded(Wilds, Kind, "wilds", texts.wilds[Kind.id]);
+            if (!gives && (Wilds.ability(Kind.id, Crumbles) || Wilds.ability(Kind.id, Vein))) {
+                throw new Error("Thing \"" + Kind.id + "\": what Crumbles or is a Vein needs the ability Gives, which says what comes out of it.");
+            }
             if (gives && !(gives.item in items)) {
                 throw new Error("Thing \"" + Kind.id + "\": Gives.item: there is no item \"" + gives.item + "\".");
             }

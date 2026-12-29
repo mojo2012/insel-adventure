@@ -33,6 +33,12 @@
             return t * t * (3 - 2 * t);
         }
 
+        /** A whole number out of [from, to], each as likely as the others, for a roll of 0 to 1. @param {number[]} range @param {number} roll @returns {number} */
+        static evenly(range, roll) {
+            var from = /** @type {number} */ (range[0]), to = /** @type {number} */ (range[1]);
+            return from + Math.floor(MathUtils.clamp(roll, 0, 0.999999) * (to - from + 1));
+        }
+
         /** Shortest signed turn from one heading to another, -PI..PI. */
         static turn(from, to) {
             return Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -477,35 +483,6 @@
        the starter kit and the carried counts never see them. */
     CabinetStorage.TOOLS = Catalogs.toolOrder;
     CabinetStorage.STORABLE = Object.freeze(CabinetStorage.ITEMS.concat(CabinetStorage.TOOLS));
-
-    /**
-     * Rules for designated large boulders that can be smashed with the
-     * hammer. Terrain, cliffs and mountains are never destructible -
-     * only these boulder objects. Bigger boulders hold more material
-     * (more hits); every hit yields a uniform random 1-3 stones.
-     */
-    class BoulderRules {
-    /** Hits a boulder of the given size (radius scale) withstands. */
-        static maxHits(size) {
-            var boulder = DIGGING.boulder;
-            return MathUtils.clamp(Math.round(size * size * boulder.blows), boulder.range[0], boulder.range[1]);
-        }
-
-        /** Stones from one hammer hit: uniform 1, 2 or 3. */
-        static yieldFor(randomValue) {
-            var r = randomValue == null ? Math.random() : randomValue;
-            var stones = DIGGING.boulder.stones;
-            return stones[0] + Math.floor(MathUtils.clamp(r, 0, 0.999999) * (stones[1] - stones[0] + 1));
-        }
-
-        /** Remaining visual/collision scale for a damaged boulder. */
-        static scaleFor(hitsLeft, maxHits) {
-            if (hitsLeft <= 0) {
-                return 0;
-            }
-            return MathUtils.lerp(DIGGING.boulder.left, 1, hitsLeft / Math.max(1, maxHits));
-        }
-    }
 
     /**
      * Organic tree age/size distribution for the forest.
@@ -2136,7 +2113,7 @@
          */
         static yieldFor(spot, now, stoneRoll, rareRoll) {
             var tired = MiningRules.exhausted(spot, now);
-            var stone = BoulderRules.yieldFor(stoneRoll);
+            var stone = MathUtils.evenly(DIGGING.mining.stones, stoneRoll == null ? Math.random() : stoneRoll);
             if (tired) {
                 stone = (stoneRoll == null ? Math.random() : stoneRoll) < DIGGING.mining.worn.stone ? 1 : 0;
             }
@@ -2415,7 +2392,6 @@
     InselAdventure.Inventory = Inventory;
     InselAdventure.ToolBelt = ToolBelt;
     InselAdventure.CabinetStorage = CabinetStorage;
-    InselAdventure.BoulderRules = BoulderRules;
     InselAdventure.TreeAgeRules = TreeAgeRules;
     InselAdventure.TreeSpacingRules = TreeSpacingRules;
     InselAdventure.TimeSystem = TimeSystem;

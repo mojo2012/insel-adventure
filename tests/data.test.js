@@ -94,9 +94,8 @@ test("woods, stones and grass: ranges run upwards, shares stay shares, every woo
     }
 });
 
-test("finds are things of the catalogue, made of files, and the shares of their kinds add up", () => {
+test("finds are things of the catalogue, and all kinds are made of files", () => {
     const { piles } = finds;
-    const sum = (list) => list.reduce((all, share) => all + share, 0);
     for (const type of [...piles.start, ...piles.sights].map((o) => o[0]).concat(piles.lakes.map((o) => o[1]), piles.moreStone.what, planting.riverside.piles.what)) {
         const { Wilds, WildAbilities } = /** @type {any} */ (globalThis).InselAdventure;
         assert.ok(Wilds.ability(type, WildAbilities.Strewn) && Wilds.ability(type, WildAbilities.Pile), type);
@@ -105,11 +104,6 @@ test("finds are things of the catalogue, made of files, and the shares of their 
         for (const model of Kind.models) {
             assert.ok(file("models/" + model + ".glb"), model);
         }
-    }
-    const { kinds } = finds.deadwood;
-    assert.ok(Math.abs(sum(Object.values(kinds).map((kind) => kind.share)) - 1) < 1e-9);
-    for (const kind of Object.keys(kinds)) {
-        assert.ok(file("models/nature/log-" + kind + ".glb"), kind);
     }
 });
 
@@ -167,7 +161,7 @@ test("digging, needs and sleep: chances stay chances, and sleep has a name for e
     for (const { chance } of [digging.groundwater, digging.clay]) {
         assert.ok(chance[0] > 0 && chance[0] < chance[1] && chance[1] < 1);
     }
-    assert.ok(digging.boulder.stones[0] <= digging.boulder.stones[1] && digging.boulder.range[0] < digging.boulder.range[1]);
+    assert.ok(digging.mining.stones[0] <= digging.mining.stones[1]);
     const { sleep, day, share } = needs, { of } = globalThis.InselAdventure.Abilities.SleepingPlace;
     assert.ok(day.warm[0] < day.warm[1] && day.warm[1] <= day.season * 4 && day.night[1] < day.night[0]);
     assert.ok(share.needs > 0 && share.needs <= 1 && share.effort > 0 && share.effort <= 1);

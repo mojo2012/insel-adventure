@@ -89,7 +89,8 @@ test("what is found is an item, and places in the save game stay apart", () => {
         if (bears) {
             assert.ok(Catalogs.items[bears.item], Kind.id);
         }
-        if (Wilds.ability(Kind.id, A.TreeShape)) {
+        /* Trees and old trunks give wood, and what is worked blow by blow never grows back. */
+        if ([A.TreeShape, A.OldTrunk, A.Crumbles, A.Vein].some((Skill) => Wilds.ability(Kind.id, Skill))) {
             continue;
         }
         assert.ok(Catalogs.items[gives.item], Kind.id);
@@ -112,8 +113,8 @@ test("where reeds stand is always the same, and more kinds share the places", ()
 
 test("no other file asks for a find by its name", () => {
     const fs = require("node:fs"), js = __dirname + "/../assets/js/", names = Wilds.all().map((/** @type {any} */ Kind) => Kind.id).join("|");
-    const asks = new RegExp(`(?<!part [!=]*)[!=]==? *"(${names})"|"(${names})" *[!=]==?`);
-    /* In cooking-model.js it is the item in the pan, in photo-scans.js a photograph; a part of a tree is what is drawn there; paper-map.js draws signs for woods. */
+    const asks = new RegExp(`(?<!(?:part|stuckIn) [!=]*)[!=]==? *"(${names})"|"(${names})" *[!=]==?`);
+    /* In cooking-model.js it is the item in the pan, in photo-scans.js a photograph; a part of a tree is what is drawn there; an arrow is stuckIn a rock or a tree; paper-map.js draws signs for woods. */
     for (const file of fs.readdirSync(js)) {
         if (file.endsWith(".js") && !["cooking-model.js", "paper-map.js", "photo-scans.js"].includes(file)) {
             assert.doesNotMatch(fs.readFileSync(js + file, "utf8"), asks, file);

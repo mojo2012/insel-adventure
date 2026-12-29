@@ -112,7 +112,7 @@
             return {
                 veins: cave.scene.veins.map(function (v) {
                     var p = field.toWorld(v.x, v.z), q = field.toWorld(v.x + v.nx, v.z + v.nz);
-                    return { x: p.x, y: cave.place.h + v.y, z: p.z, nx: q.x - p.x, nz: q.z - p.z, ore: v.ore };
+                    return { x: p.x, y: cave.place.h + v.y, z: p.z, nx: q.x - p.x, nz: q.z - p.z, ore: v.ore, kind: InselAdventure.WildAbilities.Vein.of(v.ore) };
                 }),
                 fall: { x: at.x, z: at.z, y: cave.place.h + fall.y + 1.2, mesh: fall.group, block: fall.obstacles[0], hits: 0, field: field }
             };
