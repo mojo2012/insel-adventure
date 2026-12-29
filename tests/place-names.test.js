@@ -52,3 +52,11 @@ test("a snapshot has numbers already, and a damaged game does no harm", () => {
     const odd = names.read({ byPlace: true, felled: [null, 5, [{}], ["x"], [null, 1]], nodes: "no", pruneCuts: null, cleared: { trees: 4 }, landmarks: 7 });
     assert.deepEqual([odd.felled, odd.nodes, odd.pruneCuts, odd.landmarks], [[], "no", null, [0, 0, 0]]);
 });
+
+test("numbers from before the island had a list mean nothing any more, the rest of the game stays", () => {
+    const old = { felled: [[0, 5]], nodes: [[1, 9]], bark: [["r1", 4], ["p3,4", 2]], cleared: { trees: [0], forest: ["3:4"] }, day: 7 };
+    const names = island();
+    const now = names.read({ ...old, v: 11 });
+    assert.deepEqual([now.felled, now.nodes, now.bark, now.cleared, now.day], [[], [], [["p3,4", 2]], { trees: [], forest: ["3:4"] }, 7]);
+    assert.deepEqual(names.read({ ...old, v: 12 }).felled, [[0, 5]], "a snapshot of today has numbers of today");
+});

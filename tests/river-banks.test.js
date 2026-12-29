@@ -15,7 +15,7 @@ test("both banks of every river grow more reeds and stone", () => {
     // Reeds cuttable, scree and medium rocks instanced, boulders
     // smashable, stone piles gatherable.
     assert.ok(body.includes("addReedCluster("));
-    assert.ok(body.includes('addInstance("rock"'));
+    assert.ok(body.includes('planter.plant("wetScree"'));
     assert.ok(body.includes("addRock("));
     assert.ok(body.includes("addBoulder("));
     assert.ok(body.includes('addNode(rule.piles.what'));
@@ -38,6 +38,4 @@ test("crossings stay free and old saves keep their numbers", () => {
     assert.ok(app.indexOf("function plantReedBelts()") < start);
     assert.ok(body.includes("mulberry(20261226)"));
     assert.ok(body.includes("rng = bankRng") && body.includes("rng = mainRng"));
-    // Counts are reported for a quick look in the console.
-    assert.ok(app.includes("bankStats"));
 });

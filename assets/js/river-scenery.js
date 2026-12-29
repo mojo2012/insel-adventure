@@ -11,10 +11,10 @@
         const {
             models, smooth, mulberry, reducedMotion, terrain, H, LAKES, RIVERS, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, pathDirection, riverInfo, waterLevelAt,
             waterDepthAt, groundH, groundSlope, scene, atmosphere, nature, siteTaken, waterLook, treeTex, qEuler, addInstance, collisionGrid, stepStones,
-            forestStreamer, WET_STONE_COLS, addReedCluster, addRock, trailDist, vineRocks, rockArches, rockNear
+            forestStreamer, WET_STONE_COLS, addReedCluster, addRock, trailDist, vineRocks, rockArches, rockNear, planter
         } = game;
 
-        const filledPits = terrain.fillRiverPits();
+        const filledPits = game.mendedBeds.concat(terrain.fillRiverPits());
         /* The rivers as they really lie in the finished land (river-surface.js). The
            world was laid out with the planned levels; from here on these count. */
         terrain.riverSurface = new InselAdventure.RiverSurface(RIVERS.map(function (rv) {
@@ -137,7 +137,7 @@
         }
         /* Waterfall mouths: where a river drops into a lake, wet boulders along the
            lip and reeds in the shallows. The falling water is below. */
-        (function dressFalls() {
+        function dressFalls() {
             const frng = mulberry(20261224);
             RIVERS.forEach(function (rv) {
                 if (rv.dry || !rv.path.length) {
@@ -160,7 +160,7 @@
                 const dir = pathDirection(path, path.length - 1);
                 const half = end.half || 6;
                 /* The boulders below keep the places they had when spray was drawn here. */
-                for (let skip = (game.softwareRenderer ? 36 : 90) * 3; skip > 0; skip--) {
+                for (let skip = 270; skip > 0; skip--) {
                     frng();
                 }
                 /* Boulders along the lip and banks, reeds in the shallows. */
@@ -184,7 +184,10 @@
                     }
                 }
             });
-        })();
+        }
+        if (!planter.listed) {
+            dressFalls();
+        }
 
         /* The rivers as they flow and fall (waterfall.js), with their stones. */
         const riverStones = {

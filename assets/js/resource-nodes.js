@@ -11,8 +11,9 @@
         const {
             mulberry, config, terrain, D, H, LAKES, VOLCANO, SPAWN, LANDMARKS, coastRadius, islandPoint, moisture, riverInfo, coastDist, inLake, groundH,
             groundSlope, groundBaseY, siteTaken, qEuler, addInstance, writeEntry, countOf, LEAF_COLS, ROCK_COLS, pick, treeRegistry, pruneInlandPalms, thinTrees,
-            fruitTrees, boulders, stoneFields, stoneStats, stoneRng, stoneFieldPoint, withStoneRng, trailDist, landmarkDist, partOf
+            fruitTrees, boulders, stoneFields, stoneRng, stoneFieldPoint, withStoneRng, trailDist, landmarkDist, partOf
         } = game;
+        /** @type {import("./planter.js")} */ const planter = game.planter;
 
         /* ================= Resource nodes =================
            Spread over the whole island so food, wood and stone can be found inland too. */
@@ -38,16 +39,18 @@
         };
         /** A pile of this kind (wilds/piles.js); grass keeps off it, see nodeCovers. */
         function addNode(type, x, z) {
-            if (terrain.waterDepthAt(x, z) > 0.2 || siteTaken(x, z)) {
-                return;
+            if (terrain.waterDepthAt(x, z) <= 0.2 && !siteTaken(x, z)) {
+                planter.plant("pile", { x, z }, { kind: type });
             }
+        }
+        planter.teach("pile", function ({ x, z }, type) {
             const pile = Wilds.ability(type, Pile);
             laid = [];
             pile.lay(laying, x, z, Wilds.get(type).models);
             const cell = Math.floor(x / 4) + "," + Math.floor(z / 4);
             (nodeCells[cell] = nodeCells[cell] || []).push(x, z);
             nodes.push({ type: type, x: x, z: z, refs: laid, hand: pile.settings.hand, marker: pile.settings.marker, available: true, timer: 0 });
-        }
+        }, ["x", "z", "seed"]);
         /** Is this spot covered by a pile of things to gather? */
         function nodeCovers(x, z) {
             for (let gx = Math.floor((x - 0.8) / 4); gx <= Math.floor((x + 0.8) / 4); gx++) {
@@ -151,26 +154,33 @@
         }
         /* Starting area on the south beach: something to gather right away.
            Coconuts under the starting palms, wood beside the nearest trees. */
-        PILES.start.forEach(function (o) {
-            addPile(o[0], SPAWN.x + o[1], SPAWN.z + o[2]);
-        });
-        /* Then spread over the whole huge island, one kind after the other. */
-        Wilds.able(Strewn).forEach(function (one) {
-            strewing = one.kind;
-            one.ability.strew(island, config.areaCount(one.ability.settings.number));
-        });
-        /* Extra supplies at landmarks and lake shores. */
-        LANDMARKS.forEach(function (lm) {
-            PILES.sights.forEach(function (o) {
-                addPile(o[0], lm.x + D(o[1]), lm.z + D(o[2]));
+        function layPiles() {
+            PILES.start.forEach(function (o) {
+                addPile(o[0], SPAWN.x + o[1], SPAWN.z + o[2]);
             });
-        });
-        /* No coconut at the lake: palms (and their fallen nuts) only grow
+            /* Then spread over the whole huge island, one kind after the other. */
+            Wilds.able(Strewn).forEach(function (one) {
+                strewing = one.kind;
+                one.ability.strew(island, config.areaCount(one.ability.settings.number));
+            });
+            /* Extra supplies at landmarks and lake shores. */
+            LANDMARKS.forEach(function (lm) {
+                PILES.sights.forEach(function (o) {
+                    addPile(o[0], lm.x + D(o[1]), lm.z + D(o[2]));
+                });
+            });
+            /* No coconut at the lake: palms (and their fallen nuts) only grow
            at the sea coast, so the lake shore gets loose wood instead. */
-        PILES.lakes.forEach(function (o) {
-            const lake = LAKES[o[0]];
-            addPile(o[1], lake.x + lake.r * o[2], lake.z + lake.r * o[3]);
-        });
+            PILES.lakes.forEach(function (o) {
+                const lake = LAKES[o[0]];
+                addPile(o[1], lake.x + lake.r * o[2], lake.z + lake.r * o[3]);
+            });
+        }
+        if (planter.listed) {
+            planter.sow();
+        } else {
+            layPiles();
+        }
         /* Every fruit tree is a node: picking removes only the fruit. An apple
            tree is shaken instead, and which apples still hang on it lives in
            the AppleCrop state, not in the node timer. */
@@ -189,7 +199,7 @@
            a geologically weighted scatter over the whole island (cliff feet,
            mountain slopes, river banks, rocky coast, dry ground - hardly
            any in moist flat meadows, none on trails or at the spawn). */
-        withStoneRng(function () {
+        function layMoreStone() {
             const rand = stoneRng, rule = PILES.moreStone, chance = rule.chance;
             const placedHere = [];
             /* Spatial grids keep the spacing checks fast on huge islands. */
@@ -246,7 +256,7 @@
                 }
                 return true;
             }
-            function addStoneNode(x, z, inField) {
+            function addStoneNode(x, z) {
                 addNode(rule.what, x, z);
                 const placed = { x: x, z: z };
                 placedHere.push(placed);
@@ -255,18 +265,13 @@
                     placedGrid[key] = [];
                 }
                 placedGrid[key].push(placed);
-                if (inField) {
-                    stoneStats.fieldNodes++;
-                } else {
-                    stoneStats.scatterNodes++;
-                }
             }
             stoneFields.forEach(function (field) {
                 let want = countOf(rule.field);
                 for (let i = 0; i < want * 14 && want > 0; i++) {
                     const p = stoneFieldPoint(field);
                     if (stoneNodeSpot(p.x, p.z)) {
-                        addStoneNode(p.x, p.z, true); want--;
+                        addStoneNode(p.x, p.z); want--;
                     }
                 }
             });
@@ -274,7 +279,7 @@
             rule.onTheWay.forEach(function (o) {
                 const x = SPAWN.x + o[0], z = SPAWN.z + o[1];
                 if (stoneNodeSpot(x, z)) {
-                    addStoneNode(x, z, false);
+                    addStoneNode(x, z);
                 }
             });
             const scatterTarget = config.areaCount(rule.number);
@@ -297,10 +302,13 @@
                     continue;
                 }
                 if (stoneNodeSpot(x2, z2)) {
-                    addStoneNode(x2, z2, false); placed++;
+                    addStoneNode(x2, z2); placed++;
                 }
             }
-        });
+        }
+        if (!planter.listed) {
+            withStoneRng(layMoreStone);
+        }
 
         return {
             ITEMS, nodes, nodeCells, addNode, nodeCovers, setNodeScale, emptyNode, palmTrees, looseWoodTrees, nearestTreeOf

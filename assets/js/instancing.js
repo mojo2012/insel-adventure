@@ -235,6 +235,7 @@
                 if (ref) {
                     ref.entry = entry;
                 }
+                game.planter.made(entry);
                 return entry;
             }
             write(entry, factor) {

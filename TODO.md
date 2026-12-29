@@ -193,8 +193,7 @@ climbing, the player, menus, multiplayer connection.
 
 ### 2. The world as a file, every thing with a fixed name
 
-Steps 1 and 3 of "The island as a file" below: the island is planted by random numbers at every start
-although there is only one map, and saves remember many things by their order.
+Done with steps 1 and 3 of "The island as a file" below; the ground follows with step 2.
 
 ### 3. One place for ground and obstacles
 
@@ -347,8 +346,11 @@ number in the grid, so the grid has to keep its size or old saves are carried ov
 - [ ] 2. The ground as a height map: a grey PNG with 16 bit (8 would make steps), 705 x 705
       points, one about every 6.7 m, made once from what is calculated today (about 1.4 s at every
       start). Nothing changes to the eye.
-- [ ] 3. The planting: every tree, stone and find in a list (JSON) with id, place and turn; how
-      dense forest, meadow and reeds are as grey pictures, for grass and for planting anew.
+- [x] 3. The planting: every tree, stone, reed and pile in a list with place, size and seed
+      (`assets/islands/home/planting.js`, `planter.js`), a script and not JSON because of `file://`. The rules that found the
+      places stay for planting anew (`tools/plant-island.js`).
+- [ ] 3b. How dense forest and meadow are as grey pictures. Still rules, as are the stones in the river beds,
+      sea rocks, mushrooms and flowers.
 - [ ] 4. What the ground is made of (grass, sand, rock, snow) as a picture, a colour each (splat map).
 - [ ] 5. Rivers, lakes, coast, trails and the places of caves and sights as lines and points (JSON)
       that can be edited. They are calculated together with the ground now and have to fit it.

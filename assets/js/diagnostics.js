@@ -10,7 +10,7 @@
     const { Wilds } = InselAdventure, { Shatters, UnderPalms, BesideTrees } = InselAdventure.WildAbilities;
 
     function collect({
-        config, terrain, planting, forest, fading, stones, shore, resources, seaLife, forage, shoreDistance, groundH, palmHabitatAt,
+        config, terrain, planting, forest, fading, stones, resources, seaLife, forage, shoreDistance, groundH, palmHabitatAt,
         distantIslands, atmosphere, saveKey, fps
     }) {
         const estimatedForestTrees = Math.round(terrain.estimateForestTrees(36) * config.forestGrowthShare);
@@ -28,8 +28,6 @@
             fadedTrees: function () {
                 return fading.fadedTrees.size;
             },
-            stoneFields: stones.stoneStats.fields,
-            riverBanks: shore.bankStats,
             boulders: stones.boulders.length,
             stoneNodes: resources.nodes.filter(function (n) {
                 return Wilds.ability(n.type, Shatters);
@@ -131,7 +129,6 @@
                     palmMaxHeight: Math.round(palmMaxHeight * 10) / 10
                 };
             },
-            stoneStats: stones.stoneStats,
             distantIslands: distantIslands.userData.islandCount,
             distantIslandTriangles: distantIslands.userData.triangles,
             fps: fps,

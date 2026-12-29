@@ -68,7 +68,7 @@ for (const rule of MORE) {
 }
 
 module.exports = [
-    { ignores: ["**/*.min.js"] },
+    { ignores: ["**/*.min.js", "assets/islands/**"] },
     { files: ["assets/js/**/*.js"],
         languageOptions: { ecmaVersion: 2022, sourceType: "script", globals: Object.assign({}, BROWSER, globals("globalThis module require")) },
         rules: RULES },

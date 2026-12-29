@@ -11,8 +11,9 @@
         const {
             smooth, mulberry, config, terrain, D, H, PEAKS, VOLCANO, RIVERS, SPAWN, LANDMARKS, coastRadius, vnoise, moisture, riverInfo, coastDist, inLake,
             groundH, groundSlope, groundBaseY, scene, phone, models, nature, siteTaken, qEuler, addInstance, collisionGrid, stoneTop, forestStreamer, within, countOf, ROCK_COLS,
-            BASALT_COLS, pick, addRock
+            BASALT_COLS, WET_STONE_COLS, pick, addRock
         } = game;
+        /** @type {import("./planter.js")} */ const planter = game.planter;
 
         /* ================= Large boulders (hammer-smashable) =================
            Designated boulder objects only - cliffs, mountains and terrain
@@ -79,12 +80,16 @@
         }
         const crackShapes = Object.values(models.shapes("parts/cracks")), crackMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
         function addBoulder(x, z, s) {
-            const id = boulders.length, kind = Boulder.kindOf(id);
+            const number = boulders.length;
+            planter.plant("boulder", { x, z, size: s, look: number }, { kind: Boulder.kindOf(number) });
+        }
+        planter.teach("boulder", function ({ x, z, size: s, look }, kind) {
+            const id = boulders.length;
             const { shapes: geos, materials: mats } = lookOf(kind);
             const g = new THREE.Group();
             g.position.set(x, groundBaseY(x, z, s * 0.72) - 0.12, z);
             g.rotation.y = game.rng() * Math.PI * 2;
-            const main = new THREE.Mesh(geos[id % geos.length], mats[id % mats.length]);
+            const main = new THREE.Mesh(geos[look % geos.length], mats[look % mats.length]);
             main.rotation.set((game.rng() - 0.5) * 0.5, game.rng() * 3, (game.rng() - 0.5) * 0.5);
             main.castShadow = true; main.receiveShadow = true;
             g.add(main);
@@ -128,8 +133,8 @@
                 const ra = game.rng() * Math.PI * 2;
                 const rd = s * (0.95 + game.rng() * 0.45);
                 const rs = 0.16 + game.rng() * 0.3;
-                const chunk = new THREE.Mesh(geos[(id + ri2) % geos.length],
-                    mats[(id + ri2) % mats.length]);
+                const chunk = new THREE.Mesh(geos[(look + ri2) % geos.length],
+                    mats[(look + ri2) % mats.length]);
                 chunk.position.set(Math.cos(ra) * rd, rs * 0.4, Math.sin(ra) * rd);
                 chunk.scale.setScalar(rs);
                 chunk.rotation.set(game.rng() * 3, game.rng() * 3, game.rng() * 3);
@@ -153,9 +158,35 @@
                 forestStreamer.exclusions.push({ x: x, z: z, r: s + 2.2 });
             }
             return b;
+        }, ["x", "z", "size", "look", "seed"]);
+        /** Colours of the ground there: dark on the volcano. @param {number} x @param {number} z */
+        function stoneCols(x, z) {
+            return Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.r ? BASALT_COLS : ROCK_COLS;
         }
+        /* Small stones, dry ones and those at the water. */
+        [["scree", ROCK_COLS], ["wetScree", WET_STONE_COLS]].forEach(function ([way, usual]) {
+            planter.teach(way, function ({ x, z, size: s }) {
+                const cols = stoneCols(x, z);
+                addInstance("rock", x, groundBaseY(x, z, s * 0.6) + s * 0.14, z, qEuler(game.rng() * 3, game.rng() * 3, game.rng() * 3),
+                    s * (0.85 + game.rng() * 0.6), s * (0.55 + game.rng() * 0.45), s * (0.85 + game.rng() * 0.6),
+                    pick(cols === ROCK_COLS ? usual : cols));
+            });
+        });
+        /** Rock that looks out of a slope; look: its colour. */
+        planter.teach("outcrop", function ({ x, z, size: s, look }) {
+            const cols = stoneCols(x, z);
+            addInstance("rock", x, groundBaseY(x, z, s * 0.7) + s * 0.05, z, qEuler(game.rng() * 3, game.rng() * 3, game.rng() * 3),
+                s * (0.85 + game.rng() * 0.7), s * (0.5 + game.rng() * 0.55), s * (0.85 + game.rng() * 0.7), cols[look % cols.length]);
+        }, ["x", "z", "size", "look", "seed"]);
+        /** Open ground: the dense forest keeps out of a stone field, size metres around. */
+        planter.teach("clearing", function ({ x, z, size }) {
+            if (forestStreamer) {
+                forestStreamer.exclusions.push({ x: x, z: z, r: size });
+            }
+        }, ["x", "z", "size"]);
         const PLANTING = InselAdventure.GameData.planting;
-        (function plantBoulders() {
+        /** Boulders for the hammer, by the rules. */
+        function plantBoulders() {
             const rule = PLANTING.boulders, first = rule.nearStart;
             function validSpot(x, z, s) {
                 const h = groundH(x, z);
@@ -212,7 +243,7 @@
                     addBoulder(x2, z2, s2);
                 }
             }
-        })();
+        }
 
         /* ================= Stone fields (Steinfelder) =================
            Substantially more stone, placed geologically instead of evenly:
@@ -231,8 +262,6 @@
            Scree and medium rocks are instanced "rock" parts in the chunk
            batcher; boulders are distance-culled as whole groups. */
         const stoneFields = [];
-        const stoneStats = { fields: 0, fieldBoulders: 0, scatterBoulders: 0,
-            scree: 0, mediumRocks: 0, fieldNodes: 0, scatterNodes: 0 };
         const stoneRng = mulberry(20261224);
         /** Random point in a stone field, shifted downhill; r is 0 in its middle, 1 at the rim. */
         function stoneFieldPoint(field) {
@@ -315,7 +344,7 @@
                 w.group.visible = Math.hypot(w.x - cx, w.z - cz) < 700;
             });
         }
-        (function plantStoneFields() {
+        function plantStoneFields() {
             withStoneRng(function () {
                 const rand = stoneRng, rule = PLANTING.stoneFields, lone = PLANTING.loneBoulders, beach = PLANTING.startScree;
                 /** Mostly small ones out of [from, to]. */
@@ -395,10 +424,7 @@
                     stoneFields.push(field);
                     /* Streamed forest keeps out of the scree so the field reads
                        as open stone ground; detailed trees may still stand in it. */
-                    if (forestStreamer) {
-                        forestStreamer.exclusions.push(
-                            { x: x, z: z, r: Math.min(rx, rz) * 0.95 });
-                    }
+                    planter.plant("clearing", { x, z, size: Math.min(rx, rz) * 0.95 });
                     return field;
                 }
                 /* One field inland from the starting beach (off to the side, so
@@ -469,7 +495,6 @@
                         }
                     }
                 }
-                stoneStats.fields = stoneFields.length;
                 /* Fill every field: boulders, medium rocks and small scree with
                    a density falloff towards the rim, biased downhill. */
                 stoneFields.forEach(function (field) {
@@ -480,7 +505,6 @@
                         s = within(rand() < rule.boulders.large.share ? rule.boulders.large.size : rule.boulders.size);
                         if (stoneBoulderSpot(p.x, p.z, s, 2.2)) {
                             addBoulder(p.x, p.z, s);
-                            stoneStats.fieldBoulders++;
                             boulderCount--;
                         }
                     }
@@ -500,7 +524,6 @@
                             continue;
                         }
                         addRock(p.x, p.z, s);
-                        stoneStats.mediumRocks++;
                         mediumCount--;
                     }
                     let screeCount = countOf(rule.scree.count);
@@ -518,14 +541,8 @@
                         }
                         s = small(rule.scree.size);
                         if (!siteTaken(p.x, p.z, 1)) {
-                            addInstance("rock", p.x, groundBaseY(p.x, p.z, s * 0.6) + s * 0.14,
-                                p.z, qEuler(rand() * 3, rand() * 3, rand() * 3),
-                                s * (0.85 + rand() * 0.6), s * (0.55 + rand() * 0.45),
-                                s * (0.85 + rand() * 0.6),
-                                Math.hypot(p.x - VOLCANO.x, p.z - VOLCANO.z) < VOLCANO.r
-                                    ? pick(BASALT_COLS) : pick(ROCK_COLS));
+                            planter.plant("scree", { x: p.x, z: p.z, size: s });
                         }
-                        stoneStats.scree++;
                         screeCount--;
                     }
                 });
@@ -549,7 +566,6 @@
                     const s2 = within(lone.size) + (h2 > H(lone.high.above) ? rand() * lone.high.more : 0);
                     if (stoneBoulderSpot(x2, z2, s2, lone.apart)) {
                         addBoulder(x2, z2, s2);
-                        stoneStats.scatterBoulders++;
                         placed++;
                     }
                 }
@@ -565,18 +581,20 @@
                     }
                     const bs = small(beach.size);
                     if (!siteTaken(bx, bz, 1)) {
-                        addInstance("rock", bx, groundBaseY(bx, bz, bs * 0.6) + bs * 0.14, bz,
-                            qEuler(rand() * 3, rand() * 3, rand() * 3),
-                            bs * (0.85 + rand() * 0.6), bs * (0.55 + rand() * 0.45),
-                            bs * (0.85 + rand() * 0.6), pick(ROCK_COLS));
+                        planter.plant("scree", { x: bx, z: bz, size: bs });
                     }
-                    stoneStats.scree++;
                 }
             });
-        })();
+        }
+        if (planter.listed) {
+            planter.sow();
+        } else {
+            plantBoulders();
+            plantStoneFields();
+        }
 
         return {
-            boulders, boulderMaterials, builtStoneMaterial, updateBoulderVisual, addBoulder, stoneFields, stoneStats, stoneRng, stoneFieldPoint,
+            boulders, boulderMaterials, builtStoneMaterial, updateBoulderVisual, addBoulder, stoneFields, stoneRng, stoneFieldPoint,
             withStoneRng, trailDist, landmarkDist, updateBoulderVisibility, updateDistantDetail
         };
     }

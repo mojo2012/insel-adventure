@@ -27,6 +27,9 @@
     /** What was taken away for good (world-edits.js). */
     const /** @type {ListName[]} */ CLEARED = ["trees", "boulders", "nodes"];
 
+    /** Saved games from before this version have numbers of an island that was planted differently: they mean nothing now. */
+    const NAMED_SINCE = 12;
+
     /** @param {number} x @param {number} z in tenths of a metre */
     function nameAt(x, z) {
         return x / 10 + "," + z / 10;
@@ -92,7 +95,7 @@
         /** A saved game with the numbers of this island. Snapshots, and games from before there were names, have them already. @param {any} data @returns {any} */
         read(data) {
             if (!data.byPlace) {
-                return data;
+                return data.v < NAMED_SINCE ? this.turned(data, () => undefined, TREE) : data;
             }
             const found = Array.isArray(data.landmarks) ? data.landmarks : [];
             const out = Object.assign(this.turned(data, (list, name) => /^p/.test(name) ? name : this.number(list, name), NAMED), {

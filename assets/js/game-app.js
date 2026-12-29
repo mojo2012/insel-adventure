@@ -342,7 +342,16 @@
                 sound.sfx.chirp();
             }
         } });
+        /* Everything planted goes through here: from the list of the island, or by the rules where it has none. */
+        const planter = new IA.Planter({
+            get rng() {
+                return rng;
+            }, set rng(value) {
+                rng = value;
+            }
+        }, IA.GameData.planted);
         const instancing = IA.Instancing.create(THREE, {
+            planter,
             clamp, smooth, D, H, LAKES, vnoise, moisture, riverInfo, groundH, groundSlope, scene, phone, get softwareRenderer() {
                 return softwareRenderer;
             },
@@ -380,7 +389,11 @@
         });
 
         await loadStep(46, phrase("game.plantingForest"));
+        /* What a list plants stands on the finished ground. The rules look for places before the river beds are
+           mended (river-scenery.js) and would choose others afterwards. */
+        const mendedBeds = planter.listed ? terrain.fillRiverPits() : [];
         const planting = IA.TreePlanting.create(THREE, {
+            planter,
             smooth, mulberry, get rng() {
                 return rng;
             }, config, D, H, LAKES, VOLCANO, RIVERS, SPAWN, LANDMARKS, coastRadius, vnoise, islandPoint, moisture,
@@ -395,6 +408,7 @@
 
         await loadStep(58, phrase("game.rocksStones"));
         const stones = IA.StonePlanting.create(THREE, {
+            planter, WET_STONE_COLS: planting.WET_STONE_COLS,
             smooth, mulberry, get rng() {
                 return rng;
             }, set rng(value) {
@@ -481,6 +495,8 @@
         });
 
         await loadStep(74, phrase("game.wrecksSpecialPlaces"));
+        /* Their own random numbers, or the crown of the giant tree would change with whatever is planted. */
+        rng = mulberry(4249787520);
         sights = IA.Landmarks.create(THREE, {
             get rng() {
                 return rng;
@@ -604,13 +620,14 @@
 
         await loadStep(80, phrase("game.handingOutSupplies"));
         const resources = IA.ResourceNodes.create({
+            planter,
             mulberry, get rng() {
                 return rng;
             }, config, terrain, D, H, LAKES, VOLCANO, SPAWN, LANDMARKS, coastRadius, islandPoint, moisture, riverInfo,
             coastDist, inLake, groundH, groundSlope, groundBaseY, siteTaken: ground.siteTaken, qEuler: instancing.qEuler, addInstance: instancing.addInstance,
             writeEntry: instancing.writeEntry, countOf: planting.countOf, LEAF_COLS: planting.LEAF_COLS, ROCK_COLS: planting.ROCK_COLS, pick: planting.pick,
             treeRegistry: planting.treeRegistry, pruneInlandPalms: planting.pruneInlandPalms, thinTrees: planting.thinTrees, fruitTrees: planting.fruitTrees,
-            boulders: stones.boulders, stoneFields: stones.stoneFields, stoneStats: stones.stoneStats, stoneRng: stones.stoneRng,
+            boulders: stones.boulders, stoneFields: stones.stoneFields, stoneRng: stones.stoneRng,
             stoneFieldPoint: stones.stoneFieldPoint, withStoneRng: stones.withStoneRng, trailDist: stones.trailDist, landmarkDist: stones.landmarkDist, partOf: instancing.partOf
         });
 
@@ -668,6 +685,7 @@
             return !!vineRocks && !!(vineRocks.near(x, z, margin) || rockArches && rockArches.near(x, z, margin));
         }
         const riverside = IA.RiverScenery.create(THREE, {
+            planter, mendedBeds,
             models, smooth, mulberry, reducedMotion, terrain, H, LAKES, RIVERS, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, pathDirection, riverInfo, waterLevelAt,
             waterDepthAt, groundH, groundSlope, scene, get softwareRenderer() {
                 return softwareRenderer;
@@ -684,6 +702,7 @@
 
         await loadStep(86, phrase("game.shoresReedsRockArches"));
         const shore = IA.ShorePlanting.create({
+            planter,
             clamp, smooth, mulberry, get rng() {
                 return rng;
             }, set rng(value) {
@@ -694,13 +713,14 @@
                 return softwareRenderer;
             }, siteTaken: ground.siteTaken, qEuler: instancing.qEuler,
             instanceBatcher: instancing.instanceBatcher, addInstance: instancing.addInstance, collisionGrid: instancing.collisionGrid,
-            within: planting.within, countOf: planting.countOf, WET_STONE_COLS: planting.WET_STONE_COLS, ROCK_COLS: planting.ROCK_COLS, BASALT_COLS: planting.BASALT_COLS, pick: planting.pick,
-            treeRegistry: planting.treeRegistry, treeGrid: planting.treeGrid, addPine: planting.addPine, reedAt: planting.reedAt,
+            within: planting.within, countOf: planting.countOf, ROCK_COLS: planting.ROCK_COLS, BASALT_COLS: planting.BASALT_COLS,
+            treeRegistry: planting.treeRegistry, treeGrid: planting.treeGrid, addPine: planting.addPine, addReeds: planting.addReeds,
             reedBeds: planting.reedBeds, addReedCluster: planting.addReedCluster, addRock: planting.addRock, boulders: stones.boulders,
             addBoulder: stones.addBoulder, trailDist: stones.trailDist, landmarkDist: stones.landmarkDist, nodes: resources.nodes, addNode: resources.addNode,
             nodeCovers: resources.nodeCovers, rockNear, bridgeNear: riverside.bridgeNear
         });
         cliffs = IA.CragScenery.create(THREE, {
+            planter,
             lava: sights.lava, lerp, smooth, mulberry, get rng() {
                 return rng;
             }, set rng(value) {
@@ -723,6 +743,9 @@
             }, bridgeNear: riverside.bridgeNear
         });
         await loadStep(90, phrase("game.finishingIsland"));
+        if (planter.unknown().length) {
+            throw new Error("planting: nobody knows how to plant \"" + planter.unknown().join("\", \"") + "\"");
+        }
         riverside.filledPits.push.apply(riverside.filledPits, IA.SiteClearing.clear({
             places: terrain.places, treeRegistry: planting.treeRegistry, treeGrid: planting.treeGrid, nodes: resources.nodes, boulders: stones.boulders,
             crags: cliffs.crags, batcher: instancing.instanceBatcher, parts: instancing.PARTS, colliders: [instancing.collisionGrid, instancing.stepStones],
@@ -2419,7 +2442,7 @@
         await loadStep(97, phrase("game.loadingSavedGame"));
         saving.initSave();
         IA.diagnostics = IA.Diagnostics.collect({
-            config, terrain, planting, forest, fading, stones, shore, resources, seaLife, forage, shoreDistance, groundH, palmHabitatAt, distantIslands, atmosphere,
+            config, terrain, planting, forest, fading, stones, resources, seaLife, forage, shoreDistance, groundH, palmHabitatAt, distantIslands, atmosphere,
             saveKey: saveRepository.key, fps: function () {
                 return fpsValue;
             }
@@ -2614,15 +2637,7 @@
             get nodes() {
                 return resources.nodes;
             },
-            get stoneFields() {
-                return stones.stoneFields;
-            },
-            get stoneStats() {
-                return stones.stoneStats;
-            },
-            get bankStats() {
-                return shore.bankStats;
-            },
+            planter,
             get craftQueue() {
                 return crafting.craftQueue;
             },

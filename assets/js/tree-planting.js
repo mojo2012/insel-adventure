@@ -14,6 +14,7 @@
             inLake, groundH, groundSlope, groundBaseY, shoreDistance, palmHabitatAt, coastalPalmBandAt, siteTaken, TRUNK_SHAPES, limbWidth, moundAt, treeGeo, qEuler, qDir,
             tinted, treeFormAt, RIPE_NUT, GREEN_NUT, instanceBatcher, addInstance, collisionGrid, addCollider, rockWithin, partOf
         } = game;
+        /** @type {import("./planter.js")} */ const planter = game.planter;
 
         const { Wilds, WildAbilities: { TreeShape, OrchardShape, OwnLimbs, OnBeach, Timber, Shaken, treeCan } } = InselAdventure;
         /** The one palm of the island. */
@@ -67,7 +68,7 @@
             get length() {
                 return this.trees.length;
             }
-            /** kind: id of its class. The caller names it. */
+            /** kind: id of its class. The caller names it. @param {string} kind @param {number} x @param {number} z @param {number} s @param {any[]} entries @param {any} collider @param {number} height @returns {any} */
             register(kind, x, z, s, entries, collider, height) {
                 /* Felling effort and wood yield follow the tree's size/age. */
                 const sizeRatio = s / (config.treeScale * 1.15), timber = Wilds.settings(kind, Timber);
@@ -129,7 +130,21 @@
         /* Which trees stay must not depend on their species: saves know loose wood,
            stones and fruit by their number, and that follows from the trees. plain is
            the size a broad tree or fir would have in the same place. */
+        /** How far other trees keep from it, metres. @param {any} tree */
+        function roomOf(tree) {
+            return InselAdventure.TreeSpacingRules.radiusFor((tree.plain || tree).height, treeCan(tree, TreeShape).constructor.room);
+        }
+        /** @param {any} tree */
+        function takeRoom(tree) {
+            const key = Math.floor(tree.x / 24) + "," + Math.floor(tree.z / 24);
+            (plantedRoom[key] = plantedRoom[key] || []).push({ x: tree.x, z: tree.z, room: roomOf(tree) });
+        }
         function thinTrees() {
+            /* Whoever wrote a list has thinned already; the dense forest only has to know who needs room. */
+            if (planter.listed) {
+                treeRegistry.forEach(takeRoom);
+                return;
+            }
             function plain(tree) {
                 return tree.plain || { height: tree.height, r: tree.collider.r };
             }
@@ -139,16 +154,14 @@
             treeRegistry.slice().sort(function (a, b) {
                 return rank(b) - rank(a) || a.id - b.id;
             }).forEach(function (tree) {
-                const room = InselAdventure.TreeSpacingRules.radiusFor(plain(tree).height, treeCan(tree, TreeShape).constructor.room);
-                if (siteTaken(tree.x, tree.z, 2) || !treeRoomAt(tree.x, tree.z, room) || rockWithin(tree.x, tree.z, plain(tree).r + 0.2) ||
+                if (siteTaken(tree.x, tree.z, 2) || !treeRoomAt(tree.x, tree.z, roomOf(tree)) || rockWithin(tree.x, tree.z, plain(tree).r + 0.2) ||
             ((tree.ageFactor || 0) > 2.3 && game.stones.trailDist(tree.x, tree.z) < 14)) {
                     tree.removed = true;
                     instanceBatcher.drop(tree.entries);
                     collisionGrid.remove(tree.collider);
                     return;
                 }
-                const key = Math.floor(tree.x / 24) + "," + Math.floor(tree.z / 24);
-                (plantedRoom[key] = plantedRoom[key] || []).push({ x: tree.x, z: tree.z, room: room });
+                takeRoom(tree);
             });
             Object.keys(treeGrid).forEach(function (key) {
                 treeGrid[key] = treeGrid[key].filter(function (tree) {
@@ -228,9 +241,9 @@
                 const dry = moisture(x, z) < -0.25 && (z > D(120) || x > D(480));
                 return addLeafy(x, z, s, dry);
             }
-            if (groundSlope(x, z) > 0.75) {
-                return null;
-            }
+            return groundSlope(x, z) > 0.75 ? null : planter.plant("palm", { x, z, size: s });
+        }
+        planter.teach("palm", function growPalm({ x, z, size: s }) {
             s *= config.treeScale * detailedAgeFactor(x, z, s, true);
             /* Base on the lowest ground point in the root area, slightly sunk. */
             const y = groundBaseY(x, z, 0.8 * s) - 0.10;
@@ -282,8 +295,26 @@
             const palm = registerTree(PALM, x, z, s, entries, col, hgt + 2.2 * s);
             palm.label = Wilds.says(PALM, "name");
             return palm;
+        });
+        const { LEAFY, PINE, SAVANNA: UMBRELLA } = InselAdventure.TreeSpecies, BROAD = LEAFY[0];
+        /** Forms of one kind out of a group, in the order of its class. @param {any[]} group @param {string} kind */
+        function formsOf(group, kind) {
+            return group.filter(function (one) {
+                return one.kind === kind;
+            });
         }
-        const BROAD = InselAdventure.TreeSpecies.LEAFY[0], UMBRELLA = InselAdventure.TreeSpecies.SAVANNA;
+        /** What the list has to say about a form. @param {any[]} group @param {any} form */
+        function named(group, form) {
+            return { kind: form.kind, form: formsOf(group, form.kind).indexOf(form) };
+        }
+        /** The form the list asks for. @param {any[]} group @param {string} kind @param {number} form */
+        function formNamed(group, kind, form) {
+            const found = formsOf(group, kind)[form];
+            if (!found) {
+                throw new Error("planting: no form " + form + " of a tree \"" + kind + "\" here");
+            }
+            return found;
+        }
         /** Measures of a form against the plain broadleaf tree that addLeafy draws. */
         function formRatio(form) {
             if (form === BROAD) {
@@ -309,11 +340,24 @@
             if (groundSlope(x, z) > (dry ? 0.9 : 0.95)) {
                 return null;
             }
+            if (dry) {
+                return planter.plant("savanna", { x, z, size: s }, { kind: UMBRELLA.kind });
+            }
+            return planter.plant("broadleaf", { x, z, size: s }, named(LEAFY, treeFormAt(x, z, groundH(x, z), false, InselAdventure.TreeSpecies.rollAt(x, z))));
+        }
+        planter.teach("broadleaf", function ({ x, z, size }, kind, form) {
+            return growLeafy(x, z, size, formNamed(LEAFY, kind, form), false);
+        });
+        planter.teach("savanna", function ({ x, z, size }) {
+            return growLeafy(x, z, size, BROAD, true);
+        });
+        /** @param {number} x @param {number} z @param {number} s @param {any} form @param {boolean} dry */
+        function growLeafy(x, z, s, form, dry) {
             const age = detailedTreeSize(x, z, s), ageF = age.factor, widthF = age.width, crownF = age.crown;
             s = age.s;
             /* The kind changes proportions and colours only; every random number is
                still drawn, so the rest of the island stays as it is. */
-            const roll = InselAdventure.TreeSpecies.rollAt(x, z), form = dry || age.giant ? BROAD : treeFormAt(x, z, groundH(x, z), false, roll), like = formRatio(form), size = form.size || 1;
+            const roll = InselAdventure.TreeSpecies.rollAt(x, z), like = formRatio(form), size = form.size || 1;
             s *= size;
             function leaf() {
                 return form.bare ? (pick(LEAF_COLS), null) : tinted(pick(LEAF_COLS), form.leaf, InselAdventure.TreeSpecies.colourRoll(form, x, z));
@@ -411,7 +455,9 @@
             if (groundSlope(x, z) > 0.8) {
                 return null;
             }
-            kind = kind || fruitKindAt(x, z);
+            return planter.plant("fruitTree", { x, z, size: s }, { kind: kind || fruitKindAt(x, z) });
+        }
+        planter.teach("fruitTree", function growFruitTree({ x, z, size: s }, kind) {
             const ageF = detailedAgeFactor(x, z, s, true), form = InselAdventure.FruitTrees.KINDS[kind], own = mulberry(Math.floor(InselAdventure.TreeSpecies.rollAt(x, z) * 1e9));
             const tint = form.leaf[Math.floor(own() * form.leaf.length)];
             function bark() {
@@ -479,16 +525,22 @@
                 appleTrees.push({ x: x, z: z, entries: fruit, tree: tree });
             }
             return tree;
-        }
-        const FIR = InselAdventure.TreeSpecies.PINE[0];
+        });
+        const FIR = PINE[0];
         function addPine(x, z, s) {
             if (groundSlope(x, z) > 1.05) {
                 return null;
             }
+            return planter.plant("conifer", { x, z, size: s }, named(PINE, treeFormAt(x, z, groundH(x, z), true, InselAdventure.TreeSpecies.rollAt(x, z))));
+        }
+        planter.teach("conifer", function ({ x, z, size }, kind, form) {
+            return growPine(x, z, size, formNamed(PINE, kind, form));
+        });
+        /** @param {number} x @param {number} z @param {number} s @param {any} form */
+        function growPine(x, z, s, form) {
             const age = detailedTreeSize(x, z, s), ageF = age.factor, widthF = age.width, crownF = age.crown;
             s = age.s;
             const roll = InselAdventure.TreeSpecies.rollAt(x, z);
-            let form = age.giant ? FIR : treeFormAt(x, z, groundH(x, z), true, roll);
             /* Pines with an open crown: same random numbers, other parts below. */
             const open = form.tiers ? null : form;
             if (open) {
@@ -547,22 +599,23 @@
             // addPine/addLeafy already apply treeScale, so pass the extra giant
             // factor only: final size is twice the previous giant.
             const extra = config.giantTreeScale / config.treeScale;
-            const tree = kind === "pine"
-                ? addPine(x, z, (4.4 + game.rng() * 0.7) * extra)
-                : addLeafy(x, z, (4.6 + game.rng() * 0.8) * extra, false);
-            if (!tree) {
-                return null;
-            }
+            const pine = kind === "pine", size = (pine ? 4.4 + game.rng() * 0.7 : 4.6 + game.rng() * 0.8) * extra;
+            return groundSlope(x, z) > (pine ? 1.05 : 0.95) ? null : planter.plant("giant", { x, z, size }, { kind: (pine ? FIR : BROAD).kind });
+        }
+        planter.teach("giant", function ({ x, z, size }, kind) {
+            const pine = formsOf(PINE, kind).length > 0, tree = pine ? growPine(x, z, size, FIR) : growLeafy(x, z, size, BROAD, false);
             tree.giant = true;
             tree.hp = tree.maxHp = 30;
             tree.wood = 52;
-            tree.label = kind === "pine" ? phrase("treePlanting.giantSpruce") : phrase("treePlanting.giantTree");
+            tree.label = pine ? phrase("treePlanting.giantSpruce") : phrase("treePlanting.giantTree");
             return tree;
-        }
+        });
         function addBush(x, z, s) {
-            if (groundSlope(x, z) > 1.0 || siteTaken(x, z)) {
-                return;
+            if (groundSlope(x, z) <= 1.0 && !siteTaken(x, z)) {
+                planter.plant("bush", { x, z, size: s });
             }
+        }
+        planter.teach("bush", function ({ x, z, size: s }) {
             const blobs = game.rng() > 0.4 ? 3 : 2;
             for (let i = 0; i < blobs; i++) {
                 const rad = (0.65 + game.rng() * 0.5) * s;
@@ -571,12 +624,14 @@
                     qEuler(game.rng() * 0.2 - 0.1, game.rng() * 3, game.rng() * 0.2 - 0.1),
                     rad, rad * 0.78, rad, pick(LEAF_COLS));
             }
-        }
+        });
         const UNDER_COLS = [0xb9d69c, 0xa8cc8e, 0xc6e0aa, 0x9fc488];
         function addUnderstory(x, z, s) {
-            if (groundSlope(x, z) > 1.0 || siteTaken(x, z)) {
-                return;
+            if (groundSlope(x, z) <= 1.0 && !siteTaken(x, z)) {
+                planter.plant("undergrowth", { x, z, size: s });
             }
+        }
+        planter.teach("undergrowth", function ({ x, z, size: s }) {
             const rad = (0.55 + game.rng() * 0.6) * s;
             const y = groundBaseY(x, z, rad * 0.7);
             addInstance("shrub", x, y + rad * 0.42, z,
@@ -590,39 +645,70 @@
                         len * 0.5, len, len, pick(FROND_COLS));
                 }
             }
-        }
+        });
+        const ALPINE_COLS = [0x5d7a44, 0x6d8a4c, 0x7d9455, 0x4f6e3e, 0x8a9a58];
+        /** Low shrubs on the slopes of the mountains. */
+        planter.teach("alpineShrub", function ({ x, z, size: rad }) {
+            addInstance("shrub", x, groundBaseY(x, z, rad * 0.7) + rad * 0.4, z,
+                qEuler((game.rng() - 0.5) * 0.35, game.rng() * 3, (game.rng() - 0.5) * 0.35), rad, rad * 0.62, rad, pick(ALPINE_COLS));
+        });
         /* Reeds, or what else grows in clumps where there are more kinds. */
         const { InClumps, kindAt } = InselAdventure.WildAbilities;
         const reedBeds = new InselAdventure.ReedBeds();
-        /** What stands in clumps at a place. @param {number} x @param {number} z @returns {{ kind: string, part: string, colours: number[] }} */
-        function reedAt(x, z) {
-            const kind = kindAt(InClumps, x, z);
-            return { kind: kind, part: partOf(Wilds.get(kind).models[0]), colours: Wilds.settings(kind, InClumps).colours.map(function (/** @type {any} */ one) {
+        /** Part and colours of what stands in clumps. @param {string} kind */
+        function stalksOf(kind) {
+            return { part: partOf(Wilds.get(kind).models[0]), colours: Wilds.settings(kind, InClumps).colours.map(function (/** @type {any} */ one) {
                 return one.colour;
             }) };
         }
+        /** Plants reeds, or what else grows in clumps at this place. @param {string} way @param {{ x: number, z: number, look?: number }} spot @param {(() => number)} [random] */
+        function addReeds(way, spot, random) {
+            planter.plant(way, spot, { kind: kindAt(InClumps, spot.x, spot.z), ...random && { random } });
+        }
         function addReedCluster(x, z) {
-            const entries = [], reed = reedAt(x, z);
+            addReeds("reedCluster", { x, z });
+        }
+        planter.teach("reedCluster", function ({ x, z }, kind) {
+            const entries = [], reed = stalksOf(kind);
             for (let i = 0; i < 4; i++) {
                 const rx = x + (game.rng() - 0.5) * 1.1, rz = z + (game.rng() - 0.5) * 1.1;
                 entries.push(addInstance(reed.part, rx, groundH(rx, rz) - 0.15, rz,
                     qEuler((game.rng() - 0.5) * 0.22, game.rng() * 3, (game.rng() - 0.5) * 0.22),
                     1.5 + game.rng(), 1.15 + game.rng() * 0.9, 1.5 + game.rng(), pick(reed.colours)));
             }
-            reedBeds.add(x, z, reed.kind, entries);
-        }
+            reedBeds.add(x, z, kind, entries);
+        }, ["x", "z", "seed"]);
+        /* Single clumps of a dense belt: in lakes and on the banks of rivers; wide, tall: least and how much more. */
+        Object.entries({
+            reedBelt: { wide: [1.5, 0.9], tall: [1.2, 0.7], lean: 0.16 },
+            reedBank: { wide: [1.7, 1.0], tall: [1.15, 0.85], lean: 0.18 }
+        }).forEach(function ([way, like]) {
+            planter.teach(way, function ({ x, z }, kind) {
+                const reed = stalksOf(kind), wide = like.wide[0] + game.rng() * like.wide[1];
+                reedBeds.add(x, z, kind, [addInstance(reed.part, x, groundH(x, z) - 0.1, z,
+                    qEuler((game.rng() - 0.5) * like.lean, game.rng() * 6, (game.rng() - 0.5) * like.lean),
+                    wide, like.tall[0] + game.rng() * like.tall[1], wide, pick(reed.colours))]);
+            }, ["x", "z", "seed"]);
+        });
+        planter.teach("reedMire", function ({ x, z, look }, kind) {
+            const reed = stalksOf(kind), wide = 1.5 + game.rng() * 0.9, tall = 0.95 + game.rng() * 0.7, turn = game.rng() * 6;
+            reedBeds.add(x, z, kind, [addInstance(reed.part, x, groundH(x, z) - 0.1, z, qEuler(0.06, turn, -0.05), wide, tall, wide, reed.colours[look % reed.colours.length])]);
+        }, ["x", "z", "look", "seed"]);
         function addRock(x, z, s) {
-            if (siteTaken(x, z, s)) {
-                return;
+            if (!siteTaken(x, z, s)) {
+                planter.plant("rock", { x, z, size: s });
             }
+        }
+        planter.teach("rock", function ({ x, z, size: s }) {
             const y = groundBaseY(x, z, s * 0.7);
             addInstance("rock", x, y + s * 0.08, z,
                 qEuler(game.rng() * 3, game.rng() * 3, game.rng() * 3),
                 s * (0.8 + game.rng() * 0.7), s * (0.55 + game.rng() * 0.6), s * (0.8 + game.rng() * 0.7),
                 Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.r ? pick(BASALT_COLS) : pick(ROCK_COLS));
-        }
+        });
 
-        (function plantIsland() {
+        /** Where trees, bushes, reeds and rocks stand, by the rules of data/planting.js. */
+        function plantIsland() {
             let i, k, a, d, x, z, h, cx, cz, count, at;
             function clearOf(x, z, r) {
                 if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < r) {
@@ -874,13 +960,12 @@
                     }
                     for (let row = 0; row < belt.rows; row++) {
                         const bx = lk.x + dx * (bd + row * belt.between) + (beltRng() - 0.5) * 1.6, bz = lk.z + dz * (bd + row * belt.between) + (beltRng() - 0.5) * 1.6;
-                        const reed = reedAt(bx, bz), by = groundH(bx, bz), wide = 1.5 + beltRng() * 0.9;
+                        const by = groundH(bx, bz);
                         if (by > lk.level + 0.35 || by < lk.level - 1.1) {
+                            beltRng();
                             continue;
                         }
-                        reedBeds.add(bx, bz, reed.kind, [addInstance(reed.part, bx, by - 0.1, bz,
-                            qEuler((beltRng() - 0.5) * 0.16, beltRng() * 6, (beltRng() - 0.5) * 0.16),
-                            wide, 1.2 + beltRng() * 0.7, wide, reed.colours[Math.floor(beltRng() * reed.colours.length)])]);
+                        addReeds("reedBelt", { x: bx, z: bz }, beltRng);
                     }
                 }
             });
@@ -976,11 +1061,16 @@
                     addRock(x, z, within(basalt.size));
                 }
             }
-        })();
+        }
+        if (planter.listed) {
+            planter.sow();
+        } else {
+            plantIsland();
+        }
 
         return {
             within, countOf, LEAF_COLS, PINE_COLS, WET_STONE_COLS, ROCK_COLS, BASALT_COLS, pick, axisPoint, qYawPitch, treeRegistry, treeGrid, treeRoomAt, pruneInlandPalms,
-            thinTrees, addLeafy, fruitTrees, appleTrees, isTreeFruit, leafBall, addPine, reedAt, reedBeds, addReedCluster, addRock
+            thinTrees, addLeafy, fruitTrees, appleTrees, isTreeFruit, leafBall, addPine, addReeds, reedBeds, addReedCluster, addRock
         };
     }
 

@@ -1,9 +1,9 @@
 /**
  * Insel Adventure - data: what lies about to be gathered, and the trunks that fell long ago.
  *
- * Like data/planting.js: strewn at random, but always the same way. What has been gathered
- * is saved by its number in that order, so a change in piles (here or in wilds/piles.js) makes old saves miss other
- * piles than before, and one in woods, meadows or deadwood other plants and trunks.
+ * Like data/planting.js: strewn at random, but always the same way. The piles lie where the list of the island says
+ * (assets/islands/home/planting.js); a change of piles here or in wilds/piles.js shows after tools/plant-island.js wrote it anew.
+ * One in woods, meadows or deadwood shows at once, and old saves then miss other plants and trunks.
  *
  * number: how many on an island of the basic size. count, size, away: [from, to].
  * height: metres above the sea; the upper end moves with the height of the mountains.

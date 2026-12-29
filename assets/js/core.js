@@ -50,9 +50,12 @@
     /** The same source as a plain function returning the next number. */
         static source(seed) {
             const random = new SeededRandom(seed);
-            return function () {
+            /* state(): a source made with this number goes on from here in the same way. */
+            return Object.assign(function () {
                 return random.next();
-            };
+            }, { state: function () {
+                return random.state;
+            } });
         }
 
         constructor(seed) {

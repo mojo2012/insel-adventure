@@ -2,9 +2,11 @@
  * Insel Adventure - data: how dense the woods, tall grass, reeds and stones are, and where.
  *
  * What kind of tree stands at a spot is in wilds/trees-*.js, what a boulder is like in wilds/stones.js, flowers and ferns are in
- * data/meadow.js. Everything here is strewn at random, but always the same way. Felled
- * trees and broken boulders are saved by their number in that order: a change here
- * makes a different island, on which old saves miss other trees than before.
+ * data/meadow.js.
+ *
+ * Of these rules the game itself only uses palmBeach, forest, tallGrass and volcano.grass. All single trees, stones and
+ * reeds come out of the list assets/islands/home/planting.js, which tools/plant-island.js wrote by these rules: run it after a change here.
+ * An island without a list is planted by them when the game starts.
  *
  * number: how many are tried on an island of the basic size, those in unfit places are left
  *   out. count: [from, to] in one group. size: [from, to]. spread: metres around the middle

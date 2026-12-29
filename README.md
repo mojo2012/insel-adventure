@@ -1101,7 +1101,10 @@ Three.js dependency and can be tested in Node.
   and halls, and
   for flowers, ferns and water plants. `tests/data.test.js` checks them
 - `assets/js/data/planting.js` — how dense the woods, tall grass, reeds and stones are and where
-  they stand. A change makes a different island: felled trees in old saves no longer fit
+  they stand, as rules. They only speak when the island is planted anew: `node tools/plant-island.js`
+- `assets/islands/home/planting.js` — the island itself: one line for every tree, bush, stone, reed, pile and
+  crag, with place, size and a seed for all that is random about it. Lines may be changed, added
+  and taken away by hand; its head explains them. The dense forest in between grows by itself
 - `assets/js/data/finds.js` — piles at certain places and more stones, mushrooms, flowers and
   trunks that fell long ago, shells and starfish: how many, how large and where
 - `assets/js/data/animals.js` — the animals of the island: who is always there, how the map is
@@ -1499,6 +1502,8 @@ Three.js dependency and can be tested in Node.
   rivers
 - `assets/js/tree-shapes.js` — `TreeShapes`: textures and geometry of trunks,
   limbs, crowns, fruit and bushes
+- `assets/js/planter.js` — `Planter`: plants what is in the list of the island. Whoever builds a thing teaches
+  how (`teach`), `sow` plants the list, `plant` one thing by the rules, `written` gives the list back
 - `assets/js/instancing.js` — `Instancing`: everything drawn many times: parts
   with their levels of detail, the batcher that draws them in chunks, and the
   grid of colliders that belongs to them
