@@ -1,7 +1,7 @@
 /**
  * Insel Adventure - data: how trees grow, what they give, and the fruit that is planted.
  *
- * Which kinds there are is in data/trees.js, where they stand in data/planting.js. The
+ * Which kinds there are is in wilds/trees-*.js, with blows and wood, where they stand in data/planting.js. The
  * size of a tree is 1 when it is grown. ages and room decide which trees the forest has:
  * felled ones are saved by their number, so a change makes old saves miss other trees.
  */

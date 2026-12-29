@@ -37,7 +37,7 @@
         planting.treeRegistry.forEach(function (t) {
           if (t.removed) return;
           detailed++;
-          var row = byType[t.type] || (byType[t.type] = { count: 0, maxHeight: 0 });
+          var row = byType[t.kind] || (byType[t.kind] = { count: 0, maxHeight: 0 });
           row.count++;
           if (t.height > row.maxHeight) row.maxHeight = Math.round(t.height * 10) / 10;
           if ((t.ageFactor || 0) > 2.3) ancient++;

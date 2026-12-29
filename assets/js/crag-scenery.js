@@ -14,6 +14,7 @@
       PINE_COLS, pick, moundAt, rockWithin, treeRegistry, treeGrid, addLeafy, addPine, addRock, boulders, trailDist, landmarkDist, groundSkin, nodes, nodeCells, nodeCovers, vineRocks,
       rockArches, cragShapes, filledPits, trenches, bridgeNear, lava
     } = game;
+    var { WildAbilities: { OnBeach, treeCan } } = InselAdventure;
 
     /* ================= Crags =================
        Rock breaks through the mountain sides (crags.js), with fallen blocks at its
@@ -180,7 +181,7 @@
         var trunk = tree.entries.find(function (e) { return e && /trunk/i.test(e.part); });
         if (!trunk) return;
         var soil = !tree.entries.some(function (e) { return e && e.part === "treeSoil"; });
-        foot(groundH, trunk.x, trunk.z, trunk.sx, tree.type === "palm" ? null : trunk.color, soil, 0.5).forEach(function (e) { tree.entries.push(e); });
+        foot(groundH, trunk.x, trunk.z, trunk.sx, treeCan(tree, OnBeach) ? null : trunk.color, soil, 0.5).forEach(function (e) { tree.entries.push(e); });
       });
     })();
     forestStreamer.natural = forestStreamer.exclusions.length;

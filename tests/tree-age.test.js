@@ -75,8 +75,8 @@ test("felling an ancient giant takes long and yields much wood", () => {
 });
 
 test("ancient giants claim a wide clearing", () => {
-  const matureRoom = TreeSpacingRules.radiusFor(12, "leafy");
-  const ancientRoom = TreeSpacingRules.radiusFor(55, "leafy");
+  const matureRoom = TreeSpacingRules.radiusFor(12, "broadleaf");
+  const ancientRoom = TreeSpacingRules.radiusFor(55, "broadleaf");
   const ancientPineRoom = TreeSpacingRules.radiusFor(67, "pine");
   assert.ok(ancientRoom > matureRoom * 3, "leafy room " + ancientRoom);
   assert.ok(ancientPineRoom > 8, "pine room " + ancientPineRoom);

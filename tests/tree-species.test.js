@@ -38,10 +38,10 @@ test("the ground decides which kinds are common", () => {
 
 test("a place always gives the same tree and names follow kind and age", () => {
   assert.equal(rollAt(12.34, -5), rollAt(12.34, -5));
-  assert.equal(labelFor(LEAFY[0], false, "mature"), "Eiche");
-  assert.equal(labelFor(PINE[0], true, "sapling"), "Junge Fichte");
-  assert.equal(labelFor(LEAFY.find((form) => form.id === "maple"), false, "ancient"), "Uralter Ahorn");
-  assert.equal(labelFor(leafy(0.999, site({})), false, "ancient"), "Abgestorbener Baum");
+  assert.equal(labelFor(LEAFY[0], "mature"), "Eiche");
+  assert.equal(labelFor(PINE[0], "sapling"), "Junge Fichte");
+  assert.equal(labelFor(LEAFY.find((form) => form.id === "maple"), "ancient"), "Uralter Ahorn");
+  assert.equal(labelFor(leafy(0.999, site({})), "ancient"), "Abgestorbener Baum");
 });
 
 test("weeping willows stand on the banks of fresh water and nowhere else", () => {
@@ -50,8 +50,8 @@ test("weeping willows stand on the banks of fresh water and nowhere else", () =>
   assert.equal(share(leafy, "willow", site({ wet: 1, bank: 0 })), 0);
   assert.equal(share(leafy, "willow", site({ wet: 1 })), 0);
   assert.equal(share(leafy, "willow", site({ wet: 1, bank: 1, high: 1 })), 0);
-  assert.equal(labelFor(willow, false, "mature"), "Trauerweide");
-  assert.equal(labelFor(willow, false, "sapling"), "Junge Trauerweide");
+  assert.equal(labelFor(willow, "mature"), "Trauerweide");
+  assert.equal(labelFor(willow, "sapling"), "Junge Trauerweide");
   // The twigs hang low, but the crown does not lie on the ground.
   const low = willow.trunkFrac + willow.mainRad * willow.squash * (willow.sink - 1.5);
   assert.ok(low > 0.05 && low < 0.25, "lowest twigs at " + low);
@@ -75,4 +75,45 @@ test("every kind has its own ground, as in nature", () => {
   assert.ok(share(pine, "fir", site({ wet: 1 })) > share(pine, "fir", dry));
   assert.ok(share(leafy, "oak", plain) > 0.2);
   LEAFY.concat(PINE).forEach((form) => assert.ok((form.size || 1) <= 1 && form.label, form.id));
+});
+
+/* ---------- The classes behind it ---------- */
+const { Wild, Wilds, WildAbilities: A, PitRules } = /** @type {any} */ (globalThis).InselAdventure;
+
+test("every tree has one shape, can be felled and has a name", () => {
+  const trees = Wilds.able(A.TreeShape).map((/** @type {any} */ one) => one.kind);
+  assert.equal(trees.length, Wilds.able(A.Broadleaf).length + Wilds.able(A.Conifer).length + 9);
+  for (const kind of trees) {
+    assert.ok(Wilds.settings(kind, A.Timber).hits > 0, kind);
+    const bears = Wilds.settings(kind, A.BearsFruit);
+    assert.ok(Wilds.ability(kind, A.ForestTree) ? Wilds.says(kind, "name") : PitRules.fruitInfo(bears.item).treeLabel, kind);
+  }
+  assert.deepEqual([LEAFY[0].kind, PINE[0].kind], ["oak", "spruce"], "all others are measured against them");
+  assert.equal(A.treeCan({ kind: "birch" }, A.Peels).settings.item, "birchBark");
+  assert.equal(A.treeCan({ kind: "oak" }, A.Peels), null);
+  assert.equal(A.treeCan(null, A.Peels), null);
+});
+
+test("names of trees are small inside an English sentence", () => {
+  /* In a process of its own, as this one has read the German texts. */
+  const { spawnSync } = require("node:child_process");
+  const say = `require("./assets/js/lang/en.js"); InselAdventure.Languages.de = InselAdventure.Languages.en; require("./assets/js/texts.js");
+    console.log(["Apple tree", "Palm", "Young oak", "Giant tree"].map((name) => InselAdventure.fillText("x {name}", { name })).join())`;
+  const out = spawnSync(process.execPath, ["-e", say], { cwd: __dirname + "/..", encoding: "utf8" });
+  assert.match(out.stdout + out.stderr, /x apple tree,x palm,x young oak,x giant tree/);
+});
+
+test("a tree with a mistake is not taken, and the error says where it is", () => {
+  const crown = { trunkFrac: 0.5, trunkWidth: 0.1, mainRad: 0.3, squash: 1, tilt: 0, spin: 0, sides: [[0, 0.2, 0.2, 0, 0.7]] };
+  const add = (/** @type {any} */ Shape, /** @type {any} */ form) => Wilds.add(class Alder extends Wild { static id = "alder"; static models = ["nature/tree-trunk"]; static abilities = [new Shape({ forms: [form] })]; });
+  assert.throws(() => add(A.Broadleaf, { ...crown, likes: { damp: 1 } }), /forms\[0\]\.likes: no place is "damp"/);
+  assert.throws(() => add(A.Broadleaf, { ...crown, likes: { always: 1 }, shuns: { "wet bank": 1 } }), /shuns/);
+  assert.throws(() => add(A.Broadleaf, { ...crown, likes: { always: 1 }, sides: [[0, 0.2]] }), /sides\[0\]/);
+  assert.throws(() => add(A.Conifer, { trunkFrac: 0.3, trunkWidth: 0.1, likes: { always: 1 } }), /tiers or a crown/);
+  assert.equal(Wilds.get("alder"), null);
+});
+
+test("no other file asks for a tree by its name", () => {
+  const fs = require("node:fs"), js = __dirname + "/../assets/js/";
+  for (const file of fs.readdirSync(js)) if (file.endsWith(".js")) assert.doesNotMatch(fs.readFileSync(js + file, "utf8"), /(tree|palm|node|\bn|\bt)\.type *[!=]== *"(palm|apple|pine|leafy|fruit)"|form(\.id|Id) *===/, file);
 });

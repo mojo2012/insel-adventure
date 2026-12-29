@@ -19,6 +19,7 @@
       plantedAppleTree, showApples, showAllWildApples, absHours, deadwood, restoreFelled, showReeds, farm,
       leadRivers, showTrenches, startGame, saveGame, saveNum, applySave, stance, gearBook, tracks
     } = game;
+    var { WildAbilities: { Shaken, treeCan } } = InselAdventure;
     var $ = function (id) { return document.getElementById(id); };
 
     /* ================= Multiplayer (PeerJS room code) =================
@@ -454,7 +455,7 @@
         w.nodes.slice(0, 4000).forEach(function (nd) {
           if (!Array.isArray(nd)) return;
           var n = nodes[nd[0]];
-          if (!n || !n.available || n.type === "apple") return;
+          if (!n || !n.available || treeCan(n.tree, Shaken)) return;
           emptyNode(n, saveNum(nd[1], (InselAdventure.Items.settings(n.type, InselAdventure.ItemAbilities.Gathered) || { respawn: 600 }).respawn, 1, 3600));
         });
       }

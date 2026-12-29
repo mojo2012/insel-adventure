@@ -58,13 +58,15 @@
     if (typeof value !== "string" || !words().smallNames) return value;
     if (!things) {
       things = {};
-      ["items", "tools", "recipes", "buildings"].forEach(function (group) {
-        Object.keys(words()[group]).forEach(function (id) {
+      ["items", "tools", "recipes", "buildings", "wilds"].forEach(function (group) {
+        Object.keys(words()[group] || {}).forEach(function (id) {
           var thing = words()[group][id];
           [thing.label, thing.plural, thing.name].forEach(function (name) { if (name) things[name.toLowerCase()] = true; });
         });
       });
-      Object.keys(words().ui.treeSpecies || {}).forEach(function (id) { things[words().ui.treeSpecies[id].toLowerCase()] = true; });
+      var { core, treePlanting } = words().ui;
+      Object.values(core && core.planted || {}).map(function (/** @type {any} */ one) { return one.tree; }).concat(Object.values(treePlanting || {}))
+        .forEach(function (name) { things[name.toLowerCase()] = true; });
     }
     var small = value.toLowerCase();   // "young oak" is known by its "oak"
     return things[small] || things[small.slice(small.indexOf(" ") + 1)] ? value.charAt(0).toLowerCase() + value.slice(1) : value;

@@ -11,6 +11,7 @@
     var {
       waterLevelAt, groundH, groundNormal, scene
     } = game;
+    var { WildAbilities: { Peels, treeCan } } = InselAdventure;
     var $ = function (id) { return document.getElementById(id); };
 
 
@@ -158,7 +159,7 @@
       var tree = game.S.nearTree;
       if (tree && !tree.felled && inside(tree.x, tree.z)) {
         if (tree.giant) ctx.giantTree = true; else ctx.tree = true;
-        if ((tree.form ? tree.form.id : tree.formId) === "birch") ctx.birch = true;
+        if (treeCan(tree, Peels)) ctx.birch = true;
       }
       if (windfall && inside(windfall.x, windfall.z)) ctx.trunk = true;
       if (game.S.nearBoulder && inside(game.S.nearBoulder.x, game.S.nearBoulder.z, game.S.nearBoulder.s * 0.92)) ctx.boulder = true;

@@ -17,7 +17,7 @@
     /* ================= Resource nodes =================
        Spread over the whole island so food, wood and stone can be found inland too. */
     var PILES = InselAdventure.GameData.finds.piles, ITEMS = InselAdventure.Catalogs.items;
-    var Wilds = InselAdventure.Wilds, { Strewn, Pile } = InselAdventure.WildAbilities;
+    var Wilds = InselAdventure.Wilds, { Strewn, Pile, OnBeach, treeCan } = InselAdventure.WildAbilities;
     var nodes = [], nodeCells = {};
     /* What a pile needs to lay itself out; entries go to the node that is being made. */
     var /** @type {any[]} */ laid = [];
@@ -71,10 +71,10 @@
     thinTrees();
     var placementRng = mulberry(20261224);
     var palmTrees = treeRegistry.filter(function (t) {
-      return t.type === "palm" && !t.removed;
+      return treeCan(t, OnBeach) && !t.removed;
     });
     var looseWoodTrees = treeRegistry.filter(function (t) {
-      return t.type !== "palm" && !t.removed;
+      return !treeCan(t, OnBeach) && !t.removed;
     });
     function nearestTreeOf(list, x, z) {
       var best = null, bestD = Infinity;

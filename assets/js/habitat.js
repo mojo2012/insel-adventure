@@ -1,7 +1,7 @@
 /**
  * Insel Adventure - what grows at a place, chosen by what each kind likes.
  *
- * likes, shuns and onDry are explained in data/trees.js. No DOM, no Three.js.
+ * likes, shuns and onDry are explained in abilities/trees.js. No DOM, no Three.js.
  */
 (function (global) {
   "use strict";

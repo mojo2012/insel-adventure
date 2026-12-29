@@ -14,6 +14,7 @@
       config, waterDepthAt, groundH, scene, tire, treeGeo, writeEntry, appleTrees, S, noiseBurst, sfx, recordDiscovery, toast, refreshHUD, gainItem,
       beginAction, absHours, chipBurst
     } = game;
+    var { WildAbilities: { Shaken, treeCan } } = InselAdventure;
 
     /* Apples on wild and planted apple trees (rules in apple-trees.js).
        A target is either a registered wild tree or the pseudo-tree of a
@@ -25,14 +26,15 @@
     /** Growth of the planted trees that sway. */
     var shakingHoles = new Set();
     function isPlantedAppleHole(hole) {
-      return !!hole && hole.get(InselAdventure.Abilities.Growth).fruit === "apple";
+      var form = hole && InselAdventure.FruitTrees.KINDS[hole.get(InselAdventure.Abilities.Growth).fruit];
+      return !!form && !!treeCan(form, Shaken);
     }
     var /** @type {WeakMap<any, any>} */ appleTreesOf = new WeakMap();
     /** The planted apple tree of a pit as a climbable, shakeable target. */
     function plantedAppleTree(hole) {
       var tree = appleTreesOf.get(hole);
       if (!tree) appleTreesOf.set(hole, tree = {
-        type: "apple", planted: true, hole: hole, label: phrase("appleHarvest.appleTree")
+        kind: InselAdventure.FruitTrees.KINDS[hole.get(InselAdventure.Abilities.Growth).fruit].kind, planted: true, hole: hole, label: phrase("appleHarvest.appleTree")
       });
       tree.x = hole.x; tree.z = hole.z;
       tree.s = (hole.get(InselAdventure.Abilities.Growth).scale || 1) * config.treeScale;

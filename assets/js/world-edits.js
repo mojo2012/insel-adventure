@@ -412,7 +412,7 @@
     function thingsNear(x, z, r) {
       var out = [];
       function add(id, what, at, more) { if (Math.hypot(at.x - x, at.z - z) <= r) out.push(Object.assign({ id: id, what: what, x: round(at.x, 10), z: round(at.z, 10) }, more)); }
-      treeRegistry.forEach(function (t) { if (!t.removed) add("tree:" + t.id, t.felled ? "felled tree" : "tree", t, { kind: t.type, height: round(t.height || 0, 10) }); });
+      treeRegistry.forEach(function (t) { if (!t.removed) add("tree:" + t.id, t.felled ? "felled tree" : "tree", t, { kind: t.kind, height: round(t.height || 0, 10) }); });
       Object.keys(forestStreamer.chunks).forEach(function (key) {
         forestStreamer.chunks[key].entries.forEach(function (t) { add("forest:" + t.id, t.felled ? "felled tree" : "tree", t, { kind: t.label, height: round(t.height, 10) }); });
       });

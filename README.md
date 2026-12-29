@@ -992,7 +992,7 @@ Three.js dependency and can be tested in Node.
   texts under `items.<id>` (and `recipes.<id>`) in every language and an icon in `inventory-panel.js`; a new
   file also a line in `index.html` and `catalogs.js`
 - `assets/js/wilds/` — what grows and lies on the island by itself and can be gathered: `mushrooms.js`, `flowers.js`,
-  `shore.js` (shells, starfish), `piles.js` (coconuts, berries, wood, stones), `stands.js` (reeds, grain, grass). One class each: its models, how often it is
+  `shore.js` (shells, starfish), `piles.js` (coconuts, berries, wood, stones), `stands.js` (reeds, grain, grass) and the trees: `trees-leafy.js`, `trees-conifers.js`, `trees-palms.js`, `trees-fruit.js`. One class each: its models, how often it is
   met, how large it gets, which item it gives and when there is another. A new one is such a class at the end of its file; the item it gives is one of `items/`
 - `assets/js/wild.js` — `Wild`, an `Entity` of which there are too many to make one each, and what they can do:
   `GrowsInWoods`, `GrowsInMeadows` (both a `Patch`, strewn by `forage.js`), `LiesAtShore` (by `sea-life.js`), `Gives`.
@@ -1006,6 +1006,11 @@ Three.js dependency and can be tested in Node.
   island; `tall-grass.js`). A class holds the rules of a kind, how much it gives and when it is back; no plant is ever
   made one by one. More kinds share the places by `share`; an item with `Seed({ grows })` is what a crop is sown with.
   What the game says about them is under `wilds.<id>` in `lang/`; the sentences of knife and sickle still speak of reeds
+- `assets/js/abilities/trees.js` — what trees can do. How one is built: `Broadleaf` and `Conifer` (the forest; each with one
+  or more forms, colours and what they like and shun), `PalmShape`, `OrchardShape`, all of them a `TreeShape`, and `OwnLimbs`.
+  Where: `OnBeach`, `OnSavanna`. What it gives: `Timber`, `Peels` (bark), `BearsFruit`, `HangsFruit`, `Shaken`, `PickedInCrown`.
+  A tree is a plain entry with the `kind` of its class; `treeCan(tree, Peels)` asks for what it can do, and no file asks
+  whether it is a birch. A new kind of the forest takes places from the others: they become another kind, but no tree moves
 - `assets/js/item.js` — `Item`, an `Entity` of which only the number is known, and what items can do:
   `Recipe` (cost, fuel, place, yield), `Food`, `Poisonous`, `Gathered`, `Rare`, `Secret`, `Counts`, `Bait`, `Seed`,
   `Lasting`, `InBook`, and one button in the inventory: `GivesLight`, `LaysOut`, `LaysInWater`, `LeansOn`, `FliesOff`.
@@ -1083,8 +1088,8 @@ Three.js dependency and can be tested in Node.
   explains the fields; `tests/world.test.js` finds names that lead nowhere
 - `assets/js/data/news.js` — the "Neuigkeiten" of the start screen in both languages, newest
   first; add one at the top for every change worth telling the player about
-- `assets/js/data/caves.js`, `trees.js`, `meadow.js` — the same for the shape of caves, mines
-  and halls, for the kinds of trees with what they look like and which ground they like, and
+- `assets/js/data/caves.js`, `meadow.js` — the same for the shape of caves, mines
+  and halls, and
   for flowers, ferns and water plants. `tests/data.test.js` checks them
 - `assets/js/data/planting.js` — how dense the woods, tall grass, reeds and stones are and where
   they stand. A change makes a different island: felled trees in old saves no longer fit
@@ -1124,13 +1129,13 @@ Three.js dependency and can be tested in Node.
   height field, trail ramps, height grid with triangle-exact grounding
   queries, forest-density mask and safe-position lookup for old saves;
   `mendRiverShores` piles up even banks where a river runs just above the sea
-- `assets/js/tree-species.js` — `TreeSpecies`: the kinds of trees of
-  `data/trees.js` with name and colour, and which one grows at a place: weeping and
+- `assets/js/tree-species.js` — `TreeSpecies`: the forms of all
+  `Broadleaf` and `Conifer` classes with name and colour, and which one grows at a place: weeping and
   white willow, poplar and plane on banks, ash and elm in the floodplain, oak,
   hornbeam and lime in the lowland, beech, maple and rowan in the hills, black
   locust and field maple on dry soil, spruce, fir, larch, Scots and mountain pine
 - `assets/js/fruit-trees.js` — `FruitTrees`: apple, pear, plum, cherry, orange,
-  walnut, chestnut and hazelnut (`data/trees.js`): which one grows at a place and
+  walnut, chestnut and hazelnut (`wilds/trees-fruit.js`): which one grows at a place and
   on which twigs of the crown the fruit hangs
 - `assets/js/terrain-erosion.js` — `TerrainErosion`: river erosion on a
   height grid, free of DOM and Three.js

@@ -107,7 +107,7 @@ Abilities (each written once, used by many):
       `Paddles`), `Voice`, `Hooves`, `Meat`, `LeavesCarcass`, `ShiesAway` and others.
       Small ones: `Schools`, `Scuttles`, `Flutters`, `Hops`, `Overhead`, and `Netted`, `Grabbed` for catching them
 - [x] `Health` for animals: life, blows, what is left of it. A file of its own in `abilities/`
-- [ ] `Health` for trees and boulders, with the plants
+- [ ] `Health` for boulders; trees have their blows and wood in `Timber`
 - [ ] `Destructible`: taking a building down and what one gets back. That blows or animals destroy
       buildings would be new to the game; ask first
 - [x] Items (`item.js`): `Recipe`, `Food`, `Poisonous`, `Gathered`, `Rare`, `Bait`, `Seed`, `GivesLight` and others
@@ -166,7 +166,9 @@ Animals:
 Plants and what one gathers. One class per kind; the thousands of trees and stalks stay plain
 entries that refer to it, or the game gets too slow:
 
-- [ ] Trees: leafy, conifers, palms and the 8 kinds of fruit trees
+- [x] Trees: leafy, conifers, palms and the 8 kinds of fruit trees (`wilds/trees-*.js`, `abilities/trees.js`). How they are put
+      together from trunk, limbs and crown stays in `tree-planting.js` and `forest-streaming.js`; `tests/tree-species.test.js`
+      watches that no other file asks for one by name
 - [x] Piles to gather: coconuts, bushes with berries, wood and stones (`wilds/piles.js`, `abilities/piles.js`)
 - [x] Reeds, tall grass, grain (`wilds/stands.js`, `abilities/stands.js`): one class with the rules per kind, never one per stalk
 - [x] Flowers, mushrooms, shells and starfish (`wild.js`, classes in `wilds/`): `GrowsInWoods`, `GrowsInMeadows`, `LiesAtShore`, `Gives`.
@@ -264,7 +266,7 @@ water and shaders stay rules, with their numbers as data.
       animals, figure, rocks in the sea, crowns.
 - [x] Roofs, gables, ridges, posts, skirting and steps of a base (`building`), cut and repeated by the game.
 - [x] All models out of the code, see the list below.
-- [x] The shape of the caves (`data/caves.js`), the kinds of trees and what grows on the ground (`data/trees.js`, `data/meadow.js`) as data.
+- [x] The shape of the caves (`data/caves.js`), what grows on the ground (`data/meadow.js`) and the kinds of trees (now classes in `wilds/`) as data.
 - [x] How dense the woods, tall grass, reeds and stones are (`data/planting.js`).
 - [x] What can be gathered on land and fallen trees (`data/finds.js`).
 - [x] Finds at the sea (`data/finds.js`), the animals and where they live (`data/animals.js`).

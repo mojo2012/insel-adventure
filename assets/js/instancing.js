@@ -475,11 +475,6 @@
         bank: 1 - smooth(6, 40, ri && !ri.dry ? Math.min(freshDist, Math.max(0, ri.dist - 6 * ri.width)) : freshDist)
       });
     }
-    /** Is this tree (detailed or streamed) a birch? */
-    function isBirch(tree) {
-      return !!tree &&
-        (tree.form ? tree.form.id === "birch" : tree.formId === "birch");
-    }
     /* Ripe and green coconuts in the crown of a palm. */
     var RIPE_NUT = 0x9a7348, GREEN_NUT = 0x86a044;
     /* Fruit is too small to be seen beyond this many metres. */
@@ -576,7 +571,7 @@
 
     return {
       TREE_LOD, LARGEST, setTreeLod, lodNeeded, largeness, leafSheet, sheetMaterial, get PARTS() { return PARTS; }, partOf, cragShapes, _up, qEuler, qDir, sharedGeometry, setTint, tinted,
-      treeFormAt, isBirch, RIPE_NUT, GREEN_NUT, instanceBatcher, _dummy, _tmpColor, hammerRocks, hammerRockGrid, updateHammerRock, addInstance,
+      treeFormAt, RIPE_NUT, GREEN_NUT, instanceBatcher, _dummy, _tmpColor, hammerRocks, hammerRockGrid, updateHammerRock, addInstance,
       writeEntry, finalizeInstances, updateChunkVisibility, collisionGrid, addCollider, stepStones, stoneTop, rockWithin
     };
   }

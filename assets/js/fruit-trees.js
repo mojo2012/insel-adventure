@@ -2,8 +2,8 @@
  * Insel Adventure - fruit and nut trees: which one grows at a place, and where on a
  * crown the fruit hangs.
  *
- * What the kinds look like and where they grow is in data/trees.js, the fruit itself in
- * assets/models/food, food values in data/items.js and growing times in core.js (PitRules).
+ * What the kinds look like and where they grow say the classes in wilds/trees-fruit.js, the fruit itself is in
+ * assets/models/food, food values in items/ and growing times in core.js (PitRules).
  */
 (function (global) {
   "use strict";
@@ -11,17 +11,18 @@
   /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
-  if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.trees)) require("./data/trees.js");
+  if (typeof require === "function" && !InselAdventure.Catalogs) require("./catalogs.js");
   var Habitat = InselAdventure.Habitat || require("./habitat.js");
 
-  /* As in the data, with weight(site) and colours as numbers. */
-  var KINDS = {}, FRUIT = InselAdventure.GameData.trees.fruit, NAMES = Object.keys(FRUIT);
-  NAMES.forEach(function (name) {
-    KINDS[name] = Object.assign({}, FRUIT[name], {
-      weight: Habitat.weigh(FRUIT[name]),
-      colours: FRUIT[name].colours.map(function (hex) { return parseInt(hex.slice(1), 16); })
-    });
+  var { Wilds, WildAbilities: { OrchardShape, BearsFruit, HangsFruit } } = InselAdventure;
+
+  /* By their fruit, as it is planted: the numbers of the class, its id as kind, and weight(site). */
+  var KINDS = {};
+  Wilds.able(OrchardShape).forEach(function (one) {
+    var shape = one.ability.settings;
+    KINDS[Wilds.settings(one.kind, BearsFruit).item] = Object.assign({ kind: one.kind }, shape, Wilds.settings(one.kind, HangsFruit), { weight: Habitat.weigh(shape) });
   });
+  var NAMES = Object.keys(KINDS);
 
   function choose(roll, site) {
     return NAMES[Habitat.choose(NAMES.map(function (name, i) { return { weight: KINDS[name].weight, i: i }; }), roll, site).i];

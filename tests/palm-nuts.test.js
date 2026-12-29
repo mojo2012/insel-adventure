@@ -33,23 +33,24 @@ test("E harvests on a palm; descending is a separate deliberate control", () => 
   const app = require("./app-source.js").appSource;
   const html = require("./page-source.js").html;
   // The palm branch comes before the generic tree slide in interact().
-  const palmBranch = app.indexOf('climb.tree.type === "palm") harvestPalmNuts()');
+  const palmBranch = app.indexOf('treeCan(climb.tree, PickedInCrown)) harvestCrown()');
   const slideToggle = app.indexOf("climb.slide = !climb.slide");
   assert.ok(palmBranch > 0 && slideToggle > palmBranch);
   // Harvest animation, inventory gain, crown depletion and persistence.
-  assert.match(app, /climb\.pick = \{ t: 0, done: false, kind: "palm", dur: 0\.9 \}/);
-  assert.match(app, /pickNut\(c\.tree\)/);
+  assert.match(app, /climb\.pick = \{ t: 0, done: false, dur: picks\.settings\.seconds \}/);
+  assert.match(app, /pickInCrown\(c\.tree\)/);
   assert.match(app, /showNuts\(palm\);\s+gainItem\("coconut"/);
   assert.match(app, /palmNuts: palmNuts\.serialize\(\)/);
   assert.match(app, /palmNuts\.restore\(/);
+  const words = require("node:fs").readFileSync(__dirname + "/../assets/js/lang/de.js", "utf8");
   // Standard-German prompt and the no-ripe-nuts message; player stays up.
-  assert.match(app, /<b>E<\/b>: Kokosnüsse ernten \(noch /);
-  assert.match(app, /<b>E<\/b>: Keine reifen Kokosnüsse/);
-  assert.match(app, /Keine reifen Kokosnüsse an dieser Palme/);
-  assert.match(app, /<b>S<\/b>: Hinunterklettern · <b>G<\/b>: Auswahl/);
+  assert.match(words, /<b>E<\/b>: Kokosnüsse ernten \(noch /);
+  assert.match(words, /<b>E<\/b>: Keine reifen Kokosnüsse/);
+  assert.match(words, /Keine reifen Kokosnüsse an dieser Palme/);
+  assert.match(words, /<b>S<\/b>: Hinunterklettern · <b>G<\/b>: Auswahl/);
   // G menu and the touch descend button are the deliberate way down.
   assert.match(app, /function openClimbMenu\(\)/);
-  assert.match(app, /title: "Kokosnüsse ernten"/);
+  assert.match(words, /pick: "Kokosnüsse ernten"/);
   assert.match(app, /title: "Hinunterrutschen"/);
   assert.match(html, /id="btnDescend"[^>]*>Hinunterrutschen</);
   assert.match(app, /\$\("btnDescend"\)\.addEventListener\("click"/);

@@ -854,7 +854,7 @@ var felling = IA.FelledTrees.create(THREE, {
   cutWoodTexture: riverside.cutWoodTexture, clamp, lerp, smooth, mulberry, terrain, groundH, scene, camera,
   get softwareRenderer() { return softwareRenderer; }, tire, photoScans, nature, siteTaken: ground.siteTaken, treeTex: shapes.treeTex,
   models, TRUNK_SHAPES: shapes.TRUNK_SHAPES, stumpPiece: shapes.stumpPiece, trunkBend: shapes.trunkBend, trunkPiece: shapes.trunkPiece,
-  trunkRadius: shapes.trunkRadius, get PARTS() { return instancing.PARTS; }, isBirch: instancing.isBirch, hammerRockGrid: instancing.hammerRockGrid,
+  trunkRadius: shapes.trunkRadius, get PARTS() { return instancing.PARTS; }, hammerRockGrid: instancing.hammerRockGrid,
   updateHammerRock: instancing.updateHammerRock, writeEntry: instancing.writeEntry, collisionGrid: instancing.collisionGrid,
   rockWithin: instancing.rockWithin, forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry, treeGrid: planting.treeGrid,
   isTreeFruit: planting.isTreeFruit, boulders: stones.boulders, updateBoulderVisual: stones.updateBoulderVisual, FADE_PARTS: fading.FADE_PARTS,
@@ -877,7 +877,7 @@ var fields = IA.FieldWork.create(THREE, {
   get climbing() { return climbing; }
 });
 var treeWork = IA.TreeWork.create(THREE, {
-  clamp, groundH, palmHabitatAt, scene, tire, isBirch: instancing.isBirch, forestStreamer: forest.forestStreamer,
+  clamp, groundH, palmHabitatAt, scene, tire, forestStreamer: forest.forestStreamer,
   treeRegistry: planting.treeRegistry, reedBeds: planting.reedBeds, nodes: resources.nodes, setNodeScale: resources.setNodeScale,
   palmTrees: resources.palmTrees, S, tone: sound.tone, noiseBurst: sound.noiseBurst, sfx: sound.sfx,
   recordDiscovery: logbook.recordDiscovery, equipTool, toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip,
@@ -909,7 +909,7 @@ var pits = IA.PitWork.create(THREE, {
   tooTiredFor: fields.tooTiredFor, discoverItem: bag.discoverItem, get saving() { return saving; }, get climbing() { return climbing; }
 });
 var menus = IA.ActionMenu.create({
-  entities, palmHabitatAt, isBirch: instancing.isBirch, isTreeFruit: planting.isTreeFruit, tallGrass: meadow.tallGrass, ITEMS: resources.ITEMS, S,
+  entities, palmHabitatAt, isTreeFruit: planting.isTreeFruit, tallGrass: meadow.tallGrass, ITEMS: resources.ITEMS, S,
   parts, craftContext: home.craftContext,
   initAudio: sound.initAudio, ICONS: bag.ICONS, closeOtherDialogs: dialogs.closeOtherDialogs,
   dialogsChanged: dialogs.dialogsChanged, costText, canAfford, equipTool, nearCampfire: crafting.nearCampfire, craftItem: crafting.craftItem,
@@ -1165,7 +1165,7 @@ var resting = IA.Resting.create({
 });
 
 var prompt = IA.InteractionPrompt.create({
-  entities, waterLevelAt, isBirch: instancing.isBirch, forestStreamer: forest.forestStreamer, treeGrid: planting.treeGrid, reedBeds: planting.reedBeds,
+  entities, waterLevelAt, forestStreamer: forest.forestStreamer, treeGrid: planting.treeGrid, reedBeds: planting.reedBeds,
   seaLife, forage, ITEMS: resources.ITEMS, nodes: resources.nodes, controlHeading: aiming.controlHeading, markerGoal: aiming.markerGoal,
   hideActionSector: aiming.hideActionSector, updateActionSector: aiming.updateActionSector, places, S,
   parts, craftContext: home.craftContext,
@@ -1173,7 +1173,7 @@ var prompt = IA.InteractionPrompt.create({
   placingAction: building.placingAction, sitingAction: building.sitingAction, get siting() { return building.siting; },
   get mineCart() { return mineCart; }, get mineSpots() { return mining.mineSpots; }, rockFaceHere: mining.rockFaceHere, pruneLeft: mining.pruneLeft,
   get thrownSpear() { return hunting.thrownSpear; }, bowAim: hunting.bowAim, nearestAnimal: hunting.nearestAnimal, nameOf: hunting.nameOf,
-  gameAround: hunting.gameAround, huntAction: hunting.huntAction, stuckArrowNear: hunting.stuckArrowNear, nutsLeft: gathering.nutsLeft,
+  gameAround: hunting.gameAround, huntAction: hunting.huntAction, stuckArrowNear: hunting.stuckArrowNear, crownLeft: gathering.crownLeft,
   isPlantedAppleHole: apples.isPlantedAppleHole, plantedAppleTree: apples.plantedAppleTree, applesLeft: apples.applesLeft,
   appleReserve: apples.appleReserve, nearestFallenApple: apples.nearestFallenApple, netAction: gathering.netAction,
   fishing: angling.fishing,
@@ -1259,9 +1259,9 @@ var climbing = IA.PlayerClimbing.create(THREE, {
   trunkRadius: shapes.trunkRadius, forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry, player, vineRocks,
   raisedFloorAt: riverside.raisedFloorAt, get crags() { return cliffs.crags; }, controlHeading: aiming.controlHeading, places, S,
   standingHeight: home.standingHeight, noiseBurst: sound.noiseBurst, sfx: sound.sfx, ICONS: bag.ICONS, syncSwimTool,
-  toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip, nutsLeft: gathering.nutsLeft, pickNut: gathering.pickNut,
+  toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip, crownLeft: gathering.crownLeft, pickInCrown: gathering.pickInCrown,
   isPlantedAppleHole: apples.isPlantedAppleHole, plantedAppleTree: apples.plantedAppleTree, appleKeyOf: apples.appleKeyOf,
-  applesLeft: apples.applesLeft, pickAllApples: apples.pickAllApples, get playerAction() { return work.playerAction; },
+  get playerAction() { return work.playerAction; },
   set playerAction(value) { work.playerAction = value; }, absHours, felledKey: felling.felledKey, treePartsOf: felling.treePartsOf,
   choiceMenuOpen: menus.choiceMenuOpen, openChoiceMenu: menus.openChoiceMenu, menuChoiceButton: menus.menuChoiceButton, saveGame: saving.saveGame,
   get weatherNow() { return sky.weatherNow; }, movePlayer: movement.movePlayer, wishedDirection: movement.wishedDirection,

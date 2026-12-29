@@ -81,7 +81,9 @@ test("a new kind only has to say its share", () => {
 
 test("what is found is an item, and places in the save game stay apart", () => {
   for (const Kind of Wilds.all()) {
-    const gives = Wilds.settings(Kind.id, A.Gives);
+    const gives = Wilds.settings(Kind.id, A.Gives), bears = Wilds.settings(Kind.id, A.BearsFruit) || Wilds.settings(Kind.id, A.Peels);
+    if (bears) assert.ok(Catalogs.items[bears.item], Kind.id);
+    if (Wilds.ability(Kind.id, A.TreeShape)) continue;
     assert.ok(Catalogs.items[gives.item], Kind.id);
     const cut = Kind.abilities.find((/** @type {any} */ a) => a.settings.backHours && !(a instanceof A.Gives));
     assert.ok(gives.backHours || cut || IA.Items.trait(gives.item, IA.ItemAbilities.Gathered), Kind.id);
@@ -101,8 +103,8 @@ test("where reeds stand is always the same, and more kinds share the places", ()
 test("no other file asks for a find by its name", () => {
   const fs = require("node:fs"), js = __dirname + "/../assets/js/", names = Wilds.all().map((/** @type {any} */ Kind) => Kind.id).join("|");
   const asks = new RegExp(`(?<!part [!=]*)[!=]==? *"(${names})"|"(${names})" *[!=]==?`);
-  /* In cooking-model.js it is the item in the pan, in photo-scans.js a photograph; a part of a tree is what is drawn there. */
-  for (const file of fs.readdirSync(js)) if (file.endsWith(".js") && !["cooking-model.js", "photo-scans.js"].includes(file)) assert.doesNotMatch(fs.readFileSync(js + file, "utf8"), asks, file);
+  /* In cooking-model.js it is the item in the pan, in photo-scans.js a photograph; a part of a tree is what is drawn there; paper-map.js draws signs for woods. */
+  for (const file of fs.readdirSync(js)) if (file.endsWith(".js") && !["cooking-model.js", "paper-map.js", "photo-scans.js"].includes(file)) assert.doesNotMatch(fs.readFileSync(js + file, "utf8"), asks, file);
 });
 
 test("mushroom varieties: edible ones and the poisonous fly agaric", () => {
