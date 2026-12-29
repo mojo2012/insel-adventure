@@ -35,6 +35,17 @@
 
         /* Water lilies on calm fresh water; the frogs among them say the rest themselves. A pair [none, full] is where it stops to suit them;
            fresh: height from which river water is no longer salty; flow: slope of the bed; bank: metres to it. */
+        /* How a four-legged animal moves what is not its legs, radians and per second:
+           jaw: chewing while it eats, open at least and by so much more, beats;
+           tail: sway to the side, beats eating and otherwise, rests: share of the sway
+           in the quiet spells between, quiet: how often those spells come, from: above
+           this the tail is fully awake, slowest: its beats never go below this share;
+           lift: how far down the tail the lift of the class still counts, tip: the same
+           for the tip; bob: up and down of the tail root, beats. */
+        gait: {
+            jaw: { open: 0.16, more: 0.14, beats: 3.2 },
+            tail: { sway: 0.35, eating: 5.5, otherwise: 1.7, rests: 0.15, quiet: 0.6, from: 0.2, slowest: 0.3, lift: 0.55, bob: 0.1, beats: 2.1 }
+        },
         ponds: {
             square: 24, fresh: 0.35, shallow: [0.25, 0.45], deep: [2.2, 1.5], flow: [0.022, 0.008], bank: [9, 4],
             leaves: [10, 35], leaf: [0.15, 0.34], pink: 0.3, flowers: 0.24

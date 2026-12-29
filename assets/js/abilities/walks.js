@@ -19,6 +19,8 @@
     const /** @type {any} */ PHASE = { walk: [0.25, 0.75, 0, 0.5], run: [0.52, 0.62, 0, 0.12], trot: [0, 0.5, 0.5, 0] };   // front left, front right, hind left, hind right
     /** How far the head goes down, 1 is to the grass. @type {Record<string, number>} */
     const DOWN = { graze: 1, drink: 1.14 };
+    /* Bones by name, in the order of the file; the jaw only some animals have. */
+    const BONE = { rump: 0, chest: 1, neck: 2, head: 3, tail: 4, tailTip: 5, jaw: 18 };
 
     /**
      * Two-bone leg in the plane of travel: foot target relative to the hip.
@@ -43,7 +45,9 @@
             lift: f.metres(0, 1), bob: f.metres(0, 1),   // height of the feet, of the body
             graze: f.each(f.number(-3, 3), 2), alert: f.number(-3, 3),   // pitch of neck and head, radians
             sits: f.optional(f.flag()),      // it rests sitting
-            winds: f.optional(f.flag())      // its body winds from side to side, like that of a lizard
+            winds: f.optional(f.flag()),     // its body winds from side to side, like that of a lizard
+            tail: f.optional(f.number(0, 2)),   // how much its tail sways, 1 is the usual animal
+            tailLift: f.optional(f.number(0, 1))   // tail held up clear of the ground, whip curve
         };
         /** Of a step, 0 to 1. */
         phase = 0;
@@ -86,16 +90,23 @@
             const turn = InselAdventure.MathUtils.turn(animal.facing, animal.heading); animal.facing += turn * Math.min(1, dt * 8);
             m.root.position.set(animal.x, animal.y, animal.z); m.root.rotation.set(animal.pitch, animal.facing, 0, "YXZ");
 
+            const gaitRule = InselAdventure.GameData.animals.gait;
             const swing = Math.sin(round), bob = moving * (gait.bob * (1 + running * 3)) * Math.sin(round * 2 - running * 1.2);
             const lean = running * 0.10 * Math.sin(round + 0.6), sag = down * 0.02;
             bones[0].position.y = rest[0].y + bob - sag - sit * rest[0].y * 0.42; bones[0].rotation.x = lean - sit * 0.95 + running * 0.055 * Math.sin(round - 0.8); bones[1].rotation.x = -lean * 1.4 + sit * 0.12 + down * 0.05;
             bones[0].rotation.y = gait.winds ? 0.16 * swing * moving : 0; bones[1].rotation.y = gait.winds ? -0.30 * swing * moving : clamp(turn, -0.4, 0.4) * 0.3;
             bones[2].rotation.x = down * gait.graze[0] + this.up * gait.alert + running * (0.25 + 0.11 * Math.sin(round + 0.5)) + nibble + sit * 0.35 + moving * 0.04 * Math.sin(round * 2); bones[3].rotation.x = down * gait.graze[1] - running * 0.25 + sit * 0.45 - this.up * gait.alert * 0.6;
             bones[2].rotation.y = look * 0.5; bones[3].rotation.y = look;
+            if (bones[BONE.jaw]) {
+                bones[BONE.jaw].rotation.x = down * (gaitRule.jaw.open + gaitRule.jaw.more * Math.sin(t * gaitRule.jaw.beats + seed));
+            }
             if (gait.winds) {
                 bones[4].rotation.y = 0.28 * Math.sin(round - 1.2) * moving + this.curl; bones[5].rotation.y = 0.45 * Math.sin(round - 2.4) * moving + this.curl;
             } else {
-                bones[4].rotation.x = -running * 0.9 + 0.1 * Math.sin(t * 2.1 + seed) + sit * 0.8; bones[4].rotation.y = 0.35 * Math.sin(t * (state === "graze" ? 5.5 : 1.7) + seed) * (Math.sin(t * 0.6 + seed) > 0.2 ? 1 : 0.15); bones[5].rotation.x = -sit * 0.5;
+                const tailRule = gaitRule.tail, sway = gait.tail == null ? 1 : gait.tail;
+                bones[BONE.tail].rotation.x = -(gait.tailLift || 0) - running * 0.9 + tailRule.bob * Math.sin(t * tailRule.beats + seed) + sit * 0.8;
+                bones[BONE.tail].rotation.y = sway * tailRule.sway * Math.sin(t * (state === "graze" ? tailRule.eating : tailRule.otherwise) * Math.max(tailRule.slowest, sway) + seed) * (Math.sin(t * tailRule.quiet + seed) > tailRule.from ? 1 : tailRule.rests);
+                bones[BONE.tailTip].rotation.x = -(gait.tailLift || 0) * tailRule.lift - sit * 0.5;
             }
 
             /* Feet: planted during the stance, lifted in the swing. */
