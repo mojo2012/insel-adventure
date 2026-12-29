@@ -193,10 +193,8 @@ climbing, the player, menus, multiplayer connection.
 
 ### 2. The world as a file, every thing with a fixed name
 
-- [ ] The island is planted by random numbers at every start although there is only one map, and
-      saves remember many things by their order. Write the planted world into a file once, with an
-      id for each thing; loading reads it. See also "World and objects as data".
-- [ ] Carry old saves over once, from the order to the ids.
+Steps 1 and 3 of "The island as a file" below: the island is planted by random numbers at every start
+although there is only one map, and saves remember many things by their order.
 
 ### 3. One place for ground and obstacles
 
@@ -334,18 +332,25 @@ depth map of the sea, the light around the rocks, name signs of other players.
 
 ### The island as a file
 
-Planned, not started; the largest piece, worth it once the land is to be shaped by hand. Goal: the
-ground is a height map (a grey picture, 705 x 705 points, one height each), not a
-Blender file: walking, digging and water need the even grid, and overhangs are models
-already (crags, cliff). Blender gets it through a tool. In this order:
+Decided, not started. One folder per island, with pictures, lists and a small file that says how
+large everything is; there is no common file format for a whole world, but one for each part. So
+whoever makes a mod can also paint an island of their own. The ground is a height map, not a
+Blender file: walking, digging and water need the even grid, and caves and overhangs are models
+already (crags, cliff). What the player digs is saved as the difference to the map, in cm, already today
+(`trenches.js`); that stays, the game never writes to the map itself. The cells are saved by their
+number in the grid, so the grid has to keep its size or old saves are carried over. In this order:
 
-- [ ] Saves by position: felled trees and gathered things are saved by the order of
+- [ ] 1. Saves by position: felled trees and gathered things are saved by the order of
       planting, so any change of the ground or the planting would take away the wrong ones.
-      Old saves have to be carried over. Useful by itself.
-- [ ] Save the ground as it is now as a height map and load it instead of calculating it (about
-      1.4 s). Nothing changes to the eye. Heights need 16 bit, 8 would make steps.
-- [ ] Rivers, lakes, coast, trails and the places of caves and sights as data that can be edited.
-      They are calculated together with the ground now and would no longer fit it.
+      Old saves are carried over once. Useful by itself.
+- [ ] 2. The ground as a height map: a grey PNG with 16 bit (8 would make steps), 705 x 705
+      points, one about every 6.7 m, made once from what is calculated today (about 1.4 s at every
+      start). Nothing changes to the eye.
+- [ ] 3. The planting: every tree, stone and find in a list (JSON) with id, place and turn; how
+      dense forest, meadow and reeds are as grey pictures, for grass and for planting anew.
+- [ ] 4. What the ground is made of (grass, sand, rock, snow) as a picture, a colour each (splat map).
+- [ ] 5. Rivers, lakes, coast, trails and the places of caves and sights as lines and points (JSON)
+      that can be edited. They are calculated together with the ground now and have to fit it.
 - [ ] A tool that turns the height map into a mesh for Blender and back.
 
 ## Option: one flow model for water and lava
