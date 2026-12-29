@@ -1,26 +1,34 @@
 /** Insel Adventure - the small fish of the sea, lakes and rivers. */
 (function (global) {
-  "use strict";
+    "use strict";
 
-  /** @type {GameParts} */
-  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-  if (typeof require === "function" && !InselAdventure.Animals) require("../animal.js");
-  if (typeof require === "function") require("../abilities/swarms.js");
-  var { Grabbed, Schools } = InselAdventure.AnimalAbilities;
+    /** @type {GameParts} */
+    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    if (typeof require === "function" && !InselAdventure.Animals) {
+        require("../animal.js");
+    }
+    if (typeof require === "function") {
+        require("../abilities/swarms.js");
+    }
+    var { Grabbed, Schools } = InselAdventure.AnimalAbilities;
 
-  class Fish extends InselAdventure.Animal {
-    static id = "fish";
-    static model = "animals/fish";
-    static abilities = [
-      new Schools({
-        around: { low: { schools: 6, singles: 4 }, medium: { schools: 9, singles: 6 }, high: { schools: 12, singles: 8 } },
-        away: [6, 78], depth: [0.65, 11], single: 0.45, count: [5, 9], size: [0.12, 0.30], speed: [0.32, 0.55], fast: 2.3, shy: 3.4,
-        colours: [0xffffff, 0xbfe3e0, 0xf2d8a0, 0xa9c8e8, 0xf0b8a0, 0xcfe8b8].map(function (colour) { return { colour }; })
-      }),
-      new Grabbed({ item: "fish", reach: 1.55, back: 55 })
-    ];
-  }
-  InselAdventure.Animals.add(Fish);
+    class Fish extends InselAdventure.Animal {
+        static id = "fish";
+        static model = "animals/fish";
+        static abilities = [
+            new Schools({
+                around: { low: { schools: 6, singles: 4 }, medium: { schools: 9, singles: 6 }, high: { schools: 12, singles: 8 } },
+                away: [6, 78], depth: [0.65, 11], single: 0.45, count: [5, 9], size: [0.12, 0.30], speed: [0.32, 0.55], fast: 2.3, shy: 3.4,
+                colours: [0xffffff, 0xbfe3e0, 0xf2d8a0, 0xa9c8e8, 0xf0b8a0, 0xcfe8b8].map(function (colour) {
+                    return { colour };
+                })
+            }),
+            new Grabbed({ item: "fish", reach: 1.55, back: 55 })
+        ];
+    }
+    InselAdventure.Animals.add(Fish);
 
-  if (typeof module !== "undefined" && module.exports) module.exports = Fish;
+    if (typeof module !== "undefined" && module.exports) {
+        module.exports = Fish;
+    }
 })(typeof window !== "undefined" ? window : globalThis);

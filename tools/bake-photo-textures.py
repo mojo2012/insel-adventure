@@ -239,7 +239,7 @@ def big(job):
         relief = height
     pair = [webp(colour if rock else srgb(colour), quality), webp(relief, 70)]
     print(name, slug, [len(p) // 1024 for p in pair], "KB")
-    return (f'  {"rock" if rock else name}: ["{pair[0]}",\n    "{pair[1]}"]')
+    return (f'    {"rock" if rock else name}: ["{pair[0]}",\n        "{pair[1]}"]')
 
 
 def small(job):
@@ -254,7 +254,7 @@ def small(job):
         ratio, height = detail(scans, slug, turns, sharp, limits, patches)
         pair = [webp(srgb(ratio * linear(np.array(mean))), quality), webp(height, 64)]
     print(name, slug, [len(p) // 1024 for p in pair], "KB")
-    return f'  {name}: ["{pair[0]}",\n    "{pair[1]}"]'
+    return f'    {name}: ["{pair[0]}",\n        "{pair[1]}"]'
 
 
 def main(scans, folder, plants, target):
@@ -263,7 +263,7 @@ def main(scans, folder, plants, target):
             pool.map(small, [(scans, folder, name) for name in list(SURFACES) + list(GROUND)], 1)
     sheet = leaf_sheet(plants)
     print("leaves", len(sheet) // 1024, "KB")
-    lines.append(f'  leaves: ["{sheet}"]')
+    lines.append(f'    leaves: ["{sheet}"]')
     with open(target, "w") as f:
         f.write("/* Photo scans from polyhaven.com (CC0: " + ",\n   ".join([", ".join(v[0] for v in SCANS.values()), ", ".join(v[0] for d in (SURFACES, GROUND) for v in d.values()),
                                                                               ", ".join(sorted({v[0] for v in LEAVES + BLOSSOMS}))]) +

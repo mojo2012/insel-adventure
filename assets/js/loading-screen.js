@@ -5,54 +5,76 @@
  * bar only ever moves forward.
  */
 (function (global) {
-  "use strict";
+    "use strict";
 
-  /** @type {GameParts} */
-  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    /** @type {GameParts} */
+    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
-  var $ = function (id) { return document.getElementById(id); };
-  /* showLoading also covers restarts and reloads, so no half-ready menu is ever clickable. */
-  var loadShownPct = 0;
-  function setLoad(pct, label) {
-    loadShownPct = Math.max(loadShownPct, Math.min(100, pct));
-    var fill = $("loadFill"), pctEl = $("loadPct"), bar = $("loadBar");
-    if (fill) fill.style.width = loadShownPct + "%";
-    if (pctEl) pctEl.textContent = Math.round(loadShownPct) + " %";
-    if (bar) bar.setAttribute("aria-valuenow", String(Math.round(loadShownPct)));
-    if (label && $("loadStep")) $("loadStep").textContent = label;
-  }
-  function showLoading(pct, label) {
-    loadShownPct = 0;
-    setLoad(pct, label);
-    $("loadingOverlay").classList.add("open");
-  }
-  function hideLoading() { $("loadingOverlay").classList.remove("open"); }
-  /* The papers of closed dialogs: a browser only fetches a CSS picture once its
-     box is shown, so a dialog would open as bare writing over the game. */
-  var paperPictures = ["sheet", "sheet-wear", "note", "note-wear", "book", "book-wear", "map", "map-wear",
-    "planks", "scrap", "strip", "tab0", "tab1", "tab2", "tab3", "slip", "label", "chip", "belt", "patch"].map(function (name) {
-    var picture = new Image();
-    picture.src = "assets/ui/" + name + ".webp";
-    return picture;
-  });
-  /** Wait until the papers can be shown, but never longer than a few seconds. */
-  function papersReady() {
-    return Promise.race([
-      Promise.all(paperPictures.map(function (picture) { return picture.decode().catch(function () {}); })),
-      new Promise(function (resolve) { setTimeout(resolve, 4000); })
-    ]);
-  }
-  /** Paint the bar, then let the next block of generation run. */
-  function loadStep(pct, label) {
-    setLoad(pct, label);
-    return /** @type {Promise<void>} */ (new Promise(function (resolve) {
-      var done = false;
-      function finish() { if (!done) { done = true; resolve(); } }
-      requestAnimationFrame(function () { requestAnimationFrame(finish); });
-      /* A hidden tab gets no animation frames; never stall the build. */
-      setTimeout(finish, 150);
-    }));
-  }
+    var $ = function (id) {
+        return document.getElementById(id);
+    };
+    /* showLoading also covers restarts and reloads, so no half-ready menu is ever clickable. */
+    var loadShownPct = 0;
+    function setLoad(pct, label) {
+        loadShownPct = Math.max(loadShownPct, Math.min(100, pct));
+        var fill = $("loadFill"), pctEl = $("loadPct"), bar = $("loadBar");
+        if (fill) {
+            fill.style.width = loadShownPct + "%";
+        }
+        if (pctEl) {
+            pctEl.textContent = Math.round(loadShownPct) + " %";
+        }
+        if (bar) {
+            bar.setAttribute("aria-valuenow", String(Math.round(loadShownPct)));
+        }
+        if (label && $("loadStep")) {
+            $("loadStep").textContent = label;
+        }
+    }
+    function showLoading(pct, label) {
+        loadShownPct = 0;
+        setLoad(pct, label);
+        $("loadingOverlay").classList.add("open");
+    }
+    function hideLoading() {
+        $("loadingOverlay").classList.remove("open");
+    }
+    /* The papers of closed dialogs: a browser only fetches a CSS picture once its
+       box is shown, so a dialog would open as bare writing over the game. */
+    var paperPictures = ["sheet", "sheet-wear", "note", "note-wear", "book", "book-wear", "map", "map-wear",
+        "planks", "scrap", "strip", "tab0", "tab1", "tab2", "tab3", "slip", "label", "chip", "belt", "patch"].map(function (name) {
+        var picture = new Image();
+        picture.src = "assets/ui/" + name + ".webp";
+        return picture;
+    });
+    /** Wait until the papers can be shown, but never longer than a few seconds. */
+    function papersReady() {
+        return Promise.race([
+            Promise.all(paperPictures.map(function (picture) {
+                return picture.decode().catch(function () {});
+            })),
+            new Promise(function (resolve) {
+                setTimeout(resolve, 4000);
+            })
+        ]);
+    }
+    /** Paint the bar, then let the next block of generation run. */
+    function loadStep(pct, label) {
+        setLoad(pct, label);
+        return /** @type {Promise<void>} */ (new Promise(function (resolve) {
+            var done = false;
+            function finish() {
+                if (!done) {
+                    done = true; resolve();
+                }
+            }
+            requestAnimationFrame(function () {
+                requestAnimationFrame(finish);
+            });
+            /* A hidden tab gets no animation frames; never stall the build. */
+            setTimeout(finish, 150);
+        }));
+    }
 
-  InselAdventure.LoadingScreen = { showLoading: showLoading, hideLoading: hideLoading, loadStep: loadStep, papersReady: papersReady };
+    InselAdventure.LoadingScreen = { showLoading: showLoading, hideLoading: hideLoading, loadStep: loadStep, papersReady: papersReady };
 })(typeof window !== "undefined" ? window : globalThis);

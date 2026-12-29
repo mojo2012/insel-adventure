@@ -7,235 +7,301 @@
  * run without Three.js. create() draws the old trunks around the player.
  */
 (function (global) {
-  "use strict";
+    "use strict";
 
-  /** @type {GameParts} */
-  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-  var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp;
-  var TAU = Math.PI * 2;
+    /** @type {GameParts} */
+    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp;
+    var TAU = Math.PI * 2;
 
-  if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.finds)) require("./data/finds.js");
-  var RULE = InselAdventure.GameData.finds.deadwood, KINDS = RULE.kinds;
+    if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.finds)) {
+        require("./data/finds.js");
+    }
+    var RULE = InselAdventure.GameData.finds.deadwood, KINDS = RULE.kinds;
 
-  class DeadwoodRules {
+    class DeadwoodRules {
     /** Kind of a trunk in the forest for a roll of 0..1. */
-    static kindFor(roll) {
-      var sum = 0, last = "mossy";
-      Object.keys(KINDS).some(function (kind) {
-        if (!KINDS[kind].share) return false;
-        last = kind;
-        return roll < (sum += KINDS[kind].share);
-      });
-      return last;
+        static kindFor(roll) {
+            var sum = 0, last = "mossy";
+            Object.keys(KINDS).some(function (kind) {
+                if (!KINDS[kind].share) {
+                    return false;
+                }
+                last = kind;
+                return roll < (sum += KINDS[kind].share);
+            });
+            return last;
+        }
+        /**
+         * Trunks lying in the square { x, z, size }. site: forest(x, z) 0..1,
+         * palms(x, z) whether palms grow there, height(x, z), and
+         * free(x, z, room) whether nothing else is within `room` metres.
+         * Returns [{ kind, x, z (root end), y, dir, pitch, scale, length, radius }].
+         */
+        static plan(square, site) {
+            var random = InselAdventure.SeededRandom.source(
+                Math.imul(Math.round(square.x) + 7919, 73856093) ^ Math.imul(Math.round(square.z) + 104729, 19349663));
+            var wanted = Math.floor(random() * RULE.most), found = [];
+            for (var i = 0; i < DeadwoodRules.TRIES && found.length < wanted; i++) {
+                var x = square.x + random() * square.size, z = square.z + random() * square.size;
+                var dir = random() * TAU, roll = random(), scale = RULE.size[0] + random() * (RULE.size[1] - RULE.size[0]);
+                var kind = site.palms(x, z) ? "palm" : site.forest(x, z) > RULE.forest ? DeadwoodRules.kindFor(roll) : null;
+                /* Palms fall more rarely than old forest trees. */
+                if (!kind || kind === "palm" && roll > RULE.palms) {
+                    continue;
+                }
+                var /** @type {any} */ log = DeadwoodRules.lay(kind, x, z, dir, scale, square, site);
+                if (log && found.every(function (other) {
+                    return Math.hypot(other.x - log.x, other.z - log.z) > RULE.apart;
+                })) {
+                    found.push(log);
+                }
+            }
+            return found;
+        }
+        /** Lay one trunk down, or null if it does not fit. */
+        static lay(kind, x, z, dir, scale, square, site) {
+            var length = KINDS[kind].length * scale, radius = KINDS[kind].radius * scale;
+            var dx = Math.sin(dir), dz = Math.cos(dir), ex = x + dx * length, ez = z + dz * length;
+            function inside(a, from) {
+                return a > from + 2 && a < from + square.size - 2;
+            }
+            if (!inside(ex, square.x) || !inside(ez, square.z) || !inside(x, square.x) || !inside(z, square.z)) {
+                return null;
+            }
+            var y0 = site.height(x, z), y1 = site.height(ex, ez), steps = Math.ceil(length / 1.2);
+            if (Math.abs(y1 - y0) > length * RULE.steep) {
+                return null;
+            }
+            for (var i = 0; i <= steps; i++) {
+                var f = i / steps, px = x + dx * length * f, pz = z + dz * length * f;
+                /* Neither buried in a hump nor spanning a hollow. */
+                if (Math.abs(site.height(px, pz) - mix(y0, y1, f)) > radius * 0.75) {
+                    return null;
+                }
+                if (!site.free(px, pz, radius + (i === 0 ? 0.9 : 0.45))) {
+                    return null;
+                }
+            }
+            /* Old trunks have sunk in a little. */
+            var sunk = radius * (KINDS[kind].moss > 0.5 ? 0.62 : 0.82);
+            return { kind: kind, x: x, z: z, y: y0 + sunk, dir: dir, pitch: Math.atan2(y1 - y0, length),
+                scale: scale, length: length, radius: radius, ex: ex, ez: ez };
+        }
     }
-    /**
-     * Trunks lying in the square { x, z, size }. site: forest(x, z) 0..1,
-     * palms(x, z) whether palms grow there, height(x, z), and
-     * free(x, z, room) whether nothing else is within `room` metres.
-     * Returns [{ kind, x, z (root end), y, dir, pitch, scale, length, radius }].
-     */
-    static plan(square, site) {
-      var random = InselAdventure.SeededRandom.source(
-        Math.imul(Math.round(square.x) + 7919, 73856093) ^ Math.imul(Math.round(square.z) + 104729, 19349663));
-      var wanted = Math.floor(random() * RULE.most), found = [];
-      for (var i = 0; i < DeadwoodRules.TRIES && found.length < wanted; i++) {
-        var x = square.x + random() * square.size, z = square.z + random() * square.size;
-        var dir = random() * TAU, roll = random(), scale = RULE.size[0] + random() * (RULE.size[1] - RULE.size[0]);
-        var kind = site.palms(x, z) ? "palm" : site.forest(x, z) > RULE.forest ? DeadwoodRules.kindFor(roll) : null;
-        /* Palms fall more rarely than old forest trees. */
-        if (!kind || kind === "palm" && roll > RULE.palms) continue;
-        var /** @type {any} */ log = DeadwoodRules.lay(kind, x, z, dir, scale, square, site);
-        if (log && found.every(function (other) { return Math.hypot(other.x - log.x, other.z - log.z) > RULE.apart; })) found.push(log);
-      }
-      return found;
-    }
-    /** Lay one trunk down, or null if it does not fit. */
-    static lay(kind, x, z, dir, scale, square, site) {
-      var length = KINDS[kind].length * scale, radius = KINDS[kind].radius * scale;
-      var dx = Math.sin(dir), dz = Math.cos(dir), ex = x + dx * length, ez = z + dz * length;
-      function inside(a, from) { return a > from + 2 && a < from + square.size - 2; }
-      if (!inside(ex, square.x) || !inside(ez, square.z) || !inside(x, square.x) || !inside(z, square.z)) return null;
-      var y0 = site.height(x, z), y1 = site.height(ex, ez), steps = Math.ceil(length / 1.2);
-      if (Math.abs(y1 - y0) > length * RULE.steep) return null;
-      for (var i = 0; i <= steps; i++) {
-        var f = i / steps, px = x + dx * length * f, pz = z + dz * length * f;
-        /* Neither buried in a hump nor spanning a hollow. */
-        if (Math.abs(site.height(px, pz) - mix(y0, y1, f)) > radius * 0.75) return null;
-        if (!site.free(px, pz, radius + (i === 0 ? 0.9 : 0.45))) return null;
-      }
-      /* Old trunks have sunk in a little. */
-      var sunk = radius * (KINDS[kind].moss > 0.5 ? 0.62 : 0.82);
-      return { kind: kind, x: x, z: z, y: y0 + sunk, dir: dir, pitch: Math.atan2(y1 - y0, length),
-        scale: scale, length: length, radius: radius, ex: ex, ez: ez };
-    }
-  }
-  DeadwoodRules.KINDS = KINDS;
-  DeadwoodRules.TRIES = 40;
+    DeadwoodRules.KINDS = KINDS;
+    DeadwoodRules.TRIES = 40;
 
-  class StormRules {
+    class StormRules {
     /** Real seconds until the storm tries to bring down the next tree. */
-    static pause(roll) { return 18 + roll * 55; }
-    /** Is the storm strong enough? */
-    static rages(weather) { return weather.storm > 0.6 && weather.wind > 0.7; }
-    /** With the wind, but no two trees quite the same way. */
-    static direction(wind, roll) { return wind + (roll - 0.5) * 1.3; }
-    /** Struck by lightning rather than blown over? */
-    static lightning(roll) { return roll < 0.4; }
+        static pause(roll) {
+            return 18 + roll * 55;
+        }
+        /** Is the storm strong enough? */
+        static rages(weather) {
+            return weather.storm > 0.6 && weather.wind > 0.7;
+        }
+        /** With the wind, but no two trees quite the same way. */
+        static direction(wind, roll) {
+            return wind + (roll - 0.5) * 1.3;
+        }
+        /** Struck by lightning rather than blown over? */
+        static lightning(roll) {
+            return roll < 0.4;
+        }
+        /**
+         * May this tree fall that way? It must be big enough and hit nothing in
+         * keep: [{ x, z, r }] (player, buildings).
+         */
+        static mayFall(tree, dir, keep) {
+            if (!(tree.height > 4)) {
+                return false;
+            }
+            var dx = Math.sin(dir), dz = Math.cos(dir), length = tree.height * 1.1;
+            return keep.every(function (k) {
+                var along = clamp((k.x - tree.x) * dx + (k.z - tree.z) * dz, 0, length);
+                return Math.hypot(tree.x + dx * along - k.x, tree.z + dz * along - k.z) > k.r;
+            });
+        }
+    }
+    StormRules.BLOWS = 3;   // of the axe to cut up what the storm brought down
+
+    /* ---------- Presentation ---------- */
+
     /**
-     * May this tree fall that way? It must be big enough and hit nothing in
-     * keep: [{ x, z, r }] (player, buildings).
+     * options: models, bark, palmBark (map, bump), leaf, frond ({ geometry, material }),
+     * litter(log, kind or null): what a cut crown leaves on the ground, chunks() -> { key: { cx, cz } } loaded squares, size of a square,
+     * site (see DeadwoodRules.plan), grid (collisions), distance.
      */
-    static mayFall(tree, dir, keep) {
-      if (!(tree.height > 4)) return false;
-      var dx = Math.sin(dir), dz = Math.cos(dir), length = tree.height * 1.1;
-      return keep.every(function (k) {
-        var along = clamp((k.x - tree.x) * dx + (k.z - tree.z) * dz, 0, length);
-        return Math.hypot(tree.x + dx * along - k.x, tree.z + dz * along - k.z) > k.r;
-      });
-    }
-  }
-  StormRules.BLOWS = 3;   // of the axe to cut up what the storm brought down
-
-  /* ---------- Presentation ---------- */
-
-  /**
-   * options: models, bark, palmBark (map, bump), leaf, frond ({ geometry, material }),
-   * litter(log, kind or null): what a cut crown leaves on the ground, chunks() -> { key: { cx, cz } } loaded squares, size of a square,
-   * site (see DeadwoodRules.plan), grid (collisions), distance.
-   */
-  function create(THREE, options) {
-    var MOST = 48, group = new THREE.Group(), squares = {}, dirty = true, seen = { x: 1e9, z: 1e9 };
-    var sets = {}, crowns = {}, up = new THREE.Euler(0, 0, 0, "YXZ");
-    var matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), place = new THREE.Vector3(), size = new THREE.Vector3();
-    Object.keys(KINDS).forEach(function (kind) {
-      var skin = KINDS[kind].palm ? options.palmBark : options.bark;
-      sets[kind] = instanced(options.models.shape("nature/log-" + kind), new THREE.MeshLambertMaterial({ map: skin.map, bumpMap: skin.bump, bumpScale: 3, vertexColors: true }), MOST);
-      if (!KINDS[kind].crown) return;
-      var from = KINDS[kind].palm ? options.frond : options.leaf;
-      crowns[kind] = { parts: crownParts(kind), mesh: null };
-      crowns[kind].mesh = instanced(from.geometry, from.material, MOST * crowns[kind].parts.length);
-    });
-    function instanced(geometry, material, count) {
-      var mesh = new THREE.InstancedMesh(geometry, material, count);
-      mesh.count = 0; mesh.castShadow = mesh.receiveShadow = true;
-      group.add(mesh);
-      return mesh;
-    }
-    /** Withering leaves at the tip, in the space of the trunk. */
-    function crownParts(kind) {
-      var K = KINDS[kind], random = InselAdventure.SeededRandom.source(97), parts = [], i, m;
-      if (K.palm) {
-        for (i = 0; i < 13; i++) {
-          var yaw = (i / 12 - 0.5) * 4.4, l = 2.3 + random() * 1.1;
-          m = new THREE.Matrix4().compose(new THREE.Vector3(0, 0.02 + random() * 0.12, K.length - 0.1),
-            new THREE.Quaternion().setFromEuler(new THREE.Euler(0.75 + random() * 0.4, yaw, 0, "YXZ")), new THREE.Vector3(l * 0.42, l, l));
-          parts.push({ matrix: m, color: new THREE.Color([0xe0b48c, 0xe8c48e, 0xcfa878][i % 3]) });
-        }
-        return parts;
-      }
-      [[0, 0.75, 1.02, 1.9], [1.35, 0.35, 0.86, 1.35], [-1.3, 0.4, 0.80, 1.25], [0.5, 1.1, 0.88, 1.2]].forEach(function (c, n) {
-        m = new THREE.Matrix4().compose(new THREE.Vector3(c[0], c[1], c[2] * K.length),
-          new THREE.Quaternion().setFromEuler(new THREE.Euler(n, n * 2.1, 0.4)), new THREE.Vector3(c[3], c[3] * 0.72, c[3]));
-        parts.push({ matrix: m, color: new THREE.Color([0xd8c987, 0xc9d08c, 0xd9b678, 0xcfd596][n]) });
-      });
-      return parts;
-    }
-
-    function topOf(log) {
-      return InselAdventure.trunkTop(log.x, log.y, log.z, log.ex, log.y + Math.tan(log.pitch) * log.length, log.ez, log.radius);
-    }
-    function drop(key) {
-      squares[key].colliders.forEach(function (c) { options.grid.remove(c); });
-      squares[key].logs.forEach(function (log) { options.litter(log, null); });
-      delete squares[key];
-      dirty = true;
-    }
-    function add(key, chunk) {
-      var logs = DeadwoodRules.plan({ x: chunk.cx * options.size, z: chunk.cz * options.size, size: options.size }, options.site), colliders = [];
-      logs.forEach(function (log) {
-        /* A trunk being cut up keeps only its remaining fraction:
-           collider, crown and drawing all follow options.frac. */
-        var frac = options.frac ? options.frac(log) : 1;
-        if (frac < 1 && KINDS[log.kind].crown) options.litter(log, KINDS[log.kind]);
-        if (frac <= 0) return;
-        colliders.push(options.grid.addCapsule(log.x, log.z,
-          log.x + (log.ex - log.x) * frac, log.z + (log.ez - log.z) * frac,
-          log.radius * 0.95, { fallen: true, top: topOf(log) }));
-        if (frac === 1 && KINDS[log.kind].crown && !KINDS[log.kind].palm) {
-          colliders.push(options.grid.addShape({ x: log.ex, z: log.ez, r: 1.8 * log.scale, soft: true, fallen: true }));
-        }
-      });
-      squares[key] = { chunk: chunk, logs: logs, colliders: colliders };
-      dirty = true;
-    }
-    function redraw(x, z) {
-      var count = {}, crownCount = {}, own = new THREE.Matrix4();
-      Object.keys(KINDS).forEach(function (kind) { count[kind] = 0; crownCount[kind] = 0; });
-      Object.keys(squares).forEach(function (key) {
-        squares[key].logs.forEach(function (log) {
-          var n = count[log.kind];
-          var frac = options.frac ? options.frac(log) : 1;
-          if (frac <= 0 || n >= MOST || Math.hypot(log.x - x, log.z - z) > options.distance) return;
-          count[log.kind]++;
-          up.set(-log.pitch, log.dir, 0);
-          /* Shorten along the trunk axis (+Z in trunk space); the
-             crown at the tip goes with the first segment. */
-          matrix.compose(place.set(log.x, log.y, log.z), turn.setFromEuler(up),
-            size.set(log.scale, log.scale, log.scale * frac));
-          sets[log.kind].setMatrixAt(n, matrix);
-          var crown = frac === 1 ? crowns[log.kind] : null;
-          if (crown) crown.parts.forEach(function (part, i) {
-            var at = crownCount[log.kind] * crown.parts.length + i;
-            crown.mesh.setMatrixAt(at, own.multiplyMatrices(matrix, part.matrix));
-            crown.mesh.setColorAt(at, part.color);
-          });
-          if (crown) crownCount[log.kind]++;
+    function create(THREE, options) {
+        var MOST = 48, group = new THREE.Group(), squares = {}, dirty = true, seen = { x: 1e9, z: 1e9 };
+        var sets = {}, crowns = {}, up = new THREE.Euler(0, 0, 0, "YXZ");
+        var matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), place = new THREE.Vector3(), size = new THREE.Vector3();
+        Object.keys(KINDS).forEach(function (kind) {
+            var skin = KINDS[kind].palm ? options.palmBark : options.bark;
+            sets[kind] = instanced(options.models.shape("nature/log-" + kind), new THREE.MeshLambertMaterial({ map: skin.map, bumpMap: skin.bump, bumpScale: 3, vertexColors: true }), MOST);
+            if (!KINDS[kind].crown) {
+                return;
+            }
+            var from = KINDS[kind].palm ? options.frond : options.leaf;
+            crowns[kind] = { parts: crownParts(kind), mesh: null };
+            crowns[kind].mesh = instanced(from.geometry, from.material, MOST * crowns[kind].parts.length);
         });
-      });
-      Object.keys(KINDS).forEach(function (kind) {
-        show(sets[kind], count[kind]);
-        if (crowns[kind]) show(crowns[kind].mesh, crownCount[kind] * crowns[kind].parts.length);
-      });
-    }
-    function show(mesh, count) {
-      mesh.count = count; mesh.visible = count > 0;
-      if (!count) return;
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      mesh.computeBoundingSphere();
+        function instanced(geometry, material, count) {
+            var mesh = new THREE.InstancedMesh(geometry, material, count);
+            mesh.count = 0; mesh.castShadow = mesh.receiveShadow = true;
+            group.add(mesh);
+            return mesh;
+        }
+        /** Withering leaves at the tip, in the space of the trunk. */
+        function crownParts(kind) {
+            var K = KINDS[kind], random = InselAdventure.SeededRandom.source(97), parts = [], i, m;
+            if (K.palm) {
+                for (i = 0; i < 13; i++) {
+                    var yaw = (i / 12 - 0.5) * 4.4, l = 2.3 + random() * 1.1;
+                    m = new THREE.Matrix4().compose(new THREE.Vector3(0, 0.02 + random() * 0.12, K.length - 0.1),
+                        new THREE.Quaternion().setFromEuler(new THREE.Euler(0.75 + random() * 0.4, yaw, 0, "YXZ")), new THREE.Vector3(l * 0.42, l, l));
+                    parts.push({ matrix: m, color: new THREE.Color([0xe0b48c, 0xe8c48e, 0xcfa878][i % 3]) });
+                }
+                return parts;
+            }
+            [[0, 0.75, 1.02, 1.9], [1.35, 0.35, 0.86, 1.35], [-1.3, 0.4, 0.80, 1.25], [0.5, 1.1, 0.88, 1.2]].forEach(function (c, n) {
+                m = new THREE.Matrix4().compose(new THREE.Vector3(c[0], c[1], c[2] * K.length),
+                    new THREE.Quaternion().setFromEuler(new THREE.Euler(n, n * 2.1, 0.4)), new THREE.Vector3(c[3], c[3] * 0.72, c[3]));
+                parts.push({ matrix: m, color: new THREE.Color([0xd8c987, 0xc9d08c, 0xd9b678, 0xcfd596][n]) });
+            });
+            return parts;
+        }
+
+        function topOf(log) {
+            return InselAdventure.trunkTop(log.x, log.y, log.z, log.ex, log.y + Math.tan(log.pitch) * log.length, log.ez, log.radius);
+        }
+        function drop(key) {
+            squares[key].colliders.forEach(function (c) {
+                options.grid.remove(c);
+            });
+            squares[key].logs.forEach(function (log) {
+                options.litter(log, null);
+            });
+            delete squares[key];
+            dirty = true;
+        }
+        function add(key, chunk) {
+            var logs = DeadwoodRules.plan({ x: chunk.cx * options.size, z: chunk.cz * options.size, size: options.size }, options.site), colliders = [];
+            logs.forEach(function (log) {
+                /* A trunk being cut up keeps only its remaining fraction:
+                   collider, crown and drawing all follow options.frac. */
+                var frac = options.frac ? options.frac(log) : 1;
+                if (frac < 1 && KINDS[log.kind].crown) {
+                    options.litter(log, KINDS[log.kind]);
+                }
+                if (frac <= 0) {
+                    return;
+                }
+                colliders.push(options.grid.addCapsule(log.x, log.z,
+                    log.x + (log.ex - log.x) * frac, log.z + (log.ez - log.z) * frac,
+                    log.radius * 0.95, { fallen: true, top: topOf(log) }));
+                if (frac === 1 && KINDS[log.kind].crown && !KINDS[log.kind].palm) {
+                    colliders.push(options.grid.addShape({ x: log.ex, z: log.ez, r: 1.8 * log.scale, soft: true, fallen: true }));
+                }
+            });
+            squares[key] = { chunk: chunk, logs: logs, colliders: colliders };
+            dirty = true;
+        }
+        function redraw(x, z) {
+            var count = {}, crownCount = {}, own = new THREE.Matrix4();
+            Object.keys(KINDS).forEach(function (kind) {
+                count[kind] = 0; crownCount[kind] = 0;
+            });
+            Object.keys(squares).forEach(function (key) {
+                squares[key].logs.forEach(function (log) {
+                    var n = count[log.kind];
+                    var frac = options.frac ? options.frac(log) : 1;
+                    if (frac <= 0 || n >= MOST || Math.hypot(log.x - x, log.z - z) > options.distance) {
+                        return;
+                    }
+                    count[log.kind]++;
+                    up.set(-log.pitch, log.dir, 0);
+                    /* Shorten along the trunk axis (+Z in trunk space); the
+                       crown at the tip goes with the first segment. */
+                    matrix.compose(place.set(log.x, log.y, log.z), turn.setFromEuler(up),
+                        size.set(log.scale, log.scale, log.scale * frac));
+                    sets[log.kind].setMatrixAt(n, matrix);
+                    var crown = frac === 1 ? crowns[log.kind] : null;
+                    if (crown) {
+                        crown.parts.forEach(function (part, i) {
+                            var at = crownCount[log.kind] * crown.parts.length + i;
+                            crown.mesh.setMatrixAt(at, own.multiplyMatrices(matrix, part.matrix));
+                            crown.mesh.setColorAt(at, part.color);
+                        });
+                    }
+                    if (crown) {
+                        crownCount[log.kind]++;
+                    }
+                });
+            });
+            Object.keys(KINDS).forEach(function (kind) {
+                show(sets[kind], count[kind]);
+                if (crowns[kind]) {
+                    show(crowns[kind].mesh, crownCount[kind] * crowns[kind].parts.length);
+                }
+            });
+        }
+        function show(mesh, count) {
+            mesh.count = count; mesh.visible = count > 0;
+            if (!count) {
+                return;
+            }
+            mesh.instanceMatrix.needsUpdate = true;
+            if (mesh.instanceColor) {
+                mesh.instanceColor.needsUpdate = true;
+            }
+            mesh.computeBoundingSphere();
+        }
+
+        return {
+            group: group,
+            /** Forget every square so colliders and drawings are rebuilt
+                (after a trunk was cut shorter). */
+            rebuild: function () {
+                Object.keys(squares).forEach(drop);
+                seen.x = 1e9; seen.z = 1e9;
+            },
+            /** All trunks known around the player. */
+            logs: function () {
+                return Object.keys(squares).reduce(function (all, key) {
+                    return all.concat(squares[key].logs);
+                }, []);
+            },
+            /** Follow the loaded squares, a new one per call unless `all`. */
+            update: function (x, z, all) {
+                var chunks = options.chunks(), size = options.size, near = options.distance + size, done = false;
+                Object.keys(squares).forEach(function (key) {
+                    if (chunks[key] !== squares[key].chunk) {
+                        drop(key);
+                    }
+                });
+                Object.keys(chunks).forEach(function (key) {
+                    var chunk = chunks[key];
+                    if (squares[key] || done && !all || Math.hypot((chunk.cx + 0.5) * size - x, (chunk.cz + 0.5) * size - z) > near) {
+                        return;
+                    }
+                    add(key, chunk);
+                    done = true;
+                });
+                if (!dirty && Math.hypot(seen.x - x, seen.z - z) < 20) {
+                    return;
+                }
+                dirty = false; seen.x = x; seen.z = z;
+                redraw(x, z);
+            }
+        };
     }
 
-    return {
-      group: group,
-      /** Forget every square so colliders and drawings are rebuilt
-          (after a trunk was cut shorter). */
-      rebuild: function () {
-        Object.keys(squares).forEach(drop);
-        seen.x = 1e9; seen.z = 1e9;
-      },
-      /** All trunks known around the player. */
-      logs: function () {
-        return Object.keys(squares).reduce(function (all, key) { return all.concat(squares[key].logs); }, []);
-      },
-      /** Follow the loaded squares, a new one per call unless `all`. */
-      update: function (x, z, all) {
-        var chunks = options.chunks(), size = options.size, near = options.distance + size, done = false;
-        Object.keys(squares).forEach(function (key) { if (chunks[key] !== squares[key].chunk) drop(key); });
-        Object.keys(chunks).forEach(function (key) {
-          var chunk = chunks[key];
-          if (squares[key] || done && !all || Math.hypot((chunk.cx + 0.5) * size - x, (chunk.cz + 0.5) * size - z) > near) return;
-          add(key, chunk);
-          done = true;
-        });
-        if (!dirty && Math.hypot(seen.x - x, seen.z - z) < 20) return;
-        dirty = false; seen.x = x; seen.z = z;
-        redraw(x, z);
-      }
-    };
-  }
-
-  InselAdventure.DeadwoodRules = DeadwoodRules;
-  InselAdventure.StormRules = StormRules;
-  InselAdventure.Deadwood = { create: create };
-  if (typeof module !== "undefined" && module.exports) module.exports = { DeadwoodRules: DeadwoodRules, StormRules: StormRules };
+    InselAdventure.DeadwoodRules = DeadwoodRules;
+    InselAdventure.StormRules = StormRules;
+    InselAdventure.Deadwood = { create: create };
+    if (typeof module !== "undefined" && module.exports) {
+        module.exports = { DeadwoodRules: DeadwoodRules, StormRules: StormRules };
+    }
 })(typeof window !== "undefined" ? window : globalThis);

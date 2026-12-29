@@ -3,80 +3,80 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const IA = require("../assets/js/core.js");
 const { Catalogs, BirchRules, ItemCatalog, CabinetStorage,
-  StarterKit, GameState } = IA;
+    StarterKit, GameState } = IA;
 
 test("furnace building: stone, clay and hammer", () => {
-  const furnace = Catalogs.buildings.furnace;
-  assert.equal(furnace.label, "Schmelzofen");
-  assert.deepEqual(furnace.cost, { stone: 10, clay: 2 });
-  assert.deepEqual(furnace.tools, ["hammer"]);
-  assert.ok(Catalogs.buildOrder.includes("furnace"));
+    const furnace = Catalogs.buildings.furnace;
+    assert.equal(furnace.label, "Schmelzofen");
+    assert.deepEqual(furnace.cost, { stone: 10, clay: 2 });
+    assert.deepEqual(furnace.tools, ["hammer"]);
+    assert.ok(Catalogs.buildOrder.includes("furnace"));
 });
 
 test("firing bricks needs furnace, clay and fuel; wood before coal", () => {
-  const recipe = Catalogs.recipes.brick;
-  assert.deepEqual(recipe.at, ["furnace"]);
-  assert.equal(recipe.yield, 2);
-  assert.deepEqual(recipe.cost, { clay: 2 });
-  const inv = { clay: 4, wood: 1, coal: 1 };
-  assert.equal(BirchRules.recipeOption("brick", { inv }).reason, "furnace");
-  const opt = BirchRules.recipeOption("brick", { inv, nearFurnace: true });
-  assert.equal(opt.enabled, true);
-  assert.equal(opt.fuel, "wood", "rare coal is kept while wood is carried");
-  assert.deepEqual(opt.cost, { clay: 2, wood: 1 });
-  const coalOnly = BirchRules.recipeOption("brick",
-    { inv: { clay: 2, wood: 0, coal: 1 }, nearFurnace: true });
-  assert.equal(coalOnly.fuel, "coal");
-  assert.deepEqual(coalOnly.cost, { clay: 2, coal: 1 });
-  assert.equal(BirchRules.recipeOption("brick",
-    { inv: { clay: 2, wood: 0, coal: 0 }, nearFurnace: true }).reason, "fuel");
-  assert.equal(BirchRules.recipeOption("brick",
-    { inv: { clay: 1, wood: 3 }, nearFurnace: true }).reason, "material");
-  assert.equal(BirchRules.jobCanProgress("brick", { inv, nearFurnace: false }), false,
-    "a queued firing waits at the furnace");
-  assert.equal(BirchRules.jobCanProgress("brick", { inv, nearFurnace: true }), true);
+    const recipe = Catalogs.recipes.brick;
+    assert.deepEqual(recipe.at, ["furnace"]);
+    assert.equal(recipe.yield, 2);
+    assert.deepEqual(recipe.cost, { clay: 2 });
+    const inv = { clay: 4, wood: 1, coal: 1 };
+    assert.equal(BirchRules.recipeOption("brick", { inv }).reason, "furnace");
+    const opt = BirchRules.recipeOption("brick", { inv, nearFurnace: true });
+    assert.equal(opt.enabled, true);
+    assert.equal(opt.fuel, "wood", "rare coal is kept while wood is carried");
+    assert.deepEqual(opt.cost, { clay: 2, wood: 1 });
+    const coalOnly = BirchRules.recipeOption("brick",
+        { inv: { clay: 2, wood: 0, coal: 1 }, nearFurnace: true });
+    assert.equal(coalOnly.fuel, "coal");
+    assert.deepEqual(coalOnly.cost, { clay: 2, coal: 1 });
+    assert.equal(BirchRules.recipeOption("brick",
+        { inv: { clay: 2, wood: 0, coal: 0 }, nearFurnace: true }).reason, "fuel");
+    assert.equal(BirchRules.recipeOption("brick",
+        { inv: { clay: 1, wood: 3 }, nearFurnace: true }).reason, "material");
+    assert.equal(BirchRules.jobCanProgress("brick", { inv, nearFurnace: false }), false,
+        "a queued firing waits at the furnace");
+    assert.equal(BirchRules.jobCanProgress("brick", { inv, nearFurnace: true }), true);
 });
 
 test("one firing consumes clay and fuel and yields two bricks", () => {
-  const state = GameState.create({ x: 0, z: 0 }, 1);
-  state.inv = { clay: 3, wood: 2, coal: 1, brick: 0 };
-  const inventory = new IA.Inventory(state);
-  const opt = BirchRules.recipeOption("brick",
-    { inv: state.inv, nearFurnace: true });
-  assert.equal(inventory.pay(opt.cost), true);
-  state.inv.brick += Catalogs.recipes.brick.yield;
-  assert.deepEqual(state.inv, { clay: 1, wood: 1, coal: 1, brick: 2 });
+    const state = GameState.create({ x: 0, z: 0 }, 1);
+    state.inv = { clay: 3, wood: 2, coal: 1, brick: 0 };
+    const inventory = new IA.Inventory(state);
+    const opt = BirchRules.recipeOption("brick",
+        { inv: state.inv, nearFurnace: true });
+    assert.equal(inventory.pay(opt.cost), true);
+    state.inv.brick += Catalogs.recipes.brick.yield;
+    assert.deepEqual(state.inv, { clay: 1, wood: 1, coal: 1, brick: 2 });
 });
 
 test("bricks are hidden until fired, then building material everywhere", () => {
-  assert.ok(ItemCatalog.HIDDEN_UNTIL_FOUND.includes("brick"));
-  assert.ok(!ItemCatalog.knownInitially().includes("brick"));
-  assert.ok(!StarterKit.items().includes("brick"), "test kit never grants bricks");
-  const fresh = GameState.create({ x: 0, z: 0 }, 1);
-  assert.equal(fresh.inv.brick, 0);
-  assert.equal(ItemCatalog.categoryOf("brick"), "building");
-  assert.ok(CabinetStorage.ITEMS.includes("brick"), "cabinet can store bricks");
-  const known = ItemCatalog.normalizeKnown(null, { brick: 2 }, []);
-  assert.ok(known.includes("brick"), "carried bricks count as discovered");
-  const migrated = IA.SeaLifeRules.migrateInventory({ brick: 3 }, {});
-  assert.equal(migrated.inv.brick, 3, "old saves keep their bricks");
-  assert.equal(IA.SeaLifeRules.migrateInventory({}, {}).inv.brick, 0);
+    assert.ok(ItemCatalog.HIDDEN_UNTIL_FOUND.includes("brick"));
+    assert.ok(!ItemCatalog.knownInitially().includes("brick"));
+    assert.ok(!StarterKit.items().includes("brick"), "test kit never grants bricks");
+    const fresh = GameState.create({ x: 0, z: 0 }, 1);
+    assert.equal(fresh.inv.brick, 0);
+    assert.equal(ItemCatalog.categoryOf("brick"), "building");
+    assert.ok(CabinetStorage.ITEMS.includes("brick"), "cabinet can store bricks");
+    const known = ItemCatalog.normalizeKnown(null, { brick: 2 }, []);
+    assert.ok(known.includes("brick"), "carried bricks count as discovered");
+    const migrated = IA.SeaLifeRules.migrateInventory({ brick: 3 }, {});
+    assert.equal(migrated.inv.brick, 3, "old saves keep their bricks");
+    assert.equal(IA.SeaLifeRules.migrateInventory({}, {}).inv.brick, 0);
 });
 
 test("bricks are spent on stone-tier modular pieces", () => {
-  const G = require("../assets/js/building-grid.js");
-  assert.equal(G.TIERS[2].label, "Stein und Ziegel");
-  for (const type of ["foundation", "wall", "window", "doorway"]) {
-    assert.ok(Catalogs.pieces[type].cost[2].brick >= 2, type + " costs bricks");
-  }
+    const G = require("../assets/js/building-grid.js");
+    assert.equal(G.TIERS[2].label, "Stein und Ziegel");
+    for (const type of ["foundation", "wall", "window", "doorway"]) {
+        assert.ok(Catalogs.pieces[type].cost[2].brick >= 2, type + " costs bricks");
+    }
 });
 
 test("furnace is wired into the game: build, fire, save, help", () => {
-  const app = require("./app-source.js").appSource;
-  assert.match(app, /discoverItem\(job\.type\)/, "first products discovered");
-  assert.match(app, /brick: '<svg/, "brick icon");
-  assert.match(app, /furnace: '<svg/, "furnace icon");
-  const html = require("./page-source.js").html;
-  assert.match(html, /Schmelzofen/, "help mentions the furnace");
-  assert.match(html, /Ziegel brennen/, "help mentions firing");
+    const app = require("./app-source.js").appSource;
+    assert.match(app, /discoverItem\(job\.type\)/, "first products discovered");
+    assert.match(app, /brick: '<svg/, "brick icon");
+    assert.match(app, /furnace: '<svg/, "furnace icon");
+    const html = require("./page-source.js").html;
+    assert.match(html, /Schmelzofen/, "help mentions the furnace");
+    assert.match(html, /Ziegel brennen/, "help mentions firing");
 });

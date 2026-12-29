@@ -7,37 +7,39 @@
  * share run from 0 to 1.
  */
 (function (global) {
-  "use strict";
+    "use strict";
 
-  /** @type {GameParts} */
-  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-  var data = InselAdventure.GameData || (InselAdventure.GameData = {});
+    /** @type {GameParts} */
+    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
-  data.animals = {
+    data.animals = {
     /* Always there: [animal, place of data/world.js, x across, z in front of it, how many]. */
-    homes: [
-      ["monkey", "temple", 14, 24, 5], ["macaw", "temple", -10, 8, 4], ["iguana", "village", 15, 12, 3], ["deer", "temple", -30, 34, 4],
-      ["shark", "ship", 26, 24, 3], ["turtle", "village", -34, 78, 2], ["manta", "ship", -46, 38, 2]
-    ],
+        homes: [
+            ["monkey", "temple", 14, 24, 5], ["macaw", "temple", -10, 8, 4], ["iguana", "village", 15, 12, 3], ["deer", "temple", -30, 34, 4],
+            ["shark", "ship", 26, 24, 3], ["turtle", "village", -34, 78, 2], ["manta", "ship", -46, 38, 2]
+        ],
 
-    /* One spot in every square of so many metres; which kinds fit there they say themselves. height: at least,
-       slope: at most, depth of the water: at least. */
-    onLand: { square: 105, height: 1.2, slope: 0.5 },
-    inSea: { square: 150, depth: 3.4 },
-    /* Flower meadows, where butterflies live: where these kinds of data/meadow.js grow. river, volcano: metres it keeps; score: how
-       rich in flowers it has to be. */
-    meadows: {
-      flowers: ["daisy", "poppy", "cornflower", "buttercup", "lavender", "clover"],
-      height: [2.7, 82], slope: 0.85, volcano: 380, river: 7, forest: 0.55,
-      square: 110, most: 2, apart: 46, score: 0.55, radius: [20, 32]
-    },
+        /* One spot in every square of so many metres; which kinds fit there they say themselves. height: at least,
+           slope: at most, depth of the water: at least. */
+        onLand: { square: 105, height: 1.2, slope: 0.5 },
+        inSea: { square: 150, depth: 3.4 },
+        /* Flower meadows, where butterflies live: where these kinds of data/meadow.js grow. river, volcano: metres it keeps; score: how
+           rich in flowers it has to be. */
+        meadows: {
+            flowers: ["daisy", "poppy", "cornflower", "buttercup", "lavender", "clover"],
+            height: [2.7, 82], slope: 0.85, volcano: 380, river: 7, forest: 0.55,
+            square: 110, most: 2, apart: 46, score: 0.55, radius: [20, 32]
+        },
 
-    /* Water lilies on calm fresh water; the frogs among them say the rest themselves. A pair [none, full] is where it stops to suit them;
-       fresh: height from which river water is no longer salty; flow: slope of the bed; bank: metres to it. */
-    ponds: {
-      square: 24, fresh: 0.35, shallow: [0.25, 0.45], deep: [2.2, 1.5], flow: [0.022, 0.008], bank: [9, 4],
-      leaves: [10, 35], leaf: [0.15, 0.34], pink: 0.3, flowers: 0.24
+        /* Water lilies on calm fresh water; the frogs among them say the rest themselves. A pair [none, full] is where it stops to suit them;
+           fresh: height from which river water is no longer salty; flow: slope of the bed; bank: metres to it. */
+        ponds: {
+            square: 24, fresh: 0.35, shallow: [0.25, 0.45], deep: [2.2, 1.5], flow: [0.022, 0.008], bank: [9, 4],
+            leaves: [10, 35], leaf: [0.15, 0.34], pink: 0.3, flowers: 0.24
+        }
+    };
+    if (typeof module !== "undefined" && module.exports) {
+        module.exports = data;
     }
-  };
-  if (typeof module !== "undefined" && module.exports) module.exports = data;
 })(typeof window !== "undefined" ? window : globalThis);

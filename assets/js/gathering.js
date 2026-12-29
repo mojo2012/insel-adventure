@@ -2,277 +2,363 @@
  * Insel Adventure - picking up, collecting, eating, small animals for the net and digging with the trowel.
  */
 (function (global) {
-  "use strict";
+    "use strict";
 
-  /** @type {GameParts} */
-  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    /** @type {GameParts} */
+    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
-  function create(game) {
-    var {
-      waterLevelAt, waterDepthAt, groundH, tire, RIPE_NUT, writeEntry, seaLife, swarms, forage, ITEMS, emptyNode,
-      S, noiseBurst, sfx, recordDiscovery, discoverItem, toast, refreshHUD, bumpChip, absHours, chipBurst
-    } = game;
+    function create(game) {
+        var {
+            waterLevelAt, waterDepthAt, groundH, tire, RIPE_NUT, writeEntry, seaLife, swarms, forage, ITEMS, emptyNode,
+            S, noiseBurst, sfx, recordDiscovery, discoverItem, toast, refreshHUD, bumpChip, absHours, chipBurst
+        } = game;
 
 
-    var Tools = InselAdventure.Tools, { DigsLittle, Nets } = InselAdventure.ToolAbilities;
-    var Items = InselAdventure.Items, { Counts, Food, Gathered, Poisonous } = InselAdventure.ItemAbilities;
-    var Wilds = InselAdventure.Wilds, { Shatters } = InselAdventure.WildAbilities;
-    var Animals = InselAdventure.Animals, { Netted } = InselAdventure.AnimalAbilities;
+        var Tools = InselAdventure.Tools, { DigsLittle, Nets } = InselAdventure.ToolAbilities;
+        var Items = InselAdventure.Items, { Counts, Food, Gathered, Poisonous } = InselAdventure.ItemAbilities;
+        var Wilds = InselAdventure.Wilds, { Shatters } = InselAdventure.WildAbilities;
+        var Animals = InselAdventure.Animals, { Netted } = InselAdventure.AnimalAbilities;
 
-    /* ---------- Digging a little ---------- */
-    function trowelDig() {
-      var digs = Tools.held(S, DigsLittle);
-      if (!digs) return;
-      if (S.swimming || game.climbing.climb) {
-        toast(phrase("gathering.cantDig"));
-        sfx.denied();
-        return;
-      }
-      if (S.stamina < digs.settings.needs) {
-        toast(phrase("gathering.exhaustedRestSitDown"));
-        sfx.denied();
-        return;
-      }
-      var spot = game.pits.digSpot("trowel");
-      game.work.beginAction("trowel", { x: spot.x, z: spot.z, r: 0 }, function () {
-        tire(digs.settings.stamina);
-        chipBurst(spot.x, groundH(spot.x, spot.z) + 0.3, spot.z, 0x5d4226, 12, 2.0, 1.8);
-        var clay = game.pits.findClay(spot.x, spot.z, false);
-        var worms = game.pits.findWorms(spot.x, spot.z);
-        if (worms.count > 0 && !worms.isNew) {
-          toast(InselAdventure.sentences(game.pits.wormWords(worms), clay > 0 ? phrase("gathering.plusClayClay", { clay }) : phrase("gathering.allWithoutBigHole")));
-        } else if (clay > 0) {
-          toast(phrase("gathering.foundClayClayClay", { clay }));
-        } else if (worms.count > 0) {
-          /* The discovery toast already spoke. */
-        } else if (Math.random() < 0.3) {
-          S.inv.grassTuft = (S.inv.grassTuft || 0) + 1;
-          bumpChip("grassTuft");
-          toast(phrase("gathering.dugUp1Grass"));
-        } else {
-          toast(phrase("gathering.justDirtProperHole"));
+        /* ---------- Digging a little ---------- */
+        function trowelDig() {
+            var digs = Tools.held(S, DigsLittle);
+            if (!digs) {
+                return;
+            }
+            if (S.swimming || game.climbing.climb) {
+                toast(phrase("gathering.cantDig"));
+                sfx.denied();
+                return;
+            }
+            if (S.stamina < digs.settings.needs) {
+                toast(phrase("gathering.exhaustedRestSitDown"));
+                sfx.denied();
+                return;
+            }
+            var spot = game.pits.digSpot("trowel");
+            game.work.beginAction("trowel", { x: spot.x, z: spot.z, r: 0 }, function () {
+                tire(digs.settings.stamina);
+                chipBurst(spot.x, groundH(spot.x, spot.z) + 0.3, spot.z, 0x5d4226, 12, 2.0, 1.8);
+                var clay = game.pits.findClay(spot.x, spot.z, false);
+                var worms = game.pits.findWorms(spot.x, spot.z);
+                if (worms.count > 0 && !worms.isNew) {
+                    toast(InselAdventure.sentences(game.pits.wormWords(worms), clay > 0 ? phrase("gathering.plusClayClay", { clay }) : phrase("gathering.allWithoutBigHole")));
+                } else if (clay > 0) {
+                    toast(phrase("gathering.foundClayClayClay", { clay }));
+                } else if (worms.count > 0) {
+                    /* The discovery toast already spoke. */
+                } else if (Math.random() < 0.3) {
+                    S.inv.grassTuft = (S.inv.grassTuft || 0) + 1;
+                    bumpChip("grassTuft");
+                    toast(phrase("gathering.dugUp1Grass"));
+                } else {
+                    toast(phrase("gathering.justDirtProperHole"));
+                }
+                refreshHUD();
+                game.saving.saveGame("action");
+            });
         }
-        refreshHUD();
-        game.saving.saveGame("action");
-      });
-    }
 
 
-    function collect(node) {
-      /* Apples are never picked wholesale from the ground: shaking the
-         trunk drops a few, climbing harvests the rest. */
-      if (node.type === "apple") { game.apples.shakeAppleTree(node.tree); return; }
-      game.work.beginAction("pick", { x: node.x, z: node.z, r: node.tree ? 0.3 : 0, height: groundH(node.x, node.z) - S.py + node.hand }, function () {
-        if (!node.available) return;
-        var found = Items.trait(node.type, Gathered).settings;
-        emptyNode(node, found.respawn);
-        gainItem(node.type, found.give);
-      });
-    }
-    /** A stone pile under the hammer: smashed apart, a little more stone. */
-    function smashStonePile(node) {
-      var shatters = node && Wilds.settings(node.type, Shatters);
-      if (!shatters || !node.available) return;
-      if (S.stamina < shatters.needs) {
-        toast(phrase("gathering.exhaustedRestSitDown"));
-        sfx.denied();
-        return;
-      }
-      game.work.beginAction("smash", { x: node.x, z: node.z, r: 0.35 }, function () {
-        if (!node.available) return;
-        var found = Items.trait(node.type, Gathered).settings;
-        emptyNode(node, found.respawn);
-        tire(shatters.stamina);
-        sfx.smash();
-        chipBurst(game.work.playerAction.hitX, S.py + 0.6, game.work.playerAction.hitZ, 0x8d8a80, 12, 2.6, 2.2);
-        gainItem(node.type, found.give + (Math.random() < shatters.more ? 1 : 0));
-      });
-    }
-    /** Gathered: into the inventory, with sound and message. */
-    function gainItem(type, give) {
-      var item = ITEMS[type], counts = Items.trait(type, Counts);
-      S.inv[type] += give;
-      if (Items.trait(type, Food)) S.totals.food += give;
-      if (counts) S.totals[counts.settings.as] += give;
-      sfx.pickup();
-      bumpChip(type);
-      toast("+" + give + " " + (give > 1 ? item.plural : item.label));
-      if (S.totals.food >= 3 && !S.announced.food) {
-        S.announced.food = true;
-        setTimeout(function () { toast(phrase("gathering.goodNowWoodStone")); }, 1300);
-      }
-      refreshHUD();
-      game.saving.saveGame("action");
-    }
-
-    /* Ripe (brown) coconuts in the crowns, for those who climb up there. */
-    var palmNuts = new InselAdventure.PalmNuts();
-    function ripeNutsOf(palm) { return palm.entries.filter(function (e) { return e.part === "coconut" && e.color === RIPE_NUT; }); }
-    function nutsLeft(palm) { return palm.type === "palm" ? palmNuts.left(palm.id, ripeNutsOf(palm).length, absHours()) : 0; }
-    /** Shows only the nuts that have not been picked. */
-    function showNuts(palm) {
-      var missing = palmNuts.missing(palm.id, absHours());
-      ripeNutsOf(palm).forEach(function (e, i) {
-        var gone = i < missing;
-        if (!!e.gone === gone) return;
-        e.gone = gone;
-        if (e.mesh && !palm.felled) writeEntry(e, 1);
-      });
-    }
-    function pickNut(palm) {
-      if (!palmNuts.take(palm.id, ripeNutsOf(palm).length, absHours())) return false;
-      showNuts(palm);
-      gainItem("coconut", Items.trait("coconut", Gathered).settings.give);
-      return true;
-    }
-
-
-    function eat(type) {
-      if (S.mode !== "playing" || S.sleeping) return;
-      if (type && !Items.trait(type, Food)) {
-        if (Items.trait(type, Poisonous)) toast(ITEMS[type].eaten);
-        sfx.denied();
-        return;
-      }
-      if (!type) type = InselAdventure.Catalogs.eatOrder.find(function (food) { return S.inv[food] > 0; });
-      if (!type || S.inv[type] <= 0) { toast(phrase("gathering.haveNothingEatGather")); sfx.denied(); return; }
-      if (S.hunger > 96) { toast(phrase("gathering.completelyFull")); return; }
-      S.inv[type]--;
-      S.totals.eaten++;
-      Items.trait(type, Food).nourish(S);
-      sfx.eat();
-      game.work.beginAction("eat");
-      toast(ITEMS[type].eaten);
-      refreshHUD();
-      game.saving.saveGame();
-    }
-
-    /* ================= Sea finds, fishing and diving search =================
-       Beach and seabed finds are picked up with the normal action (E).
-       Fishing: cast from a shore, rock or wreck edge facing water; the
-       bite chance per waiting window comes from SeaLifeRules and depends
-       on the fish actually visible near the bobber - a visible school
-       makes a bite much more likely, empty water keeps a small chance.
-       Diving search: a visible find in reach is very likely collected,
-       searching bare seabed only rarely turns something up. */
-    function collectSea(type, quiet) {
-      S.inv[type] = (S.inv[type] || 0) + 1;
-      S.totals.sea = (S.totals.sea || 0) + 1;
-      if (Items.trait(type, Food)) S.totals.food += 1;
-      sfx.pickup();
-      bumpChip(type);
-      if (!quiet) toast(ITEMS[type].got);
-      refreshHUD();
-      game.saving.saveGame("action");
-    }
-    function pickupSea(pickup) {
-      function take() {
-        var type = seaLife.collect(pickup, absHours(), performance.now() / 1000);
-        if (type) collectSea(type);
-      }
-      /* Swimming hands need no bending down, and fast animals do not wait. */
-      if (S.swimming) { take(); return; }
-      game.work.beginAction("pick", { x: pickup.x, z: pickup.z, r: 0, height: pickup.y - S.py }, take);
-    }
-    /* ================= Small animals and the net =================
-       Each of swarms looks after its animals: nearest(x, z, accept) one the net could reach { kind, x, y, z,
-       rests, aloft: in the air }, net(x, z) the one under it, startle(x, z, reach), and maybe cry(animal), release(item, x, z). */
-    /** Catch what is within reach of the net, or a hint what one needs for it. @param {any} act what E would do else @param {any} forward */
-    function netAction(act, forward) {
-      if (S.swimming || S.diving || game.climbing.climb) return act;
-      return swarms.reduce(function (/** @type {any} */ now, /** @type {any} */ swarm) { return netOne(swarm, now, forward) || now; }, act);
-    }
-    /** @param {any} swarm @param {any} act @param {any} forward @returns {any} */
-    function netOne(swarm, act, forward) {
-      var animal = swarm.nearest(S.px, S.pz, forward);
-      if (!animal) return null;
-      var small = Animals.trait(animal.kind, Netted), nets = Tools.held(S, Nets), stowed = nets || Tools.choose(S, Nets);
-      var here = { x: animal.x, y: animal.aloft ? animal.y : null, z: animal.z, markerScale: small.settings.marker };
-      if (nets) {
-        return Object.assign({ kind: "netAnimal", animal: animal, swarm: swarm, label: small.says("catch"), prompt: small.says(animal.rests && small.words.netResting ? "netResting" : "netPrompt") }, here);
-      }
-      /* Without the net in hand it only speaks up when nothing else does, or beside the water. */
-      if (act) {
-        if (!small.beside(act.kind)) return null;
-        act.prompt = InselAdventure.hints(act.prompt, small.says(stowed ? "netSwitch" : "needNet"));
-        return act;
-      }
-      return Object.assign(here, stowed
-        ? { kind: "equip", tool: stowed.tool, label: stowed.says("take"), prompt: small.says("netTake") }
-        : { kind: "craft", label: phrase("gathering.makeNet"), prompt: small.says("needNet") });
-    }
-    /** @param {{ animal: any, swarm: any }} act */
-    function netAnimal(act) {
-      var nets = Tools.held(S, Nets), swarm = act.swarm, small = Animals.trait(act.animal.kind, Netted);
-      if (!nets) return;
-      if (S.stamina < nets.settings.stamina) { toast(phrase("gathering.exhaustedRestSitDown")); sfx.denied(); return; }
-      /* The net comes down where the animal was when the stroke began. */
-      var x = act.animal.x, z = act.animal.z;
-      game.work.beginAction("net", { x: x, z: z, r: 0 }, function () {
-        var got = swarm.net(x, z), wet = waterDepthAt(x, z) > 0.05;
-        tire(nets.settings.stamina);
-        noiseBurst(0.12, wet ? 1300 : 2400, 0.2);
-        if (wet) chipBurst(x, waterLevelAt(x, z) + 0.05, z, 0xd8ecf2, 12, 1.1, 1.6);
-        if (!got || small.settings.always) swarm.startle(x, z, small.settings.scares);
-        if (!got) {
-          toast(small.says("missed"));
-          refreshHUD();
-          return;
+        function collect(node) {
+            /* Apples are never picked wholesale from the ground: shaking the
+               trunk drops a few, climbing harvests the rest. */
+            if (node.type === "apple") {
+                game.apples.shakeAppleTree(node.tree); return;
+            }
+            game.work.beginAction("pick", { x: node.x, z: node.z, r: node.tree ? 0.3 : 0, height: groundH(node.x, node.z) - S.py + node.hand }, function () {
+                if (!node.available) {
+                    return;
+                }
+                var found = Items.trait(node.type, Gathered).settings;
+                emptyNode(node, found.respawn);
+                gainItem(node.type, found.give);
+            });
         }
-        bagAnimal(got, swarm);
-        refreshHUD();
-        game.saving.saveGame("action");
-      });
-    }
-    /** Caught: into the bag with it. @param {any} got @param {any} swarm */
-    function bagAnimal(got, swarm) {
-      var small = Animals.trait(got.kind, Netted), item = small.settings.item, milestone = small.settings.milestone;
-      S.inv[item] = (S.inv[item] || 0) + 1;
-      if (Items.trait(item, Food)) S.totals.food += 1;
-      sfx.pickup();
-      if (swarm.cry) swarm.cry(got);
-      bumpChip(item);
-      /* The discovery toast already spoke when it is the first one. */
-      if (milestone || !discoverItem(item)) toast(small.says("caught", { count: S.inv[item] }));
-      if (milestone) recordDiscovery("milestone", milestone, phrase("logbook.milestones." + milestone));
-    }
-    /** Let one from the collection go again, right here. @param {string} item in the inventory */
-    function release(item) {
-      if (!(S.inv[item] > 0)) return;
-      var x = S.px + Math.sin(S.face || 0) * 1.2, z = S.pz + Math.cos(S.face || 0) * 1.2, /** @type {any} */ free = null;
-      swarms.forEach(function (/** @type {any} */ swarm) { if (!free && swarm.release) free = swarm.release(item, x, z); });
-      if (!free) return;
-      S.inv[item]--;
-      toast(Animals.trait(free.kind, Netted).says("released", { count: S.inv[item] }));
-      refreshHUD();
-      game.saving.saveGame("action");
-    }
+        /** A stone pile under the hammer: smashed apart, a little more stone. */
+        function smashStonePile(node) {
+            var shatters = node && Wilds.settings(node.type, Shatters);
+            if (!shatters || !node.available) {
+                return;
+            }
+            if (S.stamina < shatters.needs) {
+                toast(phrase("gathering.exhaustedRestSitDown"));
+                sfx.denied();
+                return;
+            }
+            game.work.beginAction("smash", { x: node.x, z: node.z, r: 0.35 }, function () {
+                if (!node.available) {
+                    return;
+                }
+                var found = Items.trait(node.type, Gathered).settings;
+                emptyNode(node, found.respawn);
+                tire(shatters.stamina);
+                sfx.smash();
+                chipBurst(game.work.playerAction.hitX, S.py + 0.6, game.work.playerAction.hitZ, 0x8d8a80, 12, 2.6, 2.2);
+                gainItem(node.type, found.give + (Math.random() < shatters.more ? 1 : 0));
+            });
+        }
+        /** Gathered: into the inventory, with sound and message. */
+        function gainItem(type, give) {
+            var item = ITEMS[type], counts = Items.trait(type, Counts);
+            S.inv[type] += give;
+            if (Items.trait(type, Food)) {
+                S.totals.food += give;
+            }
+            if (counts) {
+                S.totals[counts.settings.as] += give;
+            }
+            sfx.pickup();
+            bumpChip(type);
+            toast("+" + give + " " + (give > 1 ? item.plural : item.label));
+            if (S.totals.food >= 3 && !S.announced.food) {
+                S.announced.food = true;
+                setTimeout(function () {
+                    toast(phrase("gathering.goodNowWoodStone"));
+                }, 1300);
+            }
+            refreshHUD();
+            game.saving.saveGame("action");
+        }
+
+        /* Ripe (brown) coconuts in the crowns, for those who climb up there. */
+        var palmNuts = new InselAdventure.PalmNuts();
+        function ripeNutsOf(palm) {
+            return palm.entries.filter(function (e) {
+                return e.part === "coconut" && e.color === RIPE_NUT;
+            });
+        }
+        function nutsLeft(palm) {
+            return palm.type === "palm" ? palmNuts.left(palm.id, ripeNutsOf(palm).length, absHours()) : 0;
+        }
+        /** Shows only the nuts that have not been picked. */
+        function showNuts(palm) {
+            var missing = palmNuts.missing(palm.id, absHours());
+            ripeNutsOf(palm).forEach(function (e, i) {
+                var gone = i < missing;
+                if (!!e.gone === gone) {
+                    return;
+                }
+                e.gone = gone;
+                if (e.mesh && !palm.felled) {
+                    writeEntry(e, 1);
+                }
+            });
+        }
+        function pickNut(palm) {
+            if (!palmNuts.take(palm.id, ripeNutsOf(palm).length, absHours())) {
+                return false;
+            }
+            showNuts(palm);
+            gainItem("coconut", Items.trait("coconut", Gathered).settings.give);
+            return true;
+        }
 
 
-    function pickupForage(pickup) {
-      game.work.beginAction("pick", { x: pickup.x, z: pickup.z, r: 0, height: groundH(pickup.x, pickup.z) - S.py + 0.05 }, function () {
-        var type = forage.collect(pickup, absHours());
-        if (!type) return;
-        S.inv[type] = (S.inv[type] || 0) + 1;
-        S.totals.forage = (S.totals.forage || 0) + 1;
-        if (Items.trait(type, Food)) S.totals.food += 1;
-        sfx.pickup();
-        bumpChip(type);
-        toast(Items.trait(type, Poisonous)
-          ? phrase("gathering.n1LabelPickedPoisonous", { label: ITEMS[type].label })
-          : phrase("gathering.n1LabelPicked", { label: ITEMS[type].label }));
-        refreshHUD();
-        game.saving.saveGame("action");
-      });
+        function eat(type) {
+            if (S.mode !== "playing" || S.sleeping) {
+                return;
+            }
+            if (type && !Items.trait(type, Food)) {
+                if (Items.trait(type, Poisonous)) {
+                    toast(ITEMS[type].eaten);
+                }
+                sfx.denied();
+                return;
+            }
+            if (!type) {
+                type = InselAdventure.Catalogs.eatOrder.find(function (food) {
+                    return S.inv[food] > 0;
+                });
+            }
+            if (!type || S.inv[type] <= 0) {
+                toast(phrase("gathering.haveNothingEatGather")); sfx.denied(); return;
+            }
+            if (S.hunger > 96) {
+                toast(phrase("gathering.completelyFull")); return;
+            }
+            S.inv[type]--;
+            S.totals.eaten++;
+            Items.trait(type, Food).nourish(S);
+            sfx.eat();
+            game.work.beginAction("eat");
+            toast(ITEMS[type].eaten);
+            refreshHUD();
+            game.saving.saveGame();
+        }
+
+        /* ================= Sea finds, fishing and diving search =================
+           Beach and seabed finds are picked up with the normal action (E).
+           Fishing: cast from a shore, rock or wreck edge facing water; the
+           bite chance per waiting window comes from SeaLifeRules and depends
+           on the fish actually visible near the bobber - a visible school
+           makes a bite much more likely, empty water keeps a small chance.
+           Diving search: a visible find in reach is very likely collected,
+           searching bare seabed only rarely turns something up. */
+        function collectSea(type, quiet) {
+            S.inv[type] = (S.inv[type] || 0) + 1;
+            S.totals.sea = (S.totals.sea || 0) + 1;
+            if (Items.trait(type, Food)) {
+                S.totals.food += 1;
+            }
+            sfx.pickup();
+            bumpChip(type);
+            if (!quiet) {
+                toast(ITEMS[type].got);
+            }
+            refreshHUD();
+            game.saving.saveGame("action");
+        }
+        function pickupSea(pickup) {
+            function take() {
+                var type = seaLife.collect(pickup, absHours(), performance.now() / 1000);
+                if (type) {
+                    collectSea(type);
+                }
+            }
+            /* Swimming hands need no bending down, and fast animals do not wait. */
+            if (S.swimming) {
+                take(); return;
+            }
+            game.work.beginAction("pick", { x: pickup.x, z: pickup.z, r: 0, height: pickup.y - S.py }, take);
+        }
+        /* ================= Small animals and the net =================
+           Each of swarms looks after its animals: nearest(x, z, accept) one the net could reach { kind, x, y, z,
+           rests, aloft: in the air }, net(x, z) the one under it, startle(x, z, reach), and maybe cry(animal), release(item, x, z). */
+        /** Catch what is within reach of the net, or a hint what one needs for it. @param {any} act what E would do else @param {any} forward */
+        function netAction(act, forward) {
+            if (S.swimming || S.diving || game.climbing.climb) {
+                return act;
+            }
+            return swarms.reduce(function (/** @type {any} */ now, /** @type {any} */ swarm) {
+                return netOne(swarm, now, forward) || now;
+            }, act);
+        }
+        /** @param {any} swarm @param {any} act @param {any} forward @returns {any} */
+        function netOne(swarm, act, forward) {
+            var animal = swarm.nearest(S.px, S.pz, forward);
+            if (!animal) {
+                return null;
+            }
+            var small = Animals.trait(animal.kind, Netted), nets = Tools.held(S, Nets), stowed = nets || Tools.choose(S, Nets);
+            var here = { x: animal.x, y: animal.aloft ? animal.y : null, z: animal.z, markerScale: small.settings.marker };
+            if (nets) {
+                return Object.assign({ kind: "netAnimal", animal: animal, swarm: swarm, label: small.says("catch"), prompt: small.says(animal.rests && small.words.netResting ? "netResting" : "netPrompt") }, here);
+            }
+            /* Without the net in hand it only speaks up when nothing else does, or beside the water. */
+            if (act) {
+                if (!small.beside(act.kind)) {
+                    return null;
+                }
+                act.prompt = InselAdventure.hints(act.prompt, small.says(stowed ? "netSwitch" : "needNet"));
+                return act;
+            }
+            return Object.assign(here, stowed
+                ? { kind: "equip", tool: stowed.tool, label: stowed.says("take"), prompt: small.says("netTake") }
+                : { kind: "craft", label: phrase("gathering.makeNet"), prompt: small.says("needNet") });
+        }
+        /** @param {{ animal: any, swarm: any }} act */
+        function netAnimal(act) {
+            var nets = Tools.held(S, Nets), swarm = act.swarm, small = Animals.trait(act.animal.kind, Netted);
+            if (!nets) {
+                return;
+            }
+            if (S.stamina < nets.settings.stamina) {
+                toast(phrase("gathering.exhaustedRestSitDown")); sfx.denied(); return;
+            }
+            /* The net comes down where the animal was when the stroke began. */
+            var x = act.animal.x, z = act.animal.z;
+            game.work.beginAction("net", { x: x, z: z, r: 0 }, function () {
+                var got = swarm.net(x, z), wet = waterDepthAt(x, z) > 0.05;
+                tire(nets.settings.stamina);
+                noiseBurst(0.12, wet ? 1300 : 2400, 0.2);
+                if (wet) {
+                    chipBurst(x, waterLevelAt(x, z) + 0.05, z, 0xd8ecf2, 12, 1.1, 1.6);
+                }
+                if (!got || small.settings.always) {
+                    swarm.startle(x, z, small.settings.scares);
+                }
+                if (!got) {
+                    toast(small.says("missed"));
+                    refreshHUD();
+                    return;
+                }
+                bagAnimal(got, swarm);
+                refreshHUD();
+                game.saving.saveGame("action");
+            });
+        }
+        /** Caught: into the bag with it. @param {any} got @param {any} swarm */
+        function bagAnimal(got, swarm) {
+            var small = Animals.trait(got.kind, Netted), item = small.settings.item, milestone = small.settings.milestone;
+            S.inv[item] = (S.inv[item] || 0) + 1;
+            if (Items.trait(item, Food)) {
+                S.totals.food += 1;
+            }
+            sfx.pickup();
+            if (swarm.cry) {
+                swarm.cry(got);
+            }
+            bumpChip(item);
+            /* The discovery toast already spoke when it is the first one. */
+            if (milestone || !discoverItem(item)) {
+                toast(small.says("caught", { count: S.inv[item] }));
+            }
+            if (milestone) {
+                recordDiscovery("milestone", milestone, phrase("logbook.milestones." + milestone));
+            }
+        }
+        /** Let one from the collection go again, right here. @param {string} item in the inventory */
+        function release(item) {
+            if (!(S.inv[item] > 0)) {
+                return;
+            }
+            var x = S.px + Math.sin(S.face || 0) * 1.2, z = S.pz + Math.cos(S.face || 0) * 1.2, /** @type {any} */ free = null;
+            swarms.forEach(function (/** @type {any} */ swarm) {
+                if (!free && swarm.release) {
+                    free = swarm.release(item, x, z);
+                }
+            });
+            if (!free) {
+                return;
+            }
+            S.inv[item]--;
+            toast(Animals.trait(free.kind, Netted).says("released", { count: S.inv[item] }));
+            refreshHUD();
+            game.saving.saveGame("action");
+        }
+
+
+        function pickupForage(pickup) {
+            game.work.beginAction("pick", { x: pickup.x, z: pickup.z, r: 0, height: groundH(pickup.x, pickup.z) - S.py + 0.05 }, function () {
+                var type = forage.collect(pickup, absHours());
+                if (!type) {
+                    return;
+                }
+                S.inv[type] = (S.inv[type] || 0) + 1;
+                S.totals.forage = (S.totals.forage || 0) + 1;
+                if (Items.trait(type, Food)) {
+                    S.totals.food += 1;
+                }
+                sfx.pickup();
+                bumpChip(type);
+                toast(Items.trait(type, Poisonous)
+                    ? phrase("gathering.n1LabelPickedPoisonous", { label: ITEMS[type].label })
+                    : phrase("gathering.n1LabelPicked", { label: ITEMS[type].label }));
+                refreshHUD();
+                game.saving.saveGame("action");
+            });
+        }
+
+        return {
+            trowelDig, collect, smashStonePile, gainItem, palmNuts, nutsLeft, showNuts, pickNut, eat, collectSea, pickupSea, netAction,
+            netAnimal, release, pickupForage
+        };
     }
 
-    return {
-      trowelDig, collect, smashStonePile, gainItem, palmNuts, nutsLeft, showNuts, pickNut, eat, collectSea, pickupSea, netAction,
-      netAnimal, release, pickupForage
-    };
-  }
-
-  InselAdventure.Gathering = { create: create };
-  if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.Gathering;
+    InselAdventure.Gathering = { create: create };
+    if (typeof module !== "undefined" && module.exports) {
+        module.exports = InselAdventure.Gathering;
+    }
 })(typeof window !== "undefined" ? window : globalThis);
