@@ -12,8 +12,8 @@
   function create(game) {
     var {
       clamp, saveRepository, config, terrain, waterDepthAt, groundH, scene, waterLook, hammerRocks, updateHammerRock, writeEntry,
-      updateChunkVisibility, forestStreamer, treeRegistry, isTreeFruit, reedBeds, boulders, updateBoulderVisual, refreshLocalGround, tallGrass,
-      tallGrassView, refreshToolVisibility, seaLife, pondLife, forage, nodes, setNodeScale, vineRocks, rockArches, trenches, riverCourses,
+      updateChunkVisibility, forestStreamer, treeRegistry, reedBeds, boulders, updateBoulderVisual, refreshLocalGround, tallGrass,
+      tallGrassView, refreshToolVisibility, seaLife, pondLife, forage, nodes, emptyNode, vineRocks, rockArches, trenches, riverCourses,
       raisedFloorAt, places, SIGHTS, S, everyBuilding, parts, hunt, hutGroundAt, standingHeight, entities,
       BUILDINGS, TOOLS, TOOL_ORDER,
       refreshToolBelt, knownItems, syncDiscoveries, syncSwimTool, queuedCraft, refundCost, updateConstructionVisual, startLargeBuild,
@@ -512,9 +512,7 @@
             }
             return;
           }
-          n.available = false;
-          n.timer = saveNum(nd[1], respawnOf(n.type), 1, 3600);
-          setNodeScale(n, 0.0001, n.type === "berry" || isTreeFruit(n.type));
+          emptyNode(n, saveNum(nd[1], respawnOf(n.type), 1, 3600));
         });
       }
       if (sameWorld) {

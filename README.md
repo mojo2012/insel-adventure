@@ -992,11 +992,15 @@ Three.js dependency and can be tested in Node.
   texts under `items.<id>` (and `recipes.<id>`) in every language and an icon in `inventory-panel.js`; a new
   file also a line in `index.html` and `catalogs.js`
 - `assets/js/wilds/` — what grows and lies on the island by itself and can be gathered: `mushrooms.js`, `flowers.js`,
-  `shore.js` (shells, starfish). One class each: its models, how often it is met, how large it gets, which item it gives
-  and when there is another. A new one is such a class at the end of its file; the item it gives is one of `items/`
+  `shore.js` (shells, starfish), `piles.js` (coconuts, berries, wood, stones). One class each: its models, how often it is
+  met, how large it gets, which item it gives and when there is another. A new one is such a class at the end of its file; the item it gives is one of `items/`
 - `assets/js/wild.js` — `Wild`, an `Entity` of which there are too many to make one each, and what they can do:
   `GrowsInWoods`, `GrowsInMeadows` (both a `Patch`, strewn by `forage.js`), `LiesAtShore` (by `sea-life.js`), `Gives`.
   How a wood, a meadow or a beach has to be and how many of all kinds are there is in `data/finds.js`
+- `assets/js/abilities/piles.js` — what piles can do: where they lie (`UnderPalms`, `BesideTrees`, `InTheOpen`, each a
+  `Strewn`), how one is laid (`FallenFruit`, `BerryBush`, `Branches`, `LooseStones`, each a `Pile`), `Shatters` under the
+  hammer, `Burns` in the lava. Strewn by `resource-nodes.js`. Saves know a pile by its number, so a new kind or another
+  number shifts what was gathered in old saves
 - `assets/js/item.js` — `Item`, an `Entity` of which only the number is known, and what items can do:
   `Recipe` (cost, fuel, place, yield), `Food`, `Poisonous`, `Gathered`, `Rare`, `Secret`, `Counts`, `Bait`, `Seed`,
   `Lasting`, `InBook`, and one button in the inventory: `GivesLight`, `LaysOut`, `LaysInWater`, `LeansOn`, `FliesOff`.
@@ -1079,7 +1083,7 @@ Three.js dependency and can be tested in Node.
   for flowers, ferns and water plants. `tests/data.test.js` checks them
 - `assets/js/data/planting.js` — how dense the woods, tall grass, reeds and stones are and where
   they stand. A change makes a different island: felled trees in old saves no longer fit
-- `assets/js/data/finds.js` — piles of coconuts, berries, wood and stones, mushrooms, flowers and
+- `assets/js/data/finds.js` — piles at certain places and more stones, mushrooms, flowers and
   trunks that fell long ago, shells and starfish: how many, how large and where
 - `assets/js/data/animals.js` — the animals of the island: who is always there, how the map is
   divided among them, where flower meadows and water lilies are

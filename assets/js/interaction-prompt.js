@@ -26,6 +26,7 @@
 
     var Tools = InselAdventure.Tools, { Breaks, CutsGrass, CutsLogs, CutsReed, Digs, DigsLittle, Fells, Mines, Prunes, Shoots, TakesBark, Throws } = InselAdventure.ToolAbilities;
     var Items = InselAdventure.Items, { Bait, Poisonous } = InselAdventure.ItemAbilities;
+    var Wilds = InselAdventure.Wilds, { Shatters } = InselAdventure.WildAbilities;
 
     /** Write markup only when it changed: the browser lays out every write again. */
     function setHtml(el, html) {
@@ -190,11 +191,11 @@
       if (trap) {
         var catches = trap.get(CatchesFish), full = catches.total > 0;
         act = { kind: "fishTrap", trap: trap, trapTotal: catches.total, label: catches.says(full ? "empty" : "label"), prompt: catches.prompt(), x: trap.x, z: trap.z, markerScale: 1.0 };
-      } else if (breaks && S.nearNode && S.nearNode.type === "stone" &&
+      } else if (breaks && S.nearNode && Wilds.ability(S.nearNode.type, Shatters) &&
           (!S.nearBoulder || InselAdventure.ActionSector.score(S.px, S.pz, heading, S.nearNode.x, S.nearNode.z, 0) <=
             InselAdventure.ActionSector.score(S.px, S.pz, heading, S.nearBoulder.x, S.nearBoulder.z, S.nearBoulder.s * 0.92))) {
         act = { kind: "smashStonePile", node: S.nearNode, label: phrase("prompt.smashStonePile"), prompt: breaks.says("breakPile"),
-          x: S.nearNode.x, z: S.nearNode.z, markerScale: 0.72 };
+          x: S.nearNode.x, z: S.nearNode.z, markerScale: S.nearNode.marker };
       } else if (S.nearBoulder) {
         var bd = S.nearBoulder, breaker = Tools.needed(S, Breaks);
         act = Object.assign({ boulder: bd, x: bd.x, z: bd.z, markerScale: 1.1 + bd.s * 0.75 },
@@ -352,7 +353,7 @@
           label: InselAdventure.capital(item.verb),
           prompt: phrase("prompt.press", { action: phrase("prompt.verbItem", { item: item.label, verb: item.verb }) }),
           x: S.nearNode.x, z: S.nearNode.z,
-          markerScale: S.nearNode.type === "berry" ? 1.25 : 0.72 };
+          markerScale: S.nearNode.marker };
       } else if (S.nearTree) {
         /* The hand decides: what fells trees fells, the empty hand climbs, with any
            other tool one has to choose. */

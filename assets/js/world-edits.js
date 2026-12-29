@@ -300,7 +300,7 @@
         if (cleared.nodes.indexOf(i) >= 0) n.gone = n.cleared = true;
         else if (!n.tree || !n.tree.cleared) return;
         n.available = false;
-        setNodeScale(n, 0.0001, false);
+        setNodeScale(n, 0.0001);
       });
       cleared.boulders = cleared.boulders.filter(function (i) { return boulders[i] && boulders[i].maxHits; });
       cleared.boulders.forEach(function (i) { boulders[i].cleared = true; boulders[i].hitsLeft = 0; updateBoulderVisual(boulders[i]); });

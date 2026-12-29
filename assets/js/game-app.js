@@ -409,7 +409,7 @@ var resources = IA.ResourceNodes.create({
   writeEntry: instancing.writeEntry, countOf: planting.countOf, LEAF_COLS: planting.LEAF_COLS, ROCK_COLS: planting.ROCK_COLS, pick: planting.pick,
   treeRegistry: planting.treeRegistry, pruneInlandPalms: planting.pruneInlandPalms, thinTrees: planting.thinTrees, fruitTrees: planting.fruitTrees,
   boulders: stones.boulders, stoneFields: stones.stoneFields, stoneStats: stones.stoneStats, stoneRng: stones.stoneRng,
-  stoneFieldPoint: stones.stoneFieldPoint, withStoneRng: stones.withStoneRng, trailDist: stones.trailDist, landmarkDist: stones.landmarkDist
+  stoneFieldPoint: stones.stoneFieldPoint, withStoneRng: stones.withStoneRng, trailDist: stones.trailDist, landmarkDist: stones.landmarkDist, partOf: instancing.partOf
 });
 
 /* Stacks, arches and reefs in the sea, big rocks on the beaches. */
@@ -797,8 +797,8 @@ var hunting = IA.HuntingActions.create(THREE, {
 });
 var gathering = IA.Gathering.create({
   clamp, waterLevelAt, waterDepthAt, groundH, tire, RIPE_NUT: instancing.RIPE_NUT, writeEntry: instancing.writeEntry,
-  isTreeFruit: planting.isTreeFruit, reedBeds: planting.reedBeds, seaLife, swarms: [pondLife.swarm, butterflyLife.swarm], forage, ITEMS: resources.ITEMS,
-  setNodeScale: resources.setNodeScale, S, noiseBurst: sound.noiseBurst, sfx: sound.sfx, recordDiscovery: logbook.recordDiscovery,
+  reedBeds: planting.reedBeds, seaLife, swarms: [pondLife.swarm, butterflyLife.swarm], forage, ITEMS: resources.ITEMS,
+  emptyNode: resources.emptyNode, S, noiseBurst: sound.noiseBurst, sfx: sound.sfx, recordDiscovery: logbook.recordDiscovery,
   discoverItem: bag.discoverItem, toast: hud.toast,
   refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip, get apples() { return apples; }, get work() { return work; }, absHours, chipBurst: puffs.chipBurst,
   get fields() { return fields; }, get pits() { return pits; }, get saving() { return saving; }, get climbing() { return climbing; }
@@ -1012,7 +1012,7 @@ function resetGame() {
   if (mineCart) mineCart.reset();
   resources.nodes.forEach(function (n) {
     n.available = !n.gone; n.timer = 0;
-    resources.setNodeScale(n, 1, false);
+    resources.setNodeScale(n, 1);
   });
   apples.showAllWildApples();
   var mode = S.mode;
@@ -1062,10 +1062,10 @@ var saving = IA.SaveGame.create({
   clamp, saveRepository, get existingSave() { return existingSave; }, set existingSave(value) { existingSave = value; }, config, terrain,
   waterDepthAt, groundH, scene, get trenchView() { return ground.trenchView; }, waterLook: waters.waterLook, hammerRocks: instancing.hammerRocks,
   updateHammerRock: instancing.updateHammerRock, writeEntry: instancing.writeEntry, updateChunkVisibility: instancing.updateChunkVisibility,
-  forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry, isTreeFruit: planting.isTreeFruit, reedBeds: planting.reedBeds,
+  forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry, reedBeds: planting.reedBeds,
   boulders: stones.boulders, updateBoulderVisual: stones.updateBoulderVisual, refreshLocalGround: meadow.refreshLocalGround,
   tallGrass: meadow.tallGrass, tallGrassView: meadow.tallGrassView, refreshToolVisibility, seaLife, pondLife, forage, ITEMS: resources.ITEMS,
-  nodes: resources.nodes, setNodeScale: resources.setNodeScale, vineRocks, rockArches, trenches: riverside.trenches,
+  nodes: resources.nodes, emptyNode: resources.emptyNode, vineRocks, rockArches, trenches: riverside.trenches,
   riverCourses: riverside.riverCourses, get riverView() { return riverside.riverView; }, raisedFloorAt: riverside.raisedFloorAt,
   get crags() { return cliffs.crags; }, places, SIGHTS, S,
   entities,
@@ -1416,9 +1416,9 @@ var tracks = IA.Tracks.create(THREE, {
 
 var session = IA.MultiplayerSession.create(THREE, {
   showLoading, reducedMotion, config, models, terrain, groundH, scene, hammerRocks: instancing.hammerRocks, updateHammerRock: instancing.updateHammerRock,
-  forestStreamer: forest.forestStreamer, isTreeFruit: planting.isTreeFruit, reedBeds: planting.reedBeds,
+  forestStreamer: forest.forestStreamer, reedBeds: planting.reedBeds,
   boulders: stones.boulders, updateBoulderVisual: stones.updateBoulderVisual, tallGrass: meadow.tallGrass, tallGrassView: meadow.tallGrassView,
-  pParts, refreshToolVisibility, seaLife, pondLife, forage, ITEMS: resources.ITEMS, nodes: resources.nodes, setNodeScale: resources.setNodeScale,
+  pParts, refreshToolVisibility, seaLife, pondLife, forage, ITEMS: resources.ITEMS, nodes: resources.nodes, emptyNode: resources.emptyNode,
   palmTrees: resources.palmTrees, trenches: riverside.trenches, S, get restMove() { return resting.restMove; },
   entities,
   parts, initAudio: sound.initAudio,

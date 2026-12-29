@@ -138,7 +138,7 @@
         if (n.timer <= 0 && parts.near(n.x, n.z, 0.4)) n.timer = 60;
         else if (n.timer <= 0) {
           n.available = true;
-          setNodeScale(n, 1, false);
+          setNodeScale(n, 1);
         }
       });
     }

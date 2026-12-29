@@ -89,6 +89,7 @@
     require("./wilds/mushrooms.js");
     require("./wilds/flowers.js");
     require("./wilds/shore.js");
+    require("./wilds/piles.js");
   }
 
   /** Every entry of a table with its texts. An unknown text is left out here and found by the test. */

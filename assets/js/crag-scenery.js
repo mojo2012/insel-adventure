@@ -149,7 +149,8 @@
       });
       instanceBatcher.drop(instanceBatcher.pending({ shrub: 1, reed: 1, berry: 1, frond: 1 }).filter(function (e) { return lava.plan.scorched(e.x, e.z); }));
       nodes.forEach(function (n) {
-        if (n.type === "stone" || !(n.type === "wood" ? lava.plan.edge(n.x, n.z) < InselAdventure.VolcanoLava.SCORCH : lava.plan.scorched(n.x, n.z))) return;
+        var burns = n.tree ? { dry: false } : InselAdventure.Wilds.settings(n.type, InselAdventure.WildAbilities.Burns);
+        if (!burns || !(burns.dry ? lava.plan.edge(n.x, n.z) < InselAdventure.VolcanoLava.SCORCH : lava.plan.scorched(n.x, n.z))) return;
         n.gone = true; n.available = false;
         instanceBatcher.drop(n.refs.map(function (ref) { return ref.entry; }).filter(Boolean));
       });

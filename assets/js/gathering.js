@@ -10,13 +10,14 @@
 
   function create(game) {
     var {
-      waterLevelAt, waterDepthAt, groundH, tire, RIPE_NUT, writeEntry, isTreeFruit, seaLife, swarms, forage, ITEMS, setNodeScale,
+      waterLevelAt, waterDepthAt, groundH, tire, RIPE_NUT, writeEntry, seaLife, swarms, forage, ITEMS, emptyNode,
       S, noiseBurst, sfx, recordDiscovery, discoverItem, toast, refreshHUD, bumpChip, absHours, chipBurst
     } = game;
 
 
     var Tools = InselAdventure.Tools, { DigsLittle, Nets } = InselAdventure.ToolAbilities;
     var Items = InselAdventure.Items, { Counts, Food, Gathered, Poisonous } = InselAdventure.ItemAbilities;
+    var Wilds = InselAdventure.Wilds, { Shatters } = InselAdventure.WildAbilities;
     var Animals = InselAdventure.Animals, { Netted } = InselAdventure.AnimalAbilities;
 
     /* ---------- Digging a little ---------- */
@@ -58,41 +59,34 @@
     }
 
 
-    /** Height above the feet at which something is picked. */
-    function nodeHeight(node) {
-      var ground = groundH(node.x, node.z) - S.py;
-      return ground + (isTreeFruit(node.type) ? 1.75 : node.type === "berry" ? 0.75 : 0.08);
-    }
     function collect(node) {
       /* Apples are never picked wholesale from the ground: shaking the
          trunk drops a few, climbing harvests the rest. */
       if (node.type === "apple") { game.apples.shakeAppleTree(node.tree); return; }
-      game.work.beginAction("pick", { x: node.x, z: node.z, r: isTreeFruit(node.type) ? 0.3 : 0, height: nodeHeight(node) }, function () {
+      game.work.beginAction("pick", { x: node.x, z: node.z, r: node.tree ? 0.3 : 0, height: groundH(node.x, node.z) - S.py + node.hand }, function () {
         if (!node.available) return;
         var found = Items.trait(node.type, Gathered).settings;
-        node.available = false;
-        node.timer = found.respawn;
-        setNodeScale(node, 0.0001, node.type === "berry" || isTreeFruit(node.type));
+        emptyNode(node, found.respawn);
         gainItem(node.type, found.give);
       });
     }
     /** A stone pile under the hammer: smashed apart, a little more stone. */
     function smashStonePile(node) {
-      if (!node || node.type !== "stone" || !node.available) return;
-      if (S.stamina < 3) {
+      var shatters = node && Wilds.settings(node.type, Shatters);
+      if (!shatters || !node.available) return;
+      if (S.stamina < shatters.needs) {
         toast(phrase("gathering.exhaustedRestSitDown"));
         sfx.denied();
         return;
       }
       game.work.beginAction("smash", { x: node.x, z: node.z, r: 0.35 }, function () {
         if (!node.available) return;
-        node.available = false;
-        node.timer = Items.trait(node.type, Gathered).settings.respawn;
-        setNodeScale(node, 0.0001, false);
-        tire(2);
+        var found = Items.trait(node.type, Gathered).settings;
+        emptyNode(node, found.respawn);
+        tire(shatters.stamina);
         sfx.smash();
         chipBurst(game.work.playerAction.hitX, S.py + 0.6, game.work.playerAction.hitZ, 0x8d8a80, 12, 2.6, 2.2);
-        gainItem(node.type, Items.trait(node.type, Gathered).settings.give + (Math.random() < 0.5 ? 1 : 0));
+        gainItem(node.type, found.give + (Math.random() < shatters.more ? 1 : 0));
       });
     }
     /** Gathered: into the inventory, with sound and message. */

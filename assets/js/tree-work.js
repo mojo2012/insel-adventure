@@ -211,7 +211,7 @@
           felling.setTreeVisible(tree, true);
           felling.removeFelledTree(tree);
           nodes.forEach(function (n) {
-            if (n.tree === tree) { n.available = true; n.timer = 0; setNodeScale(n, 1, false); }
+            if (n.tree === tree) { n.available = true; n.timer = 0; setNodeScale(n, 1); }
           });
         }
       });

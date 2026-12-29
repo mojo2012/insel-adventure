@@ -18,7 +18,7 @@ test("both banks of every river grow more reeds and stone", () => {
   assert.ok(body.includes('addInstance("rock"'));
   assert.ok(body.includes("addRock("));
   assert.ok(body.includes("addBoulder("));
-  assert.ok(body.includes('addNode("stone"'));
+  assert.ok(body.includes('addNode(rule.piles.what'));
   // Reeds where it is calm, rocks where it is steep.
   assert.ok(body.includes("calm") && body.includes("rocky"));
   // Cluster noise leaves open stretches to drink, fish and swim.

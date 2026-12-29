@@ -167,10 +167,11 @@ Plants and what one gathers. One class per kind; the thousands of trees and stal
 entries that refer to it, or the game gets too slow:
 
 - [ ] Trees: leafy, conifers, palms and the 8 kinds of fruit trees
-- [ ] Reeds, tall grass, grain, bushes with berries
+- [x] Piles to gather: coconuts, bushes with berries, wood and stones (`wilds/piles.js`, `abilities/piles.js`)
+- [ ] Reeds, tall grass, grain
 - [x] Flowers, mushrooms, shells and starfish (`wild.js`, classes in `wilds/`): `GrowsInWoods`, `GrowsInMeadows`, `LiesAtShore`, `Gives`.
       `tests/forage.test.js` watches that no other file asks for one by name
-- [ ] Boulders, rocks for the hammer, veins of ore, piles of wood and stone, old trunks
+- [ ] Boulders, rocks for the hammer, veins of ore, old trunks
 
 Places and story:
 

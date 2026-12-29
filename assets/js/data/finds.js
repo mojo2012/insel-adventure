@@ -2,7 +2,7 @@
  * Insel Adventure - data: what lies about to be gathered, and the trunks that fell long ago.
  *
  * Like data/planting.js: strewn at random, but always the same way. What has been gathered
- * is saved by its number in that order, so a change in piles makes old saves miss other
+ * is saved by its number in that order, so a change in piles (here or in wilds/piles.js) makes old saves miss other
  * piles than before, and one in woods, meadows or deadwood other plants and trunks.
  *
  * number: how many on an island of the basic size. count, size, away: [from, to].
@@ -16,27 +16,21 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.finds = {
-    /* Piles of coconuts, berries, wood and stones; they grow back. Coconuts lie under a palm, wood beside a tree. */
+    /* What lies in piles and grows back. What they are, how many of each kind and where are the classes in wilds/piles.js;
+       here only what stands at certain places. */
     piles: {
       /* At the start, in this order: [what, x, z] from there. */
       start: [
         ["coconut", 1.5, -7], ["berry", -6, -14], ["wood", 7.5, -17], ["stone", -9.5, -4], ["coconut", -14, -24],
         ["berry", 13, -31], ["wood", -19, -36], ["stone", 17, -44], ["coconut", 24, -12], ["berry", -27, -52]
       ],
-      /* reach: metres from the trunk under a palm of size 1, and the least and most. */
-      coconut: { number: 430, reach: 1.5, under: [1.6, 3.0] },
-      berry: { number: 620, height: [2.4, 108], moist: -0.45, volcano: 380 },
-      /* away: from the tree; meadow: chance at a tree that stands alone, in a dense forest it is 1; near: metres to a tree
-         anywhere, and in a wood at least so dense. */
-      wood: { number: 500, away: [1.1, 3.5], meadow: 0.12, near: { anywhere: 2.2, wood: 4.0, forest: 0.08 } },
-      /* rocky: above so many metres or so near the coast; elsewhere: share left in other places. */
-      stone: { number: 460, height: 0.5, rocky: { above: 50, coast: 0.92 }, elsewhere: 0.45 },
       /* At every sight, metres from its middle, and at the lakes: [lake, what, x, z] in shares of its radius. */
       sights: [["berry", 26, 14], ["wood", -30, 20], ["stone", 18, -28]],
       lakes: [[0, "wood", 0.85, 0.33], [0, "berry", -0.91, -0.22], [1, "berry", 0.87, -0.37]],
 
       /* More stones: in every field of stones, on the way inland from the start [x, z], and scattered. */
       moreStone: {
+        what: "stone",
         apart: 6.5, trail: 11, sights: 28, start: 40, river: 12,
         field: [5, 10],
         onTheWay: [[-25, -32], [27, -60], [-40, -78], [46, -100], [-16, -116], [62, -142], [-58, -150]],

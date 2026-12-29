@@ -55,9 +55,9 @@ test("an item with a mistake is refused, with a word on what is wrong", () => {
 
 /* What grows, lies and swims follows with the plants (TODO.md); until then these ask what a find is,
    and cooking-model.js how a fish lies in the pan. */
-const LATER = ["action-menu.js", "aim-view.js", "climb-feel.js", "climbing.js", "cooking-model.js", "crag-scenery.js", "diagnostics.js",
+const LATER = ["action-menu.js", "aim-view.js", "climb-feel.js", "climbing.js", "cooking-model.js", "crag-scenery.js", 
   "felled-trees.js", "gathering.js", "interaction-prompt.js", "mine-plan.js", "multiplayer-session.js", "photo-scans.js", "planted-models.js",
-  "player-actions.js", "player-climbing.js", "resource-nodes.js", "save-game.js", "sea-life.js", "tree-fading.js", "tree-planting.js"];
+  "player-actions.js", "player-climbing.js", "save-game.js", "sea-life.js", "tree-fading.js", "tree-planting.js"];
 test("no other file asks for an item by its name", () => {
   const names = Object.keys(Catalogs.items).join("|");
   const has = new RegExp(`\\binv\\.(?:${names})\\b(?: \\|\\| 0\\))? *(?:(?:[<>]=?|[!=]==) *\\d)`), asks = new RegExp(`(?:type|kind|item|reason|using) [!=]== "(?:${names})"`);

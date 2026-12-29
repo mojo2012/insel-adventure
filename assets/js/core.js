@@ -185,7 +185,7 @@
     require("./data/digging.js");
     require("./data/needs.js");
   }
-  var FISHING = InselAdventure.GameData.fishing, FINDS = InselAdventure.GameData.finds, PALM_BEACH = InselAdventure.GameData.planting.palmBeach;
+  var FISHING = InselAdventure.GameData.fishing, PALM_BEACH = InselAdventure.GameData.planting.palmBeach;
   var FORESTRY = InselAdventure.GameData.forestry, DIGGING = InselAdventure.GameData.digging, NEEDS = InselAdventure.GameData.needs;
   var Catalogs = InselAdventure.Catalogs;
   var Items = InselAdventure.Items, Traits = InselAdventure.ItemAbilities;
@@ -959,33 +959,6 @@
       if (r >= WormRules.chance(site)) return 0;
       var c = countRoll == null ? Math.random() : countRoll;
       return FISHING.worms.found.filter(function (n) { return c < n[1]; })[0][0];
-    }
-  }
-
-  /**
-   * Placement rules: where things may lie. Pure and unit-tested; world generation and the forage
-   * streamer feed in the measured habitat values.
-   *
-   * - Fallen coconuts lie only directly under a palm crown (within
-   *   the crown drip radius, a few metres from the trunk).
-   * - Loose wood lies beside trees on the forest floor, weighted by
-   *   forest density - not in the middle of a meadow.
-   * What grows and may be picked says itself where: wild.js.
-   */
-  class ForageRules {
-    /** Metres from a palm trunk a fallen coconut may lie. */
-    static coconutDripRadius(palmScale) {
-      var coconut = FINDS.piles.coconut;
-      return Math.min(coconut.under[1], Math.max(coconut.under[0], coconut.reach * (palmScale || 1)));
-    }
-    static isUnderPalm(distance, palmScale) {
-      return distance <= ForageRules.coconutDripRadius(palmScale);
-    }
-    /** Loose wood: beside a tree and/or on dense forest floor. */
-    static isWoodSpot(distanceToTree, forestMask) {
-      var near = FINDS.piles.wood.near;
-      return distanceToTree <= near.wood && forestMask >= near.forest ||
-        distanceToTree <= near.anywhere;
     }
   }
 
@@ -2130,7 +2103,6 @@
   InselAdventure.SeaLifeRules = SeaLifeRules;
   InselAdventure.WormRules = WormRules;
   InselAdventure.CookRules = CookRules;
-  InselAdventure.ForageRules = ForageRules;
   InselAdventure.PalmHabitatRules = PalmHabitatRules;
   InselAdventure.DrinkRules = DrinkRules;
   InselAdventure.PitRules = PitRules;

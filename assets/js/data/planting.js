@@ -97,7 +97,7 @@
       scree: { chance: 0.62, count: [1, 3] },
       rocks: { chance: 0.20, size: [0.65, 1.5] },
       boulders: { chance: 0.016, size: [1.35, 2.6] },
-      piles: { chance: 0.022, apart: 16 }
+      piles: { what: "stone", chance: 0.022, apart: 16 }
     },
 
     /* Small and medium rocks. rocky: above so many metres, near the coast or so close to a river; elsewhere: share left in other places; high: larger ones above. */

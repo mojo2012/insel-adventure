@@ -64,7 +64,11 @@
       var material = new THREE.MeshLambertMaterial({ map: leafSheet, alphaTest: 0.42, alphaToCoverage: true, vertexColors: true, side: THREE.DoubleSide });
       return InselAdventure.NatureModels.foliage(material);
     }
-    var PARTS = {}, cragShapes = InselAdventure.Crags.read(THREE, models, InselAdventure.GameData.world.crags);
+    /* Files that are among the parts under a name of their own, with a surface or levels of detail of their own. */
+    var PART_OF = { "food/coconut": "coconut", "food/berry": "berry", "nature/shrub": "shrub", "nature/branch": "log", "nature/rock": "rock" };
+    /** The part that draws a file. @param {string} model @returns {string} */
+    function partOf(model) { return PART_OF[/** @type {keyof typeof PART_OF} */ (model)] || model; }
+    var /** @type {Record<string, any>} */ PARTS = {}, cragShapes = InselAdventure.Crags.read(THREE, models, InselAdventure.GameData.world.crags);
     (function defineParts() {
       var reedMat = sheetMaterial(), reed = models.shape("plants/reed");
       var foamGeo = new THREE.CircleGeometry(1, 10);
@@ -132,6 +136,12 @@
       var cragMat = cragMaterial(THREE.FrontSide), cragFarMat = cragMaterial(THREE.DoubleSide);
       cragShapes.forEach(function (/** @type {any} */ shape) {
         PARTS[shape.kind.model] = { geo: shape.far, close: shape.near, material: cragFarMat, closeMaterial: cragMat, cast: true, receive: true };
+      });
+      /* What else lies in piles is drawn as its file says. */
+      InselAdventure.Wilds.able(InselAdventure.WildAbilities.Pile).forEach(function (/** @type {any} */ one) {
+        InselAdventure.Wilds.get(one.kind).models.forEach(function (/** @type {string} */ model) {
+          if (partOf(model) === model) PARTS[model] = { geo: models.shape(model), material: new THREE.MeshLambertMaterial({ vertexColors: true }), cast: true, receive: true };
+        });
       });
       InselAdventure.FruitTrees.NAMES.forEach(function (kind) { PARTS[kind] = { geo: treeGeo[kind], material: fruitMat }; });
     })();
@@ -560,7 +570,7 @@
     }
 
     return {
-      TREE_LOD, LARGEST, setTreeLod, lodNeeded, largeness, leafSheet, sheetMaterial, get PARTS() { return PARTS; }, cragShapes, _up, qEuler, qDir, sharedGeometry, setTint, tinted,
+      TREE_LOD, LARGEST, setTreeLod, lodNeeded, largeness, leafSheet, sheetMaterial, get PARTS() { return PARTS; }, partOf, cragShapes, _up, qEuler, qDir, sharedGeometry, setTint, tinted,
       treeFormAt, isBirch, RIPE_NUT, GREEN_NUT, instanceBatcher, _dummy, _tmpColor, hammerRocks, hammerRockGrid, updateHammerRock, addInstance,
       writeEntry, finalizeInstances, updateChunkVisibility, collisionGrid, addCollider, stepStones, stoneTop, rockWithin
     };

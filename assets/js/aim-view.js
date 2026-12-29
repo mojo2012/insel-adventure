@@ -165,7 +165,7 @@
       if (targets.indexOf("rockFace") >= 0) {
         /* Whoever breaks rock breaks all of it: the sector turns green
            for a stone pile and for a cliff wall, not only for boulders. */
-        if (game.S.nearNode && game.S.nearNode.type === "stone" && inside(game.S.nearNode.x, game.S.nearNode.z)) ctx.stone = true;
+        if (game.S.nearNode && InselAdventure.Wilds.ability(game.S.nearNode.type, InselAdventure.WildAbilities.Shatters) && inside(game.S.nearNode.x, game.S.nearNode.z)) ctx.stone = true;
         if (game.mining.rockFaceHere()) ctx.rockFace = true;
       }
       if (game.S.nearReed && inside(game.S.nearReed.x, game.S.nearReed.z)) ctx.reed = true;

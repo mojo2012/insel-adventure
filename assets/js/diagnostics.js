@@ -7,6 +7,8 @@
   /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
+  var { Wilds } = InselAdventure, { Shatters, UnderPalms, BesideTrees } = InselAdventure.WildAbilities;
+
   function collect({
     config, terrain, planting, forest, fading, stones, shore, resources, seaLife, forage, shoreDistance, groundH, palmHabitatAt,
     distantIslands, atmosphere, saveKey, fps
@@ -25,7 +27,7 @@
       stoneFields: stones.stoneStats.fields,
       riverBanks: shore.bankStats,
       boulders: stones.boulders.length,
-      stoneNodes: resources.nodes.filter(function (n) { return n.type === "stone"; }).length,
+      stoneNodes: resources.nodes.filter(function (n) { return Wilds.ability(n.type, Shatters); }).length,
       seaLife: function () { return seaLife.counts(); },
       forage: function () { return forage.counts(); },
       /* Tree census: detailed trees island-wide, streamed trees in the
@@ -67,14 +69,14 @@
           if (palmHabitatAt(t.x, t.z)) palmsInBand++;
         });
         resources.nodes.forEach(function (n) {
-          if (n.type === "coconut") {
+          var under = Wilds.ability(n.type, UnderPalms), beside = Wilds.ability(n.type, BesideTrees);
+          if (under) {
             coconut++;
             var palm = resources.nearestTreeOf(resources.palmTrees, n.x, n.z);
-            if (palm && InselAdventure.ForageRules.isUnderPalm(
-                Math.hypot(palm.x - n.x, palm.z - n.z), palm.s)) {
+            if (palm && Math.hypot(palm.x - n.x, palm.z - n.z) <= under.drip(palm.s)) {
               coconutUnderPalm++;
             }
-          } else if (n.type === "wood") {
+          } else if (beside) {
             wood++;
             var tree = resources.nearestTreeOf(resources.looseWoodTrees, n.x, n.z);
             var dist = tree ? Math.hypot(tree.x - n.x, tree.z - n.z) : 999;

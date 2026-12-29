@@ -177,7 +177,7 @@
                 });
                 if (nodeSpaced && nh > p.level - 0.1 && groundSlope(np.x, np.z) < 0.9 &&
                     waterDepthAt(np.x, np.z) < 0.2 && clear(np.x, np.z, 8, 0.35)) {
-                  addNode("stone", np.x, np.z);
+                  addNode(rule.piles.what, np.x, np.z);
                   bankNodes.push(np);
                   bankStats.stoneNodes++;
                 }
