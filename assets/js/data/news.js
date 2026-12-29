@@ -13,6 +13,10 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Verbessert", title: "Schatten auch auf den Stämmen",
+      text: "Baumstämme und Büsche liegen jetzt im Schatten der Bäume um sie herum. Und gegen die Sonne leuchten nur noch Blätter und Gräser, die sie auch wirklich erreicht.",
+      en: { title: "Shadows on the trunks, too",
+        text: "Tree trunks and bushes now lie in the shadow of the trees around them. And against the sun only those leaves and blades of grass glow that it really reaches." } },
     { tag: "Behoben", title: "Keine schwebenden Felsblöcke mehr",
       text: "In manchen Felswänden hingen einzelne Blöcke frei in der Luft, und man sah unter ihnen den Himmel. Jetzt liegt jeder Block auf seinen Nachbarn auf. Auch die Kiefern und Büsche, die an manchen Orten ohne Fels in der Luft standen, sind weg.",
       en: { title: "No more floating blocks of rock",

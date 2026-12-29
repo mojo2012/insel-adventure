@@ -179,6 +179,10 @@
     chunk.shadowmap_pars_fragment = chunk.shadowmap_pars_fragment.replace(
       /float radius = shadowRadius \* texelSize\.x;\s*float phi[^;]*;\s*shadow = \([\s\S]*?\) \* 0\.2;/, SHADOW_GLSL)
       .replace("float getShadow( sampler2DShadow shadowMap", SHADOW_HELPERS + "float getShadow( sampler2DShadow shadowMap");
+    /* sunLit: how much of the sun reaches the point, for leaves that it shines through.
+       Only the sun casts shadows; WebGPU knows it from webgpu-shadow.js. */
+    chunk.lights_fragment_begin = "float sunLit = 1.0;\n" + chunk.lights_fragment_begin.replace(
+      /directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]*);/, "sunLit = $1; directLight.color *= sunLit;");
     /* Points have a size in pixels, so it follows the size of the picture. */
     THREE.ShaderLib.points.uniforms.uShare = { value: share };
     THREE.ShaderLib.points.vertexShader = THREE.ShaderLib.points.vertexShader.replace("uniform float size;", "uniform float size;\nuniform float uShare[1];").replace("gl_PointSize = size;", "gl_PointSize = size * uShare[0];");

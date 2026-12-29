@@ -202,8 +202,10 @@
     }
     fragment(hooks) {
       var THREE = this.THREE, T = THREE.TSL, names = this.names();
+      /** @type {any} */
+      this.sunLit = T.property("float", "sunLit");   // webgpu-shadow.js sets it where shadows fall
       Object.assign(names, {
-        gl_FragCoord: T.screenCoordinate, gl_FrontFacing: T.frontFacing, gl_PointCoord: T.varyingProperty("vec2", "vPointCoord"),
+        sunLit: this.sunLit, gl_FragCoord: T.screenCoordinate, gl_FrontFacing: T.frontFacing, gl_PointCoord: T.varyingProperty("vec2", "vPointCoord"),
         vViewPosition: T.positionView.negate(), vNormal: this.defines.FLIP_SIDED ? T.normalViewGeometry.negate() : T.normalViewGeometry
       });
       this.color = names.gl_FragColor = T.property("vec4", "pixelColor");
@@ -266,6 +268,7 @@
       setupVertex(builder) { super.setupVertex(builder); return this.clip; }
       setupDiffuseColor(builder) {
         this.shader.fragment({});
+        this.shader.sunLit.assign(1);
         this.part = pieces(this.shader.program);
         this.part.run(0);
         var s = this.part.scope;

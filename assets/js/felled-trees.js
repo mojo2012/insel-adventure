@@ -130,8 +130,7 @@
         mesh.setMatrixAt(i, m);
         mesh.setColorAt(i, colors[i]);
       });
-      mesh.castShadow = true;
-      mesh.receiveShadow = part === "cut";
+      mesh.castShadow = mesh.receiveShadow = true;
       mesh.name = part;
       return mesh;
     }

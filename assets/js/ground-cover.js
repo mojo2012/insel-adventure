@@ -640,7 +640,7 @@
           "#if NUM_DIR_LIGHTS > 0",
           "{",
           "  float through = pow(max(dot(-normalize(vViewPosition), directionalLights[0].direction), 0.0), 3.0);",
-          "  outgoingLight += diffuseColor.rgb * directionalLights[0].color * through * vec3(0.20, 0.18, 0.06);",
+          "  outgoingLight += diffuseColor.rgb * directionalLights[0].color * sunLit * through * vec3(0.20, 0.18, 0.06);",
           "}",
           "#endif",
           "#include <opaque_fragment>"].join("\n"));
