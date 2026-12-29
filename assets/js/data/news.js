@@ -13,6 +13,10 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Aussehen", title: "Laub ohne schwarze Ränder",
+      text: "Rund um die Blätter lagen dunkle Linien, die Bäume sahen dadurch wie gezeichnet aus. Jetzt laufen die Blätter in ihrer eigenen Farbe aus.",
+      en: { title: "Leaves without black rims",
+        text: "Dark lines ran around the leaves and made the trees look like drawings. Now the leaves end in their own colour." } },
     { tag: "Behoben", title: "Das Bild bleibt nicht mehr stehen",
       text: "Wer mit WebGPU nachts oder tief in einer Höhle weiterspielte, sah am Morgen oder draußen oft nur noch ein stehendes Bild. Jetzt läuft es weiter.",
       en: { title: "The picture no longer freezes",

@@ -50,19 +50,41 @@
     t.needsUpdate = true;
     return t;
   }
-  /** Give see-through pixels the mean colour, else edges get dark halos. */
-  function fillTransparent(data) {
-    var r = 0, g = 0, b = 0, n = 0, i;
-    for (i = 0; i < data.length; i += 4) {
-      if (data[i + 3] > 200) { r += data[i]; g += data[i + 1]; b += data[i + 2]; n++; }
+  /**
+   * Leaves end in their own colour: whatever is not fully leaf takes the colour of the
+   * leaves next to it. The pale fringe of the scans goes, and edges that blend with
+   * what lies around them in smaller mipmaps turn neither pale nor dark.
+   * @param {any} data red, green, blue, opacity of every pixel (Uint8Array)
+   * @param {number} w
+   * @param {number} h
+   */
+  function bleedLeaves(data, w, h) {
+    /* Averages of the solid pixels in blocks of 2, 4, 8 ...: sums and their count. */
+    var levels = /** @type {any[]} */ ([{ w: w, h: h, sum: data }]), i, x, y, k;
+    for (var at = 0; !at || levels[at].w > 1 || levels[at].h > 1; at++) {
+      var from = levels[at], sum = from.sum, wide = Math.ceil(from.w / 2), high = Math.ceil(from.h / 2), next = /** @type {any} */ (new Float32Array(wide * high * 4));
+      for (y = 0; y < from.h; y++) for (x = 0; x < from.w; x++) {
+        i = (y * from.w + x) * 4; k = ((y >> 1) * wide + (x >> 1)) * 4;
+        var n = at ? sum[i + 3] : sum[i + 3] >= SOLID ? 1 : 0;
+        if (!n) continue;
+        next[k] += sum[i] / n; next[k + 1] += sum[i + 1] / n; next[k + 2] += sum[i + 2] / n; next[k + 3]++;
+      }
+      levels.push({ w: wide, h: high, sum: next });
     }
-    for (i = 0; i < data.length; i += 4) {
-      /* Dark rim, not white scan fringe: transparent and half-transparent
-         texels carry a dark green, so mip edges darken instead of glow. */
-      if (data[i + 3] < 60) { data[i] = r / n * 0.35; data[i + 1] = g / n * 0.35; data[i + 2] = b / n * 0.35; }
-      else if (data[i + 3] < 230) { data[i] *= 0.55; data[i + 1] *= 0.55; data[i + 2] *= 0.55; }
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      i = (y * w + x) * 4;
+      if (data[i + 3] >= SOLID) continue;
+      for (var l = 1; l < levels.length; l++) {
+        var level = levels[l], near = level.sum, count;
+        k = ((y >> l) * level.w + (x >> l)) * 4; count = near[k + 3];
+        if (!count) continue;
+        data[i] = near[k] / count; data[i + 1] = near[k + 1] / count; data[i + 2] = near[k + 2] / count;
+        break;
+      }
     }
   }
+  /** From this opacity on a pixel is nothing but leaf. */
+  var SOLID = 230;
 
   function drawLeaf(ctx, x, y, angle, len, width, hue, sat, light) {
     ctx.save();
@@ -196,7 +218,7 @@
     if (!stamps) needles(cx, top, cx, top + cell - 34, 24, 22);
     ctx.restore();
     var data = new Uint8Array(ctx.getImageData(0, 0, cell * 2, cell * 2).data.buffer);
-    fillTransparent(data);
+    bleedLeaves(data, cell * 2, cell * 2);
     return dataTexture(THREE, data, cell * 2, cell * 2, true);
   }
 
@@ -350,7 +372,7 @@
       }
     });
     var data = new Uint8Array(ctx.getImageData(0, 0, w * 2, h).data.buffer);
-    fillTransparent(data);
+    bleedLeaves(data, w * 2, h);
     return dataTexture(THREE, data, w * 2, h, true);
   }
 
@@ -390,7 +412,7 @@
       }
     });
     var data = new Uint8Array(ctx.getImageData(0, 0, w * 2, h).data.buffer);
-    fillTransparent(data);
+    bleedLeaves(data, w * 2, h);
     return dataTexture(THREE, data, w * 2, h, true);
   }
 
@@ -713,13 +735,13 @@
     /* WebGPU hands the pixels over a moment later, top row first. */
     if (gpu) renderer.readRenderTargetPixelsAsync(target, 0, 0, wide, size).then(function (rows) {
       for (var y = 0; y < size; y++) data.set(rows.subarray(y * wide * 4, (y + 1) * wide * 4), (size - 1 - y) * wide * 4);
-      fillTransparent(data);
+      bleedLeaves(data, wide, size);
       t.needsUpdate = true;
       target.dispose(); material.dispose();
     }); else renderer.readRenderTargetPixels(target, 0, 0, wide, size, data);
     renderer.setRenderTarget(null);
     renderer.setClearColor(clear, alpha);
-    if (!gpu) { target.dispose(); material.dispose(); fillTransparent(data); }
+    if (!gpu) { target.dispose(); material.dispose(); bleedLeaves(data, wide, size); }
     var t = dataTexture(THREE, data, wide, size, true);
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
     return t;
@@ -805,7 +827,6 @@
           "  vec2 texels = vMapUv * vec2(textureSize(map, 0));",
           "  float level = 0.5 * log2(max(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels))));",
           "  diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + max(level, 0.0) * 0.28));",
-          "  diffuseColor.rgb *= mix(0.35, 1.0, smoothstep(0.42, 0.9, diffuseColor.a));",
           /* Up in the world, not on the screen: crowns must not change with the view. */
           "  float crownUp = clamp(dot(normalize(vNormal), viewMatrix[1].xyz) * 0.5 + 0.5, 0.0, 1.0);",
           "  diffuseColor.rgb *= mix(vec3(0.62, 0.68, 0.56), vec3(1.18, 1.12, 0.82), crownUp);",
@@ -1322,6 +1343,6 @@
 
   InselAdventure.NatureModels = {
     create: create, setRockDetail: setRockDetail, foliage: foliage, barkScale: barkScale, weathered: weathered, peeling: peeling, rock: rock,
-    textureTools: { randomSource: randomSource, tileFbm: tileFbm, dataTexture: dataTexture, paintSurface: paintSurface, drawLeaf: drawLeaf }
+    textureTools: { randomSource: randomSource, tileFbm: tileFbm, dataTexture: dataTexture, paintSurface: paintSurface, drawLeaf: drawLeaf, bleedLeaves: bleedLeaves }
   };
 })(typeof window !== "undefined" ? window : globalThis);
