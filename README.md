@@ -1677,3 +1677,6 @@ meadows) and the save key).
 ## License
 
 MIT — see `LICENSE`.
+
+The diplodocus model is "Diplodocus" by vinish.dev
+(https://vinish.dev/free-3d-models/), CC BY 4.0, converted to a skinned mesh.

@@ -77,6 +77,7 @@
         require("./animals/monkey.js");
         require("./animals/deer.js");
         require("./animals/horse.js");
+        require("./animals/diplodocus.js");
         require("./animals/macaw.js");
         require("./animals/shark.js");
         require("./animals/manta.js");

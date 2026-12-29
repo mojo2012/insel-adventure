@@ -145,8 +145,10 @@
         function animalHomes() {
             const /** @type {any[]} */ list = [];
             InselAdventure.GameData.animals.homes.forEach(function (home) {
-                const place = terrain.places.find(home[1])[0], x = home[2], z = home[3];
-                if (place) {
+                const place = home[1] ? terrain.places.find(home[1])[0] : null, x = home[2], z = home[3];
+                if (!home[1]) {
+                    list.push({ kind: home[0], x: x, z: z, count: home[4] });
+                } else if (place) {
                     list.push({ kind: home[0], x: place.x + x * place.uz + z * place.ux, z: place.z - x * place.ux + z * place.uz, count: home[4] });
                 }
             });

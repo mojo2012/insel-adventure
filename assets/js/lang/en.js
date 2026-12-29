@@ -987,6 +987,10 @@
             monkey: { label: "Monkey" },
             deer: { label: "Deer", wounded: "Hit! The deer flees, wounded." },
             macaw: { label: "Macaw" },
+            diplodocus: {
+                label: "Diplodocus", shies: "The diplodocus shies and lumbers off with the herd.",
+                seen: "A diplodocus among the light trees! Peaceful but shy — crouch (C) and move slowly to get closer."
+            },
             horse: {
                 label: "Wild horse", shies: "The horse shies and gallops off with the herd.",
                 seen: "Wild horses in the meadow! They are very shy — crouch (C) and move slowly to get closer, or they will gallop away."
@@ -1239,6 +1243,9 @@
             },
             horses: {
                 text: "Saw wild horses"
+            },
+            diplodocus: {
+                text: "Saw a diplodocus"
             },
             appleShake: {
                 text: "Shook an apple tree"

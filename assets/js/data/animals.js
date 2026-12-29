@@ -14,10 +14,11 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.animals = {
-    /* Always there: [animal, place of data/world.js, x across, z in front of it, how many]. */
+    /* Always there: [animal, place of data/world.js or null, x across, z in front of it, how many];
+           with no place, x and z are the spot itself, as on the map. */
         homes: [
             ["monkey", "temple", 14, 24, 5], ["macaw", "temple", -10, 8, 4], ["iguana", "village", 15, 12, 3], ["deer", "temple", -30, 34, 4],
-            ["shark", "ship", 26, 24, 3], ["turtle", "village", -34, 78, 2], ["manta", "ship", -46, 38, 2]
+            ["diplodocus", null, -1764, 1073, 2], ["shark", "ship", 26, 24, 3], ["turtle", "village", -34, 78, 2], ["manta", "ship", -46, 38, 2]
         ],
 
         /* One spot in every square of so many metres; which kinds fit there they say themselves. height: at least,

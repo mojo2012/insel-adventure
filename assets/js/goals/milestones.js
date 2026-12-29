@@ -25,6 +25,10 @@
     Milestones.add(class Horses extends Milestone {
         static id = "horses";
     });
+    /* An animal says so itself, see diplodocus.js. */
+    Milestones.add(class Diplodocus extends Milestone {
+        static id = "diplodocus";
+    });
     Milestones.add(class AppleShake extends Milestone {
         static id = "appleShake";
         static abilities = [new Happens({ event: "treeShaken" })];

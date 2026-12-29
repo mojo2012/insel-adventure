@@ -987,6 +987,10 @@
             monkey: { label: "Affe" },
             deer: { label: "Hirsch", wounded: "Getroffen! Der Hirsch flieht verletzt." },
             macaw: { label: "Ara" },
+            diplodocus: {
+                label: "Diplodocus", shies: "Der Diplodocus scheut und stampft mit der Herde davon.",
+                seen: "Ein Diplodocus zwischen den lichten Bäumen! Friedlich, aber scheu — geduckt (C) und langsam kommst du näher."
+            },
             horse: {
                 label: "Wildpferd", shies: "Das Pferd scheut und galoppiert mit der Herde davon.",
                 seen: "Wildpferde auf der Wiese! Sie sind sehr scheu — geduckt (C) und langsam kommst du näher, sonst galoppieren sie davon."
@@ -1239,6 +1243,9 @@
             },
             horses: {
                 text: "Wildpferde gesehen"
+            },
+            diplodocus: {
+                text: "Einen Diplodocus gesehen"
             },
             appleShake: {
                 text: "Apfelbaum geschüttelt"
