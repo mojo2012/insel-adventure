@@ -27,7 +27,7 @@ test("the numbers of the places never change, saved games know them", () => {
     const ids = (/** @type {boolean} */ late) => marked.filter((/** @type {any} */ place) => place.late === late).map((/** @type {any} */ place) => place.id);
     assert.deepEqual(ids(false), ["cliffCave2", "village", "ship", "fortress", "mine", "cave", "cave1", "cave2"]);
     assert.deepEqual(ids(true), ["colliery", "settlement", "firetemple", "firesite", "capsized", "flotsam", "balloon"]);
-    assert.deepEqual(Object.keys(Catalogs.sights).sort(), marked.map((/** @type {any} */ place) => place.id).sort());
+    marked.forEach((/** @type {any} */ place) => assert.ok(Catalogs.sights[place.id], place.id));
     assert.deepEqual(Catalogs.sights.cave2, { sign: null, tip: "caveLake" });
     assert.deepEqual(Catalogs.sights.cave1, { sign: "grave", tip: "grave" });
 });

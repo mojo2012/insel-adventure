@@ -36,7 +36,7 @@ test("torches live in inventory, cabinet, save and old-save migration", () => {
     const app = require("./app-source.js").appSource;
     assert.match(app, /ItemCatalog\.visible/, "inventory grid shows known items");
     assert.match(require("../assets/js/tool-icons.js").torch, /^<svg/, "icon");
-    assert.match(app, /Mache Fackeln aus Birkenkleber und Holz/, "plan objective");
+    assert.match(IA.Catalogs.goals.torch.text, /Mache Fackeln aus Birkenkleber und Holz/, "plan objective");
 });
 
 test("lighting consumes a crafted torch, never a piece of wood", () => {

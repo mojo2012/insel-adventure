@@ -549,7 +549,7 @@
                 if (of && sight.of.length > 1) {
                     of = of[sight.of[1]];
                 }
-                return { id: sight.id, name: phrase("sights.names." + sight.id), x: at ? at[0] : of.x, z: at ? at[1] : of.z, r: Math.max(85, sight.r * wide), found: false };
+                return { id: sight.id, built: sight.built, name: phrase("sights.names." + sight.id), x: at ? at[0] : of.x, z: at ? at[1] : of.z, r: Math.max(85, sight.r * wide), found: false };
             });
         }
 

@@ -18,12 +18,12 @@
     Items.add(class ClayPot extends Item {
         static id = "clayPot";
         static category = "building";
-        static abilities = [new Recipe({ cost: { clay: 3 }, craftTime: 4 })];
+        static abilities = [new Recipe({ cost: { clay: 3 }, craftTime: 4, proves: ["clayPot"] })];
     });
     Items.add(class BirchGlue extends Item {
         static id = "birchGlue";
         static category = "materials";
-        static abilities = [new Recipe({ cost: { birchBark: 2 }, craftTime: 6, at: ["fire"], using: "clayPot", fireside: "book" })];
+        static abilities = [new Recipe({ cost: { birchBark: 2 }, craftTime: 6, at: ["fire"], using: "clayPot", fireside: "book", proves: ["birchGlue"] })];
     });
     /* Made ahead of time, never lit straight from a piece of wood: birch glue binds the head to the
        stick. Lighting one (key T) uses it up. */
@@ -31,7 +31,7 @@
         static id = "torch";
         static category = "other";
         static abilities = [
-            new Recipe({ cost: { birchGlue: 1, wood: 1 }, yield: 2, craftTime: 3 }),
+            new Recipe({ cost: { birchGlue: 1, wood: 1 }, yield: 2, craftTime: 3, proves: ["torch", "birchGlue"] }),
             new GivesLight({ seconds: 300 }),
             new InBook({ page: "supplies" })
         ];

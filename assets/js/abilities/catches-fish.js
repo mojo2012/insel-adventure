@@ -237,7 +237,7 @@
             }
             S.inv[item] -= 1;
             world.place(id, { x: spot.x, z: spot.z, rot: spot.rot, saved: [rules().serialize(rules().lay(spot, game.absHours()))] });
-            game.recordDiscovery("milestone", "fishTrap", InselAdventure.phrase("logbook.milestones.fishTrap"));
+            game.happened("trapSet");
             game.sfx.splash();
             game.toast(spot.quality > 1.2 ? words.laidFish : spot.habitat === "sea" ? words.laidSea : words.laid);
             game.refreshHUD();

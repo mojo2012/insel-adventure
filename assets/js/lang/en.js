@@ -1149,6 +1149,113 @@
                 sitting: "You are sitting in the mine cart. Forward and backward make it roll, E gets you out."
             }
         },
+        goals: {
+            food: {
+                text: "Gather food (coconuts, apples and berries)"
+            },
+            timber: {
+                text: "Gather wood and stone — the axe (key 1) cuts down trees, the hammer (key 3) smashes rocks in the boulder fields"
+            },
+            campfire: {
+                text: "Build a campfire (5 wood, 3 stone)"
+            },
+            planting: {
+                text: "Dig a hole with the shovel (key 2) and plant a fruit"
+            },
+            vessel: {
+                text: "Make a drinking vessel from a coconut (key B)"
+            },
+            glue: {
+                text: "Make birch glue: a knife (key B) for birch bark, clay from digging near a river or lake, shape a clay pot, render the glue at the campfire"
+            },
+            torch: {
+                text: "Make torches from birch glue and wood (1 birch glue + 1 wood = 2 torches, key B, Supplies) and light one with T"
+            },
+            bread: {
+                text: "Harvest grain with the scythe, grind flour (key B, Supplies) and bake a bread at the campfire"
+            },
+            seafood: {
+                text: "Catch a fish with the fishing rod (4 wood, key B) or gather a crab, a starfish and a shell on the beach — dive with C"
+            },
+            forage: {
+                text: "Pick flowers in the meadow or mushrooms deep in the forest — beware of the poisonous fly agaric"
+            },
+            well: {
+                text: "Dig a well (12 stone, 1 rope, needs hammer and shovel)"
+            },
+            bricks: {
+                text: "Build a furnace (10 stone, 2 clay, needs a hammer) and fire bricks from clay with wood, charcoal or coal — building material for stone foundations and walls"
+            },
+            metal: {
+                text: "Build a charcoal kiln and a forge: make charcoal from wood, then smelt iron ore and copper ore into bars and forge metal parts"
+            },
+            smoking: {
+                text: "Build a smokehouse (6 stone, 6 wood, 3 clay, needs a hammer) and smoke fish, meat or crabs over wood or charcoal — smoked food is much more filling and keeps in the cabinet as a supply"
+            },
+            salting: {
+                text: "Weave a fish trap (4 branches, 4 reeds — key B, Supplies), set it in the shallows and empty it later with F; build a salt pan near the sea (6 stone, 4 clay, 2 wood) and boil salt to cure fish and meat"
+            },
+            field: {
+                text: "Start a field: choose the hoe with Q, till with E, sow grain and harvest it with the scythe (Q) when it is ripe"
+            },
+            house: {
+                text: "Build your own house from parts: foundation, walls and a roof (needs a hammer, key B, Parts)"
+            },
+            night: {
+                text: "Survive the night — sleep in the bed or on the mat, ideally under your own roof",
+                kicker: "Survived the first night",
+                title: "You <span class=\"accent\">made it!</span>",
+                story: "Fire, a roof over your head, a full belly — and the island is so big that you are far from having seen it all. You are no longer a castaway, you are an islander. Maybe a ship will come one day. Maybe you will simply stay.",
+                missing: {
+                    campfire: "You survived the night! Now build a campfire.",
+                    house: "You survived the night! Now build a house with a roof."
+                }
+            },
+            ore: {
+                text: "Mine a steep rock face with the hammer (3) — now and then you find coal, ores or even gold"
+            },
+            hunt: {
+                text: "Sneak up crouched (C) and hunt a deer, a wild boar or an iguana with the spear (8) or bow (7); butcher it with the knife and roast the meat at the campfire"
+            },
+            dish: {
+                text: "Grill a catch on a stick at the campfire or fry it in the pan — fish, meat and a porcini make the island skillet"
+            },
+            sights: {
+                text: "Explore the island: lake, mountains, volcano, lighthouse …"
+            },
+            story: {
+                text: "Find out what happened here: look for finds in caves, ruins and abandoned places"
+            }
+        },
+        milestones: {
+            ownHouse: {
+                text: "Built a house of your own"
+            },
+            fishTrap: {
+                text: "Set out a fish trap"
+            },
+            night: {
+                text: "Survived the first night"
+            },
+            horses: {
+                text: "Saw wild horses"
+            },
+            appleShake: {
+                text: "Shook an apple tree"
+            },
+            appleCrown: {
+                text: "Picked apples in the crown"
+            },
+            frog: {
+                text: "Caught the first frog"
+            },
+            hunt: {
+                text: "First successful hunt"
+            },
+            giant: {
+                text: "Felled a giant tree with the band saw"
+            }
+        },
         relics: {
             hook: {
                 title: "Shell fishhook",
@@ -1866,9 +1973,6 @@
                 places: "Places",
                 finds: "Finds",
                 playTime: "Play time",
-                survivedFirstNight: "Survived the first night",
-                made: "You <span class=\"accent\">made it!</span>",
-                fireRoofOverHead: "Fire, a roof over your head, a full belly — and the island is so big that you are far from having seen it all. You are no longer a castaway, you are an islander. Maybe a ship will come one day. Maybe you will simply stay.",
                 over: "It's over",
                 wasSadly: "That was it, <span class=\"accent\">sadly</span>",
                 redCross: "To the red cross",
@@ -1878,8 +1982,6 @@
                 welcomeTestingHaveAll: "Welcome! For testing you have all the tools on your belt (axe 1, shovel 2, hammer 3, fishing rod 4, knife 5, saw 6, bow 7, spear 8, sickle 9; trowel, machete, band saw, hoe and scythe with Q) and 5 of each common item in your inventory (key I). Rare finds you have to discover first. Press M for the island map and L for your logbook.",
                 savedGameLoaded: "✓ Saved game loaded",
                 goodMorningDayDay: "Good morning! Day {day} on the island.",
-                survivedNightNowBuild: "You survived the night! Now build a campfire.",
-                survivedNightNowBuildHouse: "You survived the night! Now build a house with a roof.",
                 gettingDarkStayNear: "It is getting dark. Stay near a fire — or build yourself another one right away.",
                 gettingDarkStillHave: "It is getting dark — and you still have no campfire! Quick, gather wood and stone.",
                 discoveredNameFoundLandmarks: "Discovered: {name}! ({foundLandmarks}/{count}) — added to your logbook (L).",
@@ -1918,29 +2020,6 @@
                 ready: "Ready!"
             },
             gameHud: {
-                gatherFoodCoconutsApples: "Gather food (coconuts, apples and berries)",
-                gatherWoodStoneAxe: "Gather wood and stone — the axe (key 1) cuts down trees, the hammer (key 3) smashes rocks in the boulder fields",
-                buildCampfire5Wood: "Build a campfire (5 wood, 3 stone)",
-                digHoleShovelKey: "Dig a hole with the shovel (key 2) and plant a fruit",
-                makeDrinkingVesselCoconut: "Make a drinking vessel from a coconut (key B)",
-                makeBirchGlueKnife: "Make birch glue: a knife (key B) for birch bark, clay from digging near a river or lake, shape a clay pot, render the glue at the campfire",
-                makeTorchesBirchGlue: "Make torches from birch glue and wood (1 birch glue + 1 wood = 2 torches, key B, Supplies) and light one with T",
-                harvestGrainScytheGrind: "Harvest grain with the scythe, grind flour (key B, Supplies) and bake a bread at the campfire",
-                catchFishFishingRod: "Catch a fish with the fishing rod (4 wood, key B) or gather a crab, a starfish and a shell on the beach — dive with C",
-                pickFlowersMeadowMushrooms: "Pick flowers in the meadow or mushrooms deep in the forest — beware of the poisonous fly agaric",
-                digWell12Stone: "Dig a well (12 stone, 1 rope, needs hammer and shovel)",
-                buildFurnace10Stone: "Build a furnace (10 stone, 2 clay, needs a hammer) and fire bricks from clay with wood, charcoal or coal — building material for stone foundations and walls",
-                buildCharcoalKilnForge: "Build a charcoal kiln and a forge: make charcoal from wood, then smelt iron ore and copper ore into bars and forge metal parts",
-                buildSmokehouse6Stone: "Build a smokehouse (6 stone, 6 wood, 3 clay, needs a hammer) and smoke fish, meat or crabs over wood or charcoal — smoked food is much more filling and keeps in the cabinet as a supply",
-                weaveFishTrap4: "Weave a fish trap (4 branches, 4 reeds — key B, Supplies), set it in the shallows and empty it later with F; build a salt pan near the sea (6 stone, 4 clay, 2 wood) and boil salt to cure fish and meat",
-                startFieldChooseHoe: "Start a field: choose the hoe with Q, till with E, sow grain and harvest it with the scythe (Q) when it is ripe",
-                buildOwnHouseParts: "Build your own house from parts: foundation, walls and a roof (needs a hammer, key B, Parts)",
-                surviveNightSleepBed: "Survive the night — sleep in the bed or on the mat, ideally under your own roof",
-                mineSteepRockFace: "Mine a steep rock face with the hammer (3) — now and then you find coal, ores or even gold",
-                sneakUpCrouchedHunt: "Sneak up crouched (C) and hunt a deer, a wild boar or an iguana with the spear (8) or bow (7); butcher it with the knife and roast the meat at the campfire",
-                grillCatchStickCampfire: "Grill a catch on a stick at the campfire or fry it in the pan — fish, meat and a porcini make the island skillet",
-                exploreIslandLakeMountains: "Explore the island: lake, mountains, volcano, lighthouse …",
-                findOutWhatHappened: "Find out what happened here: look for finds in caves, ruins and abandoned places",
                 putOut: "Put out <small>T</small>",
                 lamp: "Lamp <small>T</small>",
                 torch: "Torch <small>T</small>",
@@ -2879,18 +2958,7 @@
             },
             logbook: {
                 vessel: "Made a drinking vessel",
-                itemFound: "Discovered: {item}",
-                milestones: {
-                    ownHouse: "Built a house of your own",
-                    fishTrap: "Set out a fish trap",
-                    night: "Survived the first night",
-                    horses: "Saw wild horses",
-                    appleShake: "Shook an apple tree",
-                    appleCrown: "Picked apples in the crown",
-                    frog: "Caught the first frog",
-                    hunt: "First successful hunt",
-                    giant: "Felled a giant tree with the band saw"
-                }
+                itemFound: "Discovered: {item}"
             },
             downhill: {
                 fatal: {

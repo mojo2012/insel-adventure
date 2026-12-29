@@ -8,7 +8,6 @@
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
-    const MILESTONES = ["ownHouse", "fishTrap", "night", "horses", "appleShake", "appleCrown", "frog", "hunt", "giant"];
     /* Older saves know the places in the logbook by their German names. */
     const OLD_PLACE_KEYS = {
         "der große See": "lake",
@@ -50,9 +49,9 @@
 
     function create(game) {
         const {
-            boundCode, places, SIGHTS, S, home, parts, BUILDINGS, TOOLS, initAudio, ICONS, closeOtherDialogs, dialogsChanged, toggleInventory
+            boundCode, places, SIGHTS, S, home, BUILDINGS, TOOLS, initAudio, ICONS, closeOtherDialogs, dialogsChanged, toggleInventory
         } = game;
-        const Items = InselAdventure.Items, { GivesLight, Secret } = InselAdventure.ItemAbilities;
+        const Items = InselAdventure.Items, { Secret } = InselAdventure.ItemAbilities;
         const RECIPES = InselAdventure.Catalogs.recipes;
         const $ = function (id) {
             return document.getElementById(id);
@@ -77,6 +76,20 @@
             }
             return added;
         }
+        /** Notes a milestone by its id. @param {string} id @param {number | null} [day] */
+        function reached(id, day) {
+            recordDiscovery("milestone", id, InselAdventure.Catalogs.milestones[id].text, day);
+        }
+        /** Something happened that may be a milestone: Happens in goal.js. @param {string} event */
+        function happened(event) {
+            const { Milestones, GoalAbilities: { Happens } } = InselAdventure;
+            Milestones.all().forEach(function (/** @type {any} */ Kind) {
+                const happens = Milestones.settings(Kind.id, Happens);
+                if (happens && happens.event === event) {
+                    reached(Kind.id);
+                }
+            });
+        }
         /** The line of an entry in the language of today; what is not known any more stays as it was written. */
         function titleOf(entry) {
             const key = entry.key, sight = entry.kind === "place" && SIGHTS.find(function (lm) {
@@ -97,7 +110,7 @@
                 return key === "vessel" ? phrase("logbook.vessel") : (RECIPES[key] || TOOLS[key] || {}).made || entry.title;
             }
             if (entry.kind === "milestone") {
-                return BUILDINGS[key] ? BUILDINGS[key].built : MILESTONES.indexOf(key) >= 0 ? phrase("logbook.milestones." + key) : entry.title;
+                return BUILDINGS[key] ? BUILDINGS[key].built : (InselAdventure.Catalogs.milestones[key] || {}).text || entry.title;
             }
             return entry.title;
         }
@@ -126,30 +139,25 @@
                     recordDiscovery("recipe", type, TOOLS[type].made, day);
                 }
             });
-            /* What stays hidden until it is found can only have been made; the rest
-               is also in the kit everybody starts with. */
+            /* What stays hidden until it is found can only have been made, and so has what a recipe
+               proves; the rest is also in the kit everybody starts with. */
             Object.keys(RECIPES).forEach(function (type) {
-                if (S.inv[type] > 0 && (Items.trait(type, Secret) || ["clayPot", "birchGlue", "torch"].indexOf(type) >= 0)) {
-                    recordDiscovery("recipe", type, RECIPES[type].made, day);
+                if (S.inv[type] > 0) {
+                    (RECIPES[type].proves || (Items.trait(type, Secret) ? [type] : [])).forEach(function (/** @type {string} */ made) {
+                        recordDiscovery("recipe", made, RECIPES[made].made, day);
+                    });
                 }
             });
-            if (Items.carried(S, GivesLight)) {
-                recordDiscovery("recipe", "birchGlue", RECIPES.birchGlue.made, day);
-            }
             Object.keys(BUILDINGS).forEach(function (key) {
                 if (home.KINDS[key].list().length || S.inv[(InselAdventure.Entities.settings(key, InselAdventure.Abilities.Portable) || {}).item] > 0) {
                     recordDiscovery("milestone", key, BUILDINGS[key].built, day);
                 }
             });
-            if (parts.hasRoof()) {
-                recordDiscovery("milestone", "ownHouse", phrase("logbook.milestones.ownHouse"), day);
-            }
-            if (game.entities.with(InselAdventure.Abilities.CatchesFish).length) {
-                recordDiscovery("milestone", "fishTrap", phrase("logbook.milestones.fishTrap"), day);
-            }
-            if (S.day > 1) {
-                recordDiscovery("milestone", "night", phrase("logbook.milestones.night"), day);
-            }
+            game.hud.milestones.forEach(function (/** @type {any} */ milestone) {
+                if (milestone.done) {
+                    reached(milestone.kind, day);
+                }
+            });
         }
         function toggleLogbook(force) {
             const open = force != null ? force : !S.logbookOpen;
@@ -187,21 +195,21 @@
             $("logTasks").hidden = logTab !== "tasks";
             $("logDiscoveries").hidden = logTab !== "discoveries";
             $("logNotes").hidden = logTab !== "notes";
-            const objs = game.hud.objectives();
-            const sig = logTab + "|" + objs.map(function (o) {
-                return (o.done ? 1 : 0) + o.prog;
+            const objs = game.hud.goals.list;
+            const sig = logTab + "|" + objs.map(function (/** @type {any} */ o) {
+                return (o.done ? 1 : 0) + o.progress;
             }).join(",") + "|" + S.discoveries.length;
             if (!force && sig === logSignature) {
                 return;
             }
             logSignature = sig;
             if (logTab === "tasks") {
-                const doneCount = objs.filter(function (o) {
+                const doneCount = objs.filter(function (/** @type {any} */ o) {
                     return o.done;
                 }).length;
                 $("logTasksIntro").textContent = phrase("logbookPanel.dayDaySeasonDone", { day: S.day, season: InselAdventure.TimeSystem.seasonForDay(S.day), doneCount, count: objs.length });
                 let currentSet = false;
-                $("objList").innerHTML = objs.map(function (o) {
+                $("objList").innerHTML = objs.map(function (/** @type {any} */ o) {
                     let cls = "obj";
                     if (o.done) {
                         cls += " done";
@@ -210,7 +218,7 @@
                     }
                     return '<div class="' + cls + '"><span class="box">' + (o.done ? "✓" : "") +
             "</span><span>" + o.text +
-            (o.prog ? ' <span class="prog">' + o.prog + "</span>" : "") +
+            (o.progress ? ' <span class="prog">' + o.progress + "</span>" : "") +
             "</span></div>";
                 }).join("");
             } else if (logTab === "discoveries") {
@@ -298,7 +306,7 @@
         })();
 
         return {
-            recordDiscovery, syncDiscoveries, toggleLogbook, renderLogbook, refreshRail
+            recordDiscovery, reached, happened, syncDiscoveries, toggleLogbook, renderLogbook, refreshRail
         };
     }
 

@@ -1,6 +1,6 @@
 /**
  * Insel Adventure - the things of the game: the data of data/ and the texts of
- * lang/ put together in Catalogs, with the classes of entities/, tools/, items/, animals/, wilds/, sites/, fixtures/ and relics/.
+ * lang/ put together in Catalogs, with the classes of entities/, tools/, items/, animals/, wilds/, sites/, fixtures/, goals/ and relics/.
  *
  * Whoever needs an item, tool, recipe or building asks here and gets one object
  * with its numbers and its names. A new item is a class in items/ and needs its texts in
@@ -110,6 +110,10 @@
         require("./sites/aurora.js");
         require("./fixtures/sun-people.js");
         require("./fixtures/st-barbara.js");
+        require("./goals/first-days.js");
+        require("./goals/settling.js");
+        require("./goals/exploring.js");
+        require("./goals/milestones.js");
         require("./relics/cliff.js");
         require("./relics/caves.js");
         require("./relics/mine.js");
@@ -212,6 +216,7 @@
             });
             there("fuel", recipe.fuel || [], all, "item");
             there("using", recipe.using ? [recipe.using] : [], all, "item");
+            there("proves", recipe.proves || [], made, "recipe");
             there("leadsTo", recipe.leadsTo ? [recipe.leadsTo] : [], made, "recipe");
             there("at", recipe.at || [], Object.keys(texts.places), "place");
             Recipe.said.forEach(function (/** @type {string} */ name) {
@@ -296,7 +301,16 @@
             }
         });
         /* The places of the island and what is written about them on the map. */
-        const { Sites, SiteAbilities: { Hollow } } = InselAdventure, looks = Sites.looks(data.world.places);
+        const { Sites, SiteAbilities: { Hollow } } = InselAdventure, looks = Sites.looks(data.world.places), world = data.world;
+        world.sights.forEach(function (/** @type {any} */ sight) {
+            looks[sight.id] = { sign: sight.sign, tip: sight.tip, known: !!sight.known };
+        });
+        Object.keys(world.numbered).forEach(function (list) {
+            const named = world.numbered[list], many = Math.min(world[list].length, named.first || Infinity);
+            for (let i = 1; i <= many; i++) {
+                looks[named.id + i] = { sign: named.sign, tip: named.tip };
+            }
+        });
         const places = Sites.named(data.world.places).map(function (/** @type {any} */ one) {
             const hollow = Sites.settings(one.entry.kind, Hollow), plan = hollow && (one.entry.room || hollow.plan);
             if (hollow && !data.caves[plan]) {
@@ -328,6 +342,27 @@
                 throw new Error(who + "shut.by: there is nothing called \"" + rails.shut.by + "\" that can be opened.");
             }
         });
+        /* What there is to do, and what the logbook says about it. */
+        const Goals = InselAdventure.Goals;
+        Goals.all().forEach(function (/** @type {any} */ Kind) {
+            worded(Goals, Kind, "goals", texts.goals[Kind.id]);
+        });
+        const Milestones = InselAdventure.Milestones;
+        Milestones.all().forEach(function (/** @type {any} */ Kind) {
+            worded(Milestones, Kind, "milestones", texts.milestones[Kind.id]);
+            if (!(texts.milestones[Kind.id] || {}).text) {
+                throw new Error("Milestone \"" + Kind.id + "\": the text is missing under milestones." + Kind.id + " in the language file.");
+            }
+        });
+        InselAdventure.Animals.all().forEach(function (/** @type {any} */ Kind) {
+            Kind.abilities.forEach(function (/** @type {any} */ ability) {
+                const id = ability.settings.milestone;
+                if (id && !Milestones.get(id)) {
+                    throw new Error("Animal \"" + Kind.id + "\": there is no milestone \"" + id + "\".");
+                }
+            });
+        });
+        Goals.check((/** @type {string} */ item) => item in items, (/** @type {string} */ recipe) => recipe in recipes, texts.goals);
         /* What there is to find, and what is written about it. */
         const { Relics, RelicAbilities: { Tells, Holds, IsTool, OpensGate } } = InselAdventure;
         Relics.all().forEach(function (/** @type {any} */ Kind) {
@@ -373,8 +408,10 @@
             animals: Object.freeze(texts.animals),
             wilds: Object.freeze(texts.wilds),
             fixtures: Object.freeze(texts.fixtures),
+            goals: Object.freeze(texts.goals),
+            milestones: Object.freeze(texts.milestones),
             relics: Object.freeze(texts.relics),
-            /* Sign and explanation of the places on the map. */
+            /* Sign and explanation of everything that can be discovered. */
             sights: Object.freeze(looks),
             /* Words about being at a fire or workshop, and those every recipe may use. */
             places: Object.freeze(texts.places),

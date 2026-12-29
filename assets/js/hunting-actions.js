@@ -11,7 +11,7 @@
     function create(THREE, game) {
         const {
             clamp, models, waterLevelAt, groundH, scene, camera, tire, forestStreamer, treeRegistry, boulders, refreshToolVisibility, seaLife,
-            ITEMS, controlHeading, S, hunt, wildlife, noiseBurst, sfx, discoverItem, recordDiscovery, equipTool, toast, refreshHUD, bumpChip, beginAction,
+            ITEMS, controlHeading, S, hunt, wildlife, noiseBurst, sfx, discoverItem, happened, equipTool, toast, refreshHUD, bumpChip, beginAction,
             absHours, chipBurst
         } = game;
 
@@ -493,7 +493,7 @@
                 a.frighten(danger);
                 toast(stays ? a.get(LeavesCarcass).says("wounded") : phrase("huntingActions.hitAnimalFleesOne"));
             } else {
-                recordDiscovery("milestone", "hunt", phrase("logbook.milestones.hunt"));
+                happened("hunted");
                 if (stays) {
                     wildlife.fell(a);
                     toast(Tools.choose(S, Butchers) ? phrase("huntingActions.animalDownPressButcher", { animal: nameOf(a) })

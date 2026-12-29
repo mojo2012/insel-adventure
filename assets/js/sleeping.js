@@ -11,7 +11,7 @@
     function create(game) {
         const {
             seaLife, forage, S, places, parts, sameLevel, home, ICONS, crafting, toast, refreshHUD, isNight, setTorch, angling, absHours,
-            regrowCheck, pits, menus, winGame
+            regrowCheck, pits, menus, winAtDawn
         } = game;
         const { SleepingPlace, House } = InselAdventure.Abilities;
         const $ = function (id) {
@@ -186,10 +186,7 @@
             $("fade").classList.remove("on");
             S.sleeping = false;
             refreshHUD();
-            if (crossedNight && !isNight() && game.entities.with(InselAdventure.Abilities.Fire).length && (game.entities.with(House).length || parts.hasRoof()) &&
-          !S.announced.won) {
-                winGame();
-            } else {
+            if (!(crossedNight && !isNight() && winAtDawn())) {
                 toast((S.hour >= 5 && S.hour < 10.5 ? phrase("sleeping.goodMorningSleptDuration", { duration: formatSleepDuration(plan.hours), day: S.day, season: InselAdventure.TimeSystem.seasonForDay(S.day), clock: formatClock(S.hour) }) : phrase("sleeping.sleptDurationWakeUp", { duration: formatSleepDuration(plan.hours), day: S.day, season: InselAdventure.TimeSystem.seasonForDay(S.day), clock: formatClock(S.hour) })));
                 game.saving.saveGame("action");
             }

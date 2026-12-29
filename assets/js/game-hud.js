@@ -45,53 +45,9 @@
                 return lm.found;
             }).length;
         }
-        /** Did the player ever plant something that still stands? */
-        function planted() {
-            return game.entities.with(InselAdventure.Abilities.Growth).some(function (/** @type {any} */ e) {
-                return e.get(InselAdventure.Abilities.Growth).fruit !== null;
-            });
-        }
-        /** The goals of the start are about certain things, so they ask for them by name. @param {string} item */
-        function have(item) {
-            return S.inv[item] || 0;
-        }
-        function objectives() {
-            return [
-                { text: phrase("gameHud.gatherFoodCoconutsApples"), prog: Math.min(S.totals.food, 3) + "/3", done: S.totals.food >= 3 },
-                { text: phrase("gameHud.gatherWoodStoneAxe"), prog: Math.min(S.totals.wood, 5) + "/5 · " + Math.min(S.totals.stone, 3) + "/3", done: S.totals.wood >= 5 && S.totals.stone >= 3 },
-                { text: phrase("gameHud.buildCampfire5Wood"), prog: "", done: game.entities.with(InselAdventure.Abilities.Fire).length > 0 },
-                { text: phrase("gameHud.digHoleShovelKey"), prog: (planted() ? 1 : 0) + "/1", done: planted() },
-                { text: phrase("gameHud.makeDrinkingVesselCoconut"), prog: "", done: S.vessel.owned },
-                { text: phrase("gameHud.makeBirchGlueKnife"), prog: "", done: have("birchGlue") > 0 || have("torch") > 0 },
-                { text: phrase("gameHud.makeTorchesBirchGlue"), prog: "", done: have("torch") > 0 || S.torch > 0 },
-                { text: phrase("gameHud.harvestGrainScytheGrind"), prog: "", done: S.discoveries.some(function (d) {
-                    return d.kind === "recipe" && d.key === "bread";
-                }) },
-                { text: phrase("gameHud.catchFishFishingRod"), prog: Math.min(S.totals.sea || 0, 1) + "/1", done: (S.totals.sea || 0) >= 1 },
-                { text: phrase("gameHud.pickFlowersMeadowMushrooms"), prog: Math.min(S.totals.forage || 0, 1) + "/1", done: (S.totals.forage || 0) >= 1 },
-                { text: phrase("gameHud.digWell12Stone"), prog: "", done: game.entities.with(InselAdventure.Abilities.WaterSource).some(function (/** @type {any} */ e) {
-                    return e.get(InselAdventure.Abilities.WaterSource).endless;
-                }) },
-                { text: phrase("gameHud.buildFurnace10Stone"), prog: "", done: have("brick") > 0 },
-                { text: phrase("gameHud.buildCharcoalKilnForge"), prog: "", done: have("metalParts") > 0 },
-                { text: phrase("gameHud.buildSmokehouse6Stone"), prog: "", done: have("smokedFish") + have("smokedMeat") + have("smokedCrab") > 0 },
-                { text: phrase("gameHud.weaveFishTrap4"), prog: "", done: have("saltedFish") + have("saltedMeat") > 0 },
-                { text: phrase("gameHud.startFieldChooseHoe"), prog: "", done: have("grain") > 5 || game.fields.farm.cells.size > 0 },
-                { text: phrase("gameHud.buildOwnHouseParts"), prog: "", done: game.entities.with(InselAdventure.Abilities.House).length > 0 || parts.hasRoof() },
-                { text: phrase("gameHud.surviveNightSleepBed"), prog: "", done: S.day > 1 },
-                { text: phrase("gameHud.mineSteepRockFace"), prog: "", done: InselAdventure.ItemCatalog.RARE.some(function (t) {
-                    return (S.inv[t] || 0) > 0;
-                }) },
-                { text: phrase("gameHud.sneakUpCrouchedHunt"), prog: "", done: have("roast") > 0 || S.discoveries.some(function (d) {
-                    return d.kind === "recipe" && d.key === "roast";
-                }) },
-                { text: phrase("gameHud.grillCatchStickCampfire"), prog: "", done: S.discoveries.some(function (d) {
-                    return d.kind === "recipe" && InselAdventure.CookRules.isCooked(d.key);
-                }) },
-                { text: phrase("gameHud.exploreIslandLakeMountains"), prog: foundLandmarks() + "/" + SIGHTS.length, done: foundLandmarks() >= SIGHTS.length },
-                { text: phrase("gameHud.findOutWhatHappened"), prog: places.log.count() + "/" + places.log.total(), done: places.log.count() >= places.log.total() }
-            ];
-        }
+        /* What there is to do, and how the game is won. */
+        const doings = { S, entities: game.entities, log: places.log, sights: SIGHTS, hasRoof: () => parts.hasRoof(), fields: () => game.fields.farm.cells.size };
+        const goals = InselAdventure.Goals.start(doings), milestones = InselAdventure.Milestones.start(doings);
         function buildCount(key) {
             return home.KINDS[key].list().length;
         }
@@ -167,7 +123,7 @@
         }
 
         return {
-            toast, foundLandmarks, objectives, buildCount, refreshHUD, bumpChip
+            toast, foundLandmarks, goals, milestones, buildCount, refreshHUD, bumpChip
         };
     }
 

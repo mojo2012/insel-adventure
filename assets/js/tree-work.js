@@ -11,7 +11,7 @@
     function create(THREE, game) {
         const {
             clamp, groundH, palmHabitatAt, scene, tire, forestStreamer, treeRegistry, reedBeds, nodes, setNodeScale, palmTrees, S, tone,
-            noiseBurst, sfx, recordDiscovery, equipTool, toast, refreshHUD, bumpChip, showNuts, apples,
+            noiseBurst, sfx, happened, equipTool, toast, refreshHUD, bumpChip, showNuts, apples,
             beginAction, absHours, chipBurst, felling, showReeds, regrowTallGrass, models
         } = game;
         const { WildAbilities: { OnBeach, Peels, treeCan } } = InselAdventure;
@@ -174,7 +174,7 @@
                         chipBurst(tree.x, gy + tree.height * 0.5, tree.z, 0x5da24e, 24, 5, 1.5);
                         sfx.fell();
                         toast(phrase("treeWork.labelFallingGiantTrunk", { label: tree.label }));
-                        recordDiscovery("milestone", "giant", phrase("logbook.milestones.giant"));
+                        happened("giantFelled");
                         refreshHUD();
                         game.saving.saveGame("action");
                     } else {
@@ -189,7 +189,7 @@
                     clearGiantNotch(tree);
                     felling.fellTree(tree, false);
                     toast(phrase("treeWork.labelFallingGiantTrunk", { label: tree.label }));
-                    recordDiscovery("milestone", "giant", phrase("logbook.milestones.giant"));
+                    happened("giantFelled");
                 } else {
                     refreshGiantNotch(tree);
                     toast(phrase("treeWork.bandSawEatsWayThrough", { blows: fells.left(tree) }));

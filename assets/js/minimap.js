@@ -12,29 +12,13 @@
         require("./catalogs.js");
     }
 
-    /* What stands on the map for the sights of the landscape: their sign and which explanation
-       (sights.tips in lang/) fits; the big rocks and arches are numbered. Those of the places
-       are in their classes (OnMap, sites/). */
-    const SIGHT_LOOKS = {
-        lake: [null, "lake"],
-        peak: ["peak", "rock"],
-        circle: ["stones", "circle"],
-        lighthouse: ["light", "lighthouse"],
-        giantTree: ["tree", "giantTree"],
-        sunTemple: ["temple", "temple"],
-        secondWreck: ["wreck", "wreck"],
-        volcano: ["volcano", "volcano"]
-    };
-    function sightLook(id) {
-        const place = InselAdventure.Catalogs.sights[id];
-        return place ? [place.sign, place.tip] : SIGHT_LOOKS[id] || (/^rock/.test(id) ? ["peak", "rock"] : ["arch", "arch"]);
-    }
+    /** Sign on the map, or null. @param {string} id @returns {string | null} */
     function sightSign(id) {
-        return sightLook(id)[0];
+        return InselAdventure.Catalogs.sights[id].sign;
     }
     /** Tooltip for a discovered place: its short name and one plain sentence. */
     function sightTip(id) {
-        return { title: phrase("sights.titles." + id), text: phrase("sights.tips." + sightLook(id)[1]) };
+        return { title: phrase("sights.titles." + id), text: phrase("sights.tips." + InselAdventure.Catalogs.sights[id].tip) };
     }
     const OWN_SIGNS = { house: phrase("minimap.myHouse"), fire: phrase("minimap.campfire"), well: phrase("minimap.well"), work: phrase("minimap.workshop"), bed: phrase("minimap.sleepingPlace"), chest: phrase("minimap.supplies"), trap: phrase("minimap.fishTrap"), plant: phrase("minimap.planted") };
     const OWN_TIPS = {
@@ -106,7 +90,7 @@
             marks.push({ x: SPAWN.x + 34, z: SPAWN.z + 20, symbol: null, text: phrase("minimap.startingBeach"), tip: { title: phrase("minimap.startingBeach"), text: phrase("minimap.whereCameAshore") } });
             SIGHTS.forEach(function (lm) {
                 const sign = sightSign(lm.id);
-                if (!lm.found && !debug && sign !== "volcano") {
+                if (!lm.found && !debug && !InselAdventure.Catalogs.sights[lm.id].known) {
                     return;
                 }
                 let tip = null;

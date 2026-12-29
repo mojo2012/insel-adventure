@@ -11,7 +11,7 @@
 
     function create(THREE, game) {
         const {
-            config, waterDepthAt, groundH, scene, tire, treeGeo, writeEntry, appleTrees, S, noiseBurst, sfx, recordDiscovery, toast, refreshHUD, gainItem,
+            config, waterDepthAt, groundH, scene, tire, treeGeo, writeEntry, appleTrees, S, noiseBurst, sfx, happened, toast, refreshHUD, gainItem,
             beginAction, absHours, chipBurst
         } = game;
         const { WildAbilities: { Shaken, treeCan } } = InselAdventure;
@@ -330,7 +330,7 @@
                     });
                     const rest = applesLeft(target);
                     toast(InselAdventure.sentences(phrase("appleHarvest.countCountDownPick", { count: taken.length }), rest <= appleReserve(target) ? phrase("appleHarvest.remainingRestHangToo", { rest }) : phrase("appleHarvest.applesStillHangingUp", { rest })));
-                    recordDiscovery("milestone", "appleShake", phrase("logbook.milestones.appleShake"));
+                    happened("treeShaken");
                     refreshHUD();
                     game.saving.saveGame("action");
                 });
@@ -349,7 +349,7 @@
             showApples(target);
             gainItem("apple", taken.length);
             toast(phrase("appleHarvest.countApplesPickedAll", { count: taken.length }));
-            recordDiscovery("milestone", "appleCrown", phrase("logbook.milestones.appleCrown"));
+            happened("crownPicked");
             game.saving.saveGame("action");
             return true;
         }

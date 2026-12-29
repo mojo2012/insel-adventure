@@ -68,7 +68,7 @@ function catching(kind, holds, animal) {
     const one = Object.assign({ kind, x: 1, y: 0, z: 1 }, animal);
     const swarm = { nearest: () => one, net: () => one.away ? null : one, startle: (/** @type {number} */ _x, /** @type {number} */ _z, /** @type {number} */ reach) => scared.push(reach), release: () => one };
     const bag = require("../assets/js/" + file).create({
-        S, swarms: [swarm], waterDepthAt: () => 0, waterLevelAt: () => 0, tire: rest, noiseBurst: rest, chipBurst: rest, refreshHUD: rest, bumpChip: rest, recordDiscovery: rest, discoverItem: () => false,
+        S, swarms: [swarm], waterDepthAt: () => 0, waterLevelAt: () => 0, tire: rest, noiseBurst: rest, chipBurst: rest, refreshHUD: rest, bumpChip: rest, reached: rest, discoverItem: () => false,
         sfx: { pickup: rest, denied: rest }, toast: (/** @type {string} */ text) => said.push(text), ITEMS: IA.Catalogs.items, climbing: {}, saving: { saveGame: rest },
         work: { beginAction: (/** @type {string} */ _kind, /** @type {any} */ _at, /** @type {() => void} */ done) => done() }
     });

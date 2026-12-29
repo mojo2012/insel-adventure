@@ -60,8 +60,14 @@
         let lighthouseLamp, lighthouseBeam;
         (function landmarks() {
             let i, a;
+            /** The sight of data/world.js where this is built. @param {string} built */
+            function spot(built) {
+                return LANDMARKS.find(function (/** @type {any} */ lm) {
+                    return lm.built === built;
+                });
+            }
             /* Stone circle in the east. */
-            const sc = LANDMARKS[2], boulder = nature.rockMaterial(0xffffff, H(118), { object: false });
+            const sc = spot("stoneCircle"), boulder = nature.rockMaterial(0xffffff, H(118), { object: false });
             boulder.vertexColors = true;
             const circle = InselAdventure.PlaceScenes.read(THREE, game.scenes.stonecircle, { boulder: boulder }, models, function (x, z) {
                 return groundH(sc.x + x, sc.z + z);
@@ -80,7 +86,7 @@
             }
 
             /* Landmark giant tree in the west: same construction as small trees, only huge. */
-            const gt = LANDMARKS[4];
+            const gt = spot("giantTree");
             const gy = groundBaseY(gt.x, gt.z, 6.4) - 0.3;
             const gBarkTex = treeTex.bark.clone();
             gBarkTex.repeat.set(4, 9);

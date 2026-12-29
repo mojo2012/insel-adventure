@@ -185,7 +185,8 @@ Places and story:
 - [x] What moves there (`fixture.js`, `fixtures/`): both gates, the fall of rock, the lorry. Doors are pieces of a base already
       (`Swings`). The balloon is there once and its cloth is shaped to its scene file: it stays in `balloon.js`, the place says
       `HangsInTree`. `tests/fixtures.test.js` watches that no other file asks for one by name
-- [ ] Discoveries and the aim of the game (win condition)
+- [x] Discoveries and the aim of the game (`goal.js`, `goals/`): 23 tasks of the logbook, the aim (`WinsAtDawn`), nine
+      milestones. The sights are in `data/world.js` with their sign on the map; `tests/goals.test.js` watches the names
 
 No classes of this kind, these are the engine: ground, water, weather, light, sky, sound, camera, moving and
 climbing, the player, menus, multiplayer connection.

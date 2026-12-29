@@ -1149,6 +1149,113 @@
                 sitting: "Du sitzt in der Lore. Vorwärts und rückwärts lassen sie rollen, E steigt aus."
             }
         },
+        goals: {
+            food: {
+                text: "Sammle Essen (Kokosnüsse, Äpfel und Beeren)"
+            },
+            timber: {
+                text: "Sammle Holz und Stein — Axt (Taste 1) fällt Bäume, Hammer (Taste 3) zertrümmert Felsen in den Steinfeldern"
+            },
+            campfire: {
+                text: "Baue ein Lagerfeuer (5 Holz, 3 Stein)"
+            },
+            planting: {
+                text: "Grabe mit der Schaufel (Taste 2) ein Loch und pflanze eine Frucht"
+            },
+            vessel: {
+                text: "Bastle ein Trinkgefäß aus einer Kokosnuss (Taste B)"
+            },
+            glue: {
+                text: "Stelle Birkenkleber her: Messer (Taste B) für Birkenrinde, Lehm beim Graben nahe Fluss oder See, Tongefäß formen, am Lagerfeuer ausschmelzen"
+            },
+            torch: {
+                text: "Mache Fackeln aus Birkenkleber und Holz (1 Birkenkleber + 1 Holz = 2 Fackeln, Taste B, Versorgung) und zünde eine mit T an"
+            },
+            bread: {
+                text: "Ernte Getreide mit der Sense, mahle Mehl (Taste B, Versorgung) und backe am Lagerfeuer ein Brot"
+            },
+            seafood: {
+                text: "Fange einen Fisch mit der Angel (4 Holz, Taste B) oder sammle Krebs, Seestern und Muschel am Strand — tauchen geht mit C"
+            },
+            forage: {
+                text: "Pflücke Blumen auf der Wiese oder Schwammerl im dichten Wald — Vorsicht vor dem giftigen Fliegenpilz"
+            },
+            well: {
+                text: "Grabe einen Brunnen (12 Stein, 1 Seil, Hammer und Schaufel nötig)"
+            },
+            bricks: {
+                text: "Baue einen Schmelzofen (10 Stein, 2 Lehm, Hammer nötig) und brenne Ziegel aus Lehm mit Holz, Holzkohle oder Kohle — Baustoff für Stein-Fundamente und -Wände"
+            },
+            metal: {
+                text: "Baue eine Köhlerei und eine Schmiede: Holzkohle aus Holz, dann Eisenerz und Kupfererz zu Barren schmelzen und Metallteile schmieden"
+            },
+            smoking: {
+                text: "Baue einen Räucherofen (6 Stein, 6 Holz, 3 Lehm, Hammer nötig) und räuchere Fisch, Fleisch oder Krebse über Holz- oder Holzkohlerauch — geräuchert macht deutlich satter und hält als Vorrat im Schrank"
+            },
+            salting: {
+                text: "Flechte eine Fischreuse (4 Äste, 4 Schilf — Taste B, Versorgung), lege sie im Flachwasser aus und leere sie später mit F; baue nahe am Meer eine Salzsiedepfanne (6 Stein, 4 Lehm, 2 Holz) und siede Salz, um Fisch und Fleisch zu salzen"
+            },
+            field: {
+                text: "Lege ein Feld an: Hacke mit Q wählen, mit E umackern, Körner säen und reifes Getreide mit der Sense (Q) ernten"
+            },
+            house: {
+                text: "Baue dein eigenes Haus aus Bauteilen: Fundament, Wände und ein Dach (Hammer nötig, Taste B, Bauen)"
+            },
+            night: {
+                text: "Überlebe die Nacht — schlafe im Bett oder auf der Matte, am besten unter deinem Dach",
+                kicker: "Erste Nacht überlebt",
+                title: "Du hast es <span class=\"accent\">geschafft!</span>",
+                story: "Feuer, ein Dach über dem Kopf, voller Bauch — und die Insel ist so groß, dass du noch lange nicht alles gesehen hast. Du bist kein Schiffbrüchiger mehr, du bist Inselbewohner. Vielleicht kommt irgendwann ein Schiff. Vielleicht bleibst du auch einfach.",
+                missing: {
+                    campfire: "Du hast die Nacht überlebt! Baue noch ein Lagerfeuer.",
+                    house: "Du hast die Nacht überlebt! Baue noch ein Haus mit Dach."
+                }
+            },
+            ore: {
+                text: "Baue mit dem Hammer (3) an einer steilen Felswand Felsen ab — selten gibt es Kohle, Erze oder sogar Gold"
+            },
+            hunt: {
+                text: "Schleiche dich geduckt (C) an und jage mit Speer (8) oder Bogen (7) einen Hirsch, ein Wildschwein oder einen Leguan; zerlege die Beute mit dem Messer und brate das Fleisch am Lagerfeuer"
+            },
+            dish: {
+                text: "Grille am Lagerfeuer einen Fang am Stock oder brate ihn in der Pfanne — aus Fisch, Fleisch und Steinpilz wird die Inselpfanne"
+            },
+            sights: {
+                text: "Erkunde die Insel: See, Berge, Vulkan, Leuchtturm …"
+            },
+            story: {
+                text: "Finde heraus, was hier geschah: Suche Fundstücke in Höhlen, Ruinen und verlassenen Orten"
+            }
+        },
+        milestones: {
+            ownHouse: {
+                text: "Eigenes Haus gebaut"
+            },
+            fishTrap: {
+                text: "Fischreuse ausgelegt"
+            },
+            night: {
+                text: "Erste Nacht überlebt"
+            },
+            horses: {
+                text: "Wildpferde gesehen"
+            },
+            appleShake: {
+                text: "Apfelbaum geschüttelt"
+            },
+            appleCrown: {
+                text: "Äpfel in der Krone geerntet"
+            },
+            frog: {
+                text: "Ersten Frosch gefangen"
+            },
+            hunt: {
+                text: "Erstes Tier erlegt"
+            },
+            giant: {
+                text: "Riesenbaum mit der Bandsäge gefällt"
+            }
+        },
         relics: {
             hook: {
                 title: "Angelhaken aus Muschel",
@@ -1866,9 +1973,6 @@
                 places: "Orte",
                 finds: "Fundstücke",
                 playTime: "Spielzeit",
-                survivedFirstNight: "Erste Nacht überlebt",
-                made: "Du hast es <span class=\"accent\">geschafft!</span>",
-                fireRoofOverHead: "Feuer, ein Dach über dem Kopf, voller Bauch — und die Insel ist so groß, dass du noch lange nicht alles gesehen hast. Du bist kein Schiffbrüchiger mehr, du bist Inselbewohner. Vielleicht kommt irgendwann ein Schiff. Vielleicht bleibst du auch einfach.",
                 over: "Vorbei",
                 wasSadly: "Das war es <span class=\"accent\">leider</span>",
                 redCross: "Zum roten Kreuz",
@@ -1878,8 +1982,6 @@
                 welcomeTestingHaveAll: "Willkommen! Zum Testen hast du alle Werkzeuge am Gürtel (Axt 1, Schaufel 2, Hammer 3, Angel 4, Messer 5, Säge 6, Bogen 7, Speer 8, Sichel 9, Handschaufel, Machete, Bandsäge, Hacke und Sense mit Q) und je 5 Stück von den bekannten Sachen im Inventar (Taste I). Seltene Funde musst du erst entdecken. Mit M öffnest du die Inselkarte, mit L dein Logbuch.",
                 savedGameLoaded: "✓ Spielstand geladen",
                 goodMorningDayDay: "Guten Morgen! Tag {day} auf der Insel.",
-                survivedNightNowBuild: "Du hast die Nacht überlebt! Baue noch ein Lagerfeuer.",
-                survivedNightNowBuildHouse: "Du hast die Nacht überlebt! Baue noch ein Haus mit Dach.",
                 gettingDarkStayNear: "Es wird dunkel. Bleibe in der Nähe eines Feuers — oder baue dir gleich noch eines.",
                 gettingDarkStillHave: "Es wird dunkel — und du hast noch kein Lagerfeuer! Schnell Holz und Stein sammeln.",
                 discoveredNameFoundLandmarks: "Entdeckt: {name}! ({foundLandmarks}/{count}) — im Logbuch eingetragen (L).",
@@ -1918,29 +2020,6 @@
                 ready: "Bereit!"
             },
             gameHud: {
-                gatherFoodCoconutsApples: "Sammle Essen (Kokosnüsse, Äpfel und Beeren)",
-                gatherWoodStoneAxe: "Sammle Holz und Stein — Axt (Taste 1) fällt Bäume, Hammer (Taste 3) zertrümmert Felsen in den Steinfeldern",
-                buildCampfire5Wood: "Baue ein Lagerfeuer (5 Holz, 3 Stein)",
-                digHoleShovelKey: "Grabe mit der Schaufel (Taste 2) ein Loch und pflanze eine Frucht",
-                makeDrinkingVesselCoconut: "Bastle ein Trinkgefäß aus einer Kokosnuss (Taste B)",
-                makeBirchGlueKnife: "Stelle Birkenkleber her: Messer (Taste B) für Birkenrinde, Lehm beim Graben nahe Fluss oder See, Tongefäß formen, am Lagerfeuer ausschmelzen",
-                makeTorchesBirchGlue: "Mache Fackeln aus Birkenkleber und Holz (1 Birkenkleber + 1 Holz = 2 Fackeln, Taste B, Versorgung) und zünde eine mit T an",
-                harvestGrainScytheGrind: "Ernte Getreide mit der Sense, mahle Mehl (Taste B, Versorgung) und backe am Lagerfeuer ein Brot",
-                catchFishFishingRod: "Fange einen Fisch mit der Angel (4 Holz, Taste B) oder sammle Krebs, Seestern und Muschel am Strand — tauchen geht mit C",
-                pickFlowersMeadowMushrooms: "Pflücke Blumen auf der Wiese oder Schwammerl im dichten Wald — Vorsicht vor dem giftigen Fliegenpilz",
-                digWell12Stone: "Grabe einen Brunnen (12 Stein, 1 Seil, Hammer und Schaufel nötig)",
-                buildFurnace10Stone: "Baue einen Schmelzofen (10 Stein, 2 Lehm, Hammer nötig) und brenne Ziegel aus Lehm mit Holz, Holzkohle oder Kohle — Baustoff für Stein-Fundamente und -Wände",
-                buildCharcoalKilnForge: "Baue eine Köhlerei und eine Schmiede: Holzkohle aus Holz, dann Eisenerz und Kupfererz zu Barren schmelzen und Metallteile schmieden",
-                buildSmokehouse6Stone: "Baue einen Räucherofen (6 Stein, 6 Holz, 3 Lehm, Hammer nötig) und räuchere Fisch, Fleisch oder Krebse über Holz- oder Holzkohlerauch — geräuchert macht deutlich satter und hält als Vorrat im Schrank",
-                weaveFishTrap4: "Flechte eine Fischreuse (4 Äste, 4 Schilf — Taste B, Versorgung), lege sie im Flachwasser aus und leere sie später mit F; baue nahe am Meer eine Salzsiedepfanne (6 Stein, 4 Lehm, 2 Holz) und siede Salz, um Fisch und Fleisch zu salzen",
-                startFieldChooseHoe: "Lege ein Feld an: Hacke mit Q wählen, mit E umackern, Körner säen und reifes Getreide mit der Sense (Q) ernten",
-                buildOwnHouseParts: "Baue dein eigenes Haus aus Bauteilen: Fundament, Wände und ein Dach (Hammer nötig, Taste B, Bauen)",
-                surviveNightSleepBed: "Überlebe die Nacht — schlafe im Bett oder auf der Matte, am besten unter deinem Dach",
-                mineSteepRockFace: "Baue mit dem Hammer (3) an einer steilen Felswand Felsen ab — selten gibt es Kohle, Erze oder sogar Gold",
-                sneakUpCrouchedHunt: "Schleiche dich geduckt (C) an und jage mit Speer (8) oder Bogen (7) einen Hirsch, ein Wildschwein oder einen Leguan; zerlege die Beute mit dem Messer und brate das Fleisch am Lagerfeuer",
-                grillCatchStickCampfire: "Grille am Lagerfeuer einen Fang am Stock oder brate ihn in der Pfanne — aus Fisch, Fleisch und Steinpilz wird die Inselpfanne",
-                exploreIslandLakeMountains: "Erkunde die Insel: See, Berge, Vulkan, Leuchtturm …",
-                findOutWhatHappened: "Finde heraus, was hier geschah: Suche Fundstücke in Höhlen, Ruinen und verlassenen Orten",
                 putOut: "Löschen <small>T</small>",
                 lamp: "Lampe <small>T</small>",
                 torch: "Fackel <small>T</small>",
@@ -2879,18 +2958,7 @@
             },
             logbook: {
                 vessel: "Trinkgefäß gebastelt",
-                itemFound: "{item} entdeckt",
-                milestones: {
-                    ownHouse: "Eigenes Haus gebaut",
-                    fishTrap: "Fischreuse ausgelegt",
-                    night: "Erste Nacht überlebt",
-                    horses: "Wildpferde gesehen",
-                    appleShake: "Apfelbaum geschüttelt",
-                    appleCrown: "Äpfel in der Krone geerntet",
-                    frog: "Ersten Frosch gefangen",
-                    hunt: "Erstes Tier erlegt",
-                    giant: "Riesenbaum mit der Bandsäge gefällt"
-                }
+                itemFound: "{item} entdeckt"
             },
             downhill: {
                 fatal: {

@@ -37,10 +37,8 @@ test("the coast is one closed line at sea level", () => {
 });
 
 test("every place the game knows has a sign on the map", () => {
-    const app = read("assets/js/minimap.js"), table = app.match(/const SIGHT_LOOKS = \{[\s\S]*?\};/)[0];
-    const signs = [...table.matchAll(/: \["(\w+)"/g)].map((m) => m[1]);
-    assert.ok(signs.length > 5);
-    signs.push(...Object.values(globalThis.InselAdventure.Catalogs.sights).flatMap((look) => look.sign || []));
+    const signs = Object.values(globalThis.InselAdventure.Catalogs.sights).flatMap((look) => look.sign || []);
+    assert.ok(signs.length > 25);
     signs.forEach((name) => assert.ok(PaperMap.SYMBOLS.includes(name), name));
 });
 
@@ -120,7 +118,7 @@ test("the test helpers on the map live in the debug mode only", () => {
     // it is still undiscovered, and its coordinates. Without debug only
     // found places (and the bare volcano sign) are drawn.
     const minimap = read("assets/js/minimap.js");
-    assert.match(minimap, /if \(!lm\.found && !debug && sign !== "volcano"\) \{\s*return;/,
+    assert.match(minimap, /if \(!lm\.found && !debug && !InselAdventure\.Catalogs\.sights\[lm\.id\]\.known\) \{\s*return;/,
         "undiscovered places stay off the map without debug");
     assert.match(minimap, /red: !lm\.found && debug/, "undiscovered debug marks are written in red");
     assert.match(minimap, /text: lm\.found \|\| debug \? phrase\("sights\.titles\." \+ lm\.id\) : ""/,

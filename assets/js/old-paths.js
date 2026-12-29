@@ -440,7 +440,7 @@
         /** The paths of an island. free(x, z, r) is false at trunks and rocks, snow(x, z) says how white it is. */
         static onIsland(terrain, free, snow) {
             const { KeepsFree, Walled, OldRoads } = InselAdventure.SiteAbilities;
-            const places = terrain.places, walled = places.able(Walled), circle = terrain.landmarks[2], scale = Math.min(1, terrain.config.scale);
+            const places = terrain.places, walled = places.able(Walled), circle = terrain.landmarks.find((/** @type {any} */ sight) => sight.built === "stoneCircle"), scale = Math.min(1, terrain.config.scale);
             function front(place, z) {
                 return [place.x + place.ux * z, place.z + place.uz * z];
             }

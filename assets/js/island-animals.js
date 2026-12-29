@@ -9,7 +9,6 @@
 
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(THREE, game) {
         const {
@@ -103,7 +102,7 @@
                 if (S.mode !== "playing") {
                     return;
                 }
-                game.logbook.recordDiscovery("milestone", noted.settings.milestone, phrase("logbook.milestones." + noted.settings.milestone));
+                game.logbook.reached(noted.settings.milestone);
                 game.hud.toast(noted.says("seen"));
             },
             /* needs: { radius, slope } */

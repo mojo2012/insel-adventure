@@ -84,6 +84,7 @@
             at: f.optional(f.names()),             // has to be near: "fire", "sea" or the id of a workshop
             using: f.optional(f.text()),           // an item that is needed, but not used up
             leadsTo: f.optional(f.text()),         // the recipe it is meant for
+            proves: f.optional(f.names()),         // whoever carries it has made these: for the logbook of older saves
             /* In the menu of the campfire: a dish, there when everything raw is at hand; always, with
                what is missing; book: always, and it opens the page of the building book. */
             fireside: f.optional(f.oneOf(["dish", "always", "book"]))

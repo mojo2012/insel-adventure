@@ -25,19 +25,27 @@
         stat(hud.foundLandmarks() + "/" + SIGHTS.length, phrase("game.places")) + stat(places.log.count() + "/" + places.log.total(), phrase("game.finds")) +
         stat(mins + ":" + (secs < 10 ? "0" : "") + secs, phrase("game.playTime"));
         }
-        function winGame() {
-            if (S.mode !== "playing") {
-                return;
+        /** A morning the player lives to see: shows the end screen when the aim of the game is reached, once in a game. True when it is. */
+        function winAtDawn() {
+            const aim = hud.goals.aim;
+            if (!aim || S.announced.won || aim.missing !== null) {
+                return false;
             }
+            if (S.mode === "playing") {
+                winGame(aim.words);
+            }
+            return true;
+        }
+        function winGame(/** @type {{ kicker: string, title: string, story: string }} */ words) {
             S.mode = "win";
             game.input.mouseFollowsDialogs();
             S.announced.won = true;   // shown once per game, asleep or awake
             saving.saveGame("action");
             document.body.classList.add("menuOpen");
             work.toggleBuild(false);
-            $("endKicker").textContent = phrase("game.survivedFirstNight");
-            $("endTitle").innerHTML = phrase("game.made");
-            $("endStory").textContent = phrase("game.fireRoofOverHead");
+            $("endKicker").textContent = words.kicker;
+            $("endTitle").innerHTML = words.title;
+            $("endStory").textContent = words.story;
             $("endStats").innerHTML = endStatsHtml();
             $("btnContinue").hidden = false;
             $("endOverlay").classList.add("open");
@@ -109,7 +117,7 @@
             sound.tone(320, 0.7, "triangle", 140, 0.25);
         }
         return {
-            winGame, loseGame, freeBody
+            winAtDawn, loseGame, freeBody
         };
     }
 

@@ -11,7 +11,7 @@
     function create(game) {
         const {
             waterLevelAt, waterDepthAt, groundH, tire, RIPE_NUT, writeEntry, seaLife, swarms, forage, ITEMS, emptyNode,
-            S, noiseBurst, sfx, recordDiscovery, discoverItem, toast, refreshHUD, bumpChip, absHours, chipBurst
+            S, noiseBurst, sfx, reached, discoverItem, toast, refreshHUD, bumpChip, absHours, chipBurst
         } = game;
 
 
@@ -315,7 +315,7 @@
                 toast(small.says("caught", { count: S.inv[item] }));
             }
             if (milestone) {
-                recordDiscovery("milestone", milestone, phrase("logbook.milestones." + milestone));
+                reached(milestone);
             }
         }
         /** Let one from the collection go again, right here. @param {string} item in the inventory */

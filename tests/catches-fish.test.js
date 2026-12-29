@@ -15,7 +15,7 @@ function shallows() {
     const S = { px: 0, pz: 0, face: 0, playTime: 0, mode: "playing", totals: { food: 0, sea: 0 }, inv: /** @type {any} */ ({ fishTrap: 2, reed: 2, branch: 1 }) };
     const clock = { now: 100 }, said = /** @type {string[]} */ ([]), water = { depth: 1 };
     const world = new EntityWorld({
-        S, sfx: new Proxy({}, { get: () => () => {} }), ICONS: {}, toast: (/** @type {string} */ text) => said.push(text), refreshHUD() {}, bumpChip() {}, saveGame() {}, recordDiscovery() {},
+        S, sfx: new Proxy({}, { get: () => () => {} }), ICONS: {}, toast: (/** @type {string} */ text) => said.push(text), refreshHUD() {}, bumpChip() {}, saveGame() {}, happened() {},
         absHours: () => clock.now, controlHeading: () => 0, waterDepthAt: () => water.depth, waterLevelAt: () => 0, groundH: () => -1, fishSeen: () => 0,
         canAfford: (/** @type {any} */ cost) => Object.keys(cost).every((key) => S.inv[key] >= cost[key]),
         payCost: (/** @type {any} */ cost) => Object.keys(cost).forEach((key) => {

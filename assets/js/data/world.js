@@ -19,7 +19,9 @@
  *   feeds; fords: shallow, trails cross there; dry: a gorge without water.
  * trails: ways kept open through the woods.
  * sights: what counts as discovered; at: a point, or of: something from above; r:
- *   how near; level: even ground.
+ *   how near; level: even ground. sign: in paper-map.js, or null; tip: which explanation of ui.sights.tips in
+ *   lang/ fits; known: its sign is on the map from the beginning; built: what landmarks.js puts there.
+ * numbered: the tall rocks and arches that count as sights as well: rock1, rock2 ...; first: only so many of the list.
  * cliff: the great cliff at the sea with a ledge to walk on; half: half its length.
  * arches: natural rock arches one can walk through. x, z: the exact spot on the finished
  *   island, on the ground in the middle of the way through; turn: direction of the span. Others
@@ -29,7 +31,7 @@
  *   Where they stand is drawn from their order and these numbers.
  * rocks: tall rocks overgrown with vines (vine-rocks.js), in the same way; r: metres from
  *   the middle to the wall, there the ground is measured; room: metres kept free around the
- *   middle; vine: direction in which the vines hang. The first three count as discoveries.
+ *   middle; vine: direction in which the vines hang. The first of them count as discoveries (numbered).
  * horizon: the islands far out at sea, in the same way.
  * places: what stands on the island. kind: a class in sites/, which says what it can do
  *   and how much ground it needs. site: how the spot is found, the names are in SITES of
@@ -117,15 +119,19 @@
             [[-850, 1180], [-780, 760], [-690, 360], [-630, 235]]
         ],
         "sights": [
-            { "id": "lake", "of": ["lakes", 0], "r": 300 },
-            { "id": "peak", "of": ["peaks", 0], "r": 210 },
-            { "id": "circle", "at": [1080, -420], "r": 110, "level": true },
-            { "id": "lighthouse", "of": ["lighthouse"], "r": 150 },
-            { "id": "giantTree", "at": [-1180, -520], "r": 130, "level": true },
-            { "id": "sunTemple", "at": [1250, 760], "r": 120, "level": true },
-            { "id": "secondWreck", "of": ["northWestWreck"], "r": 130 },
-            { "id": "volcano", "of": ["volcano"], "r": 300 }
+            { "id": "lake", "of": ["lakes", 0], "r": 300, "sign": null, "tip": "lake" },
+            { "id": "peak", "of": ["peaks", 0], "r": 210, "sign": "peak", "tip": "rock" },
+            { "id": "circle", "at": [1080, -420], "r": 110, "level": true, "sign": "stones", "tip": "circle", "built": "stoneCircle" },
+            { "id": "lighthouse", "of": ["lighthouse"], "r": 150, "sign": "light", "tip": "lighthouse" },
+            { "id": "giantTree", "at": [-1180, -520], "r": 130, "level": true, "sign": "tree", "tip": "giantTree", "built": "giantTree" },
+            { "id": "sunTemple", "at": [1250, 760], "r": 120, "level": true, "sign": "temple", "tip": "temple" },
+            { "id": "secondWreck", "of": ["northWestWreck"], "r": 130, "sign": "wreck", "tip": "wreck" },
+            { "id": "volcano", "of": ["volcano"], "r": 300, "sign": "volcano", "tip": "volcano", "known": true }
         ],
+        "numbered": {
+            "rocks": { "id": "rock", "first": 3, "sign": "peak", "tip": "rock" },
+            "arches": { "id": "arch", "sign": "arch", "tip": "arch" }
+        },
         "cliff": { "direction": -2.80, "half": 130, "ledge": 21, "top": 47, "up": 95, "down": 85 },
         "arches": [
             { "model": "nature/arch-1", "x": -920.74, "z": 1135.93, "turn": 0.1763 },

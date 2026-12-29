@@ -968,7 +968,7 @@ Every change has to keep to these three rules.
 3. **The game stays easy to mod: engine and content are kept apart.** The engine knows how
    things work, the content says what there is. Content is `assets/js/data/`, `assets/js/lang/`,
    `assets/js/entities/`, `assets/js/pieces/`, `assets/js/tools/`, `assets/js/items/`,
-   `assets/js/animals/`, `assets/js/wilds/`, `assets/js/sites/`, `assets/js/fixtures/`, `assets/js/relics/`,
+   `assets/js/animals/`, `assets/js/wilds/`, `assets/js/sites/`, `assets/js/fixtures/`, `assets/js/goals/`, `assets/js/relics/`,
    `assets/models/` and `assets/scenes/`, and each can be maintained without the engine, also by
    hand with a text editor or Blender. So numbers, names and lists belong in the
    data tables and not in the code; the engine asks for properties of a thing and does
@@ -1175,6 +1175,11 @@ Three.js dependency and can be tested in Node.
   each in `assets/js/fixtures/`. What bars the way has two abilities: how it is opened (`TakesKeys`, `ClearedWithPick`,
   `OpenedByFires`) and what it does then (`Sinks`, `Vanishes`); it is marked in the scene file of its place (custom property
   `until` with the id). The lorry has `RollsOnRails` and `Ridden`. What they say is under `fixtures.<id>` in `lang/`
+- `assets/js/goal.js` — `Goal`: the tasks in the logbook, one class each in `assets/js/goals/`; their abilities say what
+  fulfils them (`Gathered`, `Carries`, `Stands` for something built that can do this, `HasMade`, `SeesAll` ...), one of
+  them is enough. The goal with `WinsAtDawn` is the aim of the game and says which goals it `needs`. `Milestone`: what the
+  logbook notes once, when it `Happens` (`logbook.happened("treeShaken")`) or an animal names it. Texts under
+  `goals.<id>` and `milestones.<id>` in `lang/`
 - `assets/js/relic.js` — `Relic`: what there is to find in the old places, one class each in `assets/js/relics/`, one file for
   every part of the story. Abilities: `Tells` (a card with a piece of the story), `Stays` (only looked at), `Holds` (supplies),
   `IsTool`, `OpensGate`, `Warms`, `Shines` (a lamp that never burns out), `KnowsFires`. Title and story are under `relics.<id>`

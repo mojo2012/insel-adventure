@@ -791,11 +791,13 @@
         IA.GroundFinish.finish(THREE, { terrain, scene, ground, riverside, cliffs, shore, meadow, waters });
         places.buildAll();
         /* Everything that can be discovered and is then shown on the map. */
-        const SIGHTS = LANDMARKS.concat(places.sights, vineRocks.rocks.slice(0, 3).map(function (rock, i) {
+        const SIGHTS = LANDMARKS.concat(places.sights, vineRocks.rocks.slice(0, IA.GameData.world.numbered.rocks.first).map(function (rock, i) {
+            const id = IA.GameData.world.numbered.rocks.id + (i + 1);
             /* Only counts for those who stand on top. */
-            return { id: "rock" + (i + 1), name: phrase("sights.names.rock" + (i + 1)), x: rock.x, z: rock.z, y: rock.y + rock.h + 13, r: rock.room + 1, found: false };
+            return { id: id, name: phrase("sights.names." + id), x: rock.x, z: rock.z, y: rock.y + rock.h + 13, r: rock.room + 1, found: false };
         }), rockArches.arches.map(function (a, i) {
-            return { id: "arch" + (i + 1), name: phrase("sights.names.arch" + (i + 1)), x: a.x, z: a.z, r: 13, found: false };
+            const id = IA.GameData.world.numbered.arches.id + (i + 1);
+            return { id: id, name: phrase("sights.names." + id), x: a.x, z: a.z, r: 13, found: false };
         }), places.lateSights);
 
         function freshState() {
@@ -830,7 +832,7 @@
             dark: isNight, craftItem: (/** @type {string} */ type) => crafting.craftItem(type), openBook: (/** @type {string} */ page) => buildMenu.openBuildTab(page),
             get pits() {
                 return pits;
-            }, waterLevelAt, waterDepthAt, controlHeading: () => aiming.controlHeading(), absHours, canAfford, payCost, recordDiscovery: (...args) => logbook.recordDiscovery(...args),
+            }, waterLevelAt, waterDepthAt, controlHeading: () => aiming.controlHeading(), absHours, canAfford, payCost, recordDiscovery: (...args) => logbook.recordDiscovery(...args), happened: (/** @type {string} */ event) => logbook.happened(event),
             /** How many fish one sees there, see fishing.seen. */
             fishSeen: (x, z) => seaLife.visibleFishNear(x, z, IA.GameData.fishing.seen).score,
             /** Room for something that is laid down: no felled trees and no new ones. */
@@ -976,7 +978,7 @@
             get sfx() {
                 return sound.sfx;
             },
-            recordDiscovery: (...args) => logbook.recordDiscovery(...args), canAfford, payCost, get crafting() {
+            recordDiscovery: (...args) => logbook.recordDiscovery(...args), happened: (/** @type {string} */ event) => logbook.happened(event), canAfford, payCost, get crafting() {
                 return crafting;
             },
             toast: (...args) => hud.toast(...args), refreshHUD: (...args) => hud.refreshHUD(...args), bumpChip: (...args) => hud.bumpChip(...args), absHours,
@@ -1153,7 +1155,7 @@
             entities, clamp, scene, models, addCollider: instancing.addCollider, softSprite, S, toolBelt,
             home, nearSea: home.nearSea, craftContext: home.craftContext, BUILDINGS, TOOLS, ITEMS: resources.ITEMS, noiseBurst: sound.noiseBurst,
             sfx: sound.sfx, ICONS: bag.ICONS,
-            discoverItem: bag.discoverItem, recordDiscovery: logbook.recordDiscovery, costText, canAfford, payCost, inDeepWater, equipTool,
+            discoverItem: bag.discoverItem, recordDiscovery: logbook.recordDiscovery, happened: logbook.happened, reached: logbook.reached, costText, canAfford, payCost, inDeepWater, equipTool,
             toast: (...args) => hud.toast(...args), buildCount: (...args) => hud.buildCount(...args), get buildMenu() {
                 return buildMenu;
             },
@@ -1253,7 +1255,7 @@
                 return aiming.inputMode;
             },
             controlHeading: aiming.controlHeading, S, hunt, wildlife, noiseBurst: sound.noiseBurst, sfx: sound.sfx, discoverItem: bag.discoverItem,
-            recordDiscovery: logbook.recordDiscovery, equipTool, toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip,
+            recordDiscovery: logbook.recordDiscovery, happened: logbook.happened, reached: logbook.reached, equipTool, toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip,
             get MOVES() {
                 return work.MOVES;
             }, get playerAction() {
@@ -1282,7 +1284,7 @@
         const gathering = IA.Gathering.create({
             clamp, waterLevelAt, waterDepthAt, groundH, tire, RIPE_NUT: instancing.RIPE_NUT, writeEntry: instancing.writeEntry,
             reedBeds: planting.reedBeds, seaLife, swarms: [pondLife.swarm, butterflyLife.swarm], forage, ITEMS: resources.ITEMS,
-            emptyNode: resources.emptyNode, S, noiseBurst: sound.noiseBurst, sfx: sound.sfx, recordDiscovery: logbook.recordDiscovery,
+            emptyNode: resources.emptyNode, S, noiseBurst: sound.noiseBurst, sfx: sound.sfx, recordDiscovery: logbook.recordDiscovery, happened: logbook.happened, reached: logbook.reached,
             discoverItem: bag.discoverItem, toast: hud.toast,
             refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip, get apples() {
                 return apples;
@@ -1309,7 +1311,7 @@
             config, waterDepthAt, groundH, scene, tire, treeGeo: shapes.treeGeo, get PARTS() {
                 return instancing.PARTS;
             }, writeEntry: instancing.writeEntry,
-            appleTrees: planting.appleTrees, S, noiseBurst: sound.noiseBurst, sfx: sound.sfx, recordDiscovery: logbook.recordDiscovery, toast: hud.toast,
+            appleTrees: planting.appleTrees, S, noiseBurst: sound.noiseBurst, sfx: sound.sfx, recordDiscovery: logbook.recordDiscovery, happened: logbook.happened, reached: logbook.reached, toast: hud.toast,
             refreshHUD: hud.refreshHUD, gainItem: gathering.gainItem, beginAction: (...args) => work.beginAction(...args), absHours, chipBurst: puffs.chipBurst,
             get pits() {
                 return pits;
@@ -1321,7 +1323,7 @@
         });
         const finds = IA.FindsAndTorch.create(THREE, {
             reducedMotion, models, _up: instancing._up, pParts, ITEMS: resources.ITEMS, places, S, initAudio: sound.initAudio, noiseBurst: sound.noiseBurst,
-            sfx: sound.sfx, closeOtherDialogs: dialogs.closeOtherDialogs, dialogsChanged: dialogs.dialogsChanged, recordDiscovery: logbook.recordDiscovery,
+            sfx: sound.sfx, closeOtherDialogs: dialogs.closeOtherDialogs, dialogsChanged: dialogs.dialogsChanged, recordDiscovery: logbook.recordDiscovery, happened: logbook.happened, reached: logbook.reached,
             toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip, get work() {
                 return work;
             }, get saving() {
@@ -1458,7 +1460,7 @@
             clamp, groundH, palmHabitatAt, scene, tire, forestStreamer: forest.forestStreamer,
             treeRegistry: planting.treeRegistry, reedBeds: planting.reedBeds, nodes: resources.nodes, setNodeScale: resources.setNodeScale,
             palmTrees: resources.palmTrees, S, tone: sound.tone, noiseBurst: sound.noiseBurst, sfx: sound.sfx,
-            recordDiscovery: logbook.recordDiscovery, equipTool, toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip,
+            recordDiscovery: logbook.recordDiscovery, happened: logbook.happened, reached: logbook.reached, equipTool, toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip,
             showNuts: gathering.showNuts, apples,
             get playerAction() {
                 return work.playerAction;
@@ -1544,7 +1546,7 @@
         const sleeping = IA.Sleeping.create({
             seaLife, forage, S, entities,
             places, parts, sameLevel, home, ICONS: bag.ICONS, crafting, toast: hud.toast, refreshHUD: hud.refreshHUD, isNight,
-            setTorch: finds.setTorch, angling, absHours, regrowCheck: treeWork.regrowCheck, pits, menus, winGame: (...args) => round.winGame(...args),
+            setTorch: finds.setTorch, angling, absHours, regrowCheck: treeWork.regrowCheck, pits, menus, winAtDawn: () => round.winAtDawn(),
             get saving() {
                 return saving;
             }, get sky() {
