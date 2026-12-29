@@ -7,19 +7,21 @@ const Hunt = require("../assets/js/hunting.js");
 const animal = (kind, x, z, more) => Object.assign({ kind, x, z, y: 0, size: 1, heading: 1, speed: 0 }, more);
 const { hunting } = globalThis.InselAdventure.GameData;
 const { Tools, ToolAbilities: { Weapon } } = /** @type {any} */ (globalThis).InselAdventure;
+const { alive, Animals, Abilities: { Health, LeavesCarcass, Meat } } = require("./animal-kit.js");
+/** Is it down after these blows? @param {string} kind @param {number[]} blows */
+const down = (kind, ...blows) => { const health = alive(kind).get(Health); return blows.map((damage) => health.hurt(damage)); };
 const bow = Tools.settings("bow", Weapon), spear = Tools.settings("spear", Weapon);
 
 test("small game is picked up at once and needs one arrow, but two thrusts for a monkey", () => {
   for (const kind of ["monkey", "macaw"]) {
-    assert.equal(Hunt.isGame(kind), false);
-    assert.equal(Hunt.meatOf(animal(kind, 0, 0)), 1);
-    for (const strike of [bow, spear]) assert.equal(Hunt.wound(animal(kind, 0, 0), strike, false), true, kind);
+    const a = alive(kind);
+    assert.equal(a.has(LeavesCarcass), false);
+    assert.equal(a.get(Meat).amount, 1);
+    for (const strike of [bow, spear]) assert.deepEqual(down(kind, strike.damage), [true], kind);
   }
-  const monkey = animal("monkey", 0, 0);
-  assert.equal(Hunt.wound(monkey, spear.thrust, false), false);
-  assert.equal(Hunt.wound(monkey, spear.thrust, false), true);
-  assert.equal(Hunt.wound(animal("macaw", 0, 0), spear.thrust, false), true);
-  assert.equal(Hunt.meatOf(animal("shark", 0, 0)), 0);
+  assert.deepEqual(down("monkey", spear.thrust.damage, spear.thrust.damage), [false, true]);
+  assert.deepEqual(down("macaw", spear.thrust.damage), [true]);
+  assert.equal(Animals.ability("shark", Meat), null);
 });
 
 test("gravity bends the flight", () => {
@@ -29,14 +31,12 @@ test("gravity bends the flight", () => {
 });
 
 test("a calm deer falls at once, a startled one needs two hits", () => {
-  assert.equal(Hunt.wound(animal("deer", 0, 0), spear, true), true);
-  const a = animal("deer", 0, 0);
-  assert.equal(Hunt.wound(a, spear, false), false);
-  assert.equal(Hunt.wound(a, spear, false), true);
+  assert.deepEqual(down("deer", spear.damage * spear.unaware), [true]);
+  assert.deepEqual(down("deer", spear.damage, spear.damage), [false, true]);
 });
 
-test("only game in front and in reach is aimed at", () => {
-  const from = { x: 0, y: 0, z: 0 }, near = animal("deer", 1, 10), list = [animal("monkey", 0, 5), animal("deer", 0, -5), animal("deer", 0, 90), near];
+test("only what is in front and in reach is aimed at", () => {
+  const from = { x: 0, y: 0, z: 0 }, near = animal("deer", 1, 10), list = [animal("deer", 0, -5), animal("deer", 0, 90), near];
   assert.equal(Hunt.pick(from, 0, spear.sees, list), near);
   near.dead = true;
   assert.equal(Hunt.pick(from, 0, spear.sees, list), null);

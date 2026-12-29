@@ -189,7 +189,7 @@ test("animals are one skin over the bones the game moves", async () => {
     assert.equal(skins.length, 1, name);
     assert.deepEqual(skins[0].skeleton.bones.map((bone) => bone.name), wanted, name + ": the order counts");
     if (name.startsWith("horse")) {
-      for (const [coat] of globalThis.InselAdventure.GameData.animals.horses.coats) assert.ok(coat === "bay" || skins[0].geometry.attributes["_color_" + coat], name + " in " + coat);
+      for (const { name: coat } of /** @type {any} */ (globalThis).InselAdventure.Animals.settings("horse", /** @type {any} */ (globalThis).InselAdventure.AnimalAbilities.Coats).coats) assert.ok(coat === "bay" || skins[0].geometry.attributes["_color_" + coat], name + " in " + coat);
     }
   }
   for (const name of ["deer", "boar"]) assert.ok(models.file("animals/" + name).getObjectByName("antlers"), name);

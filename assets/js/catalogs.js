@@ -1,11 +1,11 @@
 /**
  * Insel Adventure - the things of the game: the data of data/ and the texts of
- * lang/ put together in Catalogs, with the classes of entities/, tools/ and items/.
+ * lang/ put together in Catalogs, with the classes of entities/, tools/, items/ and animals/.
  *
  * Whoever needs an item, tool, recipe or building asks here and gets one object
  * with its numbers and its names. A new item is a class in items/ and needs its texts in
  * every language and an icon in inventory-panel.js. A new building is a class in entities/,
- * a new piece of a base one in pieces/, a new tool one in tools/; they need a model, see
+ * a new piece of a base one in pieces/, a new tool one in tools/, a new animal one in animals/; they need a model, see
  * README.md.
  */
 (function (global) {
@@ -72,6 +72,15 @@
     require("./items/grain.js");
     require("./items/preserved.js");
     require("./items/dishes.js");
+    require("./animals/iguana.js");
+    require("./animals/boar.js");
+    require("./animals/monkey.js");
+    require("./animals/deer.js");
+    require("./animals/horse.js");
+    require("./animals/macaw.js");
+    require("./animals/shark.js");
+    require("./animals/manta.js");
+    require("./animals/turtle.js");
   }
 
   /** Every entry of a table with its texts. An unknown text is left out here and found by the test. */
@@ -173,6 +182,12 @@
     /* What the player reads about ladders and ropes that are put up. */
     var Gears = InselAdventure.Gears;
     Gears.all().forEach(function (/** @type {any} */ Kind) { worded(Gears, Kind, "gear", texts.gear[Kind.id]); });
+    /* What the player reads about the animals. */
+    var Animals = InselAdventure.Animals;
+    Animals.all().forEach(function (/** @type {any} */ Kind) {
+      worded(Animals, Kind, "animals", texts.animals[Kind.id]);
+      if (!texts.animals[Kind.id].label) throw new Error("Thing \"" + Kind.id + "\": the text \"label\" is missing under animals." + Kind.id + " in the language file.");
+    });
     return Object.freeze({
       items: items,
       eatOrder: Object.freeze(things.eaten),
@@ -187,6 +202,7 @@
       workshops: Object.freeze(workshops),
       pieces: Object.freeze(pieces),
       gear: Object.freeze(texts.gear),
+      animals: Object.freeze(texts.animals),
       /* Words about being at a fire or workshop, and those every recipe may use. */
       places: Object.freeze(texts.places),
       work: Object.freeze(texts.work),

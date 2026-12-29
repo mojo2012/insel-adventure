@@ -102,7 +102,11 @@ Abilities (each written once, used by many):
 - [x] `Growth`: age, stages, harvest, coming back: planted fruit. Wild plants and crops follow with the plants
 - [x] Tools (`tool.js`): `Craft`, `Fells`, `CutsLogs`, `Breaks`, `Builds`, `Digs`, `Reaps`, `CutsGrass`, `CutsReed`, `Nets`,
       `Fishes`, `Shoots`, `Throws` and others
-- [ ] `Health`: life, blows, what is left of it: trees, boulders, animals
+- [x] Animals (`animal.js`): `Herd`, `Family`, where they live (`LivesOnLand`, `LivesInSea`, `LivesOverWoods`, `LivesOnMeadows`),
+      what they do (`Roams`, `Drinks`, `MovesOn`, `Swims`, `Circles`), how they move (`Walks`, `Undulates`, `BeatsWings`,
+      `Paddles`), `Voice`, `Hooves`, `Meat`, `LeavesCarcass`, `ShiesAway` and others
+- [x] `Health` for animals: life, blows, what is left of it. A file of its own in `abilities/`
+- [ ] `Health` for trees and boulders, with the plants
 - [ ] `Destructible`: taking a building down and what one gets back. That blows or animals destroy
       buildings would be new to the game; ask first
 - [x] Items (`item.js`): `Recipe`, `Food`, `Poisonous`, `Gathered`, `Rare`, `Bait`, `Seed`, `GivesLight` and others
@@ -153,9 +157,10 @@ Items (74) and recipes (30):
 
 Animals:
 
-- [ ] On land: deer, boar, monkey, iguana, horse
-- [ ] In the sea: shark, manta, turtle, fish, crabs
-- [ ] In the air and at ponds: macaw, songbirds, butterflies, frogs
+- [x] On land: deer, boar, monkey, iguana, horse
+- [x] In the sea: shark, manta, turtle
+- [x] In the air: macaw. Classes in `animals/`; no other file asks for one by name (`tests/animals.test.js` watches over it)
+- [ ] Small ones in swarms, which stay plain entries that refer to their class: fish, crabs, songbirds, butterflies, frogs
 
 Plants and what one gathers. One class per kind; the thousands of trees and stalks stay plain
 entries that refer to it, or the game gets too slow:
@@ -689,7 +694,7 @@ animals, respawn timing, TURN relay for strict NAT, host migration.
 - Weather and day/night already derive from game time, so a shared clock
   gives every client the same sky, rain and wind without extra traffic.
 - Game rules are increasingly split from presentation (`core.js`,
-  `collision.js`, `climbing.js`, `wildlife-rules.js` and friends are pure
+  `collision.js`, `climbing.js`, `animal.js` and friends are pure
   logic with tests), which is exactly the seam a network layer needs.
 - Player counts are tiny (2-4) and the pace is slow, so bandwidth and
   tick-rate demands stay modest; no lag compensation for combat is needed.

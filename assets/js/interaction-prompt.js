@@ -15,7 +15,7 @@
     var {
       waterLevelAt, isBirch, forestStreamer, treeGrid, reedBeds, seaLife, forage, ITEMS, nodes, controlHeading, markerGoal, hideActionSector,
       updateActionSector, places, S, parts, craftContext, TOOLS,
-      nearCampfire, partName, placingAction, sitingAction, rockFaceHere, pruneLeft, bowAim, nearestAnimal, GAME_NAMES, gameAround, huntAction, stuckArrowNear,
+      nearCampfire, partName, placingAction, sitingAction, rockFaceHere, pruneLeft, bowAim, nearestAnimal, nameOf, gameAround, huntAction, stuckArrowNear,
       nutsLeft, isPlantedAppleHole, plantedAppleTree, applesLeft, appleReserve, nearestFallenApple, frogAction, butterflyAction, fishing, castSpot, nearestCabinet,
       absHours, nearestWindfall, nearestBoulder, barkStripsLeft, REED_REACH, tallGrassAhead, fieldAction, isGiantTree,
       digSpot, digBlockReason, trenchAction, choiceMenuOpen, actionsHere, nearestSleepSpot, freshWaterNear, drinkContext,
@@ -479,10 +479,10 @@
         var target = !prey && InselAdventure.Hunt.pick({ x: S.px, y: S.py, z: S.pz }, controlHeading(), throws.settings.sees, gameAround());
         act = prey
           ? { kind: "thrustSpear", animal: prey, label: throws.says("thrust"), prompt: throws.says("thrustPrompt"),
-              x: (prey.brain || prey).x, z: (prey.brain || prey).z, markerScale: 0.9 }
+              x: prey.x, z: prey.z, markerScale: 0.9 }
           : target
           ? { kind: "throwSpear", label: throws.says("aim"),
-              prompt: throws.says("holdAt", { animal: GAME_NAMES[target.kind], meters: Math.round(Math.hypot(target.x - S.px, target.z - S.pz)) }),
+              prompt: throws.says("holdAt", { animal: nameOf(target), meters: Math.round(Math.hypot(target.x - S.px, target.z - S.pz)) }),
               x: target.x, z: target.z, markerScale: 1.1 }
           : { kind: "throwSpear", label: throws.says("aim"), prompt: throws.says("holdPrompt"), x: S.px, z: S.pz, markerScale: 1 };
       } else if (little && !S.swimming) {

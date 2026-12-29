@@ -1,9 +1,8 @@
 /**
  * Insel Adventure - the animals of this island: where they live, drink and may walk.
  *
- * Deer, boars, monkeys, iguanas, macaws and wild horse herds on the meadows by the
- * rivers, sharks, mantas and turtles in the sea (wildlife.js). The horses are only there
- * to be met: very shy, they graze, trot to the bank to drink and gallop off when startled.
+ * Which kinds there are and what they do is in animals/, how herds come and go in wildlife.js.
+ * Here is what they find on this island: ground, water, meadows, places to drink.
  */
 (function (global) {
   "use strict";
@@ -17,25 +16,16 @@
       scene, models, S, terrain, groundH, instancing, rockNear, places, cliffs, quality
     } = game;
 
-    var animalVoices = {
-      deerAlarm: function (v) { game.sound.tone(520, 0.22, "sawtooth", 260, 0.10 * v); game.sound.noiseBurst(0.12, 900, 0.10 * v); },
-      boar: function (v) { [0, 160, 300].forEach(function (at) { setTimeout(function () { game.sound.noiseBurst(0.10, 240, 0.35 * v); game.sound.tone(95, 0.09, "sawtooth", 70, 0.09 * v); }, at); }); },
-      boarAlarm: function (v) { game.sound.tone(420, 0.35, "sawtooth", 180, 0.09 * v); game.sound.noiseBurst(0.3, 500, 0.2 * v); },
-      monkey: function (v) { [0, 130, 250].forEach(function (at) { setTimeout(function () { game.sound.tone(880, 0.10, "sine", 1250, 0.07 * v); }, at); }); },
-      monkeyAlarm: function (v) { [0, 90, 180, 270, 360].forEach(function (at) { setTimeout(function () { game.sound.tone(1300, 0.08, "triangle", 900, 0.09 * v); }, at); }); },
-      iguanaAlarm: function (v) { game.sound.noiseBurst(0.25, 2600, 0.12 * v); },
-      macaw: function (v) { [0, 260].forEach(function (at) { setTimeout(function () { game.sound.tone(760, 0.2, "sawtooth", 540, 0.045 * v); game.sound.noiseBurst(0.18, 1700, 0.12 * v); }, at); }); },
-      /* A soft blow through the nostrils now and then. */
-      horse: function (v) { game.sound.noiseBurst(0.28, 700, 0.16 * v); game.sound.tone(140, 0.2, "triangle", 90, 0.05 * v); },
-      /* The alarm whinny when the herd bolts. */
-      horseAlarm: function (v) {
-        [0, 90, 180, 270, 360, 460].forEach(function (at, i) {
-          setTimeout(function () { game.sound.tone(980 - i * 85, 0.11, "sawtooth", 820 - i * 85, 0.055 * v); }, at);
-        });
-        game.sound.noiseBurst(0.3, 900, 0.10 * v);
-      },
-      hoof: function (v) { game.sound.noiseBurst(0.07, 320, 0.30 * v); game.sound.tone(72, 0.07, "sine", 48, 0.16 * v); }
-    };
+    /** A sound of an animal, see NOTES in animal.js: softer from afar. @param {any[]} notes @param {number} distance metres */
+    function play(notes, distance) {
+      if (S.mode !== "playing" || distance >= 70) return;
+      var near = Math.pow(1 - distance / 70, 1.6);
+      function sound(/** @type {any} */ note) {
+        if (note.shape === "noise") game.sound.noiseBurst(note.seconds, note.hz, note.loud * near);
+        else game.sound.tone(note.hz, note.seconds, note.shape, note.to || note.hz, note.loud * near);
+      }
+      notes.forEach(function (note) { if (note.at) setTimeout(sound, note.at * 1000, note); else sound(note); });
+    }
     var hunt = new InselAdventure.Hunt();
     var wildlife = InselAdventure.Wildlife.create(THREE, {
       models,
@@ -84,30 +74,30 @@
         best.face = Math.atan2(gx, gz);
         return best;
       },
-      onSee: function (kind) {
-        if (kind !== "horse" || S.mode !== "playing") return;
-        game.logbook.recordDiscovery("milestone", "horses", phrase("logbook.milestones.horses"));
-        game.hud.toast(phrase("game.wildHorsesMeadowThey"));
+      /** @param {any} noted the ability Noted */
+      onSee: function (noted) {
+        if (S.mode !== "playing") return;
+        game.logbook.recordDiscovery("milestone", noted.settings.milestone, phrase("logbook.milestones." + noted.settings.milestone));
+        game.hud.toast(noted.says("seen"));
       },
-      passable: function (x, z, animal) {
-        var rules = animal.rules, free = true, h = groundH(x, z);
-        if (h < 0.5 || terrain.waterDepthAt(x, z) > 0.25 || terrain.slopeAt(x, z) > rules.slope && Math.abs(h - groundH(animal.x, animal.z)) > 0.02) return false;
-        if (!places.boxes.open(x, h + 0.75, z, rules.radius) || rockNear(x, z, rules.radius) || cliffs.crags.covers(x, z, h, rules.radius)) return false;
+      /* needs: { radius, slope } */
+      passable: function (x, z, animal, needs) {
+        var free = true, h = groundH(x, z);
+        if (h < 0.5 || terrain.waterDepthAt(x, z) > 0.25 || terrain.slopeAt(x, z) > needs.slope && Math.abs(h - groundH(animal.x, animal.z)) > 0.02) return false;
+        if (!places.boxes.open(x, h + 0.75, z, needs.radius) || rockNear(x, z, needs.radius) || cliffs.crags.covers(x, z, h, needs.radius)) return false;
         if (game.entities.with(InselAdventure.Abilities.House).some(function (hut) { return Math.hypot(hut.x - x, hut.z - z) < 5.5; })) return false;
         /* Something solid is only in the way when the step leads further into it. */
         instancing.collisionGrid.near(x, z, function (c) {
           if (c.soft || !free) return;
           var d = InselAdventure.CollisionGrid.distance(c, x, z);
-          if (d < rules.radius && d < InselAdventure.CollisionGrid.distance(c, animal.x, animal.z)) free = false;
+          if (d < needs.radius && d < InselAdventure.CollisionGrid.distance(c, animal.x, animal.z)) free = false;
         });
         return free;
       },
       homes: animalHomes(),
       missing: function (key) { return hunt.missing(key, game.absHours()); },
       quality: quality,
-      sound: function (voice, distance) {
-        if (S.mode === "playing" && distance < 70 && animalVoices[voice]) animalVoices[voice](Math.pow(1 - distance / 70, 1.6));
-      }
+      play: play
     });
     scene.add(wildlife.group);
     wildlife.prepare();

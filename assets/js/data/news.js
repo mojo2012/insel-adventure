@@ -13,6 +13,10 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Behoben", title: "Erlegte Vögel und Affen verschwinden",
+      text: "Wer einen Ara traf, brachte das Spiel aus dem Tritt, und erlegte Affen lagen noch da, obwohl ihr Fleisch schon in der Tasche war. Beides ist behoben.",
+      en: { title: "Hunted birds and monkeys are gone",
+        text: "Hitting a macaw threw the game off its stride, and monkeys still lay there although their meat was already in the bag. Both are fixed." } },
     { tag: "Aussehen", title: "Laub ohne schwarze Ränder",
       text: "Rund um die Blätter lagen dunkle Linien, die Bäume sahen dadurch wie gezeichnet aus. Jetzt laufen die Blätter in ihrer eigenen Farbe aus.",
       en: { title: "Leaves without black rims",

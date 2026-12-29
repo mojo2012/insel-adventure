@@ -964,6 +964,7 @@ Every change has to keep to these three rules.
 3. **The game stays easy to mod: engine and content are kept apart.** The engine knows how
    things work, the content says what there is. Content is `assets/js/data/`, `assets/js/lang/`,
    `assets/js/entities/`, `assets/js/pieces/`, `assets/js/tools/`, `assets/js/items/`,
+   `assets/js/animals/`,
    `assets/models/` and `assets/scenes/`, and each can be maintained without the engine, also by
    hand with a text editor or Blender. So numbers, names and lists belong in the
    data tables and not in the code; the engine asks for properties of a thing and does
@@ -1018,6 +1019,16 @@ Three.js dependency and can be tested in Node.
   `CutsLogs`, `Prunes`, `TakesBark`, `Breaks`, `Mines`, `Builds`, `Digs`, `DigsLittle`, `Tills`, `Reaps`, `CutsGrass`,
   `CutsReed`, `Nets`, `Butchers`, `Fishes`, `Shoots`, `Throws`. The game never asks for the axe, but
   `Tools.held(S, Fells)`: what is in the hand that fells trees; `Tools.choose` also looks on the belt
+- `assets/js/animals/` — the same for the animals: `iguana.js`, `boar.js`, `monkey.js`, `deer.js`, `horse.js`,
+  `macaw.js`, `shark.js`, `manta.js`, `turtle.js`. How many live together, where, how fast and shy they are, how they
+  call, how much they endure. A new animal needs such a file (also in `index.html` and `catalogs.js`), a model with
+  bones in `assets/models/animals` and its texts under `animals.<id>`. On land the order counts: the first that fits
+  a spot is asked first. The `mark` of one with places of its own is its name in the save game and must never change
+- `assets/js/animal.js` — `Animal`, an `Entity` that belongs to a herd, and what animals can do: `Herd`, `Family`,
+  `Coats`, `LivesOnLand`, `LivesInSea`, `LivesOverWoods`, `LivesOnMeadows`, `Voice`, `Hooves`, `Noted`, `Health`, `Meat`,
+  `LeavesCarcass`, `ShiesAway`. In `abilities/`: `roams.js` (`Roams`: grazes, wanders, looks up, flees; `Drinks`;
+  `MovesOn`), `swims.js` (`Swims`, `Undulates`, `BeatsWings`, `Paddles`), `circles.js` (`Circles`: birds over the trees)
+  and `walks.js` (`Walks`: legs, head and tail). One ability decides, others read what the animal does and move its bones
 - `assets/js/abilities.js` — `Abilities`: what things can do, each once for all of them:
   `BuildPlan`, `Placement`, `Solid`, `LiesFlat`, `Heap`, `SmallerIndoors`, `Opens`, `Container`,
   `Fire`, `WaterSource`, `SleepingPlace`, `Portable`, `Dismantle`, `MapSign`.
@@ -1060,8 +1071,9 @@ Three.js dependency and can be tested in Node.
   they stand. A change makes a different island: felled trees in old saves no longer fit
 - `assets/js/data/finds.js` — piles of coconuts, berries, wood and stones, mushrooms, flowers and
   trunks that fell long ago, shells and starfish: how many, how large and where
-- `assets/js/data/animals.js` — the animals: how fast, how shy, in what groups, and where they live
-- `assets/js/data/hunting.js` — how bow and spear are drawn and fly (their own numbers are in `tools/`), life and meat of the game
+- `assets/js/data/animals.js` — the animals of the island: who is always there, how the map is
+  divided among them, and small ones in swarms (fish, crabs, birds, butterflies, frogs)
+- `assets/js/data/hunting.js` — how bow and spear are drawn and fly (their own numbers are in `tools/`)
 - `assets/js/data/fishing.js` — rod, fish trap, worms for bait and diving for finds
 - `assets/js/data/forestry.js` — age and size of trees, blows, wood and bark, and the fruit that is planted
 - `assets/js/data/digging.js` — pits, groundwater, clay, boulders and rock faces
@@ -1122,10 +1134,8 @@ Three.js dependency and can be tested in Node.
   buildings), free of DOM and Three.js
 - `assets/js/relics.js` — `RelicLog`: all finds with their story and which
   of them the player has taken
-- `assets/js/wildlife-rules.js` — `WildlifeRules`: how animals graze, wander,
-  flee and circle, and where they live (domain, no DOM)
-- `assets/js/animal-models.js`, `wildlife.js` — the animals: gaits, coats and bones for the
-  bodies in `assets/models/animals`; streaming herds around the player and moving them
+- `assets/js/animal-models.js`, `wildlife.js` — coats and bones for the bodies in
+  `assets/models/animals`; herds that come and go around the player
 - `assets/js/old-paths.js` — `OldPaths`: finds the old stone paths over
   walkable ground and decides which stones are left; no DOM, no Three.js
 - `assets/js/old-paths-model.js` — `OldPathsModel`: builds their stones piece
@@ -1216,7 +1226,7 @@ Three.js dependency and can be tested in Node.
 - `assets/js/stance.js` — `Stance`: upright, crouched (C) and lying (V); pace,
   body height, noise and hold in the wind follow from it. Poses are in
   `player-animation.js`
-- `assets/js/hunting.js` — `Hunt`: game animals, flight of a weapon, hits and the
+- `assets/js/hunting.js` — `Hunt`: flight of a weapon, which animal is meant, and the
   recovery of herds, by the numbers of `data/hunting.js`
 - `assets/js/bow-aim.js` — `BowAim`: the bow draw (power curve, stamina,
   sway), the centre-marker direction and gravity drop

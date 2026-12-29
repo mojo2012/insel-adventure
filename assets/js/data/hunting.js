@@ -1,9 +1,8 @@
 /**
- * Insel Adventure - data: hunting. How weapons are drawn and fly, and the game. Their own numbers are with
- * the tools, assets/js/tools/.
+ * Insel Adventure - data: hunting. How weapons are drawn and fly. Their own numbers are with the
+ * tools, assets/js/tools/, life and meat with the animals, assets/js/animals/.
  *
- * How the animals live and flee is in data/animals.js. Metres, seconds, metres per second;
- * stamina out of 100. Life and damage are on one scale: a deer has 100.
+ * Metres, seconds, metres per second; stamina out of 100.
  */
 (function (global) {
   "use strict";
@@ -20,19 +19,10 @@
     /* Arrows left sticking in the world. */
     arrowsKept: 24,
 
-    /* carcass: stays lying to be butchered with the knife, the others are picked up at once. meat: of an animal of
-       size 1, at least one piece. */
-    game: {
-      deer: { life: 100, meat: 4, carcass: true },
-      boar: { life: 120, meat: 3, carcass: true },
-      iguana: { life: 40, meat: 1, carcass: true },
-      monkey: { life: 45, meat: 1 },
-      macaw: { life: 30, meat: 1 }
-    },
-    /* Any other animal. */
-    others: { life: 45, meat: 0 },
-    /* The ball a weapon has to meet, times the size of the animal; more: added for all; middle: over the ground. */
-    body: { radius: 0.85, more: 0.25, middle: 0.75, horse: 1.25 },
+    /* The ball a weapon has to meet, times the size of the animal; more: added for all. Where its middle is
+       says the animal. */
+    body: { radius: 0.85, more: 0.25 },
+    /* How near one has to be to butcher one that lies there. */
     butcher: 2.2,
     /* Hunted herds are back to full strength after so many hours. */
     backHours: 72

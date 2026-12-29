@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/js/core.js");
 const Stance = require("../assets/js/stance.js");
-const { LandAnimal, LAND } = require("../assets/js/wildlife-rules.js");
+const { alive, Animals, Abilities: { Roams } } = require("./animal-kit.js");
 const { SolidBoxes } = require("../assets/js/interiors.js");
 
 test("the body goes down and up over time, step by step", () => {
@@ -44,12 +44,13 @@ test("a low beam stops a walker but not somebody crawling", () => {
 test("animals notice a sneaking player much later", () => {
   const seenAt = noise => {
     for (let d = 40; d > 0; d -= 0.25) {
-      const a = new LandAnimal("deer", { x: 0, z: 0 }, () => 0.5);
-      a.step(0.01, { player: { x: a.x + d, z: a.z, speed: 1, noise }, passable: () => true });
+      const a = alive("deer");
+      Object.assign(a.player, { x: a.x + d, z: a.z, speed: 1, noise });
+      a.live(0.01);
       if (a.state === "alert" || a.state === "flee") return d;
     }
     return 0;
   };
-  assert.ok(seenAt() > LAND.deer.notice - 0.5);
+  assert.ok(seenAt() > Animals.settings("deer", Roams).notice - 0.5);
   assert.ok(seenAt(0.5) < seenAt() * 0.6 && seenAt(0.3) < seenAt(0.5));
 });

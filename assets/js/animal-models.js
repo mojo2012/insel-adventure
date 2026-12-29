@@ -2,8 +2,8 @@
  * Insel Adventure - bodies of the animals.
  *
  * The bodies are files (assets/models/animals): one skin over a small skeleton, metres,
- * looking along +Z, feet at y = 0. Here is how they walk, and what every animal gets of
- * its own: bones, size, coat. Shape and material of a kind are shared.
+ * looking along +Z, feet at y = 0. Here is what every animal gets of its own: bones, size,
+ * coat. Shape and material of a kind are shared. How they move is in abilities/.
  */
 (function (global) {
   "use strict";
@@ -11,18 +11,6 @@
   /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var tools = InselAdventure.NatureModels.textureTools;
-
-  /* Bones of the four-legged, in the order of the file: 0 rump, 1 chest, 2 neck, 3 head,
-     4 tail, 5 tail tip, then per leg (front left, front right, hind left, hind right)
-     upper, lower, foot. gait: metres a step, height and phase of the feet, pitch of neck
-     and head while grazing. */
-  var KINDS = {
-    deer: { gait: { walk: 1.15, run: 3.4, lift: 0.13, bob: 0.02, graze: [1.95, -0.70], alert: -0.10 } },
-    boar: { gait: { walk: 0.85, run: 2.2, lift: 0.08, bob: 0.015, graze: [0.42, 0.30], alert: -0.12 } },
-    monkey: { gait: { walk: 0.55, run: 1.5, lift: 0.07, bob: 0.012, graze: [0.25, 0.25], alert: -0.15 }, sits: true },
-    iguana: { gait: { walk: 0.22, run: 0.6, lift: 0.03, bob: 0.003, graze: [0.05, 0.05], alert: -0.28 }, scales: true },
-    horse: { gait: { walk: 1.95, trot: 2.7, run: 5.4, lift: 0.17, bob: 0.028, graze: [1.55, -0.42], alert: -0.14, trotPhase: [0, 0.5, 0.5, 0] } }
-  };
 
   var FAR = 35;   // metres; from there the simpler shape in the file differs by less than a pixel
 
@@ -39,7 +27,7 @@
   }
 
   /* ---------- Library ---------- */
-  /** options: models, low (graphics). Returns { build(kind), make(kind, variant) }. */
+  /** options: models, low (graphics). Returns { build(file), make(file, variant) }, file: its model, "animals/deer". */
   function create(THREE, options) {
     var low = options.low, built = {}, bumps = {};
     var bump = { fur: function () { return coatTexture(THREE, 71, true, 0.55); }, scales: function () { return coatTexture(THREE, 73, false, 0.6); } };
@@ -53,11 +41,11 @@
       material.bumpMap = bumps[surface] = bumps[surface] || bump[surface]();
       material.bumpScale = material.userData.bump;
     }
-    function build(kind) {
-      if (built[kind]) return built[kind];
+    function build(file) {
+      if (built[file]) return built[file];
       /** @type {any} */
-      var made = built[kind] = { coats: {} };
-      options.models.file("animals/" + kind).traverse(function (o) {
+      var made = built[file] = { coats: {} };
+      options.models.file(file).traverse(function (o) {
         if (o.isSkinnedMesh) { made.geometry = o.geometry; made.material = o.material; made.order = o.skeleton.bones.map(function (b) { return b.name; }); made.first = o.skeleton.bones[0]; }
         if (o.isMesh) { finish(o.material); o.castShadow = o.name === "antlers"; }
       });
@@ -81,8 +69,8 @@
     return {
       build: build,
       /** variant: { size, male, coat } */
-      make: function (kind, variant) {
-        var b = build(kind), root = new THREE.Group(), body = new THREE.Group(), first = b.first.clone(true);
+      make: function (file, variant) {
+        var b = build(file), root = new THREE.Group(), body = new THREE.Group(), first = b.first.clone(true);
         var bones = b.order.map(function (name) { return first.getObjectByName(name); });
         var near = coatGeometry(b, variant.coat), far = coatGeometry(b.far, variant.coat);
         var mesh = new THREE.SkinnedMesh(near, b.material), antlers = first.getObjectByName("antlers");
@@ -92,12 +80,12 @@
         mesh.boundingSphere = b.geometry.boundingSphere.clone(); mesh.boundingSphere.radius *= 1.9;
         if (antlers && !variant.male) antlers.removeFromParent();
         body.add(mesh); root.add(body); root.scale.setScalar(variant.size || 1);
-        return { root: root, body: body, bones: bones, mesh: mesh, rest: bones.map(function (q) { return q.position.clone(); }), spec: KINDS[kind], kind: kind,
+        return { root: root, body: body, bones: bones, mesh: mesh, rest: bones.map(function (q) { return q.position.clone(); }),
           /** Takes the simpler shape when it is that many metres away. */
           look: function (/** @type {number} */ d) { mesh.geometry = d > FAR ? far : near; } };
       }
     };
   }
 
-  InselAdventure.AnimalModels = { create: create, KINDS: KINDS };
+  InselAdventure.AnimalModels = { create: create };
 })(typeof window !== "undefined" ? window : globalThis);

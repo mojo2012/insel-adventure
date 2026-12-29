@@ -101,22 +101,16 @@ test("finds are things of the catalogue, made of files, and the shares of their 
   for (const kind of Object.keys(kinds)) assert.ok(file("models/nature/log-" + kind + ".glb"), kind);
 });
 
-test("every animal is known, has a file, a place to live and sizes that fit", () => {
-  const { seaInhabitant } = require("../assets/js/wildlife-rules.js");
-  const { land, sea } = animals, living = animals.onLand.kinds.map((k) => k.kind).concat(animals.inSea.kinds.map((k) => k.kind), "horse", "macaw");
-  for (const kind of living) assert.ok((land[kind] || sea[kind] || kind === "macaw") && file("models/animals/" + kind + ".glb"), kind);
-  for (const kind of Object.keys(land).concat(Object.keys(sea))) assert.ok(living.includes(kind), kind + " lives nowhere");
-  for (const [name, rules] of Object.entries({ ...land, ...sea })) assert.ok(rules.herd[0] > 0 && rules.herd[0] <= rules.herd[1] && !(rules.flee >= rules.notice), name);
+test("animals live where the island has a place for them, and butterflies have flowers", () => {
+  const { Animals } = /** @type {any} */ (globalThis).InselAdventure;
+  for (const Kind of Animals.all()) assert.ok(file("models/" + Kind.model + ".glb"), Kind.id);
   const places = GameData.world.places.map((place) => place.id || place.kind);
-  for (const [kind, place, , , count] of animals.homes) assert.ok(living.includes(kind) && places.includes(place) && count > 0, kind + " at " + place);
-  assert.ok(Math.abs(animals.horses.coats.reduce((all, coat) => all + coat[1], 0) - 1) < 1e-9);
-  assert.deepEqual([[5, 0.1], [5, 0.5], [3.5, 0.5], [5, 0.7], [5, 0.9]].map(([depth, roll]) => seaInhabitant(depth, roll)), ["shark", "manta", "turtle", "turtle", null]);
+  for (const [kind, place, , , count] of animals.homes) assert.ok(Animals.get(kind) && places.includes(place) && count > 0, kind + " at " + place);
   for (const flower of animals.butterflies.flowers) assert.ok(meadow.some((plant) => plant.kind === flower), flower);
 });
 
-test("game lives on the island, and every weapon and its missile are things of the game", () => {
+test("every weapon and its missile are things of the game", () => {
   const { Catalogs } = globalThis.InselAdventure, up = (range) => range[0] < range[1];
-  for (const [kind, game] of Object.entries(hunting.game)) assert.ok((animals.land[kind] || kind === "macaw") && game.life > 0 && game.meat > 0, kind);
   const { Tools, ToolAbilities: { Weapon } } = /** @type {any} */ (globalThis).InselAdventure, weapons = Tools.able(Weapon);
   assert.ok(weapons.length > 1);
   for (const weapon of weapons) {

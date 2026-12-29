@@ -124,7 +124,7 @@
         if (d <= radius) found.push(Object.assign({ what: what, distance: round(d), heading: wayTo(x - S.px, z - S.pz), x: round(x), z: round(z) }, more));
       }
       worldEdits.thingsNear(S.px, S.pz, radius).forEach(function (t) { add(t.what, t.x, t.z, t); });
-      wildlife.list().forEach(function (a) { var at = a.brain || a; add("animal", at.x, at.z, { kind: a.kind, dead: !!a.dead }); });
+      wildlife.list().forEach(function (a) { add("animal", a.x, a.z, { kind: a.kind, dead: !!a.dead }); });
       sights.forEach(function (s) { add("place", s.x, s.z, { name: s.name, found: !!s.found }); });
       terrain.places.list.forEach(function (p) { add("site", p.x, p.z, { name: p.id, y: round(p.h) }); });
       found.sort(function (a, b) { return a.distance - b.distance; });

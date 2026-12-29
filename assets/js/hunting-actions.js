@@ -16,7 +16,7 @@
     } = game;
 
     var Hunt = InselAdventure.Hunt, HUNTING = InselAdventure.GameData.hunting, BODY = HUNTING.body;
-    var Tools = InselAdventure.Tools, { Butchers, Throws, Weapon } = InselAdventure.ToolAbilities;
+    var Tools = InselAdventure.Tools, { Butchers, Throws, Weapon } = InselAdventure.ToolAbilities, { Health, LeavesCarcass, Meat, ShiesAway } = InselAdventure.AnimalAbilities;
     /** The weapon this flies from. @param {string} kind "arrow", "spear" */
     function weaponOf(kind) { return Tools.able(Weapon).find(function (weapon) { return weapon.missile === kind; }); }
 
@@ -313,38 +313,31 @@
       if (bowAim.loose && bowAim.draw.held >= HUNTING.draw.click) { releaseAim(); return; }
       updateTrajectory(tNow);
     }
+    /** @param {number} maxDist @param {boolean} [frontOnly] */
     function nearestAnimal(maxDist, frontOnly) {
-      var best = null, bestD = maxDist;
-      wildlife.list().forEach(function (a) {
-        if (a.dead || a.flight) return;
-        var at = a.brain || a;
-        var d = Math.hypot(at.x - S.px, at.z - S.pz);
+      var /** @type {any} */ best = null, bestD = maxDist;
+      wildlife.list().forEach(function (/** @type {any} */ a) {
+        /* Nobody reaches birds high up. */
+        if (a.dead || a.y - S.py > 4) return;
+        var d = Math.hypot(a.x - S.px, a.z - S.pz);
         if (d >= bestD) return;
-        if (frontOnly && !InselAdventure.ActionSector.inForward(S.px, S.pz, controlHeading(), at.x, at.z)) return;
+        if (frontOnly && !InselAdventure.ActionSector.inForward(S.px, S.pz, controlHeading(), a.x, a.z)) return;
         bestD = d;
         best = a;
       });
       return best;
     }
-    function animalCentre(a) {
-      var at = a.brain || a;
-      var y = a.y != null ? a.y : groundH(at.x, at.z);
-      return { x: at.x, y: y + (a.kind === "horse" ? BODY.horse : BODY.middle) * (a.size || 1), z: at.z };
-    }
+    /** @param {any} a */
+    function animalCentre(a) { return { x: a.x, y: a.y + a.constructor.middle * a.size, z: a.z }; }
     /** Does a point of the flight touch this animal? */
     function hitsAnimal(p, a) {
       var c = animalCentre(a);
-      return Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) <= BODY.radius * (a.size || 1) + BODY.more;
+      return Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) <= BODY.radius * a.size + BODY.more;
     }
-    var GAME_NAMES = { deer: phrase("huntingActions.deer"), boar: phrase("huntingActions.wildBoar"), iguana: phrase("huntingActions.iguana") };
-    /** Game animals as the hunting rules see them. */
-    function gameAround() {
-      return wildlife.list().filter(function (a) { return a.brain && Hunt.isGame(a.kind); }).map(function (a) {
-        return { ref: a, kind: a.kind, size: a.size, dead: a.dead, x: a.brain.x,
-          y: a.y == null ? groundH(a.brain.x, a.brain.z) : a.y, z: a.brain.z,
-          heading: a.brain.heading, speed: a.brain.speed };
-      });
-    }
+    /** What the player calls it. @param {any} a @returns {string} */
+    function nameOf(a) { return InselAdventure.Catalogs.animals[a.kind].label; }
+    /** Game: animals that stay lying to be butchered. @returns {any[]} */
+    function gameAround() { return wildlife.list().filter(function (/** @type {any} */ a) { return a.has(LeavesCarcass); }); }
     /** A carcass at the feet comes first: butcher it with the knife. */
     function huntAction() {
       if (S.swimming || game.climbing.climb || S.resting || !S.grounded) return null;
@@ -354,81 +347,68 @@
         if (a.dead && d < least && Math.abs(a.y - S.py) < 2) { least = d; near = a; }
       });
       if (!near) return null;
-      var name = GAME_NAMES[near.kind], can = Tools.choose(S, Butchers);
-      return { kind: can ? "butcher" : "info", animal: near.ref,
+      var name = nameOf(near), can = Tools.choose(S, Butchers);
+      return { kind: can ? "butcher" : "info", animal: near,
         label: can ? phrase("huntingActions.butcherName", { name }) : name, x: near.x, z: near.z, markerScale: 1.2,
         prompt: can ? phrase("huntingActions.butcherName2", { name })
           : phrase("huntingActions.nameButcherNeedKnife", { name }),
         info: phrase("huntingActions.butcherNeedKnife1") };
     }
-    function butcher(animal) {
-      beginAction("pick", { x: animal.brain.x, z: animal.brain.z, r: 0.35 }, function () {
-        if (!animal.dead || animal.gone) return;
-        animal.gone = true;
-        var meat = Hunt.meatOf(animal);
-        hunt.take(animal.herd, absHours());
-        wildlife.remove(animal);
+    /** Its meat goes into the bag and it is gone, for some days also from its herd. @param {any} animal @returns {number} pieces */
+    function takeMeat(animal) {
+      var meat = animal.has(Meat) ? animal.get(Meat).amount : 0;
+      hunt.take(animal.herd.key, absHours());
+      wildlife.remove(animal);
+      if (meat) {
         S.inv.meat = (S.inv.meat || 0) + meat;
         discoverItem("meat");
         bumpChip("meat");
-        sfx.pickup();
-        toast(phrase("huntingActions.meatRawMeatRoast", { meat }));
+      }
+      sfx.pickup();
+      return meat;
+    }
+    /** @param {any} animal */
+    function butcher(animal) {
+      beginAction("pick", { x: animal.x, z: animal.z, r: 0.35 }, function () {
+        if (!animal.dead || animal.herd.list.indexOf(animal) < 0) return;
+        toast(phrase("huntingActions.meatRawMeatRoast", { meat: takeMeat(animal) }));
         refreshHUD();
         game.saving.saveGame("action");
       });
     }
-    /** strike: the numbers of a weapon, or of its thrust. */
+    /** strike: the numbers of a weapon, or of its thrust. @param {any} a @param {any} strike @param {{ x: number, z: number }} [from] */
     function hitAnimal(a, strike, from) {
       if (!a || a.dead) return;
-      /* Horses are not game: a hit only sends the herd galloping away. */
-      if (a.kind === "horse") {
-        if (a.brain && a.brain.startle) a.brain.startle(from || { x: S.px, z: S.pz });
-        wildlife.scare(a.brain.x, a.brain.z, 30);
-        toast(phrase("huntingActions.horseShiesGallopsOff"));
+      var danger = from || { x: S.px, z: S.pz };
+      if (a.has(ShiesAway) || !a.has(Health)) {
+        a.frighten(danger);
+        if (!a.has(ShiesAway)) return;
+        wildlife.scare(a.x, a.z, a.get(ShiesAway).settings.reach);
+        toast(a.get(ShiesAway).says("shies"));
         return;
       }
-      if (Hunt.isGame(a.kind)) {
-        /* Deer, boar and iguana: a hit on a calm animal counts more, and
-           the body stays lying there to be butchered with the knife. */
-        var calm = a.brain && a.brain.state !== "flee" && a.brain.state !== "alert";
-        var down = Hunt.wound(a, strike, calm);
-        var centre0 = animalCentre(a);
-        chipBurst(centre0.x, centre0.y, centre0.z, 0xb8433a, 10, 1.6, 1.4);
-        noiseBurst(0.12, 300, 0.3);
-        if (down) {
-          wildlife.fell(a);
-          recordDiscovery("milestone", "hunt", phrase("logbook.milestones.hunt"));
-          toast(Tools.choose(S, Butchers) ? phrase("huntingActions.animalDownPressButcher", { animal: GAME_NAMES[a.kind] })
-            : phrase("huntingActions.animalDownNeedKnife", { animal: GAME_NAMES[a.kind] }));
-        } else {
-          if (a.brain && a.brain.startle) a.brain.startle(from || { x: S.px, z: S.pz });
-          toast(phrase("huntingActions.wounded." + a.kind));
-        }
-        wildlife.scare(a.brain.x, a.brain.z, 14);
-        refreshHUD();
-        game.saving.saveGame("action");
-        return;
-      }
-      var fallen = Hunt.wound(a, strike, false);
-      if (a.brain && a.brain.startle) a.brain.startle(from || { x: S.px, z: S.pz });
-      var centre = animalCentre(a);
+      /* A hit on game that is calm counts more. */
+      var stays = a.has(LeavesCarcass), calm = stays && a.state !== "flee" && a.state !== "alert", centre = animalCentre(a);
+      var down = a.get(Health).hurt(strike.damage * (calm ? strike.unaware : 1));
       chipBurst(centre.x, centre.y, centre.z, 0xb8433a, 10, 1.6, 1.4);
-      if (!fallen) {
-        toast(phrase("huntingActions.hitAnimalFleesOne"));
-        return;
+      if (stays) noiseBurst(0.12, 300, 0.3);
+      if (!down) {
+        a.frighten(danger);
+        toast(stays ? a.get(LeavesCarcass).says("wounded") : phrase("huntingActions.hitAnimalFleesOne"));
+      } else {
+        recordDiscovery("milestone", "hunt", phrase("logbook.milestones.hunt"));
+        if (stays) {
+          wildlife.fell(a);
+          toast(Tools.choose(S, Butchers) ? phrase("huntingActions.animalDownPressButcher", { animal: nameOf(a) })
+            : phrase("huntingActions.animalDownNeedKnife", { animal: nameOf(a) }));
+        } else {
+          var meat = takeMeat(a);
+          toast(meat ? phrase("huntingActions.namesBroughtDownList", { names: nameOf(a), list: meat + " " + (meat === 1 ? ITEMS.meat.label : ITEMS.meat.plural) })
+            : phrase("huntingActions.noLoot"));
+        }
       }
-      a.dead = true;
-      if (a.model && a.model.root) a.model.root.visible = false;
-      var meat = Hunt.meatOf(a), names = { monkey: phrase("huntingActions.monkey"), macaw: phrase("huntingActions.macaw") };
-      if (meat) {
-        S.inv.meat = (S.inv.meat || 0) + meat;
-        bumpChip("meat");
-        discoverItem("meat");
-      }
-      sfx.pickup();
-      toast(meat ? phrase("huntingActions.namesBroughtDownList", { names: names[a.kind] || phrase("huntingActions.animal"),
-        list: meat + " " + (meat === 1 ? ITEMS.meat.label : ITEMS.meat.plural) }) : phrase("huntingActions.noLoot"));
-      recordDiscovery("milestone", "hunt", phrase("logbook.milestones.hunt"));
+      if (stays) wildlife.scare(a.x, a.z, 14);
+      if (!stays && !down) return;
       refreshHUD();
       game.saving.saveGame("action");
     }
@@ -436,10 +416,10 @@
       var throws = Tools.held(S, Throws);
       if (!a || !throws || thrownSpear) return;
       var thrust = throws.settings.thrust;
-      beginAction("thrust", { x: (a.brain || a).x, z: (a.brain || a).z, r: 0.5 }, function () {
+      beginAction("thrust", { x: a.x, z: a.z, r: 0.5 }, function () {
         tire(thrust.stamina);
         noiseBurst(0.12, 1200, 0.14);
-        if (!a.dead && Math.hypot((a.brain || a).x - S.px, (a.brain || a).z - S.pz) < thrust.hits) {
+        if (!a.dead && Math.hypot(a.x - S.px, a.z - S.pz) < thrust.hits) {
           hitAnimal(a, thrust);
         } else {
           toast(phrase("huntingActions.missedAnimalAlreadyGone"));
@@ -628,7 +608,7 @@
     return {
       get projectiles() { return projectiles; }, set projectiles(value) { projectiles = value; },
       get thrownSpear() { return thrownSpear; }, set thrownSpear(value) { thrownSpear = value; }, projectileMesh, bowAim, bowDrawing,
-      startBowDraw, cancelBowDraw, releaseBowDraw, canAim, startAim, cancelAim, releaseAim, releaseClick, remoteShot, updateBowAim, nearestAnimal, GAME_NAMES, gameAround, huntAction, butcher,
+      startBowDraw, cancelBowDraw, releaseBowDraw, canAim, startAim, cancelAim, releaseAim, releaseClick, remoteShot, updateBowAim, nearestAnimal, nameOf, gameAround, huntAction, butcher,
       thrustSpear, stuckArrowNear, retrieveArrow, retrieveSpear, updateProjectiles
     };
   }

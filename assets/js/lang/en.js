@@ -881,6 +881,20 @@
         alsoHere: "<b>G</b> — cure fish and meat"
       }
     },
+    animals: {
+      iguana: { label: "Iguana", wounded: "Hit! The iguana flees, wounded." },
+      boar: { label: "Wild boar", wounded: "Hit! The wild boar flees, wounded." },
+      monkey: { label: "Monkey" },
+      deer: { label: "Deer", wounded: "Hit! The deer flees, wounded." },
+      macaw: { label: "Macaw" },
+      horse: {
+        label: "Wild horse", shies: "The horse shies and gallops off with the herd.",
+        seen: "Wild horses in the meadow! They are very shy — crouch (C) and move slowly to get closer, or they will gallop away."
+      },
+      shark: { label: "Shark" },
+      manta: { label: "Manta ray" },
+      turtle: { label: "Sea turtle" }
+    },
     pieces: {
       foundation: {
         label: "Foundation",
@@ -1449,7 +1463,6 @@
         pitWay: "There is a pit in the way here.",
         tooCloseOldStonework: "Too close to old stonework.",
         animalsMoving: "Animals are moving in …",
-        wildHorsesMeadowThey: "Wild horses in the meadow! They are very shy — crouch (C) and move slowly to get closer, or they will gallop away.",
         handLandHandStays: "Hand — on land your hand stays empty.",
         labelWillEquippedAgain: "{label} will be equipped again on land — in the water your hand stays empty.",
         handNoToolEquipped: "Hand — no tool equipped.",
@@ -1577,29 +1590,17 @@
         n1LabelPicked: "+1 {label} picked."
       },
       huntingActions: {
-        wounded: {
-          deer: "Hit! The deer flees, wounded.",
-          boar: "Hit! The wild boar flees, wounded.",
-          iguana: "Hit! The iguana flees, wounded."
-        },
         exhaustedRestSitDown: "You are exhausted. Rest or sit down (key X).",
-        deer: "Deer",
-        wildBoar: "Wild boar",
-        iguana: "Iguana",
         butcherName: "Butcher {name}",
         butcherName2: "<b>E</b> — butcher the {name}",
         nameButcherNeedKnife: "{name}: to butcher it you need a knife (key <b>B</b>)",
         butcherNeedKnife1: "To butcher it you need a knife (1 wood, 1 stone — key B).",
         meatRawMeatRoast: "+{meat} raw meat — roast it at the campfire or smoke it in the smokehouse.",
-        horseShiesGallopsOff: "The horse shies and gallops off with the herd.",
         animalDownPressButcher: "{animal} down. Press E to butcher it.",
         animalDownNeedKnife: "{animal} down. You need a knife to butcher it (key B).",
         hitAnimalFleesOne: "Hit! The animal flees — one more hit would do it.",
-        monkey: "Monkey",
-        macaw: "Macaw",
         noLoot: "The animal is dead, but there is nothing to take from it.",
         namesBroughtDownList: "{names} brought down: +{list}.",
-        animal: "Animal",
         missedAnimalAlreadyGone: "Missed — the animal is already gone.",
         arrowPickedUpAgain: "Arrow picked up again (arrows with you: {arrows}).",
         arrowStuckTreeGet: "The arrow is stuck in the tree — get it back with F.",

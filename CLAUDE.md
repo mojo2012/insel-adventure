@@ -9,8 +9,8 @@
   numbers and lists as data tables in `assets/js/data/`. A thing in the world is a class in
   `assets/js/entities/` (`Entity` with a list of `Ability`, see `assets/js/entity.js`; pieces of a base in
   `assets/js/pieces/`, see `piece.js`; tools in `assets/js/tools/`, see `tool.js`;
-  items and recipes in `assets/js/items/`, see `item.js`); no
-  other file asks for its name, but for what it can do.
+  items and recipes in `assets/js/items/`, see `item.js`; animals in `assets/js/animals/`,
+  see `animal.js`); no other file asks for its name, but for what it can do.
 - Everything the player reads goes into both `assets/js/lang/de.js` and `en.js`,
   as whole sentences with placeholders (`phrase("section.key", { name })`).
   Never glue sentences together from pieces in the code. News entries in

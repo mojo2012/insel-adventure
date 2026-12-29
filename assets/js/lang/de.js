@@ -881,6 +881,20 @@
         alsoHere: "<b>G</b> — Fisch und Fleisch salzen"
       }
     },
+    animals: {
+      iguana: { label: "Leguan", wounded: "Getroffen! Der Leguan flieht verletzt." },
+      boar: { label: "Wildschwein", wounded: "Getroffen! Das Wildschwein flieht verletzt." },
+      monkey: { label: "Affe" },
+      deer: { label: "Hirsch", wounded: "Getroffen! Der Hirsch flieht verletzt." },
+      macaw: { label: "Ara" },
+      horse: {
+        label: "Wildpferd", shies: "Das Pferd scheut und galoppiert mit der Herde davon.",
+        seen: "Wildpferde auf der Wiese! Sie sind sehr scheu — geduckt (C) und langsam kommst du näher, sonst galoppieren sie davon."
+      },
+      shark: { label: "Hai" },
+      manta: { label: "Manta" },
+      turtle: { label: "Meeresschildkröte" }
+    },
     pieces: {
       foundation: {
         label: "Fundament",
@@ -1449,7 +1463,6 @@
         pitWay: "Hier ist eine Grube im Weg.",
         tooCloseOldStonework: "Zu nah an altem Gemäuer.",
         animalsMoving: "Tiere ziehen ein …",
-        wildHorsesMeadowThey: "Wildpferde auf der Wiese! Sie sind sehr scheu — geduckt (C) und langsam kommst du näher, sonst galoppieren sie davon.",
         handLandHandStays: "Hand — an Land bleibt die Hand leer.",
         labelWillEquippedAgain: "{label} wird an Land wieder ausgerüstet — im Wasser bleibt die Hand leer.",
         handNoToolEquipped: "Hand — kein Werkzeug ausgerüstet.",
@@ -1577,29 +1590,17 @@
         n1LabelPicked: "+1 {label} gepflückt."
       },
       huntingActions: {
-        wounded: {
-          deer: "Getroffen! Der Hirsch flieht verletzt.",
-          boar: "Getroffen! Das Wildschwein flieht verletzt.",
-          iguana: "Getroffen! Der Leguan flieht verletzt."
-        },
         exhaustedRestSitDown: "Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).",
-        deer: "Hirsch",
-        wildBoar: "Wildschwein",
-        iguana: "Leguan",
         butcherName: "{name} zerlegen",
         butcherName2: "<b>E</b> — {name} zerlegen",
         nameButcherNeedKnife: "{name}: zum Zerlegen brauchst du ein Messer (Taste <b>B</b>)",
         butcherNeedKnife1: "Zum Zerlegen brauchst du ein Messer (1 Holz, 1 Stein — Taste B).",
         meatRawMeatRoast: "+{meat} rohes Fleisch — brate es am Lagerfeuer oder räuchere es im Räucherofen.",
-        horseShiesGallopsOff: "Das Pferd scheut und galoppiert mit der Herde davon.",
         animalDownPressButcher: "{animal} erlegt. Mit E zerlegst du die Beute.",
         animalDownNeedKnife: "{animal} erlegt. Zum Zerlegen brauchst du ein Messer (Taste B).",
         hitAnimalFleesOne: "Getroffen! Das Tier flieht — noch ein Treffer wäre nötig.",
-        monkey: "Affe",
-        macaw: "Ara",
         noLoot: "Das Tier ist tot, aber hier gibt es nichts zu holen.",
         namesBroughtDownList: "{names} erlegt: +{list}.",
-        animal: "Tier",
         missedAnimalAlreadyGone: "Daneben — das Tier ist schon weg.",
         arrowPickedUpAgain: "Pfeil wieder aufgehoben ({arrows} Pfeile dabei).",
         arrowStuckTreeGet: "Der Pfeil steckt im Baum — mit F holst du ihn zurück.",

@@ -190,7 +190,7 @@ test("hunting is wired up", () => {
   assert.match(app, /function thrustSpear/, "spear thrust");
   assert.match(app, /function retrieveSpear/, "spear retrieve");
   assert.match(app, /visibleFishNear/, "fish can be hit");
-  assert.match(app, /startle/, "wildlife flees");
+  assert.match(app, /frighten/, "wildlife flees");
 });
 
 test("tall grass and pruning rules persist and regrow", () => {

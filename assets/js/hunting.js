@@ -1,8 +1,9 @@
 /**
  * Insel Adventure - hunting.
  *
- * Which animals can be hunted, how a thrown or shot weapon flies and what a
- * hit does, with the numbers of data/hunting.js. Free of DOM and Three.js.
+ * How a thrown or shot weapon flies, which animal somebody means and how herds recover, with
+ * the numbers of data/hunting.js. What a hit does to an animal is in its abilities (animal.js).
+ * Free of DOM and Three.js.
  */
 (function (global) {
   "use strict";
@@ -11,9 +12,7 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.hunting)) require("./data/hunting.js");
-  var HUNTING = InselAdventure.GameData.hunting, GAME = HUNTING.game;
-
-  function rulesOf(kind) { return GAME[kind] || HUNTING.others; }
+  var HUNTING = InselAdventure.GameData.hunting;
 
   class Hunt {
     constructor() {
@@ -22,14 +21,11 @@
     }
     /** Taken animals: herd key -> { count, until }. */
     reset() { this.taken = {}; }
-    /** Game whose body stays lying. */
-    static isGame(kind) { return !!rulesOf(kind).carcass; }
-
     /** The animal somebody looks at: inside the cone and in reach, or null. */
     static pick(from, face, /** @type {number} */ reach, animals) {
       var best = null, least = Infinity;
       animals.forEach(function (a) {
-        if (!Hunt.isGame(a.kind) || a.dead) return;
+        if (a.dead) return;
         var dx = a.x - from.x, dz = a.z - from.z, d = Math.hypot(dx, dz);
         if (d > reach || d < 0.6 || Math.abs((a.y || 0) - from.y) > 9) return;
         var off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - face), Math.cos(Math.atan2(dx, dz) - face)));
@@ -44,16 +40,6 @@
       p.vy -= HUNTING.gravity * dt;
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       return p;
-    }
-    /** A hit with { damage, unaware }; true when the animal falls. calm: it had not noticed anything. */
-    static wound(animal, strike, calm) {
-      if (animal.life == null) animal.life = rulesOf(animal.kind).life;
-      animal.life -= strike.damage * (calm ? strike.unaware : 1);
-      return animal.life <= 0;
-    }
-    static meatOf(animal) {
-      var meat = rulesOf(animal.kind).meat;
-      return meat && Math.max(1, Math.round(meat * animal.size));
     }
 
     take(key, now) {

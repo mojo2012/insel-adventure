@@ -149,7 +149,7 @@ test("dishes are eaten and have their words", () => {
 test("index.html loads every class, data and language file before the catalogs", () => {
   const root = path.join(__dirname, "..");
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8"), last = html.indexOf('"assets/js/catalogs.js"');
-  for (const dir of ["data", "lang", "entities", "pieces", "tools", "items"]) {
+  for (const dir of ["data", "lang", "entities", "pieces", "tools", "items", "animals"]) {
     for (const file of fs.readdirSync(path.join(root, "assets/js", dir))) {
       const at = html.indexOf(dir === "lang" ? '"assets/js/lang/' : `"assets/js/${dir}/${file}"`);
       assert.ok(at > 0 && at < last, dir + "/" + file);
