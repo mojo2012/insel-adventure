@@ -908,11 +908,22 @@
       u.uAoOn.value = this.quality === "high" && !plain ? 1 : 0;
       u.uBloom.value = plain ? 0 : BLOOM;
       u.uShaftColor.value.copy(this.sun.color).multiplyScalar(0.55 * shaft * Math.min(1, this.sun.intensity));
-      u.uExposure.value = renderer.toneMappingExposure * (1 - 0.18 * this.canopy);
+      /* Eye adaptation: looking toward the bright sky/sun stops down,
+         looking into shade opens up; smoothed so it never pumps. */
+      var look = new THREE.Vector3(); camera.getWorldDirection(look);
+      var sunDir = this.sun.position.clone().normalize();
+      var glare = Math.max(0, look.dot(sunDir)) * Math.min(1, this.sun.intensity / 3);
+      var sky = Math.max(0, look.y) * 0.5;
+      var eyeTarget = 1 - 0.28 * glare - 0.12 * sky + 0.10 * this.canopy;
+      this.eye = this.eye == null ? eyeTarget : this.eye + (eyeTarget - this.eye) * 0.02;
+      u.uExposure.value = renderer.toneMappingExposure * (1 - 0.18 * this.canopy) * this.eye;
       /* Into the history picture, then enlarged to the screen; the other
          history picture is what calm() looks into. */
       u.tHistory.value = t.history[this.historyAt].texture;
-      u.uHistoryOn.value = this.historyReady ? 1 : 0;
+      /* No history while the first frames settle after loading: a stale
+         first picture smeared and snapped back instead of moving. */
+      this.frames = (this.frames || 0) + 1;
+      u.uHistoryOn.value = this.historyReady && this.frames > 120 ? 1 : 0;
       this.historyAt = 1 - this.historyAt;
       this.draw(p.final, t.history[this.historyAt]);
       this.enlarge(t.history[this.historyAt]);

@@ -1528,7 +1528,10 @@ async function warmUp() {
 }
 function frame(now) {
   requestAnimationFrame(frame);
-  if (warming || IA.WebGpu.active && atmosphere.steady.queue.full) return;   // the card is behind: the game waits with it
+  /* The card behind must not freeze the game: movement used to crawl and
+     snap back after loading while pictures queued up. Only drawing waits. */
+  var cardBehind = IA.WebGpu.active && atmosphere.steady.queue.full;
+  if (warming) return;
   try {
     var dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
@@ -1551,7 +1554,10 @@ function frame(now) {
     /* Everything stands still behind this dialog, so the last picture stays good.
        The settings pause the game the same way in single player; in a
        room the world keeps running for the others. */
-    var paused = restart.restartDialogOpen || (dialogs.settingsOpen && !session.mp.role);
+    /* Pause only while a dialog is visibly open: a stuck flag after the
+       start dialog froze movement to a crawl with the picture snapping back. */
+    var paused = (restart.restartDialogOpen && document.getElementById("restartOverlay").classList.contains("open")) ||
+      (dialogs.settingsOpen && !session.mp.role && document.getElementById("settingsOverlay").classList.contains("open"));
     if (paused && (stillFrames = (stillFrames + 1) % 20)) { lastRenderT = now; return; }
     if (!paused) update(dt, now / 1000);
     fading.updateTreeFading(dt);
@@ -1570,6 +1576,7 @@ function frame(now) {
     lastRenderT = now;
     if (calm && now - lastPicture < STILL_STEP) return;
     lastPicture = now;
+    if (cardBehind) return;
     var drawn = performance.now();
     if (picture.perfMeter && picture.perfMeter.open) picture.perfMeter.measure(picture.perfMeter.draw, performance.now() - begun, sinceLast); else picture.renderView();
     if (claude.link.connected) claude.frame(sinceLast, drawn - begun, performance.now() - drawn);
