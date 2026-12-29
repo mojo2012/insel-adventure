@@ -11,7 +11,7 @@
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     const source = InselAdventure.SeededRandom.source, Animals = InselAdventure.Animals;
-    const { HasOwnPlace, Herd, LeavesCarcass, LivesInSea, LivesOnLand, Voice } = InselAdventure.AnimalAbilities;
+    const { HasOwnPlace, Herd, LeavesCarcass, LivesInSea, LivesOnLand, SolidBody, Voice } = InselAdventure.AnimalAbilities;
     const ANIMALS = InselAdventure.GameData.animals, CELL = ANIMALS.onLand.square, SEA_CELL = ANIMALS.inSea.square, SHOW = 125, DROP = 165, NEAR = 60;
 
     /** The seed of a square of the map. @param {number} i @param {number} k @param {number} a @param {number} b */
@@ -21,7 +21,7 @@
 
     /**
      * o: { ground(x, z), depth(x, z), spot(x, z) -> { height, slope, shore, forest, water, river,
-     * moisture }, passable(x, z, animal, needs { radius, slope }), homes: [{ kind, x, z, count }],
+     * moisture }, passable(x, z, animal, needs { radius, slope }), solids(x, z, reach) -> what is solid there, homes: [{ kind, x, z, count }],
      * drinkSpot(home) -> { x, z, face } at the bank or null, play(notes, distance), onSee(ability),
      * missing(key) animals taken from a herd, quality, models }.
      * @param {any} THREE @param {any} o
@@ -35,7 +35,7 @@
         /** What the abilities of the animals find in this.game. */
         const game = {
             player: { x: 0, z: 0, y: 0, speed: 0, swimming: false },
-            ground: o.ground, depth: o.depth, passable: o.passable, drinkSpot: o.drinkSpot || function () {
+            ground: o.ground, depth: o.depth, passable: o.passable, solids: o.solids, bodies: bodies, drinkSpot: o.drinkSpot || function () {
                 return null;
             }, play: o.play || function () {},
             /** Seen for the first time since the game began. @param {any} ability Noted */
@@ -48,6 +48,20 @@
             }
         };
         const world = { game: game };
+        /**
+         * Calls visit for every part of the bodies near x, z.
+         * @param {number} x @param {number} z @param {(part: any) => void} visit @param {any} [except] this animal not @param {number} [reach] metres
+         */
+        function bodies(x, z, visit, except, reach) {
+            Object.keys(herds).forEach(function (key) {
+                herds[key].list.forEach(function (/** @type {any} */ a) {
+                    const body = a !== except && !a.dead && a.get(SolidBody);
+                    if (body && Math.hypot(a.x - x, a.z - z) < body.length + (reach || 1)) {
+                        body.now.forEach(visit);
+                    }
+                });
+            });
+        }
 
         /** @param {string} key @param {string} kind @param {{ x: number, z: number }} home @param {number} seed @param {number} [count] */
         function spawn(key, kind, home, seed, count) {
@@ -205,7 +219,7 @@
         }
 
         return {
-            group: group, herds: herds,
+            group: group, herds: herds, bodies: bodies,
             /** @returns {any[]} */
             list: function () {
                 return Object.keys(herds).reduce(function (/** @type {any[]} */ l, k) {

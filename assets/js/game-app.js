@@ -159,7 +159,7 @@
         IA.ViewCulling.install(THREE);
         IA.Atmosphere.install(THREE);   // before any material exists
         const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.5, Math.max(9000, D(6200)));
+        const camera = new THREE.PerspectiveCamera(58, IA.Landscape.size().w / IA.Landscape.size().h, 0.5, Math.max(9000, D(6200)));
         /* From medium quality on the scene is smoothed in its own target (atmosphere.js). */
         /* A canvas without alpha: soft leaf edges must not let the page shine through.
            Three.js always asks for one with alpha, so the context is made here. */
@@ -167,10 +167,10 @@
             const canvas = document.createElement("canvas"), antialias = /[?&]graphics=low\b/.test(window.location.search);
             return new THREE.WebGLRenderer({ canvas: canvas, antialias: antialias, context: canvas.getContext("webgl2", { alpha: false, antialias: antialias, stencil: false }) || undefined });
         })();
-        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setSize(IA.Landscape.size().w, IA.Landscape.size().h);
         /* A small screen, not merely a narrow window. */
         const phone = Math.min(screen.width, screen.height) < 700;
-        renderer.setPixelRatio(IA.FrameGovernor.pixelRatio(devicePixelRatio, window.innerWidth, window.innerHeight));
+        renderer.setPixelRatio(IA.FrameGovernor.pixelRatio(devicePixelRatio, IA.Landscape.size().w, IA.Landscape.size().h));
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFShadowMap;
         /* Software rendering (preview environments without a GPU) is extremely slow: fewer pixels, no shadows, coarser terrain mesh, shorter part view distances and thinner meadow cards there. Tree completeness, density and crowns are unchanged; real GPU devices keep full quality. */
@@ -976,7 +976,7 @@
 
         await loadStep(94, phrase("game.animalsMoving"));
         const animals = IA.IslandAnimals.create(THREE, {
-            entities, scene, models, S, terrain, groundH, instancing, rockNear, places, cliffs, quality: softwareRenderer ? "low" : atmosphere.quality,
+            entities, scene, models, S, terrain, groundH, instancing, forestStreamer: forest.forestStreamer, rockNear, places, cliffs, quality: softwareRenderer ? "low" : atmosphere.quality,
             get sound() {
                 return sound;
             }, get logbook() {

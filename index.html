@@ -18,6 +18,14 @@
     padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
   }
   #game { position: fixed; inset: 0; }
+  /* Phone held upright: the whole picture turned a quarter, always landscape. */
+  body.turnedLandscape {
+    position: fixed; left: 50%; top: 50%;
+    width: 100dvh; height: 100dvw;
+    transform: translate(-50%, -50%) rotate(90deg);
+    transform-origin: center;
+    overflow: hidden;
+  }
   #game canvas { display: block; touch-action: none; }
 
   .plate {
@@ -284,7 +292,7 @@
   /* While a piece is being placed, its buttons take the place of the others. */
   #btnTurn, #btnPart, #btnPartDone { display: none; }
   body.placing :is(#btnTurn, #btnPart, #btnPartDone) { display: flex; }
-  body.placing :is(#btnJump, #btnLow, #btnRest, #btnEat, #btnTorch, #btnMore, #btnCollect) { display: none !important; }
+  body.placing #btnTorch { display: none !important; }
   #prompt .lack { color: #ff9a86; font-weight: 800; }
 
   /* ---------- cabinet storage panel ---------- */
@@ -898,17 +906,11 @@
 <div id="actions">
   <button class="abtn" id="btnRise" type="button" style="display:none" data-text="page.surface"></button>
   <button class="abtn" id="btnDive" type="button" style="display:none" data-text="page.dive"></button>
-  <button class="abtn" id="btnJump" type="button" data-text="page.jump"></button>
   <button class="abtn" id="btnTorch" type="button" data-text="page.torch"></button>
-  <button class="abtn" id="btnLow" type="button" data-text="page.crouch"></button>
-  <button class="abtn" id="btnRest" type="button" data-text="page.sitDown"></button>
-  <button class="abtn" id="btnEat" type="button" data-text="page.eat"></button>
   <button class="abtn" id="btnDescend" type="button" style="display:none" data-text-label="page.slideDownTrunkPurpose" data-text="page.slideDown"></button>
-  <button class="abtn" id="btnMore" type="button" style="display:none" data-text="page.options"></button>
   <button class="abtn" id="btnPartDone" type="button" data-text="page.done"></button>
   <button class="abtn" id="btnPart" type="button" data-text="page.otherPart"></button>
   <button class="abtn" id="btnTurn" type="button" data-text="page.rotate"></button>
-  <button class="abtn" id="btnCollect" type="button" data-text="page.collect"></button>
   <button class="abtn" id="btnAct" type="button" data-text="page.gather"></button>
 </div>
 
@@ -1232,6 +1234,8 @@
 <script src="assets/js/data/climbing.js"></script>
 <script src="assets/js/data/soft-ground.js"></script>
 <script src="assets/js/data/camera.js"></script>
+<script src="assets/js/data/display.js"></script>
+<script src="assets/js/landscape.js"></script>
 <script src="assets/js/data/small-animals.js"></script>
 <script src="assets/js/entity.js"></script>
 <script src="assets/js/abilities.js"></script>
@@ -1303,6 +1307,7 @@
 <script src="assets/js/items/dishes.js"></script>
 <script src="assets/js/abilities/health.js"></script>
 <script src="assets/js/animal.js"></script>
+<script src="assets/js/abilities/bodies.js"></script>
 <script src="assets/js/abilities/roams.js"></script>
 <script src="assets/js/abilities/walks.js"></script>
 <script src="assets/js/abilities/swims.js"></script>

@@ -1,8 +1,7 @@
 /**
  * Insel Adventure - what E and F do right now: finds what the player means and shows
- * the prompt, the buttons and the marker for it. Collectibles (isCollect) light
- * the collect button and name the collect key, everything else the action
- * button and the interact key. PlayerActions carries it out.
+ * the prompt, the action button and the marker for it. The prompt names
+ * the interact and collect keys; PlayerActions carries it out.
  */
 (function (global) {
     "use strict";
@@ -563,15 +562,11 @@
                 return InselAdventure.ActionSector.inSectorRadius(S.px, S.pz, heading, x, z, 1e9, r || 0);
             }
             findTargets(heading, forward);
-            const prompt = $("prompt"), actBtn = $("btnAct"), collectBtn = $("btnCollect");
+            const prompt = $("prompt"), actBtn = $("btnAct");
             if (S.mode !== "playing" || S.sleeping || S.inventoryOpen || choiceMenuOpen()) {
                 prompt.classList.remove("show"); markerGoal.on = false;
                 hideActionSector();
                 actBtn.classList.remove("ready");
-                if (collectBtn) {
-                    collectBtn.classList.remove("ready");
-                }
-                $("btnMore").style.display = "none";
                 $("btnDescend").style.display = "none";
                 return;
             }
@@ -635,11 +630,8 @@
             const climbChoice = !!(act && act.kind === "climbing" && game.climbing.climb &&
         (game.climbing.climb.surface.tree || game.climbing.climb.surface.gearOnly) && !game.climbing.climb.done && !game.climbing.climb.pick);
             const more = climbChoice || act && ["choose", "pitMenu", "climbing"].indexOf(act.kind) < 0 && (S.nearTree || S.nearNode || isPlantedAppleHole(S.nearHole) || wall || S.nearReed || act.kind === "sleep" || act.kind === "bake" || act.kind === "mine" || act.kind === "cutGrass" || act.kind === "fishTrap" || act.kind === "workshop" && act.workshop.settings.also.length || act.kind === "placeFishTrap" || act.kind === "door" && parts.aimed) && actionsHere().length > 1;
-            $("btnMore").style.display = more ? "" : "none";
-            /* Descending gets its own touch button; jump/rest make room for it. */
+            /* Descending keeps its own touch button. */
             $("btnDescend").style.display = climbChoice ? "flex" : "none";
-            $("btnJump").style.display = game.climbing.climb ? "none" : "";
-            $("btnRest").style.display = game.climbing.climb ? "none" : "";
             /* The keys as bound, not as printed in the texts: E in a prompt is
                the interact key, F the collect key, wherever they now sit. */
             const interactKey = InselAdventure.GameSettings.label(boundCode && boundCode("interact"));
@@ -659,12 +651,6 @@
                 setHtml(actBtn, (collectable ? phrase("prompt.action") : act.label) +
           " <small>" + interactKey + "</small>");
                 actBtn.classList.toggle("ready", !collectable);
-                if (collectBtn) {
-                    setHtml(collectBtn, (collectable ? act.label
-                        : pileCollect ? phrase("prompt.collectStone")
-                            : phrase("prompt.gather")) + " <small>" + collectKey + "</small>");
-                    collectBtn.classList.toggle("ready", collectable || pileCollect);
-                }
                 /* Autofocus marker: a small quiet dot at the selected target.
                    With the mouse the centre dot aims instead, so no marker.
                    Nothing to point at where the player already stands. */
@@ -680,10 +666,6 @@
                 prompt.classList.remove("show");
                 setHtml(actBtn, (Tools.held(S, Digs) ? phrase("prompt.dig") : phrase("prompt.action")) + " <small>" + interactKey + "</small>");
                 actBtn.classList.remove("ready");
-                if (collectBtn) {
-                    setHtml(collectBtn, phrase("prompt.gather") + " <small>" + collectKey + "</small>");
-                    collectBtn.classList.remove("ready");
-                }
                 markerGoal.on = false;
             }
         }

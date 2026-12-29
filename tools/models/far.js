@@ -68,6 +68,7 @@ const SHAPES = [
   [/^scenes\//, { error: 0.12, tiny: 0.2, paint: 0.5 }],
   [/^props\/(barrel|crate|hull|pot|lorry|lantern|pickaxe|beast|stone)/, { error: 0.12, tiny: 0.2, paint: 0.5 }],
   [/^animals\/(deer|boar|monkey|iguana|horse)$/, { error: 0.012, paint: 0.07, skins: true }],
+  [/^animals\/diplodocus$/, { error: 0.03, paint: 0.2, skins: true }],
   [/^figure\//, { error: 0.006, paint: 0.02, skins: true }],
   /* Up to 40 times as large in the game. */
   [/^nature\/sea-(stack|arch)/, { error: 0.07 }],

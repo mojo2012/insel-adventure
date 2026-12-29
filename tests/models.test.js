@@ -224,7 +224,9 @@ test("animals are one skin over the bones the game moves", async () => {
     const four = ["rump", "chest", "neck", "head", "tail", "tail-tip", ...legs];
     const wings = ["wing-left", "wing-left-tip", "wing-right", "wing-right-tip"];
     const bones = { shark: ["head", "neck", "middle", "tail", "tail-fin"], manta: ["middle", ...wings], macaw: ["body-bone", ...wings],
-        turtle: ["shell", "flipper-left", "flipper-right", "paddle-left", "paddle-right", "head"] };
+        turtle: ["shell", "flipper-left", "flipper-right", "paddle-left", "paddle-right", "head"],
+        /* A long neck and tail bend at many joints, not at one. */
+        diplodocus: [...four, "jaw", "neck-2", "neck-3", "neck-4", "neck-5", "tail-2", "tail-3", "tail-4", "tail-5", "tail-6", "tail-7", "tail-8"] };
     for (const kind of ["deer", "boar", "monkey", "iguana", "horse"]) {
         bones[kind] = four;
     }

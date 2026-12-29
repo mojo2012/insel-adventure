@@ -6,6 +6,9 @@
  * (bushes, fallen crowns) let the player wade in, slow them down the deeper
  * they get, and only their woody core is solid.
  *
+ * Shapes with low and high are only in the way of who is between these heights: the parts of
+ * animals, which come from moving().
+ *
  * A shape with top(x, z) also has an upper side: whoever is high enough
  * (a jump, or a small step) passes over its edge and stands on it.
  */
@@ -23,6 +26,8 @@
 
     class CollisionGrid {
         constructor(cellSize) {
+            /** Calls visit for what is solid but moves, animals for example, near x, z. @type {((x: number, z: number, visit: (c: any) => void) => void) | null} */
+            this.moving = null;
             this.cellSize = cellSize || 40;
             this.colliders = [];
             this.grid = {};
@@ -115,7 +120,11 @@
         resolve(x, z, radius, y) {
             let depth = 0, soft = null;
             for (let pass = 0; pass < 2; pass++) {
-                this.near(x, z, function (c) {
+                /** @param {any} c */
+                const push = function (c) {
+                    if (c.low != null && y != null && (y + CollisionGrid.TALL < c.low || y > c.high)) {
+                        return;
+                    }
                     if (c.floor != null && y != null && Math.abs(y - c.floor) > 1.5) {
                         return;
                     }
@@ -148,7 +157,11 @@
                     }
                     x = p.x + dx / d * min;
                     z = p.z + dz / d * min;
-                });
+                };
+                this.near(x, z, push);
+                if (this.moving) {
+                    this.moving(x, z, push);
+                }
             }
             return { x: x, z: z, depth: depth, soft: soft };
         }
@@ -272,6 +285,9 @@
             bx: x + Math.cos(angle) * half, bz: z + Math.sin(angle) * half, r: short
         };
     }
+
+    /** Somebody who stands upright, metres: what is higher than that over the feet is in nobody's way. */
+    CollisionGrid.TALL = 1.75;
 
     InselAdventure.CollisionGrid = CollisionGrid;
     InselAdventure.ellipsoidFootprint = ellipsoidFootprint;

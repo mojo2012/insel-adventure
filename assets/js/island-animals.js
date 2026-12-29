@@ -12,7 +12,7 @@
 
     function create(THREE, game) {
         const {
-            scene, models, S, terrain, groundH, instancing, rockNear, places, cliffs, quality
+            scene, models, S, terrain, groundH, instancing, forestStreamer, rockNear, places, cliffs, quality
         } = game;
 
         /** A sound of an animal, see NOTES in animal.js: softer from afar. @param {any[]} notes @param {number} distance metres */
@@ -132,6 +132,16 @@
                 });
                 return free;
             },
+            /* Trees of the wood, and all else that stands or lies around but bushes. */
+            solids: function (/** @type {number} */ x, /** @type {number} */ z, /** @type {number} */ reach) {
+                const /** @type {any[]} */ all = forestStreamer.entriesNear(x, z, reach).slice();
+                instancing.collisionGrid.near(x, z, function (/** @type {any} */ c) {
+                    if (!c.soft && InselAdventure.CollisionGrid.distance(c, x, z) < reach) {
+                        all.push(c);
+                    }
+                });
+                return all;
+            },
             homes: animalHomes(),
             missing: function (key) {
                 return hunt.missing(key, game.absHours());
@@ -140,6 +150,7 @@
             play: play
         });
         scene.add(wildlife.group);
+        instancing.collisionGrid.moving = wildlife.bodies;
         wildlife.prepare();
         /** Some places are never without their animals. */
         function animalHomes() {

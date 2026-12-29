@@ -16,7 +16,12 @@
     if (typeof require === "function" && !InselAdventure.Animals) {
         require("../animal.js");
     }
-    const { Nature } = InselAdventure.AnimalAbilities, f = InselAdventure.fields, TAU = Math.PI * 2;
+    if (typeof require === "function" && !InselAdventure.AnimalAbilities.SolidBody) {
+        require("./bodies.js");
+    }
+    const { Nature, SolidBody } = InselAdventure.AnimalAbilities, f = InselAdventure.fields, TAU = Math.PI * 2;
+    /** How it finds its way around what stands in it: data/animals.js. */
+    const AROUND = InselAdventure.GameData.animals.around;
 
     /** The same angle between -PI and PI. @param {number} a */
     function wrap(a) {
@@ -36,7 +41,8 @@
             roam: f.metres(1, 500),       // so far it goes from its home
             turn: f.number(0.1, 20),      // radians per second
             radius: f.metres(0.05, 5),    // the room it needs
-            slope: f.number(0, 3)         // steepest ground, metres of rise per metre
+            slope: f.number(0, 3),        // steepest ground, metres of rise per metre
+            spread: f.optional(f.number(1, 10), 1)   // large ones stand so many times further apart when they come
         };
         /** Seconds until it does something else. */
         timer = 0;
@@ -46,6 +52,12 @@
         stuck = 0;
         /** Where it runs to, radians. */
         flight = 0;
+        /** The way around something: where to, radians, and for how many seconds more. */
+        detour = { face: 0, left: 0 };
+        /** So many seconds more it goes backwards, out of a corner. */
+        back = 0;
+        /** Its body, if it has one. @type {any} */
+        body = null;
         /** What it does besides grazing right now. @type {Habit | null} */
         habit = null;
         /** @type {() => number} */
@@ -54,7 +66,8 @@
         habits = [];
         /** @param {any} birth */
         born(birth) {
-            const animal = this.entity, random = this.random = birth.random, home = animal.home, a = random() * TAU, d = random() * 5 + 0.8, self = this;
+            this.body = this.entity.get(SolidBody);
+            const animal = this.entity, random = this.random = birth.random, home = animal.home, spread = 8 * Math.max(1, this.settings.spread), a = random() * TAU, d = random() * 5 + 0.8, self = this;
             animal.x = home.x + Math.cos(a) * d; animal.z = home.z + Math.sin(a) * d;
             animal.heading = random() * TAU; animal.pace = { walk: this.settings.walk, run: this.settings.run };
             this.timer = 2 + random() * 9;
@@ -64,15 +77,25 @@
             animal.on("frightened", function (/** @type {any} */ from) {
                 self.startle(from);
             });
-            for (let i = 0; i < 12 && !this.free(animal.x, animal.z); i++) {
-                animal.x = animal.herd.home.x + (random() - 0.5) * 8; animal.z = animal.herd.home.z + (random() - 0.5) * 8;
+            for (let i = 0; i < AROUND.births && !this.settles(); i++) {
+                animal.x = animal.herd.home.x + (random() - 0.5) * spread; animal.z = animal.herd.home.z + (random() - 0.5) * spread;
             }
-            animal.homeless = !this.free(animal.x, animal.z);
-            animal.facing = animal.heading; animal.y = this.game.ground(animal.x, animal.z);
+            animal.homeless = !this.settles();
+            animal.facing = animal.heading;
         }
         /** @param {number} x @param {number} z @returns {boolean} */
         free(x, z) {
             return this.game.passable(x, z, this.entity, this.settings);
+        }
+        /** Has it room to come into the world where it is? */
+        settles() {
+            const animal = this.entity;
+            animal.y = this.game.ground(animal.x, animal.z);
+            return this.free(animal.x, animal.z) && (!this.body || this.body.room(animal.x, animal.z, animal.heading, true));
+        }
+        /** May it go to x, z with its whole body, looking to heading? @param {number} x @param {number} z @param {number} heading @returns {boolean} */
+        fits(x, z, heading) {
+            return this.free(x, z) && (!this.body || this.body.room(x, z, heading));
         }
         /** @param {{ x: number, z: number }} from */
         startle(from) {
@@ -88,7 +111,7 @@
             const r = this.settings, animal = this.entity, p = this.game.player, dx = p.x - animal.x, dz = p.z - animal.z, d = Math.hypot(dx, dz), self = this;
             /* Runners are heard from afar, someone standing still is hardly noticed. */
             const loud = (p.speed > 5 ? 1.3 : p.speed < 0.3 ? 0.6 : 1) * (p.noise == null ? 1 : p.noise);
-            let want = 0, face = animal.heading;
+            let want = 0, face = animal.heading, turning = false;
             const calm = d >= r.notice * loud;
             this.timer -= dt;
             if (d < r.flee * loud && animal.state !== "flee") {
@@ -135,28 +158,65 @@
                 this.wander();
             }
 
+            if (this.detour.left > 0) {
+                this.detour.left -= dt; face = this.detour.face;
+                /* First it turns, then it goes. */
+                if (Math.abs(wrap(face - animal.heading)) > AROUND.turned) {
+                    want = 0; turning = true;
+                }
+            }
             const turn = wrap(face - animal.heading), most = r.turn * (animal.state === "flee" ? 2 : 1) * dt;
-            if (want > 0 || (animal.state === "alert" || this.habit) && Math.abs(turn) > 0.08) {
-                animal.heading = wrap(animal.heading + clamp(turn, -most, most));
+            if (want > 0 || turning || (animal.state === "alert" || this.habit) && Math.abs(turn) > 0.08) {
+                const next = wrap(animal.heading + clamp(turn, -most, most));
+                if (!this.body || this.body.room(animal.x, animal.z, next)) {
+                    animal.heading = next;
+                } else if (this.detour.left > 0) {
+                    this.detour.left = 0; this.back = this.back || AROUND.back;
+                }
             }
             animal.speed += clamp(want * (Math.abs(turn) > 1.2 ? 0.35 : 1) - animal.speed, -9 * dt, 7 * dt);
-            if (animal.speed > 0.01) {
+            if (this.back > 0) {
+                this.back -= dt; animal.speed = 0; this.backwards(dt);
+            } else if (animal.speed > 0.01) {
                 this.step(dt);
             }
         }
         /** @param {number} dt */
         step(dt) {
             const animal = this.entity, x = animal.x + Math.sin(animal.heading) * animal.speed * dt, z = animal.z + Math.cos(animal.heading) * animal.speed * dt;
-            if (this.free(x, z)) {
+            if (!animal.hindered && this.fits(x, z, animal.heading)) {
                 animal.x = x; animal.z = z; this.stuck = 0; return;
             }
-            /* Try further and further to the side. */
-            this.stuck++;
-            animal.heading = wrap(animal.heading + (this.stuck % 2 ? 1 : -1) * (0.5 + this.stuck * 0.12)); animal.speed *= 0.6;
-            if (animal.state === "flee") {
-                this.flight = animal.heading;
-            } else if (!this.habit) {
-                this.graze(0.5);
+            this.stuck++; animal.speed = 0;
+            if (this.detour.left > 0 && Math.abs(wrap(this.detour.face - animal.heading)) > AROUND.turned) {
+                return;
+            }
+            /* The nearest free way beside it, further and further to the side. */
+            const first = this.stuck % 2 ? 1 : -1, ahead = AROUND.ahead + this.settings.radius;
+            for (let i = 1; i <= AROUND.ways; i++) {
+                for (const side of [first, -first]) {
+                    const off = side * i * Math.PI / AROUND.ways, face = wrap(animal.heading + off);
+                    if (this.fits(animal.x + Math.sin(face) * ahead, animal.z + Math.cos(face) * ahead, face)) {
+                        this.detour = { face: face, left: Math.abs(off) / this.settings.turn + AROUND.goes };
+                        if (animal.state === "flee") {
+                            this.flight = face;
+                        }
+                        return;
+                    }
+                }
+            }
+            this.back = AROUND.back;
+            if (animal.state !== "flee" && !this.habit) {
+                this.graze(AROUND.back);
+            }
+        }
+        /** Out of a corner, tail first. @param {number} dt */
+        backwards(dt) {
+            const animal = this.entity, way = -this.settings.walk * AROUND.slower, x = animal.x + Math.sin(animal.heading) * way * dt, z = animal.z + Math.cos(animal.heading) * way * dt;
+            if (this.fits(x, z, animal.heading)) {
+                animal.x = x; animal.z = z; animal.speed = way;
+            } else {
+                this.back = 0;
             }
         }
         /** @param {number} [time] seconds */
@@ -235,7 +295,8 @@
                 return { speed: 0, face: drink.face };
             }
             const x = drink.x + this.beside.x - animal.x, z = drink.z + this.beside.z - animal.z, far = Math.hypot(x, z);
-            if (far < 1.5) {
+            /* Somebody else may stand at its place already. */
+            if (far < 1.5 || far < AROUND.nearly && mind.stuck) {
                 animal.state = "drink"; mind.timer = 7 + mind.random() * 7;
             } else if (mind.timer <= 0 || mind.stuck > 50) {
                 this.thirst = 25 + mind.random() * 30; mind.graze();

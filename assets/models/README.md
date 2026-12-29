@@ -9,7 +9,7 @@ buildings, and in folders:
 | `food` | Fruit as it hangs: the twig is at the origin (coconut and berries: the middle) | one shape, drawn hundreds of times |
 | `nature` | Trunks, limbs and crowns of the trees, palm fronds, shrub, rocks and boulders, all one unit high or wide; `log-*`, old trunks along z; `sea-*`, the rocks in the sea; `arch-*`, the rock arches in the mountains, `crag-*`, the rock on the mountain sides, and `vine-rock-*`, the tall rocks one climbs, all life size; `branch`, the wood of the piles, along x | the same |
 | `plants` | Flowers, ferns, reeds, water plants, mushrooms and wheat, standing on y = 0. `-picked` is the one that can be gathered; `seedling`, a young tree just planted | the same |
-| `animals` | Looking along +z. Deer, boar, monkey, iguana, horse, shark, manta, turtle and macaw in life size, one skin over bones. The songbird is seen from far below, its wings span 4.2 m. Fish, frog, crab, shells and starfish are about 1 m, the game makes them small | bones moved by the game; small ones one shape, crab and butterfly by their parts |
+| `animals` | Looking along +z. Deer, boar, monkey, iguana, horse, diplodocus, shark, manta, turtle and macaw in life size, one skin over bones. The songbird is seen from far below, its wings span 4.2 m. Fish, frog, crab, shells and starfish are about 1 m, the game makes them small | bones moved by the game; small ones one shape, crab and butterfly by their parts |
 | `figure` | The player | skins over one skeleton |
 | `finds` | What lies in the old places | one mesh for every surface |
 | `cooking` | Spit, skewer, rack and pan over the campfire, and what is cooked, lying along x | one mesh, food one shape |
@@ -100,6 +100,8 @@ same at every distance.
 The game moves the bones itself (`player-animation.js`, `wildlife.js`), the files hold no
 animations. Shape, paint and weights may change; keep names, order and direction of the
 bones. Moving a joint is fine, the game takes its place from the file.
+A long neck or tail may have more joints: `neck-2`, `neck-3` ... between `neck` and `head`,
+`tail-2` ... between `tail` and `tail-tip`; the game bends them all together (`abilities/walks.js`).
 
 A horse has its other coats as further colours of its corners, `_COLOR_BLACK` and so on;
 `COLOR_0` is the bay. The empties `hold-<tool>` and `stow-<tool>` of the figure say where

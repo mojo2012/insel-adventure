@@ -13,6 +13,14 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Verbessert", title: "Tiere haben feste Körper",
+            text: "Tiere laufen nicht mehr durch Bäume, durcheinander oder durch dich hindurch, sondern suchen sich einen Weg außen herum. Auch du stößt jetzt an sie an. Unter dem Bauch des Diplodocus kannst du durchgehen, nur seine Beine sind im Weg, und Hals und Schwanz biegen sich um die Stämme.",
+            en: { title: "Animals have solid bodies",
+                text: "Animals no longer walk through trees, each other or you, but look for a way around. You bump into them now, too. You can walk under the belly of the diplodocus, only its legs are in the way, and its neck and tail bend around the trunks." } },
+        { tag: "Verbessert", title: "Ein neuer Diplodocus",
+            text: "Der Diplodocus ist von Grund auf neu geformt: eine durchgehende Haut mit Falten, dunklen Bändern und kleinen Zacken auf dem Rücken. Der lange Schwanz schleift nicht mehr abgeknickt durch den Boden, sondern schwingt ruhig hinterher, und zum Fressen biegt sich der Hals im Bogen hinauf.",
+            en: { title: "A new diplodocus",
+                text: "The diplodocus has been shaped anew from scratch: one continuous skin with folds, dark bands and small spines along its back. Its long tail no longer drags through the ground with a kink but swings calmly behind, and to feed it curves its neck upwards." } },
         { tag: "Behoben", title: "Keine hellen Risse im Boden",
             text: "Rund um Gräben und andere aufgegrabene Stellen zogen sich dünne helle Linien durch die Wiese, durch die man unter die Insel sah. Jetzt schließt der Boden dort lückenlos an.",
             en: { title: "No bright cracks in the ground",

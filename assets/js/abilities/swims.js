@@ -14,7 +14,10 @@
     if (typeof require === "function" && !InselAdventure.Animals) {
         require("../animal.js");
     }
-    const { Nature } = InselAdventure.AnimalAbilities, f = InselAdventure.fields, TAU = Math.PI * 2;
+    if (typeof require === "function" && !InselAdventure.AnimalAbilities.SolidBody) {
+        require("./bodies.js");
+    }
+    const { Nature, SolidBody } = InselAdventure.AnimalAbilities, f = InselAdventure.fields, TAU = Math.PI * 2;
 
     /** The same angle between -PI and PI. @param {number} a */
     function wrap(a) {
@@ -83,7 +86,11 @@
             animal.bank += (turn * 0.5 - animal.bank) * Math.min(1, dt * 2);
             animal.speed += (want - animal.speed) * Math.min(1, dt * 1.2);
             const nx = animal.x + Math.sin(animal.heading) * animal.speed * dt, nz = animal.z + Math.cos(animal.heading) * animal.speed * dt;
-            if (water(nx, nz) > Math.min(r.min * 0.6, depth)) {
+            const body = animal.get(SolidBody);
+            if (body && !body.room(nx, nz, animal.heading)) {
+                /* Somebody swims there: aside. */
+                animal.heading = wrap(animal.heading + this.side * r.turn * dt);
+            } else if (water(nx, nz) > Math.min(r.min * 0.6, depth)) {
                 animal.x = nx; animal.z = nz;
             }
             high = clamp(high, -depth + 0.6, -0.55);

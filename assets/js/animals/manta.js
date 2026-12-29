@@ -10,7 +10,7 @@
     if (typeof require === "function") {
         require("../abilities/roams.js"); require("../abilities/walks.js"); require("../abilities/swims.js"); require("../abilities/circles.js");
     }
-    const { BeatsWings, Health, Herd, LivesInSea, Swims } = InselAdventure.AnimalAbilities;
+    const { BeatsWings, Health, Herd, LivesInSea, SolidBody, Swims } = InselAdventure.AnimalAbilities;
 
     class Manta extends InselAdventure.Animal {
         static id = "manta";
@@ -19,6 +19,7 @@
             new Herd({ count: [1, 2] }),
             new LivesInSea({ upTo: 0.58, depth: 4 }),
             new BeatsWings({ leans: 0.9 }),
+            new SolidBody({ parts: [{ z: [-0.1, 0.4], x: 0.55, r: 0.45, up: [-0.15, 0.2] }] }),
             new Swims({ speed: 1.2, fast: 2.0, turn: 0.5, min: 3.6, far: 45, orbit: 0, keep: 5, level: 0.35 }),
             new Health({ life: 45 })
         ];

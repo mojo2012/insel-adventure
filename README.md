@@ -1078,7 +1078,8 @@ Three.js dependency and can be tested in Node.
   a spot is asked first. The `mark` of one with places of its own is its name in the save game and must never change
 - `assets/js/animal.js` — `Animal`, an `Entity` that belongs to a herd, and what animals can do: `Herd`, `Family`,
   `Coats`, `LivesOnLand`, `LivesInSea`, `LivesOverWoods`, `LivesOnMeadows`, `Voice`, `Hooves`, `Noted`, `Health`, `Meat`,
-  `LeavesCarcass`, `ShiesAway`. In `abilities/`: `roams.js` (`Roams`: grazes, wanders, looks up, flees; `Drinks`;
+  `LeavesCarcass`, `ShiesAway`. In `abilities/`: `bodies.js` (`SolidBody`: its shape in parts with heights;
+  it goes through no tree, animal or player, and the player not through it), `roams.js` (`Roams`: grazes, wanders, looks up, flees; `Drinks`;
   `MovesOn`), `swims.js` (`Swims`, `Undulates`, `BeatsWings`, `Paddles`), `circles.js` (`Circles`: birds over the trees)
   and `walks.js` (`Walks`: legs, head and tail). One ability decides, others read what the animal does and move its bones
 - `assets/js/abilities/swarms.js` — small animals that come in swarms (`fish.js`, `crab.js`, `butterfly.js`, `frog.js`,
@@ -1726,6 +1727,3 @@ meadows) and the save key).
 ## License
 
 MIT — see `LICENSE`.
-
-The diplodocus model is "Diplodocus" by vinish.dev
-(https://vinish.dev/free-3d-models/), CC BY 4.0, converted to a skinned mesh.

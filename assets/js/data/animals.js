@@ -39,13 +39,27 @@
            jaw: chewing while it eats, open at least and by so much more, beats;
            tail: sway to the side, beats eating and otherwise, rests: share of the sway
            in the quiet spells between, quiet: how often those spells come, from: above
-           this the tail is fully awake, slowest: its beats never go below this share;
-           lift: how far down the tail the lift of the class still counts, tip: the same
-           for the tip; bob: up and down of the tail root, beats. */
+           this the tail is fully awake; bob: up and down of the tail root, beats;
+           longTail: one of many joints. sway and bob: how far each joint turns, beats,
+           bobs: up and down so much more often than to the side, lag: each joint later
+           than the one before, straightens: share of its bends it loses in a second, bend: most
+           at one joint, soon: how fast it follows, thick: metres it keeps from a trunk, follows:
+           how fast it rises over the ground, feels: at which parts of its length it looks for the ground,
+           sinks: how much of a ground that falls away it follows, most: bend at most;
+           longNeck: ways: bends to either side it tries to get past a trunk, thick: metres it
+           keeps, stays: how much it likes the bend it has, soon: how fast it bends, deep: metres
+           into a trunk at which the animal has to stop. */
         gait: {
             jaw: { open: 0.16, more: 0.14, beats: 3.2 },
-            tail: { sway: 0.35, eating: 5.5, otherwise: 1.7, rests: 0.15, quiet: 0.6, from: 0.2, slowest: 0.3, lift: 0.55, bob: 0.1, beats: 2.1 }
+            tail: { sway: 0.35, eating: 5.5, otherwise: 1.7, rests: 0.15, quiet: 0.6, from: 0.2, bob: 0.1, beats: 2.1 },
+            longTail: { sway: 0.05, bob: 0.012, beats: 0.75, bobs: 1.3, lag: 0.55, straightens: 0.12, bend: 0.32, soon: 5, thick: 0.28, follows: 1.5, feels: [0.45, 0.75, 1], sinks: 0.4, most: 0.9 },
+            longNeck: { ways: [0, 0.35, 0.7, 1.05], thick: 0.4, stays: 0.6, soon: 1.3, deep: 0.1 }
         },
+        /* How land animals get around what stands in their way: births: tries to find room when they come,
+           ways: directions they look at on each side, ahead: metres they look, goes: seconds they keep to the
+           new way, turned: radians off it at which they first turn, back: seconds they step back out of a corner,
+           slower: share of their walk then, nearly: metres to the water that will do when others stand in between. */
+        around: { births: 24, ways: 9, ahead: 0.6, goes: 1.6, turned: 0.35, back: 1.5, slower: 0.5, nearly: 6 },
         ponds: {
             square: 24, fresh: 0.35, shallow: [0.25, 0.45], deep: [2.2, 1.5], flow: [0.022, 0.008], bank: [9, 4],
             leaves: [10, 35], leaf: [0.15, 0.34], pink: 0.3, flowers: 0.24
