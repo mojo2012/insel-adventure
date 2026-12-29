@@ -20,97 +20,48 @@
     const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
     const MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
+    /** @param {number} n @param {number} seed */
     function hash(n, seed) {
         let h = Math.imul(n ^ (seed * 374761393), 668265263) | 0;
         h = Math.imul(h ^ (h >>> 13), 1274126177) | 0;
         return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
     }
 
-    /* cloud: cover of the sky; rain and fog: 0..1; wind: 0.15 breeze, 1 gale. */
-    const KINDS = {
-        clear:    { cloud: 0.00, rain: 0.00, wind: 0.18, fog: 0.00, storm: 0, label: phrase("weather.clear") },
-        fair:     { cloud: 0.25, rain: 0.00, wind: 0.30, fog: 0.00, storm: 0, label: phrase("weather.partlyCloudy") },
-        overcast: { cloud: 0.85, rain: 0.00, wind: 0.42, fog: 0.15, storm: 0, label: phrase("weather.overcast") },
-        mist:     { cloud: 0.55, rain: 0.00, wind: 0.08, fog: 1.00, storm: 0, label: phrase("weather.fog") },
-        drizzle:  { cloud: 0.90, rain: 0.30, wind: 0.35, fog: 0.35, storm: 0, label: phrase("weather.drizzle") },
-        rain:     { cloud: 1.00, rain: 0.70, wind: 0.55, fog: 0.40, storm: 0, label: phrase("weather.rain") },
-        storm:    { cloud: 1.00, rain: 1.00, wind: 1.00, fog: 0.45, storm: 1, label: phrase("weather.thunderstorm") }
-    };
-    /*
-     * What may follow what, per season (spring, summer, autumn, winter),
-     * so that a storm never comes out of a blue sky. Repeated entries are
-     * the weights. Fine weather dominates everywhere; autumn leans to
-     * overcast and fog, winter to drizzle and rain.
-     */
-    const NEXT = [
-        { /* spring */
-            clear: ["clear", "clear", "fair", "fair", "fair"],
-            fair: ["clear", "clear", "fair", "fair", "fair", "overcast"],
-            overcast: ["fair", "drizzle", "rain", "rain"],
-            mist: ["clear", "fair", "fair"],
-            drizzle: ["fair", "overcast", "rain", "rain"],
-            rain: ["drizzle", "overcast", "fair", "fair", "storm"],
-            storm: ["rain", "drizzle", "fair", "fair"]
-        },
-        { /* summer: driest, and when it breaks it thunders */
-            clear: ["clear", "clear", "clear", "fair", "fair"],
-            fair: ["clear", "clear", "clear", "fair", "fair", "overcast"],
-            overcast: ["fair", "fair", "drizzle", "storm", "storm"],
-            mist: ["clear", "clear", "fair"],
-            drizzle: ["fair", "fair", "overcast", "rain"],
-            rain: ["drizzle", "fair", "fair", "storm"],
-            storm: ["rain", "drizzle", "fair", "fair", "fair"]
-        },
-        { /* autumn: fog and grey skies, rain in between */
-            clear: ["clear", "fair", "fair", "fair"],
-            fair: ["clear", "fair", "fair", "overcast", "overcast"],
-            overcast: ["fair", "overcast", "drizzle", "rain"],
-            mist: ["mist", "clear", "clear", "fair", "overcast"],
-            drizzle: ["fair", "overcast", "overcast", "rain"],
-            rain: ["drizzle", "overcast", "fair", "storm"],
-            storm: ["rain", "drizzle", "overcast"]
-        },
-        { /* winter: the wet season, and it rains -- snow stays on the peak */
-            clear: ["clear", "fair", "fair"],
-            fair: ["clear", "fair", "overcast", "overcast"],
-            overcast: ["fair", "drizzle", "drizzle", "rain", "rain"],
-            mist: ["overcast", "fair", "drizzle"],
-            drizzle: ["overcast", "rain", "rain", "fair"],
-            rain: ["drizzle", "overcast", "fair", "fair"],
-            storm: ["rain", "drizzle", "overcast"]
-        }
-    ];
-    /* Morning-fog odds per season; autumn also fogs in the evening. */
-    const FOG_MORNING = [0.35, 0.15, 0.65, 0.3];
-
-    /** Season index (0 spring .. 3 winter) of an absolute game hour. */
-    function seasonOf(hours) {
-        const day = Math.floor(Math.max(0, hours) / 24);
-        return Math.floor(day % 60 / 15);
+    if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.weather)) {
+        require("./data/weather.js");
     }
-    const BLOCK = 3, CHANGE = 0.7;   // hours a weather lasts, hours a change takes
+    const WEATHER = InselAdventure.GameData.weather, { seasons: SEASONS, lasts: BLOCK, change: CHANGE, wet: WET, wind: WIND, view: VIEW, lightning: LIGHTNING } = WEATHER;
+    const DAY = 24;
+    /** @type {Record<string, any>} */
+    const KINDS = {};
+    for (const [kind, set] of Object.entries(WEATHER.kinds)) {
+        KINDS[kind] = { ...set, label: phrase(set.label) };
+    }
+
+    /** Season index (0 spring .. 3 winter) of an absolute game hour. @param {number} hours */
+    function seasonOf(hours) {
+        return Math.floor(Math.floor(Math.max(0, hours) / DAY) / WEATHER.seasonDays) % SEASONS.length;
+    }
+    /** Somewhere in [from, to]. @param {[number, number]} range @param {number} [share] */
+    function within([from, to], share = Math.random()) {
+        return from + share * (to - from);
+    }
 
     class WeatherModel {
+        /** @param {number} [seed] */
         constructor(seed) {
             this.seed = seed == null ? 7 : seed;
-            /* The first two days show it all once: a fine morning and rain after
-               noon, a thunderstorm on the second afternoon. */
-            this.kinds = ["clear", "clear", "fair", "overcast", "rain", "fair", "clear", "clear",
-                "fair", "clear", "fair", "fair", "overcast", "storm", "rain", "overcast"];
+            this.kinds = WEATHER.first.slice();
         }
+        /** @param {number} block @returns {string} */
         kindOf(block) {
             while (this.kinds.length <= block) {
                 const i = this.kinds.length, r = hash(i, this.seed);
-                const season = seasonOf(i * BLOCK), list = NEXT[season][this.kinds[i - 1]];
+                const season = SEASONS[seasonOf(i * BLOCK)], list = season.next[this.kinds[i - 1]];
                 let kind = list[Math.floor(r * list.length)];
-                const hour = i * BLOCK % 24;
-                /* Fog belongs to still early mornings -- in autumn it also
-                   lingers past nine and comes back in the evening. */
+                const hour = i * BLOCK % DAY;
                 if (KINDS[kind].rain === 0) {
-                    const fog = hour === 6 ? FOG_MORNING[season]
-                        : season === 2 && hour === 9 && this.kinds[i - 1] === "mist" ? 0.3
-                            : season === 2 && (hour === 18 || hour === 21) ? 0.25
-                                : season === 2 && hour === 3 ? 0.3 : 0;
+                    const fog = season.fog[hour] || this.kinds[i - 1] === "mist" && season.lingers[hour] || 0;
                     if (fog && hash(i, this.seed + 5) < fog) {
                         kind = "mist";
                     }
@@ -119,15 +70,15 @@
             }
             return this.kinds[Math.max(0, block)];
         }
-        /** Weather without wetness at an absolute game hour. */
+        /** Weather without wetness at an absolute game hour. @param {number} hours */
         sky(hours) {
             const block = Math.max(0, Math.floor(hours / BLOCK)), into = hours - block * BLOCK;
             const now = this.kindOf(block), before = this.kindOf(Math.max(0, block - 1));
             const a = KINDS[before], b = KINDS[now];
-            const out = { kind: now, label: b.label, season: seasonOf(hours) };
+            const /** @type {Record<string, any>} */ out = { kind: now, label: b.label, season: seasonOf(hours) };
             /* Clouds come before the rain and leave after it. */
-            const early = smooth(0, CHANGE * 0.7, into), late = smooth(CHANGE * 0.4, CHANGE, into), rising = b.rain > a.rain;
-            out.cloud = mix(a.cloud, b.cloud, rising ? early : smooth(0, CHANGE * 1.6, into));
+            const [early, late, clearing] = [CHANGE.early, CHANGE.late, CHANGE.clearing].map(([from, to]) => smooth(from, to, into)), rising = b.rain > a.rain;
+            out.cloud = mix(a.cloud, b.cloud, rising ? early : clearing);
             out.rain = mix(a.rain, b.rain, rising ? late : early);
             out.wind = mix(a.wind, b.wind, early);
             out.fog = mix(a.fog, b.fog, late);
@@ -136,18 +87,19 @@
             out.rain *= 0.82 + 0.18 * Math.sin(hours * 9.1 + 2 * Math.sin(hours * 3.7));
             return out;
         }
-        /** A weather that has been going on for hours and does not change. */
+        /** A weather that has been going on for hours and does not change. @param {string} kind @param {number} hours */
         static still(kind, hours) {
             return Object.assign({ kind: kind, season: seasonOf(hours), wet: KINDS[kind].rain ? 1 : 0 }, KINDS[kind]);
         }
+        /** @param {number} hours */
         at(hours) {
             const out = this.sky(hours);
             let wet = 0;
-            const step = 0.25;
+            const step = WET.every;
             /* Ground gets wet within minutes and needs about two hours to dry. */
-            for (let h = hours - 3; h < hours - step / 2; h += step) {
+            for (let h = hours - WET.back; h < hours - step / 2; h += step) {
                 const rain = h < 0 ? 0 : this.sky(h).rain;
-                wet = rain > 0.05 ? Math.min(1, wet + rain * step * 6) : Math.max(0, wet - step * 0.5);
+                wet = rain > WET.from ? Math.min(1, wet + rain * step * WET.soaks) : Math.max(0, wet - step * WET.dries);
             }
             out.wet = clamp(wet, 0, 1);
             return out;
@@ -169,17 +121,18 @@
      * or null.
      */
         static snowShare(height, heightScale, volcano) {
-            const scale = heightScale || 1;
-            let share = smooth(150 * scale, 190 * scale, height);
+            const scale = heightScale || 1, { height: [from, to], ash } = WEATHER.snow;
+            let share = smooth(from * scale, to * scale, height);
             if (share && volcano) {
-                share *= smooth(volcano.radius * 0.92, volcano.radius * 1.05, volcano.distance);
+                share *= smooth(volcano.radius * ash[0], volcano.radius * ash[1], volcano.distance);
             }
             return share;
         }
         /** Label for the HUD once the snow share is known. */
         static label(weather) {
-            if (weather.rain > 0.1 && weather.snow > 0.5) {
-                return weather.storm > 0.4 ? phrase("weather.blizzard") : phrase("weather.snowfall");
+            const from = WEATHER.snowfall;
+            if (weather.rain > from.rain && weather.snow > from.snow) {
+                return weather.storm > from.storm ? phrase("weather.blizzard") : phrase("weather.snowfall");
             }
             return weather.label;
         }
@@ -189,28 +142,28 @@
     class WindRules {
     /** Gusts of a thunderstorm, 0..1: swelling, breaking off, with lulls between. */
         static gust(weather, seconds) {
-            const storm = smooth(0.4, 0.9, weather.storm);
+            const storm = smooth(WIND.storm[0], WIND.storm[1], weather.storm);
             if (!storm) {
                 return 0;
             }
             const swell = 0.5 + 0.5 * Math.sin(seconds * 0.55 + 2.1 * Math.sin(seconds * 0.17));
-            const flutter = 0.12 * Math.sin(seconds * 2.3 + Math.sin(seconds * 1.1));
-            return storm * clamp(smooth(0.35, 0.95, swell) + flutter * swell, 0, 1);
+            const flutter = WIND.flutter * Math.sin(seconds * 2.3 + Math.sin(seconds * 1.1));
+            return storm * clamp(smooth(WIND.swell[0], WIND.swell[1], swell) + flutter * swell, 0, 1);
         }
         /** Share of the wind that reaches someone; woods: 0 open .. 1 dense forest. */
         static exposure(place) {
             if (place.inside || place.diving) {
                 return 0;
             }
-            return (1 - 0.7 * clamp(place.woods, 0, 1)) * (place.swimming ? 0.5 : 1);
+            return (1 - WIND.woods * clamp(place.woods, 0, 1)) * (place.swimming ? WIND.swimming : 1);
         }
         /** Factor of the walking speed; along: -1 against the wind .. 1 with it. */
         static pace(force, along) {
-            return 1 + force * along * (along < 0 ? 0.42 : 0.18);
+            return 1 + force * along * (along < 0 ? WIND.pace.against : WIND.pace.with);
         }
         /** Metres per second the wind shoves; standing firm only a strong gust does. */
         static drift(force, walking) {
-            return walking ? 1.1 * force : 0.5 * smooth(0.6, 1, force);
+            return walking ? WIND.drift.walking * force : WIND.drift.standing * smooth(WIND.drift.from, 1, force);
         }
         /**
          * Displacement of one gust shove: `way` metres along the unit wind
@@ -244,8 +197,9 @@
      * thunder(delay, strength). Returns { group, update }.
      */
     function create(THREE, options) {
-        const low = options.quality === "low", DROPS = low ? 1400 : options.quality === "high" ? 9000 : 5500;
-        const BOX = 36, HEIGHT = 22, group = new THREE.Group();
+        /** @param {Record<string, number>} counts */
+        const many = (counts) => counts[options.quality] || counts.medium;
+        const DROPS = many(VIEW.drops), [BOX, HEIGHT] = VIEW.box, group = new THREE.Group();
         const uniforms = {
             uTime: { value: 0 }, uRain: { value: 0 }, uSnow: { value: 0 }, uWind: { value: new THREE.Vector2() }, uDrift: { value: new THREE.Vector2() },
             uCenter: { value: new THREE.Vector3() }, uLight: { value: new THREE.Color(1, 1, 1) },
@@ -301,7 +255,7 @@
 
         /* Snow: soft flakes drifting down, only up where snow already lies
            (state.snow, see PrecipitationRules). Same travelling box. */
-        const FLAKES = low ? 900 : options.quality === "high" ? 5000 : 3200;
+        const FLAKES = many(VIEW.flakes);
         const flakeQuad = new THREE.InstancedBufferGeometry(), flakeSeeds = new Float32Array(FLAKES * 4);
         flakeQuad.instanceCount = FLAKES;
         flakeQuad.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
@@ -347,7 +301,7 @@
         group.add(snow);
 
         /* Drops bursting on the ground (kind 0) and rings on water (kind 1). */
-        const HITS = low ? 90 : options.quality === "high" ? 420 : 260, hits = [];
+        const HITS = many(VIEW.hits), hits = [];
         const card = new THREE.InstancedBufferGeometry();
         card.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
         card.setIndex([0, 1, 2, 0, 2, 3]);
@@ -356,7 +310,7 @@
         card.setAttribute("aPlace", place); card.setAttribute("aLook", look);
         card.instanceCount = HITS;
         for (i = 0; i < HITS; i++) {
-            hits.push({ age: Math.random(), life: 0.2 });
+            hits.push({ age: Math.random(), life: VIEW.splash.lasts });
         }
         const splash = new THREE.Mesh(card, new THREE.ShaderMaterial({
             uniforms: uniforms, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
@@ -404,17 +358,17 @@
         const flash = { t: 9, next: 6, power: 0 }, right = new THREE.Vector3(), tmp = new THREE.Vector3();
         /** Lightning somewhere, or at a given spot { x, z }. */
         function strike(camera, target) {
-            let a = Math.random() * 6.283, d = Math.random() < 0.25 ? 160 + Math.random() * 300 : 550 + Math.random() * 1500;
+            let a = Math.random() * 6.283, d = within(Math.random() < LIGHTNING.close ? LIGHTNING.away : LIGHTNING.far);
             const pos = [], idx = [];
-            if (Math.random() < 0.7) {
+            if (Math.random() < LIGHTNING.seen) {
                 /* Most strokes are seen: somewhere in front of the camera. */
                 camera.getWorldDirection(tmp);
-                a = Math.atan2(tmp.z, tmp.x) + (Math.random() - 0.5) * 1.1;
+                a = Math.atan2(tmp.z, tmp.x) + (Math.random() - 0.5) * LIGHTNING.aside;
             }
             let x = camera.position.x + Math.cos(a) * d, z = camera.position.z + Math.sin(a) * d;
-            let joint = 26;   // metres between two bends; finer when it strikes close by
+            let joint = LIGHTNING.joint;   // metres between two bends; finer when it strikes close by
             if (target) {
-                joint = 7;
+                joint = LIGHTNING.aimed;
                 x = target.x; z = target.z;
                 a = Math.atan2(z - camera.position.z, x - camera.position.x);
                 d = Math.max(20, Math.hypot(x - camera.position.x, z - camera.position.z));
@@ -431,23 +385,23 @@
                     if (k < steps) {
                         idx.push(n, n + 1, n + 2, n + 2, n + 1, n + 3);
                     }
-                    if (depth && k > 2 && k < steps - 2 && Math.random() < 0.16 * joint / 26) {
+                    if (depth && k > 2 && k < steps - 2 && Math.random() < 0.16 * joint / LIGHTNING.joint) {
                         branch(s, y, y - (y - end) * (0.2 + Math.random() * 0.35), w * 0.45, depth - 1);
                     }
-                    s += ((Math.random() - 0.5) * 34 + (home ? 0 : lean * 14)) * joint / 26; y -= dy;
+                    s += ((Math.random() - 0.5) * 34 + (home ? 0 : lean * 14)) * joint / LIGHTNING.joint; y -= dy;
                     if (home) {
                         s -= s / Math.max(1, steps - k);
                     }
                 }
             }
-            branch(0, 620, Math.max(0, options.ground(x, z)), Math.max(0.12, 0.0016 * d), 2);
+            branch(0, LIGHTNING.high, Math.max(0, options.ground(x, z)), Math.max(0.12, 0.0016 * d), 2);
             bolt.geometry.dispose();
             bolt.geometry = new THREE.BufferGeometry();
             bolt.geometry.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
             bolt.geometry.setIndex(idx);
             flash.t = 0; flash.power = 1.15 - d / 2600;
             if (options.thunder) {
-                options.thunder(d / 343, flash.power);
+                options.thunder(d / LIGHTNING.sound, flash.power);
             }
         }
 
@@ -466,8 +420,9 @@
                    much of it falls as snow up on the peak instead of rain. */
                 uniforms.uRain.value = k * (1 - snowShare);
                 uniforms.uSnow.value = k * snowShare;
-                const blow = state.wind + (state.gust || 0) * 0.7, drift = uniforms.uDrift.value;
-                uniforms.uWind.value.set(1.2 + blow * 5.2, 0.4 + blow * 2.2);
+                const blow = state.wind + (state.gust || 0) * VIEW.blow.gust, drift = uniforms.uDrift.value;
+                const { east, south } = VIEW.blow;
+                uniforms.uWind.value.set(east[0] + blow * east[1], south[0] + blow * south[1]);
                 /* Summed up, so that the drops do not jump when the wind changes. */
                 drift.addScaledVector(uniforms.uWind.value, dt);
                 drift.set(drift.x % BOX, drift.y % BOX);
@@ -489,16 +444,16 @@
                         if (h.age >= 1 && i < HITS * Math.min(1, 0.25 + k)) {
                             /* Denser close to the camera's view, sparse further out. */
                             camera.getWorldDirection(tmp);
-                            const a = Math.atan2(tmp.z, tmp.x) + (Math.random() - 0.5) * 2.4, r = 2 + Math.pow(Math.random(), 0.8) * 17;
+                            const a = Math.atan2(tmp.z, tmp.x) + (Math.random() - 0.5) * 2.4, r = within(VIEW.away, Math.pow(Math.random(), 0.8));
                             const x = camera.position.x + Math.cos(a) * r, z = camera.position.z + Math.sin(a) * r;
-                            const y = options.ground(x, z), w = options.water(x, z), ring = w > y + 0.03;
-                            h.age = Math.random() * 0.15; h.life = ring ? 0.55 : 0.2;
+                            const y = options.ground(x, z), w = options.water(x, z), ring = w > y + 0.03, hit = ring ? VIEW.ring : VIEW.splash;
+                            h.age = Math.random() * 0.15; h.life = hit.lasts;
                             if (hut && Math.abs((x - hut.x) * Math.cos(hut.rot) - (z - hut.z) * Math.sin(hut.rot)) < hut.w &&
                   Math.abs((x - hut.x) * Math.sin(hut.rot) + (z - hut.z) * Math.cos(hut.rot)) < hut.d) {
                                 h.age = 1;
                             }
                             place.setXYZ(i, x, ring ? w : y, z);
-                            look.setXY(i, ring ? 1 : 0, ring ? 0.10 + Math.random() * 0.12 : 0.05 + Math.random() * 0.05);
+                            look.setXY(i, ring ? 1 : 0, within(hit.size));
                         }
                         place.setW(i, Math.min(h.age, 1));
                     }
@@ -506,10 +461,10 @@
                 }
                 /* Thunderstorm: a stroke every few seconds, flickering. */
                 flash.t += dt;
-                if (state.storm > 0.4) {
+                if (state.storm > LIGHTNING.storm) {
                     flash.next -= dt;
                     if (flash.next <= 0) {
-                        flash.next = 5 + Math.random() * 13; strike(camera);
+                        flash.next = within(LIGHTNING.every); strike(camera);
                     }
                 }
                 const f = flash.t, glow = f > 0.6 ? 0 : Math.exp(-f * 9) + (f > 0.11 ? 0.8 * Math.exp(-(f - 0.11) * 11) : 0) + (f > 0.24 ? 0.4 * Math.exp(-(f - 0.24) * 12) : 0);

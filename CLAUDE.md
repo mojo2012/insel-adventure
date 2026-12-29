@@ -11,6 +11,9 @@
   `assets/js/pieces/`, see `piece.js`; tools in `assets/js/tools/`, see `tool.js`;
   items and recipes in `assets/js/items/`, see `item.js`; animals in `assets/js/animals/`,
   see `animal.js`; places in `assets/js/sites/`, see `site.js`; what moves there in `assets/js/fixtures/`, see `fixture.js`; tasks, milestones and the aim of the game in `assets/js/goals/`, see `goal.js`; what grows and lies there in `assets/js/wilds/`, see `wild.js`); no other file asks for its name, but for what it can do.
+- No bare numbers in formulas: rules and amounts are entries in `assets/js/data/` (or in the class of the
+  thing they belong to), the rest gets a named constant. `npx -p eslint@9.39.5 node tools/numbers.js` counts them,
+  no file may get more; run it with `--save` when there are fewer.
 - Everything the player reads goes into both `assets/js/lang/de.js` and `en.js`,
   as whole sentences with placeholders (`phrase("section.key", { name })`).
   Never glue sentences together from pieces in the code. News entries in

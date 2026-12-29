@@ -49,6 +49,10 @@ test("every text the game asks for exists, and every text is asked for", () => {
     for (const m of read("index.html").matchAll(/data-text(?:-\w+)?="([^"]+)"/g)) {
         asked.add(m[1]);
     }
+    // Names of the kinds of weather.
+    for (const m of read("assets/js/data/weather.js").matchAll(/label: "([^"]+)"/g)) {
+        asked.add(m[1]);
+    }
     // Signs in the scene files.
     for (const m of read("assets/scenes/scenes.js").matchAll(/"sign":"([^"]+)"/g)) {
         asked.add(m[1]);

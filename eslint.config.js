@@ -76,7 +76,7 @@ module.exports = [
     /* The smoke tests also hold code that runs in the page. */
     { files: ["tools/*.js", "tools/models/{export,pack,three}.js"],
         languageOptions: { ecmaVersion: 2022, sourceType: "commonjs", globals: Object.assign({}, BROWSER, globals("globalThis InselAdventure InselAdventureGame WebGL2RenderingContext BroadcastChannel Storage addEventListener "+
-      "__dirname process Buffer structuredClone")) },
+      "__dirname __filename process Buffer structuredClone")) },
         rules: Object.assign({}, RULES, { "no-implicit-globals": "off" }) },
     { files: ["tests/*.js", "eslint.config.js"],
         languageOptions: { ecmaVersion: 2022, sourceType: "commonjs", globals: globals("__dirname console process setTimeout performance structuredClone URL Buffer TextDecoder") },

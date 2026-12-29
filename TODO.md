@@ -226,6 +226,23 @@ Done with steps 1 and 3 of "The island as a file" below; the ground follows with
 - [ ] `docs/architecture.md`: one page with a drawing of the parts, how a picture comes about, and
       "how to add a thing".
 
+### Numbers with a name
+
+Many rules are bare numbers in formulas. `tools/numbers.js` counts them (14,481 in 220 files at the start) and lets no
+file get more. The game must not change on the way: compare old and new with the same random numbers.
+
+- [x] The check itself, part of the checks on every push.
+- [x] Weather and sea life: `data/weather.js`, `data/sea-life.js`.
+- [ ] More rules of the game as data, file by file: how the player moves (`player-movement.js`, `player-climbing.js`),
+      butterflies, frogs and songbirds, felled trees, trenches, balloon and wind, sounds.
+- [ ] How things look as data or named constants: waterfall, ground cover, crags, lava, light and sky (`atmosphere.js`).
+- [ ] Movements of the figure (`player-animation.js`) as animations in its model file, to be edited in Blender. A project of its own.
+- [ ] Shapes still drawn in the code (`nature-models.js`, `place-parts.js`, `wreck-model.js`, `trees-leafy.js`): see which of them the
+      game still builds itself; those become files, the rest goes to the tools.
+
+Left as they are: how the island is calculated from its plan (`terrain-model.js`, `island-ground.js`, planting), since
+pictures and lists have taken over, and the numbers in shaders.
+
 ### Speed
 
 - [ ] Measure WebGL against WebGPU on the real graphics card, then keep one as the main way.

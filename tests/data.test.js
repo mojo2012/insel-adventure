@@ -4,16 +4,30 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-["core", "data/world", "data/caves", "data/meadow", "data/planting", "data/finds", "data/animals", "data/hunting", "data/fishing", "data/forestry", "data/digging", "data/needs", "lang/de"].forEach((name) => require("../assets/js/" + name + ".js"));
+["core", "data/world", "data/caves", "data/meadow", "data/planting", "data/finds", "data/animals", "data/hunting", "data/fishing", "data/weather", "data/sea-life", "data/forestry", "data/digging", "data/needs", "lang/de"].forEach((name) => require("../assets/js/" + name + ".js"));
 const Habitat = require("../assets/js/habitat.js");
 const { SoftGround } = require("../assets/js/soft-ground.js");
-const { GameData, Languages } = globalThis.InselAdventure;
-const { caves, meadow, planting, finds, animals, hunting, fishing, forestry, digging, needs } = GameData;
+const { GameData, Languages, phrase } = globalThis.InselAdventure;
+const { caves, meadow, planting, finds, animals, hunting, fishing, forestry, digging, needs, weather, seaLife } = GameData;
 const file = (/** @type {string} */ name) => fs.existsSync(path.join(__dirname, "../assets", name));
 
 test("caves and plants are plain JSON, no code in them", () => {
-    for (const data of [caves, meadow, planting, finds, animals, hunting, fishing, forestry, digging, needs]) {
+    for (const data of [caves, meadow, planting, finds, animals, hunting, fishing, forestry, digging, needs, weather, seaLife]) {
         assert.deepEqual(JSON.parse(JSON.stringify(data)), data);
+    }
+});
+
+test("every weather has a name and leads to another in every season", () => {
+    const kinds = Object.keys(weather.kinds);
+    for (const [kind, set] of Object.entries(weather.kinds)) {
+        assert.notEqual(phrase(set.label), set.label, kind + " has a name");
+    }
+    assert.ok(weather.first.every((/** @type {string} */ kind) => kinds.includes(kind)));
+    assert.equal(24 % weather.lasts, 0);
+    for (const season of weather.seasons) {
+        assert.deepEqual(Object.keys(season.next).sort(), kinds.slice().sort(), season.name);
+        assert.ok(Object.values(season.next).flat().every((kind) => kinds.includes(kind)), season.name);
+        assert.ok(Object.keys({ ...season.fog, ...season.lingers }).every((hour) => Number(hour) % weather.lasts === 0), season.name + ": fog when a weather begins");
     }
 });
 

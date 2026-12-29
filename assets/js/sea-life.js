@@ -15,7 +15,12 @@
     "use strict";
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.seaLife)) {
+        require("./data/sea-life.js");
+    }
     const MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
+    const { stream: STREAM, schools: SCHOOLS, scuttles: SCUTTLES, places: PLACES, finds: FINDS, grab: GRAB } = InselAdventure.GameData.seaLife;
+    const { steer: STEER, flee: FLEE } = SCHOOLS;
 
     function create(THREE, opts) {
         const scene = opts.scene;
@@ -41,7 +46,7 @@
         let collected = {};        // static find id -> respawn time (abs. game hours)
 
         /* ----- fish: one InstancedMesh for each kind, tail bend in the vertex shader ----- */
-        const MAX_FISH = 110;
+        const MAX_FISH = SCHOOLS.most;
         const fishUniforms = { uTime: { value: 0 } };
         const fishMat = new THREE.MeshStandardMaterial({
             vertexColors: true, roughness: 0.38, metalness: 0.35, side: THREE.DoubleSide
@@ -101,7 +106,7 @@
                 if (!single) {
                     for (let k = 0; k < 4; k++) {
                         const a = k * Math.PI / 2;
-                        if (waterDepthAt(x + Math.cos(a) * 2.6, z + Math.sin(a) * 2.6) < 0.32) {
+                        if (waterDepthAt(x + Math.cos(a) * SCHOOLS.start.around, z + Math.sin(a) * SCHOOLS.start.around) < SCHOOLS.start.depth) {
                             return null;
                         }
                     }
@@ -116,8 +121,8 @@
             for (let i = 0; i < n; i++) {
                 fish.push({
                     angle: rnd() * Math.PI * 2,
-                    radius: single ? 0 : range(0.5, 2.6),
-                    yOff: range(-0.5, 0.25),
+                    radius: single ? 0 : within(SCHOOLS.fish.radius),
+                    yOff: within(SCHOOLS.fish.up),
                     length: within(FISH.size),
                     phase: rnd() * Math.PI * 2,
                     tint: FISH.colours[Math.floor(rnd() * FISH.colours.length)].colour,
@@ -180,7 +185,7 @@
                 set: CRABS, grab: Animals.settings(kind, Grabbed), group: group, clawL: clawL, clawR: clawR, legs: legs,
                 x: spot ? spot.x : cx, z: spot ? spot.z : cz,
                 active: !!spot, heading: rnd() * Math.PI * 2,
-                state: "pause", stateUntil: range(0.5, 3), phase: rnd() * 10,
+                state: "pause", stateUntil: within(SCUTTLES.first), phase: rnd() * 10,
                 width: width, respawnAt: 0, speedNow: 0
             };
         }
@@ -199,7 +204,7 @@
         rebuildCrabs(spawn.x, spawn.z);
 
         /* ----- static finds: starfish and shells, instanced ----- */
-        const MOST = 110;           // of one model around the player
+        const MOST = FINDS.most;           // of one model around the player
         const ashore = Wilds.able(LiesAtShore), backwards = ashore.slice().reverse();
         const /** @type {Record<string, any>} */ findMeshes = {};
         ashore.forEach(function (/** @type {any} */ one) {
@@ -221,15 +226,15 @@
             const h = groundH(x, z);
             const depth = waterDepthAt(x, z);
             const cd = coastDist(x, z);
-            const lake = inLake(x, z, 30);
-            const slope = slopeAt(x, z);
-            if (depth > 0.25 && depth < 7.5 && (cd > 0.90 || lake)) {
-                return slope > 0.4 ? "rocky" : "shallow";
+            const lake = inLake(x, z, PLACES.lake);
+            const slope = slopeAt(x, z), { steep, water, beach, rocky } = PLACES;
+            if (depth > water.depth[0] && depth < water.depth[1] && (cd > water.coast || lake)) {
+                return slope > water.rocky ? "rocky" : "shallow";
             }
-            if (h >= 0.10 && h < 1.8 && slope < 0.42 && (cd > 0.93 && cd < 1.012 || lake)) {
+            if (h >= beach.height[0] && h < beach.height[1] && slope < steep && (cd > beach.coast[0] && cd < beach.coast[1] || lake)) {
                 return "beach";
             }
-            if (h >= -0.6 && h < 1.3 && slope >= 0.42 && slope < 0.9 && cd > 0.93) {
+            if (h >= rocky.height[0] && h < rocky.height[1] && slope >= steep && slope < rocky.slope && cd > rocky.coast) {
                 return "rocky";
             }
             return null;
@@ -257,7 +262,7 @@
             if (nearWater) {
                 const seed = (cx * 73856093) ^ (cz * 19349663) ^ 0x51ab;
                 const lrnd = InselAdventure.SeededRandom.source(seed);
-                for (let i = 0; i < 16 && items.length < SHORE.most; i++) {
+                for (let i = 0; i < FINDS.tries && items.length < SHORE.most; i++) {
                     const x = cx * CELL + lrnd() * CELL;
                     const z = cz * CELL + lrnd() * CELL;
                     const habitat = classifyFind(x, z);
@@ -294,14 +299,14 @@
             wanted.forEach(function (want, idx) {
                 for (let i = 0; i < 260; i++) {
                     const a = range(-0.9, 0.9) + Math.PI / 2;      // toward the sea (+Z)
-                    const r = range(5, want.habitat === "beach" ? 34 : 52);
-                    const x = spawn.x + Math.cos(a) * r + range(-9, 9);
+                    const r = within(want.habitat === "beach" ? FINDS.start.beach : FINDS.start.water);
+                    const x = spawn.x + Math.cos(a) * r + range(-FINDS.start.aside, FINDS.start.aside);
                     const z = spawn.z + Math.sin(a) * r;
                     if (classifyFind(x, z) !== want.habitat) {
                         continue;
                     }
                     const tooClose = placed.some(function (p) {
-                        return Math.hypot(p.x - x, p.z - z) < 3.2;
+                        return Math.hypot(p.x - x, p.z - z) < FINDS.start.apart;
                     });
                     if (tooClose) {
                         continue;
@@ -339,7 +344,7 @@
                 }
             }
             spawnFinds.forEach(function (item) {
-                if (Math.hypot(item.x - px, item.z - pz) < 85) {
+                if (Math.hypot(item.x - px, item.z - pz) < FINDS.start.seen) {
                     activeFinds.push(item);
                 }
             });
@@ -414,7 +419,7 @@
             const playerDist = Math.hypot(school.x - player.x, school.z - player.z);
             if (!fleeing && player.swimming && playerDist < school.shoal.set.shy) {
                 school.fleeX = player.x; school.fleeZ = player.z;
-                school.fleeUntil = t + 1.6;
+                school.fleeUntil = t + FLEE.swimmer;
                 fleeing = true;
                 dx = school.x - player.x; dz = school.z - player.z;
             }
@@ -429,20 +434,21 @@
                lake disc turns straight back to deep water, and a step that
                would beach the centre is never taken, fleeing or not. */
             school.depth = waterDepthAt(school.x, school.z);
-            const aheadX = school.x + Math.sin(desired) * 4.5;
-            const aheadZ = school.z + Math.cos(desired) * 4.5;
+            const aheadX = school.x + Math.sin(desired) * STEER.ahead;
+            const aheadZ = school.z + Math.cos(desired) * STEER.ahead;
             const aheadDepth = waterDepthAt(aheadX, aheadZ);
-            const beached = school.depth < 0.55;
-            if (beached || aheadDepth < 0.7 || aheadDepth > 13) {
-                let best = null, bestScore = -1e9;
-                for (let k = 0; k < 12; k++) {
-                    const h = k / 12 * Math.PI * 2;
-                    const px = school.x + Math.sin(h) * (beached ? 4 : 5);
-                    const pz = school.z + Math.cos(h) * (beached ? 4 : 5);
+            const beached = school.depth < STEER.beached;
+            if (beached || aheadDepth < STEER.depth[0] || aheadDepth > STEER.depth[1]) {
+                const look = beached ? STEER.out : STEER.look;
+                let best = null, bestScore = -Infinity;
+                for (let k = 0; k < STEER.headings; k++) {
+                    const h = k / STEER.headings * Math.PI * 2;
+                    const px = school.x + Math.sin(h) * look;
+                    const pz = school.z + Math.cos(h) * look;
                     const d = waterDepthAt(px, pz);
-                    const score = beached ? d : -Math.abs(d - 2.6) -
+                    const score = beached ? d : -Math.abs(d - STEER.best) -
             Math.abs(((h - desired + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * 0.4;
-                    if (d > 0.45 && score > bestScore) {
+                    if (d > STEER.way && score > bestScore) {
                         bestScore = score; best = h;
                     }
                 }
@@ -451,13 +457,13 @@
                 }
             }
             const diff = ((desired - school.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-            const turnRate = beached ? 3.4 : 1.6;
+            const turnRate = beached ? SCHOOLS.turn.beached : SCHOOLS.turn.calm;
             school.heading += clamp(diff, -turnRate * dt, turnRate * dt);
             school.turnRate = diff;
             let speed = fleeing ? school.shoal.set.fast : school.speed;
             const nx = school.x + Math.sin(school.heading) * speed * dt;
             const nz = school.z + Math.cos(school.heading) * speed * dt;
-            if (school.depth >= 0.34 && waterDepthAt(nx, nz) < 0.34) {
+            if (school.depth >= SCHOOLS.wet && waterDepthAt(nx, nz) < SCHOOLS.wet) {
                 /* The shore is right here: hold position and turn away. */
                 speed = 0;
             } else {
@@ -473,7 +479,7 @@
             });
             schools.forEach(function (school) {
                 const distToPlayer = Math.hypot(school.x - player.x, school.z - player.z);
-                if (distToPlayer > 95) {
+                if (distToPlayer > STREAM.far) {
                     return;
                 }
                 steerSchool(school, dt, t, player);
@@ -483,10 +489,10 @@
                     if (slot >= MAX_FISH) {
                         return;
                     }
-                    fish.angle += dt * 0.22;
+                    fish.angle += dt * SCHOOLS.fish.turns;
                     /* The orbit tightens in shallow water so the school stays
                        over the wet part of the shore. */
-                    const orbit = fish.radius * clamp((school.depth || 1) / 1.3, 0.3, 1);
+                    const orbit = fish.radius * clamp((school.depth || 1) / SCHOOLS.tight.depth, SCHOOLS.tight.least, 1);
                     const ox = Math.cos(fish.angle) * orbit;
                     const oz = Math.sin(fish.angle) * orbit;
                     const fx = school.x + ox, fz = school.z + oz;
@@ -497,11 +503,11 @@
                        below the surface and above the bed. Over dry bank it
                        stays hidden instead of floating in the air (the old
                        clamp inverted its bounds there). */
-                    const wet = depth >= 0.34;
-                    let fy = surface - 0.38 + fish.yOff +
+                    const wet = depth >= SCHOOLS.wet;
+                    let fy = surface - SCHOOLS.under + fish.yOff +
             Math.sin(t * 1.7 + fish.phase) * 0.08;
                     if (wet) {
-                        fy = clamp(fy, ground + 0.15, surface - 0.13);
+                        fy = clamp(fy, ground + SCHOOLS.bed, surface - SCHOOLS.top);
                     }
                     fish.x = fx; fish.y = fy; fish.z = fz;
                     fish.heading = school.heading +
@@ -535,35 +541,35 @@
                 if (!crab.active) {
                     crab.group.visible = false;
                     if (t > crab.respawnAt) {
-                        const spot = shorePointNear(crab.set, player.x, player.z, 14, 60);
+                        const spot = shorePointNear(crab.set, player.x, player.z, SCUTTLES.back.away[0], SCUTTLES.back.away[1]);
                         if (spot) {
                             crab.x = spot.x; crab.z = spot.z; crab.active = true;
-                            crab.state = "pause"; crab.stateUntil = t + range(0.5, 2.5);
+                            crab.state = "pause"; crab.stateUntil = t + within(SCUTTLES.arrives);
                         } else {
-                            crab.respawnAt = t + 4;
+                            crab.respawnAt = t + SCUTTLES.back.again;
                         }
                     }
                     return;
                 }
                 let dist = Math.hypot(crab.x - player.x, crab.z - player.z);
-                if (dist > 92) {
-                    const near = shorePointNear(crab.set, player.x, player.z, 18, 62);
+                if (dist > SCUTTLES.left.far) {
+                    const near = shorePointNear(crab.set, player.x, player.z, SCUTTLES.left.away[0], SCUTTLES.left.away[1]);
                     if (near) {
                         crab.x = near.x; crab.z = near.z;
                     } else {
-                        crab.active = false; crab.respawnAt = t + 3; crab.group.visible = false; return;
+                        crab.active = false; crab.respawnAt = t + SCUTTLES.left.again; crab.group.visible = false; return;
                     }
                     dist = Math.hypot(crab.x - player.x, crab.z - player.z);
                 }
                 const fleeing = dist < crab.set.shy;
                 if (fleeing) {
                     crab.state = "flee";
-                    crab.stateUntil = t + 0.9;
+                    crab.stateUntil = t + SCUTTLES.flees;
                 } else if (t > crab.stateUntil) {
                     crab.state = crab.state === "walk" ? "pause" : "walk";
-                    crab.stateUntil = t + (crab.state === "walk" ? range(1.2, 3.4) : range(0.6, 2.6));
+                    crab.stateUntil = t + within(crab.state === "walk" ? SCUTTLES.walks : SCUTTLES.rests);
                     if (crab.state === "walk") {
-                        crab.heading += range(-1.1, 1.1);
+                        crab.heading += range(-SCUTTLES.turns, SCUTTLES.turns);
                     }
                 }
                 const speed = crab.state === "flee" ? crab.set.run : crab.state === "walk" ? crab.set.walk : 0;
@@ -580,16 +586,16 @@
                         const diffB = Math.abs(((sideB - away + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
                         moveHeading = diffA < diffB ? sideA : sideB;
                         crab.heading += clamp(((away - crab.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI,
-                            -2.2 * dt, 2.2 * dt) * 0.6;
+                            -SCUTTLES.away * dt, SCUTTLES.away * dt) * 0.6;
                     }
                     const nx = crab.x + Math.sin(moveHeading) * speed * dt;
                     const nz = crab.z + Math.cos(moveHeading) * speed * dt;
                     const nh = groundH(nx, nz), nd = waterDepthAt(nx, nz);
-                    if (nh < 2.0 && nd < 3.0 && slopeAt(nx, nz) < 0.85) {
+                    if (nh < SCUTTLES.ground.height && nd < SCUTTLES.ground.depth && slopeAt(nx, nz) < SCUTTLES.ground.slope) {
                         crab.x = nx; crab.z = nz;
                     } else {
                         crab.heading += Math.PI * 0.7;
-                        crab.state = "pause"; crab.stateUntil = t + range(0.4, 1.2);
+                        crab.state = "pause"; crab.stateUntil = t + within(SCUTTLES.stuck);
                     }
                 }
                 const ground = groundH(crab.x, crab.z);
@@ -600,7 +606,7 @@
                 crab.group.visible = true;
                 /* Legs step in alternating tetrapods; claws rise when fleeing. */
                 const legAmp = clamp(speed * 2.4, 0, 1);
-                const detailed = dist < 40;
+                const detailed = dist < SCUTTLES.legs;
                 crab.legs.forEach(function (leg) {
                     leg.mesh.visible = detailed;
                     if (!detailed) {
@@ -655,12 +661,12 @@
             refreshFinds(player.x, player.z);
             streamTimer -= dt;
             if (streamTimer <= 0) {
-                streamTimer = 1.6;
+                streamTimer = STREAM.every;
                 /* Keep life around the player: relocate far schools to water
                    near the player when there is any, drop them otherwise. */
                 schools.forEach(function (school) {
-                    if (Math.hypot(school.x - player.x, school.z - player.z) > 95) {
-                        const spot = waterPointNear(player.x, player.z, 10, 72, 0.5, 11);
+                    if (Math.hypot(school.x - player.x, school.z - player.z) > STREAM.far) {
+                        const spot = waterPointNear(player.x, player.z, STREAM.away[0], STREAM.away[1], STREAM.depth[0], STREAM.depth[1]);
                         if (spot) {
                             school.x = spot.x; school.z = spot.z;
                         }
@@ -689,11 +695,11 @@
                         return;
                     }
                     const surface = waterLevelAt(fish.x, fish.z);
-                    if (surface - fish.y > 2.4) {
+                    if (surface - fish.y > SCHOOLS.seen.depth) {
                         return;
                     }   // too deep to see
                     count++;
-                    score += 1.25 * (1 - d / radius) + 0.25;
+                    score += SCHOOLS.seen.score[1] * (1 - d / radius) + SCHOOLS.seen.score[0];
                     if (d < nearest) {
                         nearest = d; kind = school.shoal.kind;
                     }
@@ -711,15 +717,15 @@
         function scatterFish(x, z, radius, deplete, t) {
             let affected = 0;
             schools.forEach(function (school) {
-                if (Math.hypot(school.x - x, school.z - z) < radius + 3) {
+                if (Math.hypot(school.x - x, school.z - z) < radius + SCHOOLS.scared) {
                     school.fleeX = x; school.fleeZ = z;
-                    school.fleeUntil = (t || 0) + 2.2;
+                    school.fleeUntil = (t || 0) + FLEE.splash;
                     affected++;
                     if (deplete) {
                         let hidden = 0;
                         school.fish.forEach(function (fish) {
-                            if (hidden < 2 && Math.hypot(fish.x - x, fish.z - z) < radius) {
-                                fish.hiddenUntil = (t || 0) + 50;
+                            if (hidden < SCHOOLS.hides.fish && Math.hypot(fish.x - x, fish.z - z) < radius) {
+                                fish.hiddenUntil = (t || 0) + SCHOOLS.hides.seconds;
                                 hidden++;
                             }
                         });
@@ -745,10 +751,10 @@
                     return;
                 }
                 const depth = waterDepthAt(item.x, item.z);
-                if (depth > 0.45 && !diving) {
+                if (depth > GRAB.wade && !diving) {
                     return;
                 }      // must dive for it
-                if (diving && Math.abs((py + 0.8) - item.y) > 2.6) {
+                if (diving && Math.abs((py + 0.8) - item.y) > GRAB.find) {
                     return;
                 }
                 const gives = Wilds.settings(item.kind, Gives);
@@ -784,7 +790,7 @@
                         if (d >= Math.min(bestD, grab.reach)) {
                             return;
                         }
-                        if (Math.abs(fish.y - (py + 0.9)) > 1.3) {
+                        if (Math.abs(fish.y - (py + 0.9)) > GRAB.fish) {
                             return;
                         }
                         bestD = d;
@@ -811,7 +817,7 @@
                 pickup.fish.hiddenUntil = (t || 0) + pickup.school.shoal.grab.back;
                 if (pickup.school) {
                     pickup.school.fleeX = pickup.x; pickup.school.fleeZ = pickup.z;
-                    pickup.school.fleeUntil = (t || 0) + 2;
+                    pickup.school.fleeUntil = (t || 0) + FLEE.caught;
                 }
             }
             return pickup.type;

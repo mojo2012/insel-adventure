@@ -25,6 +25,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npx --yes eslint@9.39.5 .
+      - run: npx --yes -p eslint@9.39.5 node tools/numbers.js
   types:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

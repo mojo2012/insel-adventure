@@ -1134,6 +1134,8 @@ Three.js dependency and can be tested in Node.
   divided among them, where flower meadows and water lilies are
 - `assets/js/data/hunting.js` — how bow and spear are drawn and fly (their own numbers are in `tools/`)
 - `assets/js/data/fishing.js` — rod, fish trap, worms for bait and diving for finds
+- `assets/js/data/weather.js` — kinds of weather, what follows what in every season, fog, wetness, snow, wind and lightning
+- `assets/js/data/sea-life.js` — how schools of fish and crabs move, and where shells and starfish can lie
 - `assets/js/data/forestry.js` — age and size of trees, blows, wood and bark, and the fruit that is planted
 - `assets/js/data/digging.js` — pits, groundwater, clay and rock faces
 - `assets/js/data/needs.js` — length of the day and nights, hunger, thirst, stamina, cold, heat and sleep
@@ -1680,6 +1682,14 @@ as TypeScript gets (`tsconfig.json`; `tests/tsconfig.json` for what runs in Node
 not reached everywhere yet: every parameter has a type, and what a list or table gives may
 be missing. `tools/types.js` therefore counts such places in every file against `tools/types.json`:
 no file may get more, a new file starts with none, and `--save` writes down when there are fewer.
+
+```bash
+npx -p eslint@9.39.5 node tools/numbers.js
+```
+
+Numbers need a name: one in the middle of a formula says neither what it is nor how to change it. What
+the game is like stands in `assets/js/data/`, the rest in named constants. `tools/numbers.js` counts the
+bare ones in every file against `tools/numbers.json` in the same way (0, 1, 2 and a half are free, and shaders).
 
 ```bash
 node tools/smoke.js

@@ -111,15 +111,15 @@ test("fish are only drawn in real water and schools turn off the bank", () => {
     const sea = fs.readFileSync(__dirname + "/../assets/js/sea-life.js", "utf8");
     const app = require("./app-source.js").appSource;
     /* Per-fish validity: hidden over dry bank, never clamped into air. */
-    assert.match(sea, /const wet = depth >= 0\.34;/);
+    assert.match(sea, /const wet = depth >= SCHOOLS\.wet;/);
     assert.match(sea, /hidden = t < fish\.hiddenUntil \|\| !wet/);
     assert.doesNotMatch(sea, /surface - ground < 0\.35/);
     /* School centre checks, beaching guard and orbit tightening. */
     assert.match(sea, /school\.depth = waterDepthAt\(school\.x, school\.z\)/);
-    assert.match(sea, /waterDepthAt\(nx, nz\) < 0\.34/);
-    assert.match(sea, /clamp\(\(school\.depth \|\| 1\) \/ 1\.3, 0\.3, 1\)/);
+    assert.match(sea, /waterDepthAt\(nx, nz\) < SCHOOLS\.wet/);
+    assert.match(sea, /clamp\(\(school\.depth \|\| 1\) \/ SCHOOLS\.tight\.depth, SCHOOLS\.tight\.least, 1\)/);
     /* Spawn needs water under the whole orbit. */
-    assert.match(sea, /waterDepthAt\(x \+ Math\.cos\(a\) \* 2\.6/);
+    assert.match(sea, /waterDepthAt\(x \+ Math\.cos\(a\) \* SCHOOLS\.start\.around/);
     /* Player leaves the swim pose promptly and is never clamped
        above the surface over a rising bank. */
     assert.match(app, /const SWIM_EXIT_DEPTH = 1\.18;/);
