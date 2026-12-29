@@ -33,12 +33,12 @@ test("diving finds are likely with a visible find, rare without", () => {
 });
 
 test("sea life is life-size and smaller than a coconut", () => {
-  const { Animals, AnimalAbilities, GameData: { finds } } = /** @type {any} */ (globalThis).InselAdventure, coconut = 0.26;
-  const sizes = { fish: Animals.settings("fish", AnimalAbilities.Schools).size, crab: Animals.settings("crab", AnimalAbilities.Scuttles).size, ...finds.shore.size };
-  assert.deepEqual([...sizes.fish], [0.12, 0.30]);
-  assert.deepEqual([...sizes.crab], [0.08, 0.16]);
-  assert.deepEqual([...sizes.starfish], [0.08, 0.15]);
-  assert.deepEqual([...sizes.shell], [0.03, 0.09]);
+  const { Animals, AnimalAbilities, Wilds, WildAbilities: { LiesAtShore } } = /** @type {any} */ (globalThis).InselAdventure, coconut = 0.26;
+  const /** @type {any} */ sizes = { fish: Animals.settings("fish", AnimalAbilities.Schools).size, crab: Animals.settings("crab", AnimalAbilities.Scuttles).size, starfish: Wilds.settings("starfish", LiesAtShore).size, shell: Wilds.settings("shell", LiesAtShore).size };
+  assert.deepEqual(sizes.fish, [0.12, 0.30]);
+  assert.deepEqual(sizes.crab, [0.08, 0.16]);
+  assert.deepEqual(sizes.starfish, [0.08, 0.15]);
+  assert.deepEqual(sizes.shell, [0.03, 0.09]);
   for (const type of ["crab", "starfish", "shell"]) {
     assert.ok(sizes[type][1] < coconut,
       type + " stays clearly smaller than a coconut gatherable");

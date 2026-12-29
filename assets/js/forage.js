@@ -1,15 +1,11 @@
 /**
  * Insel Adventure - pickable mushrooms and flowers.
  *
- * Deterministic cell streaming like the sea-life finds: mushrooms
- * (Steinpilz, Pfifferling, Parasol, Taeubling and the poisonous
- * Fliegenpilz) grow only in dense forest - high forest mask, moist
- * shaded floor, never meadow, beach or clearing - and flower clumps
- * (Gaensebluemchen, Mohn, Kornblume, Hahnenfuss, Lavendel, Klee)
- * grow where the decorative meadow flowers grow. Each clump is one
- * pickable instance; picked clumps disappear and regrow after a few
- * game hours, persisted through serializeCollected(). Decorative
- * grass and the remaining meadow flowers stay unpickable scenery,
+ * Deterministic cell streaming like the finds at the shore: every kind that is a Patch
+ * (wild.js, classes in wilds/) grows where its ability says, mushrooms in dense forest,
+ * flowers where the decorative ones of the meadow are. Each is one instance to be picked;
+ * it disappears and grows again after a few game hours, persisted through
+ * serializeCollected(). Decorative grass and the remaining meadow flowers stay scenery,
  * and butterflies keep their meadow habitats either way.
  */
 (function (global) {
@@ -27,8 +23,7 @@
     var inLake = opts.inLake;
     var riverInfo = opts.riverInfo;
     var coastDist = opts.coastDist;
-    var FINDS = InselAdventure.GameData.finds, MUSHROOMS = FINDS.mushrooms, FLOWERS = FINDS.flowers;
-    var rules = InselAdventure.ForageRules;
+    var FINDS = InselAdventure.GameData.finds, Wilds = InselAdventure.Wilds, { Patch, Gives, between } = InselAdventure.WildAbilities;
 
     var root = new THREE.Group();
     scene.add(root);
@@ -40,74 +35,61 @@
     var findsDirty = true;
     var lastCellKey = "";
 
-    /* One InstancedMesh per variety, shapes from assets/models/plants. */
+    var MOST = 90;           // of one model around the player
     var material = new THREE.MeshLambertMaterial({
       vertexColors: true, side: THREE.DoubleSide
     });
-    var meshes = {};
-    MUSHROOMS.kinds.concat(FLOWERS.kinds).forEach(function (entry) {
-      var mesh = new THREE.InstancedMesh(
-        opts.models.shape("plants/" + entry.model),
-        material, 90);
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.receiveShadow = true;
-      mesh.count = 0;
-      root.add(mesh);
-      meshes[entry.type] = mesh;
+    var /** @type {Record<string, any>} */ meshes = {};
+    /** All kinds of one place: { Place: the class of their ability, kinds }. @type {{ Place: any, kinds: { kind: string, ability: any }[] }[]} */
+    var patches = [];
+    Wilds.able(Patch).forEach(function (/** @type {any} */ one) {
+      var Place = one.ability.constructor, patch = patches.find(function (p) { return p.Place === Place; });
+      if (!patch) patches.push(patch = { Place: Place, kinds: [] });
+      patch.kinds.push(one);
+      Wilds.get(one.kind).models.forEach(function (/** @type {string} */ model) {
+        if (meshes[model]) return;
+        var mesh = meshes[model] = new THREE.InstancedMesh(opts.models.shape(model), material, MOST);
+        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        mesh.receiveShadow = true;
+        mesh.count = 0;
+        root.add(mesh);
+      });
     });
 
-    function pickWeighted(list, roll) {
-      var acc = 0;
-      for (var i = 0; i < list.length; i++) {
-        acc += list[i].weight;
-        if (roll <= acc) return list[i].type;
-      }
-      return list[list.length - 1].type;
+    /** What a kind that grows may ask about a place, each measured only when it is asked. @param {number} x @param {number} z */
+    function spotAt(x, z) {
+      return {
+        get height() { return groundH(x, z); }, get coast() { return coastDist(x, z); }, get lake() { return !!inLake(x, z); },
+        get river() { var ri = riverInfo(x, z); return ri && !ri.dry ? ri.dist : Infinity; },
+        get forest() { return forestMaskAt(x, z); }, get moisture() { return moisture(x, z); }, get slope() { return slopeAt(x, z); },
+        get meadow() { return flowerHabitatAt(x, z); }
+      };
     }
-    function mushroomSpot(x, z) {
-      var h = groundH(x, z);
-      if (h < MUSHROOMS.height[0] || h > opts.H(MUSHROOMS.height[1])) return false;
-      if (inLake(x, z) || coastDist(x, z) > MUSHROOMS.coast) return false;
-      var ri = riverInfo(x, z);
-      if (ri && !ri.dry && ri.dist < MUSHROOMS.river) return false;
-      return rules.isMushroomHabitat(
-        forestMaskAt(x, z), moisture(x, z), slopeAt(x, z));
-    }
-    function flowerSpot(x, z) {
-      return flowerHabitatAt(x, z) >= FLOWERS.meadow;
-    }
+    /** @param {any} one */
+    function shareOf(one) { return one.ability.settings.share; }
+    /** @param {number} cx @param {number} cz @returns {any[]} */
     function generateCell(cx, cz) {
       var key = cx + "," + cz;
       if (cellCache[key]) return cellCache[key];
-      var items = [];
+      var /** @type {any[]} */ items = [];
       var seed = (cx * 2246822519) ^ (cz * 3266489917) ^ 0x2f6e;
       var lrnd = InselAdventure.SeededRandom.source(seed);
-      var mushrooms = 0, flowers = 0;
-      for (var i = 0; i < 30 && (mushrooms < MUSHROOMS.most || flowers < FLOWERS.most); i++) {
-        var x = cx * CELL + lrnd() * CELL;
-        var z = cz * CELL + lrnd() * CELL;
-        if (mushrooms < MUSHROOMS.most && mushroomSpot(x, z) && lrnd() < MUSHROOMS.chance) {
+      var room = patches.map(function (patch) { return patch.Place.place.most; });
+      for (var i = 0; i < 30 && room.some(Boolean); i++) {
+        var x = cx * CELL + lrnd() * CELL, z = cz * CELL + lrnd() * CELL, spot = spotAt(x, z);
+        for (var k = 0; k < patches.length; k++) {
+          var Place = patches[k].Place;
+          if (!room[k] || !Place.suits(spot, opts.H) || !(lrnd() < Place.place.chance)) continue;
+          var one = Wilds.pick(patches[k].kinds, shareOf, lrnd()), looks = Wilds.get(one.kind).models;
           items.push({
-            id: "m" + cx + "," + cz + "," + i,
-            type: pickWeighted(MUSHROOMS.kinds, lrnd()),
-            kind: "mushroom",
+            id: Place.mark + cx + "," + cz + "," + i, kind: one.kind, place: Place.name,
+            model: looks.length > 1 ? looks[Math.floor(lrnd() * looks.length)] : looks[0],
             x: x, z: z, y: groundH(x, z),
             rot: lrnd() * Math.PI * 2,
-            size: MUSHROOMS.size[0] + lrnd() * (MUSHROOMS.size[1] - MUSHROOMS.size[0]),
-            forest: forestMaskAt(x, z)
+            size: between(one.ability.settings.size, lrnd())
           });
-          mushrooms++;
-        } else if (flowers < FLOWERS.most && flowerSpot(x, z) && lrnd() < FLOWERS.chance) {
-          items.push({
-            id: "f" + cx + "," + cz + "," + i,
-            type: pickWeighted(FLOWERS.kinds, lrnd()),
-            kind: "flower",
-            x: x, z: z, y: groundH(x, z),
-            rot: lrnd() * Math.PI * 2,
-            size: FLOWERS.size[0] + lrnd() * (FLOWERS.size[1] - FLOWERS.size[0]),
-            forest: forestMaskAt(x, z)
-          });
-          flowers++;
+          room[k]--;
+          break;
         }
       }
       cellCache[key] = items;
@@ -130,14 +112,14 @@
           });
         }
       }
-      var counts = {};
+      var /** @type {Record<string, number>} */ counts = {};
       activeFinds.forEach(function (item) {
         item.available = !(collected[item.id] > nowHours);
         if (!item.available) return;
-        var slot = counts[item.type] || 0;
-        counts[item.type] = slot + 1;
-        var mesh = meshes[item.type];
-        if (slot >= 90) return;
+        var slot = counts[item.model] || 0;
+        counts[item.model] = slot + 1;
+        var mesh = meshes[item.model];
+        if (slot >= MOST) return;
         _e.set(0, item.rot, 0);
         _q.setFromEuler(_e);
         _v.set(item.x, item.y - 0.02, item.z);
@@ -145,10 +127,10 @@
         _m.compose(_v, _q, _s);
         mesh.setMatrixAt(slot, _m);
       });
-      Object.keys(meshes).forEach(function (type) {
-        meshes[type].count = Math.min(counts[type] || 0, 90);
-        meshes[type].instanceMatrix.needsUpdate = true;
-        meshes[type].computeBoundingSphere();
+      Object.keys(meshes).forEach(function (model) {
+        meshes[model].count = Math.min(counts[model] || 0, MOST);
+        meshes[model].instanceMatrix.needsUpdate = true;
+        meshes[model].computeBoundingSphere();
       });
     }
 
@@ -169,9 +151,11 @@
         if (!item.available) return;
         var d = Math.hypot(item.x - px, item.z - pz);
         if (d >= bestD) return;
+        var gives = Wilds.settings(item.kind, Gives);
+        if (!gives) return;
         bestD = d;
         best = {
-          type: item.type, kind: item.kind, item: item,
+          type: gives.item, item: item,
           x: item.x, y: item.y, z: item.z, dist: d
         };
       });
@@ -179,9 +163,7 @@
     }
     function collect(pickup, absHours) {
       if (!pickup || !pickup.item) return null;
-      var respawn = pickup.kind === "mushroom"
-        ? MUSHROOMS.backHours : FLOWERS.backHours;
-      collected[pickup.item.id] = absHours + respawn;
+      collected[pickup.item.id] = absHours + Wilds.settings(pickup.item.kind, Gives).backHours;
       pickup.item.available = false;
       findsDirty = true;
       refreshFinds(pickup.x, pickup.z);
@@ -212,20 +194,12 @@
       collected = {};
       findsDirty = true;
     }
+    /** How many can be picked around the player, by the ability that says where they grow. */
     function counts() {
-      var mushrooms = 0, flowers = 0, dense = 0;
-      activeFinds.forEach(function (item) {
-        if (!item.available) return;
-        if (item.kind === "mushroom") {
-          mushrooms++;
-          if (item.forest >= MUSHROOMS.forest) dense++;
-        } else flowers++;
-      });
-      return {
-        mushrooms: mushrooms, flowers: flowers,
-        mushroomsInDenseForest: dense,
-        collected: Object.keys(collected).length
-      };
+      var /** @type {Record<string, number>} */ out = { collected: Object.keys(collected).length };
+      patches.forEach(function (patch) { out[patch.Place.name] = 0; });
+      activeFinds.forEach(function (item) { if (item.available) out[item.place]++; });
+      return out;
     }
 
     return {

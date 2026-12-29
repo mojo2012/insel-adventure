@@ -89,13 +89,10 @@ test("woods, stones and grass: ranges run upwards, shares stay shares, every woo
 });
 
 test("finds are things of the catalogue, made of files, and the shares of their kinds add up", () => {
-  const { Catalogs } = globalThis.InselAdventure, { piles } = finds;
+  const { piles } = finds;
   const sum = (list) => list.reduce((all, share) => all + share, 0);
   for (const type of [...piles.start, ...piles.sights].map((o) => o[0]).concat(piles.lakes.map((o) => o[1]))) assert.ok(piles[type], type);
-  for (const group of [finds.mushrooms, finds.flowers]) {
-    assert.ok(Math.abs(sum(group.kinds.map((kind) => kind.weight)) - 1) < 1e-9);
-    for (const kind of group.kinds) assert.ok(Catalogs.items[kind.type] && file("models/plants/" + kind.model + ".glb"), kind.type);
-  }
+  for (const Kind of /** @type {any} */ (globalThis).InselAdventure.Wilds.all()) for (const model of Kind.models) assert.ok(file("models/" + model + ".glb"), model);
   const { kinds } = finds.deadwood;
   assert.ok(Math.abs(sum(Object.values(kinds).map((kind) => kind.share)) - 1) < 1e-9);
   for (const kind of Object.keys(kinds)) assert.ok(file("models/nature/log-" + kind + ".glb"), kind);

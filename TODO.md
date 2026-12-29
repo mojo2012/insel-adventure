@@ -168,7 +168,8 @@ entries that refer to it, or the game gets too slow:
 
 - [ ] Trees: leafy, conifers, palms and the 8 kinds of fruit trees
 - [ ] Reeds, tall grass, grain, bushes with berries
-- [ ] Flowers, mushrooms, shells and starfish
+- [x] Flowers, mushrooms, shells and starfish (`wild.js`, classes in `wilds/`): `GrowsInWoods`, `GrowsInMeadows`, `LiesAtShore`, `Gives`.
+      `tests/forage.test.js` watches that no other file asks for one by name
 - [ ] Boulders, rocks for the hammer, veins of ore, piles of wood and stone, old trunks
 
 Places and story:

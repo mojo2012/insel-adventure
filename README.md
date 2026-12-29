@@ -964,7 +964,7 @@ Every change has to keep to these three rules.
 3. **The game stays easy to mod: engine and content are kept apart.** The engine knows how
    things work, the content says what there is. Content is `assets/js/data/`, `assets/js/lang/`,
    `assets/js/entities/`, `assets/js/pieces/`, `assets/js/tools/`, `assets/js/items/`,
-   `assets/js/animals/`,
+   `assets/js/animals/`, `assets/js/wilds/`,
    `assets/models/` and `assets/scenes/`, and each can be maintained without the engine, also by
    hand with a text editor or Blender. So numbers, names and lists belong in the
    data tables and not in the code; the engine asks for properties of a thing and does
@@ -991,6 +991,12 @@ Three.js dependency and can be tested in Node.
   `grain.js`, `preserved.js`, `dishes.js`. What it is made of is there, too. A new item needs such a class, its
   texts under `items.<id>` (and `recipes.<id>`) in every language and an icon in `inventory-panel.js`; a new
   file also a line in `index.html` and `catalogs.js`
+- `assets/js/wilds/` — what grows and lies on the island by itself and can be gathered: `mushrooms.js`, `flowers.js`,
+  `shore.js` (shells, starfish). One class each: its models, how often it is met, how large it gets, which item it gives
+  and when there is another. A new one is such a class at the end of its file; the item it gives is one of `items/`
+- `assets/js/wild.js` — `Wild`, an `Entity` of which there are too many to make one each, and what they can do:
+  `GrowsInWoods`, `GrowsInMeadows` (both a `Patch`, strewn by `forage.js`), `LiesAtShore` (by `sea-life.js`), `Gives`.
+  How a wood, a meadow or a beach has to be and how many of all kinds are there is in `data/finds.js`
 - `assets/js/item.js` — `Item`, an `Entity` of which only the number is known, and what items can do:
   `Recipe` (cost, fuel, place, yield), `Food`, `Poisonous`, `Gathered`, `Rare`, `Secret`, `Counts`, `Bait`, `Seed`,
   `Lasting`, `InBook`, and one button in the inventory: `GivesLight`, `LaysOut`, `LaysInWater`, `LeansOn`, `FliesOff`.
@@ -1397,10 +1403,8 @@ Three.js dependency and can be tested in Node.
   player), visible-fish scoring for fishing, beach/underwater pickups
   and collected-find respawn state; pure chance/size rules live in
   `core.js` (`SeaLifeRules`)
-- `assets/js/forage.js` — `Forage`: pickable mushroom clusters (dense
-  forest only) and flower clumps (meadow habitats) as deterministic
-  streamed cells with regrowth state; habitat/edibility rules live in
-  `core.js` (`ForageRules`)
+- `assets/js/forage.js` — `Forage`: what is a `Patch` (mushrooms, flowers) as deterministic
+  streamed cells with regrowth state
 - `assets/js/hearth-model.js` — `HearthModel`: glow, flames, smoke and light of a hot
   workshop and what moves on it
 - `assets/js/home-buildings.js` — `HomeBuildings`: what is built, seen from

@@ -3,7 +3,7 @@
  *
  * Like data/planting.js: strewn at random, but always the same way. What has been gathered
  * is saved by its number in that order, so a change in piles makes old saves miss other
- * piles than before, and one in mushrooms, flowers or deadwood other plants and trunks.
+ * piles than before, and one in woods, meadows or deadwood other plants and trunks.
  *
  * number: how many on an island of the basic size. count, size, away: [from, to].
  * height: metres above the sea; the upper end moves with the height of the mountains.
@@ -45,47 +45,20 @@
       }
     },
 
-    /* In every square of so many metres, each at most most times; chance: at a fitting spot. weight: share of a kind,
-       all together 1; model: file in models/plants; backHours: until it has grown again. */
+    /* What is picked, in every square of so many metres. The kinds are classes in wilds/; here is where they are and
+       how many of all kinds together: at most most in a square; chance: at a fitting spot. */
     square: 30,
-    /* forest: only in a wood at least so dense; moist: from -1 dry to 1 wet, above this; slope: below this. */
-    mushrooms: {
-      most: 5, chance: 0.72, size: [0.75, 1.3], height: [2.8, 95], coast: 0.975, river: 6, forest: 0.55, moist: -0.38, slope: 0.78, backHours: 6,
-      kinds: [
-        { type: "porcini", model: "porcini", weight: 0.24 },
-        { type: "chanterelle", model: "chanterelle", weight: 0.26 },
-        { type: "russula", model: "russula", weight: 0.22 },
-        { type: "parasol", model: "parasol", weight: 0.15 },
-        { type: "flyAgaric", model: "fly-agaric", weight: 0.13 }
-      ]
-    },
-    /* meadow: how much of a flower meadow it must be, 0 to 1. */
-    flowers: {
-      most: 6, chance: 0.66, size: [0.95, 1.35], meadow: 0.45, backHours: 4,
-      kinds: [
-        { type: "daisy", model: "daisy-picked", weight: 0.24 },
-        { type: "buttercup", model: "buttercup-picked", weight: 0.22 },
-        { type: "poppy", model: "poppy-picked", weight: 0.16 },
-        { type: "cornflower", model: "cornflower-picked", weight: 0.16 },
-        { type: "lavender", model: "lavender-picked", weight: 0.11 },
-        { type: "clover", model: "clover-picked", weight: 0.11 }
-      ]
-    },
+    /* Mushrooms. forest: at least so dense; moist: from -1 dry to 1 wet, above this; slope: below this; river: metres from one. */
+    woods: { most: 5, chance: 0.72, height: [2.8, 95], coast: 0.975, river: 6, forest: 0.55, moist: -0.38, slope: 0.78 },
+    /* Flowers. meadow: how much of a flower meadow it must be, 0 to 1. */
+    meadows: { most: 6, chance: 0.66, meadow: 0.45 },
 
-    /* Shells and starfish, looked for in every square near the water. chance: at a fitting spot; starfish: share of them,
-       the rest are shells; coast: 1 is the shore line, less is inland; lake: metres around one. */
+    /* Shells and starfish, looked for in every square near the water. coast: 1 is the shore line, less is inland;
+       lake: metres around one; chance: at a fitting spot. */
     shore: {
       square: 26, most: 6, coast: [0.86, 1.10], lake: 70, river: 70,
-      places: {
-        shallow: { chance: 0.50, starfish: 0.48 },
-        rocky: { chance: 0.42, starfish: 0.55 },
-        beach: { chance: 0.62, starfish: 0.38 }
-      },
-      size: { starfish: [0.08, 0.15], shell: [0.03, 0.09] },
-      backHours: { starfish: 4, shell: 3 },
-      /* Share of starfish among those a diver finds without having seen one. */
-      hidden: { rocky: 0.55, elsewhere: 0.38 },
-      /* On the starting beach, so that the first walk along the shore already finds some. */
+      chance: { shallow: 0.50, rocky: 0.42, beach: 0.62 },
+      /* On the starting beach, so that the first walk along the shore already finds some: [kind, where]. */
       start: [["shell", "beach"], ["shell", "beach"], ["starfish", "beach"], ["shell", "beach"], ["starfish", "shallow"], ["shell", "shallow"], ["starfish", "shallow"]]
     },
 

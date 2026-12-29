@@ -1,6 +1,6 @@
 /**
  * Insel Adventure - the things of the game: the data of data/ and the texts of
- * lang/ put together in Catalogs, with the classes of entities/, tools/, items/ and animals/.
+ * lang/ put together in Catalogs, with the classes of entities/, tools/, items/, animals/ and wilds/.
  *
  * Whoever needs an item, tool, recipe or building asks here and gets one object
  * with its numbers and its names. A new item is a class in items/ and needs its texts in
@@ -86,6 +86,9 @@
     require("./animals/butterfly.js");
     require("./animals/frog.js");
     require("./animals/songbird.js");
+    require("./wilds/mushrooms.js");
+    require("./wilds/flowers.js");
+    require("./wilds/shore.js");
   }
 
   /** Every entry of a table with its texts. An unknown text is left out here and found by the test. */

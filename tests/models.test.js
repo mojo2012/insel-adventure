@@ -125,8 +125,8 @@ test("there is a file for every plant that is sown or picked, with leaves on the
   const models = await store();
   const wanted = new Set(["reed", "seedling", "lily-pad", "water-lily", "wheat"]);
   for (const plant of globalThis.InselAdventure.GameData.meadow) wanted.add(plant.kind);
-  const { mushrooms, flowers } = globalThis.InselAdventure.GameData.finds;
-  for (const found of mushrooms.kinds.concat(flowers.kinds)) wanted.add(found.model);
+  const { Wilds, WildAbilities: { Patch } } = /** @type {any} */ (globalThis).InselAdventure;
+  for (const { kind } of Wilds.able(Patch)) for (const model of Wilds.get(kind).models) wanted.add(model.replace("plants/", ""));
   assert.ok(wanted.size > 30);
   assert.deepEqual(names(MODELS).filter((name) => name.startsWith("plants/")), [...wanted].map((name) => "plants/" + name).sort());
   for (const name of wanted) {

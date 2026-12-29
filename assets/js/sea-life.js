@@ -2,7 +2,7 @@
  * Insel Adventure - sea life presentation.
  *
  * Small fish schools, sideways-walking crabs, starfish and shells at
- * real-world size (see animals/ and data/finds.js: all clearly
+ * real-world size (see animals/ and wilds/shore.js: all clearly
  * smaller than a coconut gatherable). Fish and the static beach /
  * seabed finds are instanced; crabs are a small pooled set with
  * animated legs near the player. Animals live in habitats sampled
@@ -27,7 +27,8 @@
     var rnd = InselAdventure.SeededRandom.source(987654321);
     function range(a, b) { return a + rnd() * (b - a); }
 
-    var Animals = InselAdventure.Animals, { Grabbed, Schools, Scuttles } = InselAdventure.AnimalAbilities, SHORE = InselAdventure.GameData.finds.shore;
+    var Animals = InselAdventure.Animals, { Grabbed, Schools, Scuttles } = InselAdventure.AnimalAbilities;
+    var Wilds = InselAdventure.Wilds, { LiesAtShore, Gives, between } = InselAdventure.WildAbilities, SHORE = InselAdventure.GameData.finds.shore;
     /** A random number out of [from, to] of the data. */
     function within(pair) { return range(pair[0], pair[1]); }
     var root = new THREE.Group();
@@ -173,18 +174,18 @@
     rebuildCrabs(spawn.x, spawn.z);
 
     /* ----- static finds: starfish and shells, instanced ----- */
-    var findMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.08 });
-    var shellMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.12 });
-    var starMesh = new THREE.InstancedMesh(opts.models.shape("animals/starfish"), findMat, 110);
-    var spiralMesh = new THREE.InstancedMesh(opts.models.shape("animals/shell-spiral"), shellMat, 80);
-    var bivalveMesh = new THREE.InstancedMesh(opts.models.shape("animals/shell-bivalve"), shellMat, 80);
-    [starMesh, spiralMesh, bivalveMesh].forEach(function (m) {
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      m.count = 0;
-      root.add(m);
+    var MOST = 110;           // of one model around the player
+    var ashore = Wilds.able(LiesAtShore), backwards = ashore.slice().reverse();
+    var /** @type {Record<string, any>} */ findMeshes = {};
+    ashore.forEach(function (/** @type {any} */ one) {
+      var set = one.ability.settings, material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: set.rough, metalness: set.metal });
+      Wilds.get(one.kind).models.forEach(function (/** @type {string} */ model) {
+        var mesh = findMeshes[model] = new THREE.InstancedMesh(opts.models.shape(model), material, MOST);
+        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        mesh.count = 0;
+        root.add(mesh);
+      });
     });
-    var starTints = [0xe8762c, 0xd94f30, 0x9a5aa8, 0xe8a13a, 0xc24a6a];
-    var shellTints = [0xf2e2cc, 0xe8c8b0, 0xd9a88a, 0xf0d8d8, 0xc8b8e0, 0xe8dcc0];
     var CELL = SHORE.square;
     var cellCache = {};
     var activeFinds = [];
@@ -208,6 +209,9 @@
       }
       return null;
     }
+    /** @param {string} habitat @returns {(one: any) => number} */
+    function shareIn(habitat) { return function (one) { return one.ability.settings.share[habitat]; }; }
+    /** @param {number} cx @param {number} cz @returns {any[]} */
     function generateCell(cx, cz) {
       var key = cx + "," + cz;
       if (cellCache[key]) return cellCache[key];
@@ -227,22 +231,17 @@
           var z = cz * CELL + lrnd() * CELL;
           var habitat = classifyFind(x, z);
           if (!habitat) continue;
-          var place = SHORE.places[habitat];
-          if (lrnd() > place.chance) continue;
-          /* On the beach the low numbers are the shells. */
-          var roll = lrnd(), type = (habitat === "beach" ? roll >= 1 - place.starfish : roll < place.starfish) ? "starfish" : "shell";
-          var size = SHORE.size[type];
+          if (lrnd() > SHORE.chance[habitat]) continue;
+          /* On the beach the low numbers are the last kinds. */
+          var one = Wilds.pick(habitat === "beach" ? backwards : ashore, shareIn(habitat), lrnd());
+          var set = one.ability.settings, looks = Wilds.get(one.kind).models;
           items.push({
-            id: "c" + cx + "," + cz + "," + i,
-            type: type,
-            variant: lrnd() < 0.5 ? "spiral" : "bivalve",
+            id: "c" + cx + "," + cz + "," + i, kind: one.kind,
+            model: looks[Math.floor(lrnd() * looks.length)],
             x: x, z: z, y: groundH(x, z),
             rot: lrnd() * Math.PI * 2,
-            size: size[0] + lrnd() * (size[1] - size[0]),
-            tint: type === "starfish"
-              ? starTints[Math.floor(lrnd() * starTints.length)]
-              : shellTints[Math.floor(lrnd() * shellTints.length)],
-            habitat: habitat
+            size: between(set.size, lrnd()),
+            tint: set.colours[Math.floor(lrnd() * set.colours.length)].colour
           });
         }
       }
@@ -253,7 +252,7 @@
        already shows shells, a starfish and shallow-water life. */
     var spawnFinds = [];
     (function seedSpawnFinds() {
-      var wanted = SHORE.start.map(function (o) { return { type: o[0], habitat: o[1] }; });
+      var wanted = SHORE.start.map(function (o) { return { kind: o[0], habitat: o[1] }; });
       var placed = [];
       wanted.forEach(function (want, idx) {
         for (var i = 0; i < 260; i++) {
@@ -266,15 +265,11 @@
             return Math.hypot(p.x - x, p.z - z) < 3.2;
           });
           if (tooClose) continue;
+          var set = Wilds.settings(want.kind, LiesAtShore), looks = Wilds.get(want.kind).models;
           var item = {
-            id: "spawn" + idx, type: want.type,
-            variant: idx % 2 ? "bivalve" : "spiral",
+            id: "spawn" + idx, kind: want.kind, model: looks[idx % looks.length],
             x: x, z: z, y: groundH(x, z), rot: rnd() * Math.PI * 2,
-            size: want.type === "starfish" ? range(0.10, 0.14) : range(0.05, 0.085),
-            tint: want.type === "starfish"
-              ? starTints[idx % starTints.length]
-              : shellTints[idx % shellTints.length],
-            habitat: want.habitat
+            size: within(set.first), tint: set.colours[idx % set.colours.length].colour
           };
           placed.push(item);
           spawnFinds.push(item);
@@ -301,29 +296,22 @@
       spawnFinds.forEach(function (item) {
         if (Math.hypot(item.x - px, item.z - pz) < 85) activeFinds.push(item);
       });
-      var counts = { starfish: 0, spiral: 0, bivalve: 0 };
+      Object.values(findMeshes).forEach(function (mesh) { mesh.count = 0; });
       activeFinds.forEach(function (item) {
         item.available = !(collected[item.id] > nowHours);
         if (!item.available) return;
-        var mesh, slot;
-        if (item.type === "starfish") { mesh = starMesh; slot = counts.starfish++; }
-        else if (item.variant === "spiral") { mesh = spiralMesh; slot = counts.spiral++; }
-        else { mesh = bivalveMesh; slot = counts.bivalve++; }
-        if (slot >= mesh.instanceMatrix.count) return;
-        var sink = item.type === "shell" && item.variant === "bivalve" ? 0.004 : 0.008;
+        var mesh = findMeshes[item.model], slot = mesh.count;
+        if (slot >= MOST) return;
+        mesh.count++;
         _e.set(0, item.rot, 0);
         _q.setFromEuler(_e);
-        _v.set(item.x, item.y + sink, item.z);
+        _v.set(item.x, item.y + 0.008, item.z);
         _s.setScalar(item.size);
         _m.compose(_v, _q, _s);
         mesh.setMatrixAt(slot, _m);
         mesh.setColorAt(slot, _col.setHex(item.tint));
-        item.slot = slot;
       });
-      starMesh.count = Math.min(counts.starfish, 110);
-      spiralMesh.count = Math.min(counts.spiral, 80);
-      bivalveMesh.count = Math.min(counts.bivalve, 80);
-      [starMesh, spiralMesh, bivalveMesh].forEach(function (m) {
+      Object.values(findMeshes).forEach(function (m) {
         m.instanceMatrix.needsUpdate = true;
         if (m.instanceColor) m.instanceColor.needsUpdate = true;
         m.computeBoundingSphere();
@@ -655,8 +643,10 @@
         var depth = waterDepthAt(item.x, item.z);
         if (depth > 0.45 && !diving) return;      // must dive for it
         if (diving && Math.abs((py + 0.8) - item.y) > 2.6) return;
+        var gives = Wilds.settings(item.kind, Gives);
+        if (!gives) return;
         bestD = d;
-        best = { type: item.type, item: item, x: item.x, y: item.y, z: item.z, dist: d };
+        best = { type: gives.item, item: item, x: item.x, y: item.y, z: item.z, dist: d };
       });
       crabs.forEach(function (crab) {
         if (!crab.active || !crab.grab) return;
@@ -685,7 +675,7 @@
     function collect(pickup, absHours, t) {
       if (!pickup) return null;
       if (pickup.item) {
-        collected[pickup.item.id] = absHours + SHORE.backHours[pickup.type];
+        collected[pickup.item.id] = absHours + Wilds.settings(pickup.item.kind, Gives).backHours;
         pickup.item.available = false;
         findsDirty = true;
         refreshFinds(lastPlayer.x, lastPlayer.z);
@@ -704,8 +694,9 @@
     }
     /** Hidden seabed find type for a successful blind search. */
     function hiddenFindType(x, z) {
-      var habitat = classifyFind(x, z);
-      return rnd() < (habitat === "rocky" ? SHORE.hidden.rocky : SHORE.hidden.elsewhere) ? "starfish" : "shell";
+      var where = classifyFind(x, z) === "rocky" ? "rocky" : "elsewhere";
+      var one = Wilds.pick(ashore, function (/** @type {any} */ o) { return o.ability.settings.hidden[where]; }, rnd());
+      return Wilds.settings(one.kind, Gives).item;
     }
     function serializeCollected() {
       return Object.keys(collected)

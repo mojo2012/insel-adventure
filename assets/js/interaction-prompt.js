@@ -25,7 +25,7 @@
     var { CatchesFish, Container, House, Workshop } = InselAdventure.Abilities;
 
     var Tools = InselAdventure.Tools, { Breaks, CutsGrass, CutsLogs, CutsReed, Digs, DigsLittle, Fells, Mines, Prunes, Shoots, TakesBark, Throws } = InselAdventure.ToolAbilities;
-    var Items = InselAdventure.Items, { Bait } = InselAdventure.ItemAbilities;
+    var Items = InselAdventure.Items, { Bait, Poisonous } = InselAdventure.ItemAbilities;
 
     /** Write markup only when it changed: the browser lays out every write again. */
     function setHtml(el, html) {
@@ -304,7 +304,7 @@
       } else if (foragePickup) {
         var forageLabel = ITEMS[foragePickup.type].label;
         act = { kind: "foragePickup", pickup: foragePickup, label: phrase("prompt.pick"),
-          prompt: InselAdventure.ForageRules.isPoisonous(foragePickup.type) ? phrase("prompt.pickForageLabelPoisonous", { forageLabel }) : phrase("prompt.pickForageLabel", { forageLabel }),
+          prompt: Items.trait(foragePickup.type, Poisonous) ? phrase("prompt.pickForageLabelPoisonous", { forageLabel }) : phrase("prompt.pickForageLabel", { forageLabel }),
           x: foragePickup.x, z: foragePickup.z, markerScale: 0.55 };
       } else if (S.nearReed && reeds) {
         act = { kind: "cutReed", clump: S.nearReed, label: phrase("prompt.cutReeds"), prompt: reeds.says("reedPrompt"),

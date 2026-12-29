@@ -262,10 +262,10 @@
         if (!type) return;
         S.inv[type] = (S.inv[type] || 0) + 1;
         S.totals.forage = (S.totals.forage || 0) + 1;
-        if (InselAdventure.ForageRules.isEdible(type)) S.totals.food += 1;
+        if (Items.trait(type, Food)) S.totals.food += 1;
         sfx.pickup();
         bumpChip(type);
-        toast(InselAdventure.ForageRules.isPoisonous(type)
+        toast(Items.trait(type, Poisonous)
           ? phrase("gathering.n1LabelPickedPoisonous", { label: ITEMS[type].label })
           : phrase("gathering.n1LabelPicked", { label: ITEMS[type].label }));
         refreshHUD();

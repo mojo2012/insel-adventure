@@ -963,18 +963,14 @@
   }
 
   /**
-   * Forage and placement rules: where things may lie, and what may be
-   * eaten. Pure and unit-tested; world generation and the forage
+   * Placement rules: where things may lie. Pure and unit-tested; world generation and the forage
    * streamer feed in the measured habitat values.
    *
    * - Fallen coconuts lie only directly under a palm crown (within
    *   the crown drip radius, a few metres from the trunk).
    * - Loose wood lies beside trees on the forest floor, weighted by
    *   forest density - not in the middle of a meadow.
-   * - Mushrooms grow only in dense forest (high forest mask: shade,
-   *   roots, moss and deadwood), never on meadow, beach or clearing.
-   * - The fly agaric is poisonous: it can be picked and stored, but
-   *   it is never food and the UI warns about it.
+   * What grows and may be picked says itself where: wild.js.
    */
   class ForageRules {
     /** Metres from a palm trunk a fallen coconut may lie. */
@@ -991,25 +987,7 @@
       return distanceToTree <= near.wood && forestMask >= near.forest ||
         distanceToTree <= near.anywhere;
     }
-    /** Mushrooms need dense forest shade. */
-    static isMushroomHabitat(forestMask, moisture, slope) {
-      var like = FINDS.mushrooms;
-      return forestMask >= like.forest && moisture > like.moist && slope < like.slope;
-    }
-    static isEdible(type) {
-      return ForageRules.isMushroom(type) && !!Items.trait(type, Traits.Food);
-    }
-    static isPoisonous(type) { return !!Items.trait(type, Traits.Poisonous); }
-    static isMushroom(type) {
-      return ForageRules.MUSHROOMS.indexOf(type) >= 0;
-    }
-    static isFlower(type) {
-      return ForageRules.FLOWERS.indexOf(type) >= 0;
-    }
   }
-  function typeOf(kind) { return kind.type; }
-  ForageRules.MUSHROOMS = Object.freeze(FINDS.mushrooms.kinds.map(typeOf));
-  ForageRules.FLOWERS = Object.freeze(FINDS.flowers.kinds.map(typeOf));
 
   /**
    * Palm habitat: palms grow only in the coastal beach band, never
