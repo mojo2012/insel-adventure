@@ -250,6 +250,7 @@
         });
 
         /* ================= Crouching and lying ================= */
+        const MOVE = InselAdventure.GameData.movement;
         const stance = new InselAdventure.Stance();
         /** 1 crouches, 2 lies down; the same again gets up. */
         function lowerStance(want) {
@@ -262,7 +263,7 @@
             if (stance.want === want) {
                 getUp(); return;
             }
-            if (S.waterDepth > (want === 2 ? 0.25 : 0.6)) {
+            if (S.waterDepth > (want === 2 ? MOVE.stance.water.lying : MOVE.stance.water.crouched)) {
                 toast(phrase("playerInput.waterTooDeep")); return;
             }
             if (game.playerAction && !MOVES[game.playerAction.type].upper) {
@@ -296,9 +297,9 @@
                     stance.reset(); refreshHUD();
                 } return;
             }
-            if (S.waterDepth > 0.6) {
+            if (S.waterDepth > MOVE.stance.water.crouched) {
                 stance.set(0);
-            } else if (S.waterDepth > 0.25) {
+            } else if (S.waterDepth > MOVE.stance.water.lying) {
                 stance.set(Math.min(stance.want, 1));
             }
             if (stance.want || stance.low) {
@@ -341,7 +342,7 @@
                 }
                 return;
             }
-            S.vy = 6.4 * footing.jump; S.grounded = false; S.pulled = false;
+            S.vy = MOVE.jump.up * footing.jump; S.grounded = false; S.pulled = false;
             S.hopsOff = !!S.onStone;
             hungerBy(InselAdventure.GameData.needs.hunger.jump);
             sfx.jump();

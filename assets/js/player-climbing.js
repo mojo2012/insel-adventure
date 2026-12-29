@@ -9,7 +9,11 @@
 
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.climbing)) {
+        require("./data/climbing.js");
+    }
     const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const { auto: AUTO, begins: BEGINS, feels: FEELS, fall: FALL, tumble: TUMBLE, holds: HOLDS, ...CLIMB } = InselAdventure.GameData.climbing;
 
     function create(THREE, game) {
         const {
@@ -36,7 +40,7 @@
             /* Blocky crag rock is full of cracks and steps: better holds
                than a worn-smooth face of the terrain itself. */
             grip: function (x, z) {
-                return game.crags.near(x, z, 0.6) ? 0.22 : 0;
+                return game.crags.near(x, z, 0.6) ? HOLDS.crag : 0;
             },
             rocky: function (x, z) {
                 return game.crags.near(x, z, 0.6);
@@ -90,18 +94,18 @@
                 climbSeen = true; autoDwell = 0; return false;
             }
             if (climbSeen) {
-                climbSeen = false; autoCooldown = 1.1; autoSpot = null;
+                climbSeen = false; autoCooldown = AUTO.pause; autoSpot = null;
             }
             if (autoCooldown > 0) {
                 autoCooldown -= dt;
             }
-            if (S.stamina > 30) {
+            if (S.stamina > BEGINS.again) {
                 S.announced.autoClimbTired = false;
             }
             const wish = wishedDirection(), len = Math.hypot(wish.x, wish.z);
             const busy = !!game.playerAction || !!(hunting && hunting.bowAim.draw.drawing) ||
         !!(input && input.stance.low > 0.3) || S.sleeping || S.inventoryOpen || S.logbookOpen || choiceMenuOpen();
-            if (len < 0.35 || busy || !S.grounded || S.swimming || S.diving || S.resting) {
+            if (len < AUTO.stick || busy || !S.grounded || S.swimming || S.diving || S.resting) {
                 autoDwell = 0; autoSpot = null; return false;
             }
             /* Where the push points in the world, as in player-movement. */
@@ -127,13 +131,13 @@
                 gear: !!spot.surface.gearOnly, grounded: S.grounded, swimming: S.swimming,
                 resting: S.resting, busy: busy, stamina: S.stamina, cooldown: autoCooldown
             })) {
-                if (autoDwell >= InselAdventure.Climbing.ClimbRules.autoDwell && S.stamina < 12 && !(autoCooldown > 0)) {
+                if (autoDwell >= InselAdventure.Climbing.ClimbRules.autoDwell && S.stamina < BEGINS.rock && !(autoCooldown > 0)) {
                     if (!S.announced.autoClimbTired) {
                         S.announced.autoClimbTired = true;
                         toast(phrase("playerClimbing.wallSteepUnbrokenBut"));
                         sfx.denied();
                     }
-                    autoCooldown = 2; autoDwell = 0;
+                    autoCooldown = AUTO.tired; autoDwell = 0;
                 }
                 return false;
             }
@@ -415,7 +419,7 @@
                             climb.surface = new InselAdventure.TreeGear.LadderWay(way.gear.concat(put), wallAtLadder(at));
                             climb.surface.y = way.y;
                         } }));
-                    wrap.appendChild(menuChoiceButton({ icon: ICONS.hand, title: phrase("playerClimbing.climbUpRock"), enabled: end && S.stamina >= 12,
+                    wrap.appendChild(menuChoiceButton({ icon: ICONS.hand, title: phrase("playerClimbing.climbUpRock"), enabled: end && S.stamina >= BEGINS.rock,
                         desc: !end ? words.onlyTop : way.wall.at().safe ? phrase("playerClimbing.vinesWillHold") : phrase("playerClimbing.dangerousBareRockAny"),
                         run: function () {
                             startClimb({ surface: way.wall, safe: way.wall.at().safe, down: true });
@@ -495,7 +499,7 @@
             };
         }
         function startClimb(spot) {
-            if (S.stamina < (spot.surface.gear ? 3 : 12)) {
+            if (S.stamina < (spot.surface.gear ? BEGINS.gear : BEGINS.rock)) {
                 toast(phrase("playerClimbing.tooExhaustedRestFirst")); sfx.denied(); return;
             }
             game.playerAction = null;
@@ -508,7 +512,7 @@
                 const x = S.px, y = S.py, z = S.pz;
                 if (!hangOn(spot.surface.at(), 1, null) || Math.hypot(S.px - x, S.pz - z) > UNEVEN.out) {
                     place({ x: x, y: y, z: z });
-                    climb = null; autoCooldown = 2;
+                    climb = null; autoCooldown = AUTO.tired;
                     toast(phrase("playerClimbing.cantGetAnyHigher"));
                     return;
                 }
@@ -525,8 +529,8 @@
                 if (!S.announced["climb_" + name]) {
                     S.announced["climb_" + name] = true;
                     toast(hold.safe ? phrase("playerClimbing.vinesHoldWellUp")
-                        : grip >= 0.72 ? phrase("playerClimbing.mossCracksGiveGood")
-                            : grip >= 0.48 ? phrase("playerClimbing.rockGoodGripCareful")
+                        : grip >= FEELS.cracks ? phrase("playerClimbing.mossCracksGiveGood")
+                            : grip >= FEELS.good ? phrase("playerClimbing.rockGoodGripCareful")
                                 : phrase("playerClimbing.carefulNameClimbingSlow", { name }));
                 }
             }
@@ -647,7 +651,7 @@
                 S.vy = -0.5; S.grounded = false; fallFrom = S.py; climb = null;
                 return;
             }
-            climb.fall = { from: S.py, vy: -1, speed: 1.2, calm: 0, low: S.py, held: 0 };
+            climb.fall = { from: S.py, vy: -1, speed: TUMBLE.starts, calm: 0, low: S.py, held: 0 };
         }
         /** Hurt from a fall off a wall; true if it was the last. */
         function climbHurt(height) {
@@ -668,28 +672,28 @@
         function tumble(dt) {
             const f = climb.fall, w = 1.2, gx = groundH(S.px + w, S.pz) - groundH(S.px - w, S.pz), gz = groundH(S.px, S.pz + w) - groundH(S.px, S.pz - w);
             const l = Math.hypot(gx, gz) || 1, slope = l / (2 * w);
-            f.speed = Math.min(7, f.speed + dt * 6 * Math.min(1.5, slope));
+            f.speed = Math.min(TUMBLE.fastest, f.speed + dt * TUMBLE.faster * Math.min(TUMBLE.steep, slope));
             const at = movePlayer(S.px - gx / l * f.speed * dt, S.pz - gz / l * f.speed * dt, dt);
             S.px = at.x; S.pz = at.z;
-            S.face += dt * 2.2;
-            f.vy -= 19 * dt;
+            S.face += dt * TUMBLE.turns;
+            f.vy -= InselAdventure.GameData.movement.gravity * dt;
             const ground = standingHeight(S.px, S.pz, S.py);
             S.py += f.vy * dt;
             if (S.py <= ground) {
-                S.py = ground; f.vy = 1.4 * Math.min(1, slope); if (Math.random() < dt * 9) {
+                S.py = ground; f.vy = TUMBLE.bounce * Math.min(1, slope); if (Math.random() < dt * 9) {
                     noiseBurst(0.06, 420, 0.16);
                 }
             }
             S.vy = -6; S.grounded = false;
-            f.calm = slope < 0.85 ? f.calm + dt : 0;
+            f.calm = slope < TUMBLE.calm.slope ? f.calm + dt : 0;
             const caught = InselAdventure.Climbing.ClimbRules.caught(f, ground, dt);
-            if (f.calm < 0.25 && !caught && waterDepthAt(S.px, S.pz) < 1.2) {
+            if (f.calm < TUMBLE.calm.seconds && !caught && waterDepthAt(S.px, S.pz) < FALL.deep) {
                 return false;
             }
             /* Deep water takes most of the blow. */
-            const height = (f.from - S.py) * (waterDepthAt(S.px, S.pz) > 1.2 ? 0.35 : 1);
+            const height = (f.from - S.py) * (waterDepthAt(S.px, S.pz) > FALL.deep ? FALL.water : 1);
             climb = null; S.vy = 0;
-            if (waterDepthAt(S.px, S.pz) < 1.2) {
+            if (waterDepthAt(S.px, S.pz) < FALL.deep) {
                 S.py = ground;
             }
             S.grounded = true;
@@ -810,11 +814,11 @@
             const kind = at.rule || rules[at.kind || (at.safe ? "vine" : "rock")];
             let up = clamp(wish.z, -1, 1), side = clamp(wish.x, -1, 1);
             const n = Math.max(1, Math.hypot(up, side));
-            const tired = S.stamina <= 0.5, steady = kind.hold === 0;
+            const tired = S.stamina <= BEGINS.spent, steady = kind.hold === 0;
             /* Bare rock: smooth stretches are slow going, good holds quicker. */
             const grip = at.grip == null ? (at.safe ? 1 : 0.5) : at.grip;
             const pace = at.safe ? 1 : rules.pace(grip);
-            up *= kind.speed * pace * dt / n; side *= kind.speed * pace * 0.7 * dt / n;
+            up *= kind.speed * pace * dt / n; side *= kind.speed * pace * CLIMB.sideways * dt / n;
             if (up > 0) {
                 c.slide = false;
             }
@@ -860,7 +864,7 @@
             hungerBy(dt * (way > 0 ? InselAdventure.GameData.needs.hunger.climbing : InselAdventure.GameData.needs.hunger.hanging));
             if (!at.safe && (tired || way > 0 && rules.slips(way, game.weatherNow.rain, S.stamina, Math.random(), grip))) {
                 letGo(tired ? phrase("playerClimbing.armsGiveOutFall")
-                    : grip < 0.48 ? phrase("playerClimbing.slipOffSmoothRock")
+                    : grip < FEELS.good ? phrase("playerClimbing.slipOffSmoothRock")
                         : phrase("playerClimbing.holdBreaksOffFall"));
                 return false;
             }
@@ -872,7 +876,7 @@
                 }
                 const tan = Math.tan(Math.max(0, at.lean));
                 if (ledge && (at.safe || InselAdventure.LedgePull.passes(ledge, { x: S.px, y: S.py, z: S.pz }, tan, depthAt))) {
-                    tire(2); startLedge(ledge, tan); return false;
+                    tire(BEGINS.over); startLedge(ledge, tan); return false;
                 }
             }
             const was = Object.assign({}, c.surface), holdBefore = at;

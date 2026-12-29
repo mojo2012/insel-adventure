@@ -116,7 +116,7 @@
                 const ownSpot = game.climbing.plantedClimbSpot(S.nearHole);
                 if (ownSpot) {
                     list.push({ icon: ICONS.hand, title: game.climbing.climbTitle(ownTree),
-                        desc: !ownSpot.surface.gear && S.stamina < 12 ? phrase("actionMenu.tooExhausted")
+                        desc: !ownSpot.surface.gear && S.stamina < InselAdventure.GameData.climbing.begins.rock ? phrase("actionMenu.tooExhausted")
                             : phrase("actionMenu.upTrunkIntoCrown"),
                         enabled: S.stamina >= (ownSpot.surface.gear ? 3 : 12),
                         run: function () {
@@ -128,7 +128,7 @@
             if (tree) {
                 spot = game.climbing.treeClimbSpot(tree);
                 if (spot) {
-                    list.push({ icon: ICONS.hand, title: game.climbing.climbTitle(tree), desc: !spot.surface.gear && S.stamina < 12 ? phrase("actionMenu.tooExhausted") : treeCan(tree, Shaken) ? phrase("actionMenu.upTrunkIntoCrown") : phrase("actionMenu.upTrunkIntoCrownCosts"), enabled: S.stamina >= (spot.surface.gear ? 3 : 12), run: function () {
+                    list.push({ icon: ICONS.hand, title: game.climbing.climbTitle(tree), desc: !spot.surface.gear && S.stamina < InselAdventure.GameData.climbing.begins.rock ? phrase("actionMenu.tooExhausted") : treeCan(tree, Shaken) ? phrase("actionMenu.upTrunkIntoCrown") : phrase("actionMenu.upTrunkIntoCrownCosts"), enabled: S.stamina >= (spot.surface.gear ? 3 : 12), run: function () {
                         game.climbing.startClimb(spot);
                     } });
                 }
@@ -232,7 +232,7 @@
                 } });
             } else if (wall) {
                 list.push({ icon: ICONS.hand, title: wall.safe ? phrase("actionMenu.climbVines") : phrase("actionMenu.climbRockFace"), desc: wall.safe ? phrase("actionMenu.vinesHoldWellAlso") : phrase("actionMenu.gripSmootherSlowerClimb", { grip: InselAdventure.Climbing.ClimbRules.gripName(wall.surface.at().grip, false) }),
-                    enabled: S.stamina >= 12, run: function () {
+                    enabled: S.stamina >= InselAdventure.GameData.climbing.begins.rock, run: function () {
                         game.climbing.startClimb(wall);
                     } });
             }

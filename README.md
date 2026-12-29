@@ -1138,6 +1138,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/data/sea-life.js` — how schools of fish and crabs move, and where shells and starfish can lie
 - `assets/js/data/forestry.js` — age and size of trees, blows, wood and bark, and the fruit that is planted
 - `assets/js/data/digging.js` — pits, groundwater, clay and rock faces
+- `assets/js/data/movement.js` — how the figure walks, runs, jumps, falls, swims, dives, crouches and slides downhill
+- `assets/js/data/climbing.js` — climbing on rock, vines and trunks, slipping, falling off, pulling oneself over an edge
 - `assets/js/data/needs.js` — length of the day and nights, hunger, thirst, stamina, cold, heat and sleep
 - `assets/js/habitat.js` — `Habitat`: chooses what grows at a place by what each kind likes
 - `assets/models/` — objects as glTF files (`.glb`) for Blender and other editors;

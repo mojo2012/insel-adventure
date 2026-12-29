@@ -4,15 +4,15 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-["core", "data/world", "data/caves", "data/meadow", "data/planting", "data/finds", "data/animals", "data/hunting", "data/fishing", "data/weather", "data/sea-life", "data/forestry", "data/digging", "data/needs", "lang/de"].forEach((name) => require("../assets/js/" + name + ".js"));
+["core", "data/world", "data/caves", "data/meadow", "data/planting", "data/finds", "data/animals", "data/hunting", "data/fishing", "data/weather", "data/sea-life", "data/forestry", "data/digging", "data/needs", "data/movement", "data/climbing", "lang/de"].forEach((name) => require("../assets/js/" + name + ".js"));
 const Habitat = require("../assets/js/habitat.js");
 const { SoftGround } = require("../assets/js/soft-ground.js");
 const { GameData, Languages, phrase } = globalThis.InselAdventure;
-const { caves, meadow, planting, finds, animals, hunting, fishing, forestry, digging, needs, weather, seaLife } = GameData;
+const { caves, meadow, planting, finds, animals, hunting, fishing, forestry, digging, needs, weather, seaLife, movement, climbing } = GameData;
 const file = (/** @type {string} */ name) => fs.existsSync(path.join(__dirname, "../assets", name));
 
 test("caves and plants are plain JSON, no code in them", () => {
-    for (const data of [caves, meadow, planting, finds, animals, hunting, fishing, forestry, digging, needs, weather, seaLife]) {
+    for (const data of [caves, meadow, planting, finds, animals, hunting, fishing, forestry, digging, needs, weather, seaLife, movement, climbing]) {
         assert.deepEqual(JSON.parse(JSON.stringify(data)), data);
     }
 });
@@ -29,6 +29,22 @@ test("every weather has a name and leads to another in every season", () => {
         assert.ok(Object.values(season.next).flat().every((kind) => kinds.includes(kind)), season.name);
         assert.ok(Object.keys({ ...season.fog, ...season.lingers }).every((hour) => Number(hour) % weather.lasts === 0), season.name + ": fog when a weather begins");
     }
+});
+
+test("movement and climbing: what belongs together fits together", () => {
+    const { speed, stance, walk, swim, jump, gravity, downhill } = movement;
+    assert.ok(speed.sprint > speed.walk);
+    for (const [name, values] of Object.entries(stance).filter(([, one]) => Array.isArray(one) && one.length === 3)) {
+        assert.ok(values[0] > values[1] && values[1] > values[2], name + ": less, the lower one is");
+    }
+    /* Between the two depths nothing changes, or the figure flickers on the bank. */
+    assert.ok(swim.depth.begins > swim.depth.ends && swim.depth.ends > swim.depth.wading);
+    assert.ok(swim.dive.depth > swim.depth.begins && swim.dive.head > swim.feet);
+    assert.ok(jump.up ** 2 / (2 * gravity) > jump.pull.rise[0], "a jump reaches the lowest edge it is meant for");
+    assert.ok(walk.steps.stone < walk.steps.ground && downhill.tumble.least < downhill.tumble.most);
+    assert.ok(climbing.auto.rise > climbing.ledge.rise[1], "a ledge one can jump at does not start a climb");
+    assert.equal(climbing.slopes.wall, walk.uphill.wall, "what cannot be walked up can be climbed");
+    assert.ok(climbing.feels.cracks > climbing.feels.good && climbing.feels.good > climbing.feels.smooth);
 });
 
 test("the passages of a cave hang together", () => {

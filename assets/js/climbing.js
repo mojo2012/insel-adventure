@@ -27,18 +27,22 @@
 
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.climbing)) {
+        require("./data/climbing.js");
+    }
     const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    const { slips: SLIPS, feels: FEELS, auto: AUTO, tumble: TUMBLE, fall: FALL, holds: HOLDS, begins: BEGINS, pace: PACE, effort: EFFORT, ...CLIMB } = InselAdventure.GameData.climbing;
     const MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, smooth = MathUtils.smooth;
 
     const ClimbRules = {
     /* Metres per second up the wall, stamina per second while moving. */
-        vine: { speed: 1.30, stamina: 2.6 },
-        rock: { speed: 0.65, stamina: 2.45 },
-        tree: { speed: 1.05, stamina: 2.3 },
+        vine: CLIMB.vine,
+        rock: CLIMB.rock,
+        tree: CLIMB.tree,
         /** Metres per second sliding down a trunk or, exhausted, down the vines. */
-        slide: 2.4, sag: 0.9,
+        slide: CLIMB.slide, sag: CLIMB.sag,
         /** Hanging still still tires the arms. */
-        hold: 0.9,
+        hold: CLIMB.hold,
         /**
          * Chance to lose the hold per metre of bare rock. rain 0..1,
          * stamina 0..100, grip 0..1 (0.5 is ordinary rock, as before):
@@ -47,7 +51,7 @@
          */
         slipPerMetre: function (rain, stamina, grip) {
             const hold = grip == null ? 0.5 : clamp(grip, 0, 1);
-            return clamp(0.075 * (1.9 - 1.8 * hold) * (1 + 1.3 * rain) * (1 + 1.8 * smooth(45, 5, stamina)), 0, 0.6);
+            return clamp(SLIPS.chance * (SLIPS.grip[0] - SLIPS.grip[1] * hold) * (1 + SLIPS.rain * rain) * (1 + SLIPS.tired * smooth(SLIPS.tires[0], SLIPS.tires[1], stamina)), 0, SLIPS.most);
         },
         /** Does the climber slip on this stretch? roll 0..1. */
         slips: function (metres, rain, stamina, roll, grip) {
@@ -55,11 +59,11 @@
         },
         /** How fast bare rock of this grip is climbed, as a share of the usual pace. */
         pace: function (grip) {
-            return 0.5 + 0.7 * clamp(grip == null ? 0.5 : grip, 0, 1);
+            return PACE[0] + PACE[1] * clamp(grip == null ? 0.5 : grip, 0, 1);
         },
         /** How much harder bare rock of this grip tires the arms. */
         effort: function (grip) {
-            return 1.35 - 0.6 * clamp(grip == null ? 0.5 : grip, 0, 1);
+            return EFFORT[0] - EFFORT[1] * clamp(grip == null ? 0.5 : grip, 0, 1);
         },
         /** What the wall feels like, for prompts and warnings. German, as shown. */
         gripName: function (grip, safe) {
@@ -67,10 +71,10 @@
                 return phrase("climbing.vines");
             }
             const hold = grip == null ? 0.5 : grip;
-            return hold >= 0.72 ? phrase("climbing.mossCracks") : hold >= 0.48 ? phrase("climbing.rockGoodGrip") : hold >= 0.28 ? phrase("climbing.smoothRock") : phrase("climbing.mirrorSmoothRock");
+            return hold >= FEELS.cracks ? phrase("climbing.mossCracks") : hold >= FEELS.good ? phrase("climbing.rockGoodGrip") : hold >= FEELS.smooth ? phrase("climbing.smoothRock") : phrase("climbing.mirrorSmoothRock");
         },
         /* Pushing at a wall: how straight at it, how long, how much wall. */
-        autoPush: 0.55, autoDwell: 0.22, autoRise: 3.2,
+        autoPush: AUTO.push, autoDwell: AUTO.dwell, autoRise: AUTO.rise,
         /**
          * Does pushing start the climb by itself? o: { push (share of the
          * movement straight into the wall), dwell (seconds pushed so far),
@@ -83,23 +87,23 @@
             return !!(o && o.grounded && !o.swimming && !o.resting && !o.busy &&
         !o.down && !o.gear && o.push >= ClimbRules.autoPush &&
         o.dwell >= ClimbRules.autoDwell && o.rise >= ClimbRules.autoRise &&
-        o.stamina >= 12 && !(o.cooldown > 0));
+        o.stamina >= BEGINS.rock && !(o.cooldown > 0));
         },
         /**
          * Did a gully or a block catch someone tumbling down steep ground? True once
          * it went no lower for a while. fall: { low, held }, carried on from step to step.
          */
         caught: function (fall, ground, dt) {
-            if (ground < fall.low - 0.3) {
+            if (ground < fall.low - TUMBLE.caught.metres) {
                 fall.low = ground; fall.held = 0;
             } else {
                 fall.held += dt;
             }
-            return fall.held >= 0.7;
+            return fall.held >= TUMBLE.caught.seconds;
         },
         /** Health lost by falling off a wall from this height. */
         fallDamage: function (height) {
-            return height < 1.2 ? 0 : Math.min(95, 6 + 3.2 * height);
+            return height < FALL.from ? 0 : Math.min(FALL.most, FALL.always + FALL.metre * height);
         },
         /**
          * What the action key means on a trunk. On a tree with fruit in its
@@ -120,7 +124,7 @@
     };
 
     /** Slope of the ground (rise per metre) that can no longer be walked up. */
-    const STEEP = 1.55, EDGE = 1.0;
+    const STEEP = CLIMB.slopes.wall, EDGE = CLIMB.slopes.edge;
 
     /* Deterministic patches on a face: moss and cracks here, polished
        stone there. Same wall, same holds, every visit. */
@@ -138,13 +142,13 @@
 
     /** Holds of bare rock at a place, see SlopeSurface.grip(). */
     function gripAt(world, x, y, z, slope) {
-        let hold = 0.62 - 0.34 * smooth(1.55, 4.5, slope)
-      + 0.20 * patch(x * 0.11 + 31.7, z * 0.11 - 12.3)
-      + 0.13 * patch(x * 0.045 - 7.1, (z + y) * 0.045 + 3.9);
+        let hold = HOLDS.best - HOLDS.steep * smooth(HOLDS.slope[0], HOLDS.slope[1], slope)
+      + HOLDS.small * patch(x * 0.11 + 31.7, z * 0.11 - 12.3)
+      + HOLDS.large * patch(x * 0.045 - 7.1, (z + y) * 0.045 + 3.9);
         if (world.grip) {
             hold += world.grip(x, z);
         }
-        return clamp(hold, 0.05, 0.9);
+        return clamp(hold, HOLDS.range[0], HOLDS.range[1]);
     }
 
     /** Rock face of the terrain itself. world: { ground(x, z), slopeVector(x, z) }. */

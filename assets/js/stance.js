@@ -12,14 +12,10 @@
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
-    /* Values upright, crouched and lying. */
-    const PACE = [1, 0.42, 0.17];
-    const HEIGHT = [1.65, 1.12, 0.52];
-    const EYE = [1.62, 1.10, 0.38];
-    const NOISE = [1, 0.5, 0.3];
-    const WIND = [1, 0.6, 0.2];
-    /** Seconds from upright to crouched and from crouched to lying. */
-    const TIME = [0.40, 0.90];
+    if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.movement)) {
+        require("./data/movement.js");
+    }
+    const { pace: PACE, height: HEIGHT, eye: EYE, noise: NOISE, wind: WIND, time: TIME } = InselAdventure.GameData.movement.stance;
 
     class Stance {
         constructor() {

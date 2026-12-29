@@ -17,6 +17,7 @@
             S, terrain, groundH, groundSkin, softGround, collisionGrid, forestStreamer, home, movePlayer, waterDepthAt, noiseBurst, sfx, toast,
             refreshHUD, chipBurst, input, hunting
         } = game;
+        const { downhill: DOWN, walk: WALK, body: BODY } = InselAdventure.GameData.movement;
         const rules = InselAdventure.Downhill, clamp = InselAdventure.MathUtils.clamp;
 
         const v = { x: 0, z: 0 };
@@ -62,26 +63,26 @@
                 paced = 1;
             }
             if (steep <= rules.STEEP) {
-                inAir = false; lost = Math.max(0, lost - dt * 0.9); return paced;
+                inAir = false; lost = Math.max(0, lost - dt * DOWN.balance.back); return paced;
             }
             /* Landing on a slope costs balance at once. */
             if (inAir) {
-                inAir = false; lost = Math.min(1, lost + 0.5 * Math.min(1, steep));
+                inAir = false; lost = Math.min(1, lost + DOWN.balance.landing * Math.min(1, steep));
             }
             const going = speed * paced;
             lost = rules.lose(lost, going, rules.safeSpeed(steep, rules.gripOf(kindHere(), game.weatherNow.wet)), dt);
-            if (lost > 0.45 && !S.announced.steep) {
+            if (lost > DOWN.balance.warns && !S.announced.steep) {
                 S.announced.steep = true;
                 toast(phrase("playerDownhill.tooFastSlopeSlow"));
             }
             if (lost >= 1) {
-                slip(dx * going * 0.8, dz * going * 0.8, steep);
+                slip(dx * going * DOWN.slide.starts, dz * going * DOWN.slide.starts, steep);
             }
             return paced;
         }
         /** Standing still, in the water or on a floor the balance comes back. */
         function rest(dt) {
-            lost = Math.max(0, lost - dt * 1.5); brake += -brake * (1 - Math.exp(-dt * 8)); inAir = false;
+            lost = Math.max(0, lost - dt * DOWN.balance.resting); brake += -brake * (1 - Math.exp(-dt * 8)); inAir = false;
         }
         /** The feet go away; vx, vz: speed of the body. */
         function slip(vx, vz, steep) {
@@ -129,13 +130,13 @@
             if (pain <= 0 || hitAgain > 0) {
                 return;
             }
-            hitAgain = 0.35;
+            hitAgain = DOWN.crash.again;
             const what = obstacle();
             hurt(pain, phrase("downhill.fatal." + what));
             noiseBurst(0.14, 240, Math.min(0.6, 0.2 + pain * 0.012)); sfx.denied();
             toast(phrase("downhill.crash." + what));
             refreshHUD();
-            if (S.skid === "slide" && took > 5) {
+            if (S.skid === "slide" && took > DOWN.crash.tumbles) {
                 S.skid = "tumble";
             }
         }
@@ -171,7 +172,7 @@
                 v.x = next.x; v.z = next.z;
             }
             let speed = Math.hypot(v.x, v.z);
-            const held = 1 - 0.68 * collisionGrid.resolve(S.px, S.pz, 0.42, S.py).depth;
+            const held = 1 - WALK.bush * collisionGrid.resolve(S.px, S.pz, BODY.radius, S.py).depth;
             if (speed > 0.01) {
                 const dx = v.x / speed, dz = v.z / speed;
                 /* A wall of rock ahead stops the body like anything else. */
@@ -206,8 +207,8 @@
                 }
                 refreshHUD();
             }
-            slow = speed < (flat ? 2.4 : 0.9) && S.grounded ? slow + dt : 0;
-            if (slow > 0.2) {
+            slow = speed < (flat ? DOWN.ends.flat : DOWN.ends.slow) && S.grounded ? slow + dt : 0;
+            if (slow > DOWN.ends.after) {
                 getUp();
             }
         }

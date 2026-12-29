@@ -21,13 +21,12 @@
            (about 1.3 m for this character) the player wades upright, and
            only chest-deep water switches to swimming. A small hysteresis
            band keeps the state from flickering at the threshold. */
-        const SWIM_ENTER_DEPTH = 1.32;
-        const SWIM_EXIT_DEPTH = 1.18;
+        const { begins: SWIM_ENTER_DEPTH, ends: SWIM_EXIT_DEPTH, wading: WADE_DEPTH } = InselAdventure.GameData.movement.swim.depth;
         function updateSwimState(depth) {
             const wasSwimming = !!S.swimming;
             S.swimming = S.swimming ? depth > SWIM_EXIT_DEPTH
                 : depth > SWIM_ENTER_DEPTH;
-            S.wading = !S.swimming && depth > 0.25;
+            S.wading = !S.swimming && depth > WADE_DEPTH;
             S.waterDepth = depth;
             /* Deep water stows the tool, wading out re-equips it. Diving only
                happens while swimming, so this one transition covers both. */

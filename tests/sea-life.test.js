@@ -122,7 +122,7 @@ test("fish are only drawn in real water and schools turn off the bank", () => {
     assert.match(sea, /waterDepthAt\(x \+ Math\.cos\(a\) \* SCHOOLS\.start\.around/);
     /* Player leaves the swim pose promptly and is never clamped
        above the surface over a rising bank. */
-    assert.match(app, /const SWIM_EXIT_DEPTH = 1\.18;/);
+    assert.match(app, /ends: SWIM_EXIT_DEPTH[^;]*GameData\.movement\.swim\.depth;/);
     assert.match(app, /Never clamp above the surface/);
     /* River ribbon is a channel, the lake has its own surface, falls are dressed. */
     assert.match(app, /clamp\(sum \/ 2, 3\.2, 11\)/);

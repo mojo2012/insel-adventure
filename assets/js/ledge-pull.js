@@ -15,11 +15,10 @@
     }
     const MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
-    const LOW = 0.6, HIGH = 1.9;      // metres of the edge above the feet: what is lower is stepped onto
-    const REACH = 1.15;               // how far off the edge may be
-    const STAND = 0.44;               // body to edge while hanging
-    const SUPPORT = 0.95;             // height of the edge when the arms are stretched downwards
-    const STAMINA = 5;
+    if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.climbing)) {
+        require("./data/climbing.js");
+    }
+    const { rise: [LOW, HIGH], reach: REACH, stand: STAND, support: SUPPORT, tires: STAMINA, time: TIME } = InselAdventure.GameData.climbing.ledge;
 
     /**
      * The edge in front of somebody. at: { x, y, z } of the feet, dir: { x, z }.
@@ -138,10 +137,10 @@
             this.from = { x: from.x, y: from.y, z: from.z };
             this.t = 0;
             this.rise = ledge.y - from.y;
-            this.grab = 0.20;
-            this.lift = this.rise > SUPPORT ? 0.30 + 0.38 * (this.rise - SUPPORT) : 0;
-            this.over = 0.42 * Math.min(1, this.rise / SUPPORT);
-            this.stand = 0.42;
+            this.grab = TIME.grab;
+            this.lift = this.rise > SUPPORT ? TIME.lift + TIME.metre * (this.rise - SUPPORT) : 0;
+            this.over = TIME.over * Math.min(1, this.rise / SUPPORT);
+            this.stand = TIME.stand;
             this.time = this.grab + this.lift + this.over + this.stand;
         }
         get done() {

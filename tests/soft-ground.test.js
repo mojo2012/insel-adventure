@@ -105,7 +105,7 @@ test("jumping follows the walking pace: low in mud, weaker in morass, none in th
         require("node:path").join(__dirname, "../assets/js/player-input.js"), "utf8");
     const jump = input.slice(input.indexOf("function jump()"));
     assert.ok(jump.indexOf("footing.canJump") >= 0 &&
-    jump.indexOf("footing.canJump") < jump.indexOf("S.vy = 6.4 * footing.jump"),
+    jump.indexOf("footing.canJump") < jump.indexOf("S.vy = MOVE.jump.up * footing.jump"),
     "stuck feet are refused before any take-off");
 });
 

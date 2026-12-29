@@ -110,14 +110,14 @@
 
             // World dimensions. Normal preserves the previous island: coast radius
             // 1980 units and a minimum coast-to-coast walk of more than 10 minutes
-            // at the unchanged walking speed of 6 units per second.
+            // at the walking speed of data/movement.js.
             this.baseCoastRadius = 1980;
             this.coastRadius = this.baseCoastRadius * this.scale;
             this.terrainSize = 4700 * this.scale;
             this.terrainSegments = MathUtils.clamp(
                 Math.round(704 * Math.sqrt(this.scale)), 440, 880);
-            this.walkSpeed = 6.0;
-            this.sprintSpeed = 9.2;
+            this.walkSpeed = InselAdventure.GameData.movement.speed.walk;
+            this.sprintSpeed = InselAdventure.GameData.movement.speed.sprint;
             this.seed = 20261212;
 
             // Gothic-like relief: high plateaus, cliff bands and deep river
@@ -195,13 +195,14 @@
     if (typeof require === "function" && !InselAdventure.Catalogs) {
         require("./catalogs.js");
     }
-    if (typeof require === "function" && !InselAdventure.GameData.fishing) {
+    if (typeof require === "function" && !InselAdventure.GameData.movement) {
         require("./data/planting.js");
         require("./data/finds.js");
         require("./data/fishing.js");
         require("./data/forestry.js");
         require("./data/digging.js");
         require("./data/needs.js");
+        require("./data/movement.js");
     }
     const FISHING = InselAdventure.GameData.fishing, PALM_BEACH = InselAdventure.GameData.planting.palmBeach;
     const FORESTRY = InselAdventure.GameData.forestry, DIGGING = InselAdventure.GameData.digging, NEEDS = InselAdventure.GameData.needs;

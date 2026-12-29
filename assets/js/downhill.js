@@ -17,25 +17,11 @@
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     const MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, smooth = MathUtils.smooth, lerp = MathUtils.lerp;
 
-    /**
-     * grip: hold of the soles, 0..1; rub: friction of a body sliding over it;
-     * hard: how much a tumble hurts, 1 is bare rock; wet: grip left in the rain.
-     */
-    const GROUNDS = {
-        grass:  { grip: 0.75, rub: 0.55, hard: 0.50, wet: 0.65 },
-        forest: { grip: 0.78, rub: 0.62, hard: 0.42, wet: 0.80 },
-        sand:   { grip: 0.80, rub: 0.85, hard: 0.22, wet: 1.00 },
-        mud:    { grip: 0.35, rub: 0.32, hard: 0.20, wet: 0.85 },
-        snow:   { grip: 0.42, rub: 0.20, hard: 0.25, wet: 1.00 },
-        earth:  { grip: 0.70, rub: 0.60, hard: 0.55, wet: 0.70 },
-        gravel: { grip: 0.50, rub: 0.55, hard: 0.80, wet: 0.95 },
-        rock:   { grip: 0.70, rub: 0.50, hard: 1.00, wet: 0.70 }
-    };
-    /** Seconds to get back on the feet after sliding and after tumbling. */
-    const UP = { slide: 0.75, tumble: 1.6 };
-    /** Gentler ways down are walked as ever. */
-    const STEEP = 0.4;
-    const TOP_SPEED = 13;
+    if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.movement)) {
+        require("./data/movement.js");
+    }
+    const { grounds: GROUNDS, downhill: DOWN } = InselAdventure.GameData.movement;
+    const { up: UP, steep: STEEP } = DOWN, TOP_SPEED = DOWN.slide.fastest;
 
     /**
      * Which ground it is. at: { stone (standing on rock or stones), soft (id of
@@ -71,24 +57,24 @@
     }
     /** How much somebody leans back and brakes on this way down, 0..1. */
     function braking(steep) {
-        return smooth(STEEP, 0.95, steep);
+        return smooth(STEEP, DOWN.brakes, steep);
     }
     /** Pace on the way down: who walks holds back, who sprints is carried along. */
     function pace(steep, sprint) {
-        return sprint ? 1 + 0.18 * smooth(0.3, 1, steep) : 1 - 0.32 * smooth(STEEP, 1.2, steep);
+        return sprint ? 1 + DOWN.sprinting.pace * smooth(DOWN.sprinting.from, 1, steep) : 1 - DOWN.walking.pace * smooth(STEEP, DOWN.walking.to, steep);
     }
     /** Fastest speed at which the feet still keep up. */
     function safeSpeed(steep, grip) {
-        return steep <= STEEP ? Infinity : 3 + 9 * grip * (1 - smooth(STEEP, 1.5, steep));
+        return steep <= STEEP ? Infinity : DOWN.safe.least + DOWN.safe.grip * grip * (1 - smooth(STEEP, DOWN.safe.to, steep));
     }
     /** Balance lost so far, 0..1: grows while too fast, comes back otherwise. */
     function lose(lost, speed, safe, dt) {
         const over = speed / safe - 1;
-        return over > 0 ? Math.min(1, lost + (0.25 + over * 1.5) * dt) : Math.max(0, lost - 0.9 * dt);
+        return over > 0 ? Math.min(1, lost + (DOWN.balance.lost + over * DOWN.balance.more) * dt) : Math.max(0, lost - DOWN.balance.back * dt);
     }
     /** Sliding turns into tumbling from this speed on, the sooner the steeper it is. */
     function tumbleSpeed(steep) {
-        return clamp(11 - 2 * steep, 7.5, 10);
+        return clamp(DOWN.tumble.speed - DOWN.tumble.slope * steep, DOWN.tumble.least, DOWN.tumble.most);
     }
     /**
      * Speed { x, z } of a sliding or tumbling body one step later. slope: uphill
@@ -96,17 +82,17 @@
      */
     function glide(v, slope, rub, dt) {
         const s2 = slope.x * slope.x + slope.z * slope.z, cos2 = 1 / (1 + s2);
-        const x = v.x - slope.x * 9.8 * cos2 * dt, z = v.z - slope.z * 9.8 * cos2 * dt;
-        const speed = Math.hypot(x, z), kept = speed > 0 ? clamp(speed - (rub * 9.8 * cos2 + 0.02 * speed * speed) * dt, 0, TOP_SPEED) / speed : 0;
+        const x = v.x - slope.x * DOWN.slide.pull * cos2 * dt, z = v.z - slope.z * DOWN.slide.pull * cos2 * dt;
+        const speed = Math.hypot(x, z), kept = speed > 0 ? clamp(speed - (rub * DOWN.slide.pull * cos2 + DOWN.slide.air * speed * speed) * dt, 0, TOP_SPEED) / speed : 0;
         return { x: x * kept, z: z * kept };
     }
     /** Health lost per second of tumbling. */
     function tumbleHurt(speed, kind) {
-        return speed < 0.5 ? 0 : (2 + 0.9 * speed) * GROUNDS[kind].hard;
+        return speed < DOWN.hurts.from ? 0 : (DOWN.hurts.always + DOWN.hurts.speed * speed) * GROUNDS[kind].hard;
     }
     /** Health lost by running into something solid: lost is the speed it took away. */
     function crashHurt(lost, phase) {
-        return lost < 3 ? 0 : Math.min(60, 0.34 * lost * lost * (phase === "slide" ? 0.6 : 1));
+        return lost < DOWN.crash.from ? 0 : Math.min(DOWN.crash.most, DOWN.crash.health * lost * lost * (phase === "slide" ? DOWN.crash.sliding : 1));
     }
 
     InselAdventure.Downhill = {
