@@ -246,6 +246,20 @@
     return around.get(node.value);
   }
 
+  /**
+   * See-through trees are drawn twice, first their depth and then their colour where it is not
+   * behind that (tree-ghosts.js). Without this word the card may compute the place of a corner
+   * a hair differently each time, even with the same shader, and strips of them are missing.
+   * @param {any} builder the WGSL builder of Three.js
+   */
+  function samePlaceEveryTime(builder) {
+    var varyings = builder.getVaryings;
+    builder.getVaryings = function (/** @type {string} */ stage) {
+      var text = varyings.call(builder, stage);
+      return stage === "vertex" ? text.replace("@builtin( position )", "@invariant @builtin( position )") : text;
+    };
+  }
+
   /** A node material that draws like the classic one with its pieces of GLSL. */
   function classic(THREE, Base) {
     var T = THREE.TSL;
@@ -255,7 +269,11 @@
         /** @type {Shader} */ this.shader;
         /** @type {{ scope: any, run: (part: number) => void }} */ this.part;
       }
-      setup(builder) { this.shader = new Shader(THREE, builder); return super.setup(builder); }
+      setup(builder) {
+        this.shader = new Shader(THREE, builder);
+        if (this.shader.defines.TREE_GHOST) samePlaceEveryTime(builder);
+        return super.setup(builder);
+      }
       setupPosition(builder) {
         var part = pieces(this.shader.vertex({}));
         part.run(0);
@@ -426,5 +444,5 @@
     };
   }
 
-  InselAdventure.WebGpuMaterials = { fillGaps: fillGaps, install: install, haze: haze, shadowMaterial: shadowMaterial, light: function (light) { sun = light; } };
+  InselAdventure.WebGpuMaterials = { fillGaps: fillGaps, install: install, haze: haze, shadowMaterial: shadowMaterial, samePlaceEveryTime: samePlaceEveryTime, light: function (light) { sun = light; } };
 })(typeof window !== "undefined" ? window : globalThis);
