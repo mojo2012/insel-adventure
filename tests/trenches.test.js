@@ -158,7 +158,7 @@ THREE.Float32BufferAttribute = THREE.BufferAttribute;
 test("the water of a trench goes on below the river and adds only the depth that was dug", () => {
     /* The river is 0.3 m deep at its shore x = 0. */
     const t = meadow((x) => x < 0 ? 4.7 : 5.5), plain = new Float32Array(33 * 33 * 4).fill(1);
-    const view = Trenches.view(THREE, { trenches: t, scene: { add() {}, remove() {} }, cut() {}, ground: { normals: plain, colors: plain, cover: plain, soft: plain } });
+    const view = Trenches.view(THREE, { trenches: t, scene: { add() {}, remove() {} }, cut() {}, ground: { normals: plain, colors: plain, cover: plain, soft: plain, relief: plain } });
     const cells = new Set();
     for (let x = -1.2; x <= 3; x += 0.6) {
         for (let k = 0; k < 2; k++) {
@@ -184,7 +184,7 @@ test("the water of a trench goes on below the river and adds only the depth that
 
 test("the ground sinks after a stroke instead of being lower at once", () => {
     const t = meadow(() => 5.5), plain = new Float32Array(33 * 33 * 4).fill(1);
-    const view = Trenches.view(THREE, { trenches: t, scene: { add() {}, remove() {} }, cut() {}, ground: { normals: plain, colors: plain, cover: plain, soft: plain } });
+    const view = Trenches.view(THREE, { trenches: t, scene: { add() {}, remove() {} }, cut() {}, ground: { normals: plain, colors: plain, cover: plain, soft: plain, relief: plain } });
     function lowest() {
         let low = 1e9;
         for (const { geometry } of view.tiles.values()) {
@@ -207,6 +207,25 @@ test("the ground sinks after a stroke instead of being lower at once", () => {
     assert.ok(lowest() > 4.5, "at once when nobody watches");
 });
 
+test("the relief of dug ground runs straight along the edges of a cell, as beside it", () => {
+    const t = meadow(() => 5.5), row = 33, plain = new Float32Array(row * row * 4).fill(1), /** @type {any} */ relief = Float32Array.from({ length: row * row }, (_, i) => Math.sin(i * 7.3));
+    const view = Trenches.view(THREE, { trenches: t, scene: { add() {}, remove() {} }, cut() {}, ground: { normals: plain, colors: plain, cover: plain, soft: plain, relief } });
+    view.refresh(t.dig(8, 3));
+    let edges = 0;
+    for (const { geometry } of view.tiles.values()) {
+        const { position, aRelief } = geometry.attributes;
+        for (let i = 0; i < aRelief.array.length; i++) {
+            const gx = (position.array[i * 3] + t.land.size / 2) / t.step, gz = (position.array[i * 3 + 2] + t.land.size / 2) / t.step, ix = Math.floor(gx + 1e-4), iz = Math.round(gz);
+            if (Math.abs(gz - iz) < 1e-4 && ix < row - 1) {
+                const a = iz * row + ix;
+                assert.ok(Math.abs(aRelief.array[i] - (relief[a] + (relief[a + 1] - relief[a]) * (gx - ix))) < 1e-5);
+                edges++;
+            }
+        }
+    }
+    assert.ok(edges > 30, "only " + edges);
+});
+
 test("a trench in sand stays sand, one in the meadow shows dark earth", () => {
     /** @param {number} meadowShare how much of the ground is meadow @returns {any} its colour, cover and soft ground at the deepest point */
     function dugIn(meadowShare) {
@@ -217,7 +236,7 @@ test("a trench in sand stays sand, one in the meadow shows dark earth", () => {
             cover.set([meadowShare, 1 - meadowShare, 0], i * 3);
             soft[i * 4 + 3] = 255;
         }
-        const view = Trenches.view(THREE, { trenches: t, scene: { add() {}, remove() {} }, cut() {}, ground: { normals: up, colors, cover, soft } });
+        const view = Trenches.view(THREE, { trenches: t, scene: { add() {}, remove() {} }, cut() {}, ground: { normals: up, colors, cover, soft, relief: new Float32Array(points) } });
         view.refresh(t.dig(8, 3));
         const { attributes } = [...view.tiles.values()][0].geometry, heights = attributes.position.array;
         let low = 0;

@@ -18,6 +18,7 @@
             position.array[i * 3 + 1] = terrainHeights[i];
         });
         ground.groundGeo.attributes.normal.array.set(ground.terrainNormals(terrain.terrainSegments + 1, terrain.terrainStep));
+        ground.layRelief();
         position.needsUpdate = ground.groundGeo.attributes.normal.needsUpdate = true;
         /* What was sea floor looks like the bank beside it, from the outside in. */
         const row = terrain.terrainSegments + 1, left = new Set(cliffs.newShore);
@@ -77,7 +78,7 @@
         ground.groundGeo.attributes.aGround.needsUpdate = true;
         ground.trenchView = InselAdventure.Trenches.view(THREE, {
             trenches: riverside.trenches, material: ground.groundMaterial, water: waters.waterLook.ditch, scene: scene, cut: ground.cutGround,
-            ground: { normals: ground.groundGeo.attributes.normal.array, colors: ground.groundColors, cover: ground.groundAttrs, soft: ground.groundSoft.array }
+            ground: { normals: ground.groundGeo.attributes.normal.array, colors: ground.groundColors, cover: ground.groundAttrs, soft: ground.groundSoft.array, relief: ground.groundRelief }
         });
         /* Fields of tall grass are seen from far beyond the drawn blades. */
         const cover = {};

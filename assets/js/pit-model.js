@@ -195,7 +195,7 @@
      * material reads its textures from them.
      */
     function apron(THREE, shape, options) {
-        const o = options.origin, land = options.loose, pos = [], nor = [], col = [], cover = [], soft = [], idx = [], segments = 48;
+        const o = options.origin, land = options.loose, pos = [], nor = [], col = [], cover = [], soft = [], relief = /** @type {number[]} */ ([]), idx = [], segments = 48;
         const rings = [0.99, 1.06, 1.15, 1.28, 1.45, 1.68, 1.95], n = segments + 1;
         function height(x, z) {
             const d = Math.hypot(x, z) / shape.edge(Math.atan2(z, x));
@@ -209,6 +209,7 @@
                 const tone = mix(0.86, 1, smooth(1.0, 1.6, f));
                 pos.push(o.x + x, o.y + height(x, z), o.z + z); nor.push(nx / l, 1 / l, nz / l);
                 col.push(skin[0] * tone, skin[1] * tone, skin[2] * tone); cover.push(skin[3], skin[4], skin[5]);
+                relief.push(land.relief ? land.relief(o.x + x, o.z + z) : 0);
                 const kinds = land.soft ? land.soft(o.x + x, o.z + z) : null;
                 soft.push(kinds ? kinds.mud : 0, kinds ? kinds.mire : 0, kinds ? kinds.bog : 0, kinds ? 1 - kinds.gravel : 1);
                 if (i && k < segments) {
@@ -218,6 +219,7 @@
         });
         const g = MeshTools.bufferGeometry(THREE, { position: pos, normal: nor, color: col, aGround: cover }, idx);
         g.setAttribute("aSoft", new THREE.Float32BufferAttribute(soft, 4));
+        g.setAttribute("aRelief", new THREE.Float32BufferAttribute(relief, 1));
         const mesh = new THREE.Mesh(g, land.material);
         mesh.position.set(-o.x, -o.y, -o.z);
         mesh.receiveShadow = true;

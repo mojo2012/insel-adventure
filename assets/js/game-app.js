@@ -1503,7 +1503,7 @@
         const pits = IA.PitWork.create(THREE, {
             lava: sights.lava, clamp, smooth, mulberry, config, terrain, LAKES, moisture, riverInfo, waterLevelAt, waterDepthAt, coastDist, groundH, groundSlope, shoreDistance,
             palmHabitatAt, scene, camera, tire, nature, models, groundTex: ground.groundTex, pitUniform: ground.pitUniform, pitMouths: ground.pitMouths,
-            siteTaken: ground.siteTaken, get groundMaterial() {
+            siteTaken: ground.siteTaken, reliefAt: ground.reliefAt, get groundMaterial() {
                 return ground.groundMaterial;
             }, get trenchView() {
                 return ground.trenchView;

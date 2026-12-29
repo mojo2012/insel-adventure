@@ -633,7 +633,7 @@
 
     /**
      * options: trenches, material (of the ground), water (material), scene,
-     *   ground { normals, colors, cover, soft }: the values of the coarse grid points,
+     *   ground { normals, colors, cover, soft, relief }: the values of the coarse grid points,
      *   cut(cell, open): leave a cell out of the coarse ground, or put it back.
      */
     function view(THREE, options) {
@@ -682,7 +682,7 @@
             let v = 0;
             const index = new Uint32Array(keys.length * indices.length);
             const position = new Float32Array(count * 3), normal = new Float32Array(count * 3), color = new Float32Array(count * 3);
-            const cover = new Float32Array(count * 3), soft = new Uint8Array(count * 4);
+            const cover = new Float32Array(count * 3), soft = new Uint8Array(count * 4), relief = new Float32Array(count);
             const from = gently ? { position: new Float32Array(count * 3), normal: new Float32Array(count * 3), color: new Float32Array(count * 3), aGround: new Float32Array(count * 3), aSoft: new Uint8Array(count * 4) } : null;
             keys.forEach(function (key, n) {
                 const cx = key % s, cz = Math.floor(key / s), a = cz * row + cx, corners = [a, a + 1, a + row, a + row + 1];
@@ -699,6 +699,7 @@
                             return values[corners[0] * size + channel] * w[0] + values[corners[1] * size + channel] * w[1] +
               values[corners[2] * size + channel] * w[2] + values[corners[3] * size + channel] * w[3];
                         };
+                        relief[v] = mixed(ground.relief, 1, 0);
                         const up = mixed(ground.normals, 3, 1) || 1, e = 2 * t.fine;
                         const nx = mixed(ground.normals, 3, 0) / up + (gx ? (t.depth(gx + 1, gz) - t.depth(gx - 1, gz)) / e : 0);
                         const nz = mixed(ground.normals, 3, 2) / up + (gz ? (t.depth(gx, gz + 1) - t.depth(gx, gz - 1)) / e : 0);
@@ -744,6 +745,7 @@
             geometry.setAttribute("color", new THREE.BufferAttribute(color, 3));
             geometry.setAttribute("aGround", new THREE.BufferAttribute(cover, 3));
             geometry.setAttribute("aSoft", new THREE.BufferAttribute(soft, 4, true));
+            geometry.setAttribute("aRelief", new THREE.BufferAttribute(relief, 1));
             geometry.setIndex(new THREE.BufferAttribute(index, 1));
             geometry.computeBoundingSphere();
             const made = mesh(geometry, options.material, 2);

@@ -60,7 +60,7 @@
                 origin: { x: e.x, y: y, z: e.z },
                 loose: pitInLoose(e) ? { material: game.groundMaterial, skin: groundSkin, soft: function (/** @type {number} */ x, /** @type {number} */ z) {
                     return softGround.at(x, z);
-                }, textures: groundTex } : null,
+                }, relief: game.reliefAt, textures: groundTex } : null,
                 patch: hollow.filled,
                 depthScale: depthScale(hollow),
                 groundAt: function (/** @type {number} */ dx, /** @type {number} */ dz) {

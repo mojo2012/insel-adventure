@@ -213,8 +213,20 @@
         return { mud: tools.dataTexture(THREE, new Uint8Array([128, 128, 128, 128]), 1, 1, false), meadow: meadowTexture(THREE), litter: litterTexture(THREE), sand: sandTexture(THREE), gravel: gravelTexture(THREE) };
     }
 
+    /* Waves of the near micro-relief: along x, along z, share; its height in metres; from and to which steepness it grows. */
+    const RELIEF = { waves: /** @type {[number, number, number][]} */ ([[0.83, 0.61, 0.5], [-0.47, 1.37, 0.3], [2.11, 2.11, 0.2]]), high: 0.04, level: [0.35, 0.8] };
     /**
-     * Terrain material. The geometry carries aGround: meadow, sand or gravel,
+     * So many metres the ground rises or dips at a point of the height grid, by a smooth noise of its place, to break up
+     * flat stretches. up: height of its normal. Between the points it runs straight (IslandGround.reliefAt): finer ground
+     * that worked it out for itself would not meet the coarse one, and the sky would show through the gap.
+     * @param {number} x @param {number} z @param {number} up
+     */
+    function relief(x, z, up) {
+        return RELIEF.high * smooth(RELIEF.level[0], RELIEF.level[1], up) * RELIEF.waves.reduce((sum, [alongX, alongZ, share]) => sum + Math.sin(x * alongX + z * alongZ) * share, 0);
+    }
+
+    /**
+     * Terrain material. The geometry carries aRelief: relief(), aGround: meadow, sand or gravel,
      * and forest-floor amounts per vertex, and aSoft: mud, morass, bog and one
      * minus gravel (soft-ground.js). Geometry without aSoft reads (0, 0, 0, 1),
      * which is none of them.
@@ -234,24 +246,16 @@
             shader.uniforms.uPitMouths = pitMouths;
             shader.uniforms.uDoors = doors;
             shader.vertexShader = shader.vertexShader
-                .replace("#include <common>", "#include <common>\nattribute vec3 aGround;\nattribute vec4 aSoft;\nvarying vec4 vSoft;\nvarying vec3 vGround;\nvarying vec3 vSurface;\nvarying float vUp;\nuniform float uGroundDetail;")
+                .replace("#include <common>", "#include <common>\nattribute vec3 aGround;\nattribute vec4 aSoft;\nattribute float aRelief;\nvarying vec4 vSoft;\nvarying vec3 vGround;\nvarying vec3 vSurface;\nvarying float vUp;\nuniform float uGroundDetail;")
                 .replace("#include <begin_vertex>", [
                     "#include <begin_vertex>",
                     "vGround = aGround;",
                     "vSoft = vec4(aSoft.xyz, 1.0 - aSoft.w);",
                     "vSurface = position;",
                     "vUp = normal.y;",
-                    "/* Near micro-relief (the ground-detail slider): the ground rises",
-                    "   and dips a few centimetres by a smooth noise of its place, so",
-                    "   flat stretches and straight ditch edges break up. It fades out",
+                    "/* Near micro-relief (the ground-detail slider), see relief(): it fades out",
                     "   with distance and never moves the ground the feet stand on. */",
-                    "{",
-                    "  float nearGround = exp(-distance(cameraPosition, position) * 0.012);",
-                    "  float bump = sin(position.x * 0.83 + position.z * 0.61) * 0.5 +",
-                    "    sin(position.z * 1.37 - position.x * 0.47) * 0.3 +",
-                    "    sin((position.x + position.z) * 2.11) * 0.2;",
-                    "  transformed.y += bump * 0.04 * min(uGroundDetail, 1.0) * nearGround * smoothstep(0.35, 0.8, normal.y);",
-                    "}"].join("\n"));
+                    "transformed.y += aRelief * min(uGroundDetail, 1.0) * exp(-distance(cameraPosition, position) * 0.012);"].join("\n"));
             shader.fragmentShader = shader.fragmentShader
                 .replace("#include <common>", [
                     "#include <common>",
@@ -890,5 +894,5 @@
         this.queued = true;
     };
 
-    InselAdventure.GroundCover = { textures: textures, surface: surface, Grass: Grass };
+    InselAdventure.GroundCover = { textures: textures, surface: surface, relief: relief, Grass: Grass };
 })(typeof window !== "undefined" ? window : globalThis);

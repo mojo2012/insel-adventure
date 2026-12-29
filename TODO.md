@@ -236,14 +236,33 @@ file get more. The game must not change on the way: compare old and new with the
 - [x] How the player walks, jumps, swims, crouches, slides and climbs: `data/movement.js`, `data/climbing.js`.
 - [x] Mud and bog, camera, butterflies and frogs: `data/soft-ground.js`, `data/camera.js`, `data/small-animals.js`
       (tall grass and songbirds already had theirs in their classes).
-- [ ] More rules of the game as data, file by file: felled trees, trenches, balloon and wind, sounds.
-- [ ] How things look as data or named constants: waterfall, ground cover, crags, lava, light and sky (`atmosphere.js`).
-- [ ] Movements of the figure (`player-animation.js`) as animations in its model file, to be edited in Blender. A project of its own.
-- [ ] Shapes still drawn in the code (`nature-models.js`, `place-parts.js`, `wreck-model.js`, `trees-leafy.js`): see which of them the
-      game still builds itself; those become files, the rest goes to the tools.
 
-Left as they are: how the island is calculated from its plan (`terrain-model.js`, `island-ground.js`, planting), since
-pictures and lists have taken over, and the numbers in shaders.
+Still open, 14,005 bare numbers as of 29 December 2026 (`tools/numbers.json` has every file):
+
+- [ ] Rules of the game as data, 2,458 in 39 files: felled trees and their branches, trenches and river courses,
+      balloon and wind, sounds, chopping, digging, hunting, fields, building, resting. Most: felled-trees 155,
+      game-sound 153, trenches 148, balloon 130, forest-streaming 119, hunting-actions 107.
+- [ ] Classes of things, animals and places, 775 in 31 files: `abilities/`, `animals/`, `entities/`, `wilds/`,
+      `pieces/`: amounts into their `settings`, above all how animals walk, swim, roam and swarm, piles and the ground
+      of places. Most: abilities/walks 95, abilities/swims 78, abilities/piles 73, abilities/roams 70,
+      abilities/swarms 69, abilities/site-ground 61.
+- [ ] Looks, 2,577 in 26 files: waterfall, ground cover, crags, lava, light and sky (`atmosphere.js`), water, sea
+      rocks, old paths. Most: ground-cover 336, waterfall 330, sea-rocks 172, crag-scenery 160, lava-contact 159,
+      old-paths 154.
+- [ ] Movements of the figure, 998 in 7 files: as animations in its model file, to be edited in Blender. A project of
+      its own. Most: player-animation 753, climb-holds 100, ledge-pull 41, aim-view 37, player-model 29, work-moves
+      22.
+- [ ] Shapes still drawn in the code, 2,765 in 18 files: see which of them the game still builds itself; those become
+      files, the rest goes to the tools. Most: nature-models 827, place-parts 568, pit-model 314, wreck-model 258,
+      interiors 193, building-models 86.
+- [ ] Map and logbook, 818 in 2 files: the drawn map: strokes, hatching, signs, as data or named constants. Most:
+      paper-map 748, minimap 70.
+- [ ] The rest, 1,870 in 86 files: panels, camera and figure, multiplayer, saves, drawing (game-app 141,
+      butterfly-meadows 123, instancing 90, core 84, places 79, player-climbing 78, ...). Mostly lengths of time,
+      sizes on the screen and tolerances: a named constant where the file is worked on anyway.
+
+Left as they are, 1,744 in 11 files: how the island is calculated from its plan (`terrain-model.js`, `island-ground.js`,
+planting), since pictures and lists have taken over. The numbers in shaders are not counted.
 
 ### Speed
 

@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Behoben", title: "Keine hellen Risse im Boden",
+            text: "Rund um Gräben und andere aufgegrabene Stellen zogen sich dünne helle Linien durch die Wiese, durch die man unter die Insel sah. Jetzt schließt der Boden dort lückenlos an.",
+            en: { title: "No bright cracks in the ground",
+                text: "Around trenches and other dug-up places thin bright lines ran through the meadow, and one could see below the island. Now the ground joins up there without a gap." } },
         { tag: "Behoben", title: "Schwimmen mit freiem Blick",
             text: "Wer beim Schwimmen oder Tauchen durch die Augen der Figur schaute, sah ihr Gesicht und ihre Augäpfel vor sich. Jetzt sitzt der Blick wirklich in den Augen, bleibt beim Schwimmen über dem Wasser, und nur Hände und Arme kommen ins Bild.",
             en: { title: "Swimming with a clear view",

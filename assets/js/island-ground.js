@@ -30,7 +30,9 @@
             return terrain.places.reserved(x, z, margin || 0);
         }
         /* Ground colours and cover per terrain vertex, filled by island(). */
-        let groundColors, groundAttrs, groundSoft, groundGeo, groundMaterial;
+        let groundColors, groundAttrs, groundSoft, /** @type {any} */ groundGeo, groundMaterial;
+        /** @type {any} metres by grid point */
+        const groundRelief = new Float32Array((TERRAIN_SEG + 1) ** 2);
         const groundTiles = [];
         let trenchView = null;
         /* Metres from the camera at which the shadows of trees end and painted shade takes over. */
@@ -214,6 +216,8 @@
             groundSoft = new THREE.BufferAttribute(new Uint8Array(p.count * 4), 4, true);
             geo.setAttribute("aSoft", groundSoft);
             geo.setAttribute("normal", new THREE.BufferAttribute(terrainNormals(row, step), 3));
+            geo.setAttribute("aRelief", new THREE.BufferAttribute(groundRelief, 1));
+            layRelief();
             const terrainMat = new THREE.MeshStandardMaterial({
                 vertexColors: true, roughness: 0.98, metalness: 0, envMapIntensity: 0.10
             });
@@ -235,7 +239,7 @@
             /* Tiles share all vertices; only those in view are drawn. */
             tiles.forEach(function (tile) {
                 const g = new THREE.BufferGeometry();
-                ["position", "normal", "color", "aGround", "aSoft"].forEach(function (name) {
+                ["position", "normal", "color", "aGround", "aSoft", "aRelief"].forEach(function (name) {
                     g.setAttribute(name, geo.attributes[name]);
                 });
                 g.setIndex(new THREE.BufferAttribute(indices.subarray(tile.from, tile.to), 1));
@@ -291,6 +295,21 @@
                 });
             }
         }
+        /** Works out the micro-relief of all grid points from their normals. */
+        function layRelief() {
+            const { position, normal, aRelief } = groundGeo.attributes;
+            for (let i = 0; i < groundRelief.length; i++) {
+                groundRelief[i] = InselAdventure.GroundCover.relief(position.getX(i), position.getZ(i), normal.getY(i));
+            }
+            aRelief.needsUpdate = true;
+        }
+        /** The micro-relief anywhere, on the triangles of the ground. @param {number} x @param {number} z */
+        function reliefAt(x, z) {
+            const gx = clamp((x + TERRAIN_SIZE / 2) / TERRAIN_STEP, 0, TERRAIN_SEG), gz = clamp((z + TERRAIN_SIZE / 2) / TERRAIN_STEP, 0, TERRAIN_SEG);
+            const ix = Math.min(Math.floor(gx), TERRAIN_SEG - 1), iz = Math.min(Math.floor(gz), TERRAIN_SEG - 1), fx = gx - ix, fz = gz - iz;
+            const row = TERRAIN_SEG + 1, a = iz * row + ix, b = groundRelief[a + 1], c = groundRelief[a + row], d = groundRelief[a + row + 1];
+            return fx + fz <= 1 ? groundRelief[a] * (1 - fx - fz) + b * fx + c * fz : b * (1 - fz) + c * (1 - fx) + d * (fx + fz - 1);
+        }
         function terrainNormals(row, step) {
             const normals = new Float32Array(row * row * 3);
             for (let i = 0; i < row * row; i++) {
@@ -321,7 +340,7 @@
             }, set trenchView(value) {
                 trenchView = value;
             },
-            cutGround, updateGroundTiles, terrainNormals, groundDetail
+            cutGround, updateGroundTiles, terrainNormals, layRelief, reliefAt, groundRelief, groundDetail
         };
     }
 
