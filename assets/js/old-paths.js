@@ -439,13 +439,17 @@
 
         /** The paths of an island. free(x, z, r) is false at trunks and rocks, snow(x, z) says how white it is. */
         static onIsland(terrain, free, snow) {
-            const places = terrain.places, temple = places.find("temple")[0], fortress = places.find("fortress")[0], circle = terrain.landmarks[2], scale = Math.min(1, terrain.config.scale);
+            const { KeepsFree, Walled, OldRoads } = InselAdventure.SiteAbilities;
+            const places = terrain.places, walled = places.able(Walled), circle = terrain.landmarks[2], scale = Math.min(1, terrain.config.scale);
             function front(place, z) {
                 return [place.x + place.ux * z, place.z + place.uz * z];
             }
             function towards(from, to, r) {
                 const d = Math.hypot(to.x - from.x, to.z - from.z) || 1; return [from.x + (to.x - from.x) / d * r, from.z + (to.z - from.z) / d * r];
             }
+            const around = places.able(KeepsFree).filter(function (p) {
+                return !p.has(Walled);
+            });
             const land = {
                 height: function (x, z) {
                     return terrain.groundHeightAt(x, z);
@@ -455,10 +459,11 @@
                     if (terrain.groundHeightAt(x, z) < 2 || terrain.waterDepthAt(x, z) > 0) {
                         return false;
                     }
-                    return !places.list.some(function (p) {
-                        return p.kind !== "temple" && p.kind !== "fortress" && p.clear && Math.hypot(p.x - x, p.z - z) < p.clear;
-                    }) &&
-            !walled(temple, x, z, 32, 19, 34) && !walled(fortress, x, z, 19, 16, 14.5);
+                    return !around.some(function (p) {
+                        return Math.hypot(p.x - x, p.z - z) < p.get(KeepsFree).clear;
+                    }) && !walled.some(function (p) {
+                        return p.get(Walled).holds(x, z);
+                    });
                 },
                 /* Old ways are where people still walk. */
                 ease: function (x, z) {
@@ -471,22 +476,28 @@
                     return terrain.noise.value(x, z);
                 }, snow: snow
             };
-            /** Within the walls of a place: half its width, to its back and its front. */
-            function walled(place, x, z, half, back, before) {
-                const dx = x - place.x, dz = z - place.z;
-                if (dx * dx + dz * dz > 2500) {
-                    return false;
-                }
-                const u = dx * place.ux + dz * place.uz;
-                return u > -back && u < before && Math.abs(dx * place.uz - dz * place.ux) < half;
-            }
-            const trail = terrain.trails[3], meet = trail[trail.length - 3];
-            return new OldPaths(land, [
-                { id: "temple", from: front(temple, 36), to: meet, length: 260 * scale + 40, half: 1.55, whole: 0.97 },
-                { id: "circle", from: front(temple, 37), to: towards(temple, circle, 200 * scale + 60), length: 170 * scale + 30, half: 1.2, whole: 0.80 },
-                { id: "fortress", from: front(fortress, 15), to: 190 * scale + 20, length: 260 * scale + 40, half: 1.0, whole: 0.92 },
-                { id: "stones", from: towards(circle, temple, 13), to: towards(circle, temple, 120 * scale + 40), length: 110 * scale + 20, half: 1.2, whole: 0.72 }
-            ]);
+            const trail = terrain.trails[3], ends = {
+                    trail: function () {
+                        return trail[trail.length - 3];
+                    },
+                    circle: function (/** @type {any} */ place) {
+                        return towards(place, circle, 200 * scale + 60);
+                    },
+                    valley: function () {
+                        return 190 * scale + 20;
+                    }
+                }, /** @type {any[]} */ roads = [], /** @type {any[]} */ back = [];
+            places.able(OldRoads).forEach(function (place) {
+                place.get(OldRoads).settings.roads.forEach(function (/** @type {any} */ road) {
+                    roads.push({ id: road.id, from: front(place, road.ahead), to: ends[/** @type {keyof typeof ends} */ (road.to)](place),
+                        length: road.length[0] * scale + road.length[1], half: road.half, whole: road.whole });
+                    if (road.to === "circle") {
+                        /* What is left of the same road at its other end. */
+                        back.push({ id: "stones", from: towards(circle, place, 13), to: towards(circle, place, 120 * scale + 40), length: 110 * scale + 20, half: 1.2, whole: 0.72 });
+                    }
+                });
+            });
+            return new OldPaths(land, roads.concat(back));
         }
     }
     OldPaths.route = route;

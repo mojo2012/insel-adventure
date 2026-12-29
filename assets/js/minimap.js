@@ -8,8 +8,13 @@
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
-    /* What stands on the map for the places: their sign and which explanation
-       (sights.tips in lang/) fits; the big rocks and arches are numbered. */
+    if (typeof require === "function" && !InselAdventure.Catalogs) {
+        require("./catalogs.js");
+    }
+
+    /* What stands on the map for the sights of the landscape: their sign and which explanation
+       (sights.tips in lang/) fits; the big rocks and arches are numbered. Those of the places
+       are in their classes (OnMap, sites/). */
     const SIGHT_LOOKS = {
         lake: [null, "lake"],
         peak: ["peak", "rock"],
@@ -18,25 +23,11 @@
         giantTree: ["tree", "giantTree"],
         sunTemple: ["temple", "temple"],
         secondWreck: ["wreck", "wreck"],
-        volcano: ["volcano", "volcano"],
-        cave: ["cave", "cave"],
-        cave1: ["grave", "grave"],
-        cave2: [null, "caveLake"],
-        mine: ["mine", "mine"],
-        cliffCave2: ["cave", "cave"],
-        settlement: ["mine", "settlement"],
-        firesite: ["temple", "fireTemple"],
-        firetemple: ["temple", "embers"],
-        colliery: ["mine", "crystals"],
-        village: ["village", "village"],
-        fortress: ["fort", "fortress"],
-        ship: ["wreck", "wreck"],
-        capsized: ["wreck", "capsized"],
-        flotsam: ["wreck", "flotsam"],
-        balloon: ["balloon", "balloon"]
+        volcano: ["volcano", "volcano"]
     };
     function sightLook(id) {
-        return SIGHT_LOOKS[id] || (/^rock/.test(id) ? ["peak", "rock"] : ["arch", "arch"]);
+        const place = InselAdventure.Catalogs.sights[id];
+        return place ? [place.sign, place.tip] : SIGHT_LOOKS[id] || (/^rock/.test(id) ? ["peak", "rock"] : ["arch", "arch"]);
     }
     function sightSign(id) {
         return sightLook(id)[0];

@@ -18,7 +18,7 @@
         } = game;
         const Plan = InselAdventure.MinePlan, line = Plan.main, SEAT = 0.52, WHEELS = 0.17, FIRST = 4.6;
         const mine = places.caves.filter(function (c) {
-                return c.place.kind === "colliery";
+                return c.place.has(InselAdventure.SiteAbilities.Railway);
             })[0], cart = { s: Plan.START, v: 0 };
         const toWorld = mine.field.toWorld.bind(mine.field), root = new THREE.Group(), body = places.model("props/lorry");
         let riding = false, joint = 0, lean = 0;

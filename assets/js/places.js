@@ -16,9 +16,7 @@
     /* The drawn rock is coarser than the cave's formula: a camera closer than this looks through it. */
     const CLEAR = 0.32;
     const CaveField = InselAdventure.Interiors.CaveField, SolidBoxes = InselAdventure.Interiors.SolidBoxes, RelicLog = InselAdventure.RelicLog;
-
-    const CAVES = ["", "crack", "tomb", "pool"];   // plan by index of the hidden caves
-
+    const { Hollow, Stands, OnMap, Diggings, FireBowls, LavaHall, HangsInTree } = InselAdventure.SiteAbilities;
 
     /* ---------- The whole ---------- */
     /**
@@ -53,19 +51,15 @@
             return (caveRock = Parts.daylit(caveRock));
         }
 
-        terrain.places.list.forEach(function (place) {
-            if (!/cave|mine|colliery|firetemple/i.test(place.kind)) {
-                return;
-            }
-            const plan = place.kind === "cliffCave" ? place.room : place.kind === "cave" ? CAVES[place.index] : place.kind;
-            const field = new CaveField(place, plan, o.ground, terrain.noise), root = new THREE.Group();
+        terrain.places.able(Hollow).forEach(function (place) {
+            const field = new CaveField(place, place.get(Hollow).plan, o.ground, terrain.noise), root = new THREE.Group();
             field.obstacles = [];
             root.position.set(place.x, place.h, place.z);
             root.rotation.y = place.rot;
             root.updateMatrixWorld(true);
             root.visible = false;
             group.add(root);
-            const scene = InselAdventure.PlaceScenes.read(THREE, o.scenes[place.id], mats, o.models);
+            const scene = InselAdventure.PlaceScenes.read(THREE, o.scenes[place.scene], mats, o.models);
             field.obstacles = scene.obstacles;
             caves.push({ place: place, field: field, root: root, scene: scene, built: false });
             field.openings().forEach(function (o) {
@@ -84,7 +78,7 @@
             scene.paintings.forEach(function (p) {
                 inside.add(Parts.decal(THREE, geometry, p.at, p.rot, p.width, p.height, Parts.paintingMaterial(THREE, p.picture)));
             });
-            if (cave.place.kind === "colliery") {
+            if (cave.place.has(Diggings)) {
                 works = worksOf(cave);
             }
             inside.traverse(function (m) {
@@ -99,7 +93,7 @@
                 cave.pool = { x: cave.field.toWorld(pool[1], pool[0]).x, z: cave.field.toWorld(pool[1], pool[0]).z, r: pool[3] };
             }
             cave.root.add(inside);
-            if (cave.place.kind === "firetemple") {
+            if (cave.place.has(FireBowls)) {
                 fires = InselAdventure.FireTemple.create(THREE, { cave: cave, log: log, reducedMotion: o.reducedMotion });
             }
         }
@@ -172,28 +166,19 @@
             group.add(root);
             api.cliffMesh = rock;
         }
-        /* Temple, fortress, village, ship and the settlement of the miners. */
+        /* What stands under the open sky. */
         const sites = [];
         /** @type {any} */
         let gate = null;
-        const SIGHT = { relic: [160, 380], flotsam: [220, 480], capsized: [1100, 2000], balloon: [340, 900], other: [420, 1300] };   // seen from: low, better
-        terrain.places.list.forEach(function (place) {
-            if (/cave|mine|colliery|firetemple/i.test(place.kind)) {
-                return;
-            }
-            /* Village and ships count heights from the sea, the others from their ground. */
-            const base = /temple|fortress|settlement|firesite|relic|balloon/.test(place.kind) ? place.h : 0, root = new THREE.Group();
-            function world(x, z) {
-                return { x: place.x + x * place.uz + z * place.ux, z: place.z - x * place.ux + z * place.uz };
-            }
+        terrain.places.able(Stands).forEach(function (place) {
+            const base = place.get(Stands).base, root = new THREE.Group(), world = place.toWorld.bind(place);
             function groundAt(x, z) {
                 const p = world(x, z); return o.ground(p.x, p.z) - base;
             }
             root.position.set(place.x, base, place.z);
             root.rotation.y = place.rot;
             const site = {
-                /* What the people of the sun left in the woods is of a few forms only, each a file. */
-                scene: InselAdventure.PlaceScenes.read(THREE, o.scenes[place.kind === "relic" ? "relic-" + place.form : place.id], mats, o.models, groundAt, true),
+                scene: InselAdventure.PlaceScenes.read(THREE, o.scenes[place.scene], mats, o.models, groundAt, true),
                 levels: levelsOf, place: place, base: base, root: root, world: world, low: low, THREE: THREE, tree: o.tree, ground: groundAt,
                 solid: function (b) {
                     const p = world(b.x, b.z); return boxes.add({ x: p.x, z: p.z, hx: b.hx, hz: b.hz, rot: place.rot + b.rot, y0: base + b.y0, y1: base + b.y1, y2: b.y2 == null ? null : base + b.y2 });
@@ -209,7 +194,7 @@
                 root.add(shut.group);
                 gate = { mesh: shut.group, x: before.x, z: before.z, at: base + shut.y, box: site.solid(shut.solids[0]), open: 0 };
             }
-            if (place.kind === "balloon") {
+            if (place.has(HangsInTree)) {
                 InselAdventure.Balloon.hang(site);
                 writeSigns(site.scene.parts.basket.signs, site.scene.parts.basket.group);
             }
@@ -275,34 +260,10 @@
         }
 
         /* What is worth a mark on the map; caves only once somebody stands there. */
-        const MARKED = ["cave", "cave1", "cave2", "mine", "cliffCave2", "settlement", "firesite", "firetemple", "colliery", "village", "fortress", "ship", "capsized", "flotsam", "balloon"];
-        const sights = terrain.places.list.filter(function (p) {
-            return MARKED.indexOf(p.id) >= 0;
+        const sights = terrain.places.able(OnMap).filter(function (p) {
+            return p.entry.onMap !== false;
         }).map(function (p) {
-            const small = /cave/i.test(p.kind);
-            if (p.kind === "settlement") {
-                return { id: p.id, name: phrase("sights.names." + p.id), x: p.x + p.ux * 52, z: p.z + p.uz * 52, y: null, r: 48, found: false, late: true };
-            }
-            if (p.kind === "firesite") {
-                return { id: p.id, name: phrase("sights.names." + p.id), x: p.x + p.ux * 44, z: p.z + p.uz * 44, y: null, r: 46, found: false, late: true };
-            }
-            if (p.kind === "flotsam") {
-                return { id: p.id, name: phrase("sights.names." + p.id), x: p.x - p.ux * 22, z: p.z - p.uz * 22, y: null, r: 36, found: false, late: true };
-            }
-            /* Far out at sea: seeing it is enough, "seen" is from how far and up to which height of it one looks. */
-            if (p.kind === "capsized") {
-                return { id: p.id, name: phrase("sights.names." + p.id), x: p.x, z: p.z, y: null, r: 60, seen: { from: 900, top: 8 }, found: false, late: true };
-            }
-            if (p.kind === "balloon") {
-                return { id: p.id, name: phrase("sights.names." + p.id), x: p.x, z: p.z, y: null, r: 24, found: false, late: true };
-            }
-            if (p.kind === "colliery" || p.kind === "firetemple") {
-                const deep = caves.filter(function (c) {
-                    return c.place === p;
-                })[0].field.toWorld(p.kind === "colliery" ? -4 : 0, p.kind === "colliery" ? -90 : -84);
-                return { id: p.id, name: phrase("sights.names." + p.id), x: deep.x, z: deep.z, y: p.h, r: 9, found: false, late: true };
-            }
-            return { id: p.id, name: phrase("sights.names." + p.id), x: p.x, z: p.z, y: small ? p.h : null, r: small ? 13 : p.kind === "mine" ? 22 : 60, found: false };
+            return p.get(OnMap).mark(phrase("sights.names." + p.id));
         });
 
         const api = {
@@ -379,13 +340,13 @@
             /** Heat from the lava lakes in the hall of the fire temple. */
             lavaHeat: function (x, y, z) {
                 const cave = caves.filter(function (c) {
-                    return c.place.kind === "firetemple";
+                    return c.place.has(LavaHall);
                 })[0];
                 if (!cave) {
                     return { heat: 0, touch: false, distance: 99 };
                 }
                 const local = cave.field.toLocal(x, z), up = y - cave.place.h;
-                if (local.z > -60 || local.z < -112 || Math.abs(local.x) > 18 || up < -14 || up > 2) {
+                if (!cave.place.get(LavaHall).holds(local.x, up, local.z)) {
                     return { heat: 0, touch: false, distance: 99 };
                 }
                 return InselAdventure.TemplePlan.heatAt(local.x, local.z, up);
@@ -559,7 +520,7 @@
                     });
                 }
                 if (fires) {
-                    fires.update(x, y, z, dt, !!current && best.place.kind === "firetemple" && (current.depth > 0 || bestD < 14));
+                    fires.update(x, y, z, dt, !!current && best.place.has(FireBowls) && (current.depth > 0 || bestD < 14));
                 }
                 if (Math.hypot(x - checked.x, z - checked.z) < 3) {
                     return;
@@ -573,7 +534,7 @@
                     }
                 });
                 sites.forEach(function (s) {
-                    s.root.visible = Math.hypot(s.place.x - x, s.place.z - z) < (SIGHT[s.place.kind] || SIGHT.other)[low ? 0 : 1];
+                    s.root.visible = Math.hypot(s.place.x - x, s.place.z - z) < s.place.get(Stands).settings.seen[low ? 0 : 1];
                 });
                 finds.forEach(function (f) {
                     if (f.mesh) {

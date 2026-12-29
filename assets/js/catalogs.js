@@ -1,6 +1,6 @@
 /**
  * Insel Adventure - the things of the game: the data of data/ and the texts of
- * lang/ put together in Catalogs, with the classes of entities/, tools/, items/, animals/, wilds/ and relics/.
+ * lang/ put together in Catalogs, with the classes of entities/, tools/, items/, animals/, wilds/, sites/ and relics/.
  *
  * Whoever needs an item, tool, recipe or building asks here and gets one object
  * with its numbers and its names. A new item is a class in items/ and needs its texts in
@@ -98,6 +98,16 @@
         require("./wilds/stones.js");
         require("./wilds/trunks.js");
         require("./data/world.js");
+        require("./data/caves.js");
+        require("./sites/cliff.js");
+        require("./sites/caves.js");
+        require("./sites/sun-people.js");
+        require("./sites/woods.js");
+        require("./sites/coast.js");
+        require("./sites/st-barbara.js");
+        require("./sites/fire-mountain.js");
+        require("./sites/albatros.js");
+        require("./sites/aurora.js");
         require("./relics/cliff.js");
         require("./relics/caves.js");
         require("./relics/mine.js");
@@ -283,13 +293,24 @@
                 throw new Error("Thing \"" + Kind.id + "\": Seed.grows: nothing called \"" + seed.grows + "\" grows OnFields.");
             }
         });
-        /* What there is to find, and what is written about it. */
-        const { Relics, RelicAbilities: { Tells, Holds, IsTool } } = InselAdventure, /** @type {string[]} */ places = [], /** @type {Record<string, number>} */ many = {};
-        data.world.places.forEach(function (/** @type {any} */ entry) {
-            const before = many[entry.kind] || 0;   // cave, cave1, cave2, as in terrain-places.js
-            places.push(entry.kind + (before || ""));
-            many[entry.kind] = before + 1;
+        /* The places of the island and what is written about them on the map. */
+        const { Sites, SiteAbilities: { Hollow } } = InselAdventure, looks = Sites.looks(data.world.places);
+        const places = Sites.named(data.world.places).map(function (/** @type {any} */ one) {
+            const hollow = Sites.settings(one.entry.kind, Hollow), plan = hollow && (one.entry.room || hollow.plan);
+            if (hollow && !data.caves[plan]) {
+                throw new Error("places in data/world.js: \"" + one.id + "\" needs a room, one of " + Object.keys(data.caves).join(", ") + ".");
+            }
+            return one.id;
         });
+        Object.keys(looks).forEach(function (id) {
+            [["names", id], ["titles", id], ["tips", looks[id].tip]].forEach(function (/** @type {any} */ one) {
+                if (!texts.ui.sights[one[0]][one[1]]) {
+                    throw new Error("Place \"" + id + "\": the text \"" + one[1] + "\" is missing under ui.sights." + one[0] + " in the language file.");
+                }
+            });
+        });
+        /* What there is to find, and what is written about it. */
+        const { Relics, RelicAbilities: { Tells, Holds, IsTool } } = InselAdventure;
         Relics.all().forEach(function (/** @type {any} */ Kind) {
             const who = "Thing \"" + Kind.id + "\": ", holds = Relics.settings(Kind.id, Holds), tool = Relics.settings(Kind.id, IsTool);
             worded(Relics, Kind, "relics", texts.relics[Kind.id]);
@@ -329,6 +350,8 @@
             animals: Object.freeze(texts.animals),
             wilds: Object.freeze(texts.wilds),
             relics: Object.freeze(texts.relics),
+            /* Sign and explanation of the places on the map. */
+            sights: Object.freeze(looks),
             /* Words about being at a fire or workshop, and those every recipe may use. */
             places: Object.freeze(texts.places),
             work: Object.freeze(texts.work),

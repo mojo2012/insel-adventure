@@ -1,7 +1,7 @@
 /**
  * Insel Adventure - data: the shape of the caves, mines and halls under the mountain.
  *
- * One entry is one cave; which place has which is in places.js and data/world.js, what
+ * One entry is one cave; which place has which is in its class (Hollow, sites/) or its room in data/world.js, what
  * stands in it is in assets/scenes. Metres in the frame of the cave: x to the side, y up
  * from the door sill, z out of the hill. The mouth is at z = 0, the depths have negative z.
  *

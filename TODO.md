@@ -180,8 +180,10 @@ entries that refer to it, or the game gets too slow:
 Places and story:
 
 - [x] Relics and what one reads (`relic.js`, `relics/`: 48 finds and 27 supplies, their texts under `relics` in `lang/`)
-- [ ] Kinds of places: cave, mine, temple, village, ship and others (`places.js`, `terrain-places.js`)
-- [ ] What moves there: gates, doors, the mine cart, the balloon
+- [x] Kinds of places: 15 classes in `sites/` (`site.js`, `abilities/site-ground.js`): cave, mine, temple, village, ship and
+      others. Where each lies stays in `data/world.js`; `tests/sites.test.js` watches that no other file asks for one by name
+- [ ] What moves there: gates, doors, the fall of rock, the mine cart, the balloon. So far the places only say that they have one
+      (`Diggings`, `Railway`, `FireBowls`, `HangsInTree`)
 - [ ] Discoveries and the aim of the game (win condition)
 
 No classes of this kind, these are the engine: ground, water, weather, light, sky, sound, camera, moving and

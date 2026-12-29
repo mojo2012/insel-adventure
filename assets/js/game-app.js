@@ -631,8 +631,8 @@
             } },
             models,
             rockMaterial: nature.rockMaterial(0x8b867c, H(118), { mossScale: 0.45 }),
-            surf: terrain.places.find("capsized").map(function (p) {
-                return { x: p.x, z: p.z, turn: p.rot, long: 36, wide: 9 };
+            surf: terrain.places.able(IA.SiteAbilities.BreaksWaves).map(function (p) {
+                const hull = p.get(IA.SiteAbilities.BreaksWaves).settings; return { x: p.x, z: p.z, turn: p.rot, long: hull.long, wide: hull.wide };
             }),
             addSolid: function (ax, az, bx, bz, r) {
                 instancing.collisionGrid.addCapsule(ax, az, bx, bz, r, { rock: true });

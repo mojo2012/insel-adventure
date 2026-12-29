@@ -28,9 +28,6 @@ test("names in the world lead somewhere", () => {
     world.places.forEach((entry, i) => {
         const name = entry.kind + ", place " + i;
         assert.ok(TerrainPlaces.SITES[entry.site], name + ": site " + entry.site);
-        if (entry.yard) {
-            assert.ok(world.yards[entry.yard], name + ": yard " + entry.yard);
-        }
         if (entry.sight) {
             assert.ok(world.sights.some((sight) => sight.id === entry.sight), name + ": sight " + entry.sight);
         }

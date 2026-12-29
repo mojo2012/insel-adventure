@@ -7,12 +7,13 @@ require("../assets/js/terrain-places.js");
 const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
 const { CaveField, SolidBoxes } = require("../assets/js/interiors.js");
 
-const plans = place => place.kind === "cliffCave" ? place.room : place.kind === "cave" ? ["", "crack", "tomb", "pool"][place.index] : place.kind;
+const { Hollow } = globalThis.InselAdventure.SiteAbilities;
+const plans = (place) => place.get(Hollow).plan;
 
 for (const size of ["small", "normal", "large", "huge"]) {
     const terrain = new TerrainModel(new GameConfig(size));
     terrain.places.open();
-    const caves = terrain.places.list.filter(p => /cave|mine|colliery|firetemple/i.test(p.kind))
+    const caves = terrain.places.able(Hollow)
         .map(p => new CaveField(p, plans(p), (x, z) => terrain.groundHeightAt(x, z), terrain.noise));
 
     test("caves lie under solid ground: " + size, () => {
@@ -167,7 +168,7 @@ test("rock closes the ground that is cut away at every cave mouth and window", (
     const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND));
     terrain.places.open();
     const tools = globalThis.InselAdventure.MeshTools, original = tools.bufferGeometry;
-    for (const place of terrain.places.list.filter(p => /cave|mine|colliery|firetemple/i.test(p.kind))) {
+    for (const place of terrain.places.able(Hollow)) {
         const field = new CaveField(place, plans(place), (x, z) => terrain.groundHeightAt(x, z), terrain.noise);
         for (const quality of [0.36, 0.6]) {
             let /** @type {any} */ mesh;
@@ -196,8 +197,8 @@ test("rock closes the ground that is cut away at every cave mouth and window", (
 test("no window of a cave leads into the slope beside it", () => {
     const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND));
     terrain.places.open();
-    for (const place of terrain.places.list.filter(p => p.kind === "cliffCave")) {
-        const field = new CaveField(place, place.room, (x, z) => terrain.groundHeightAt(x, z), terrain.noise);
+    for (const place of terrain.places.find("cliffCave")) {
+        const field = new CaveField(place, plans(place), (x, z) => terrain.groundHeightAt(x, z), terrain.noise);
         /* Ground is only drawn from above: from inside, a slope before the window would be a hole. */
         for (const o of field.openings().slice(1)) {
             for (let x = -1; x <= 1; x += 0.25) {
@@ -210,7 +211,7 @@ test("no window of a cave leads into the slope beside it", () => {
 test("nobody walks through the rock around a cave mouth or window, and every door stays free", () => {
     const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND)), ground = (x, z) => terrain.groundHeightAt(x, z);
     terrain.places.open();
-    for (const place of terrain.places.list.filter(p => /cave|mine|colliery|firetemple/i.test(p.kind))) {
+    for (const place of terrain.places.able(Hollow)) {
         const field = new CaveField(place, plans(place), ground, terrain.noise), i = field.toWorld(0, 0), o = field.toWorld(0, 1);
         for (let x = -9; x <= 9; x += 0.5) {
             let at = field.toWorld(x, 9), y = ground(at.x, at.z);

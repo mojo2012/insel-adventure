@@ -968,7 +968,7 @@ Every change has to keep to these three rules.
 3. **The game stays easy to mod: engine and content are kept apart.** The engine knows how
    things work, the content says what there is. Content is `assets/js/data/`, `assets/js/lang/`,
    `assets/js/entities/`, `assets/js/pieces/`, `assets/js/tools/`, `assets/js/items/`,
-   `assets/js/animals/`, `assets/js/wilds/`, `assets/js/relics/`,
+   `assets/js/animals/`, `assets/js/wilds/`, `assets/js/sites/`, `assets/js/relics/`,
    `assets/models/` and `assets/scenes/`, and each can be maintained without the engine, also by
    hand with a text editor or Blender. So numbers, names and lists belong in the
    data tables and not in the code; the engine asks for properties of a thing and does
@@ -1165,6 +1165,13 @@ Three.js dependency and can be tested in Node.
 - `assets/js/interiors.js` — `CaveField` (caves as distance fields: walls,
   floor, daylight, collision) and `SolidBoxes` (floors, stairs and walls of
   buildings), free of DOM and Three.js
+- `assets/js/site.js` — `Site`: the places of the island (caves, mines, temples, the village, wrecks), one class per kind in
+  `assets/js/sites/`. Abilities: `Stands` (under the open sky) or `Hollow` (a cave of `data/caves.js`), `ManyForms`, `OnMap`
+  (sign, explanation, and how near one finds it), `Walled`, `OldRoads`, `FillsWater`, `BreaksWaves`, `Diggings`, `Railway`,
+  `FireBowls`, `LavaHall`, `HangsInTree`. Where a place lies is an entry of `places` in `data/world.js`, what stands there is
+  `assets/scenes/<id>.glb`, its names are under `ui.sights` in `lang/`
+- `assets/js/abilities/site-ground.js` — how a place shapes the ground (`LevelGround`, `RockFace`, `Yard`, `Doorstep`,
+  `LowShore`) and what it keeps free (`KeepsFree`, `FreeByForm`, `OpenSea`)
 - `assets/js/relic.js` — `Relic`: what there is to find in the old places, one class each in `assets/js/relics/`, one file for
   every part of the story. Abilities: `Tells` (a card with a piece of the story), `Stays` (only looked at), `Holds` (supplies),
   `IsTool`, `OpensGate`, `Warms`, `Shines` (a lamp that never burns out), `KnowsFires`. Title and story are under `relics.<id>`

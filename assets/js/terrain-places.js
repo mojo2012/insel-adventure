@@ -1,9 +1,9 @@
 /**
  * Insel Adventure - sites of the places worth finding.
  *
- * Chooses where villages, temples, caves, the mine and the sea wreck lie and
- * shapes the ground for them: level sites, a steep face for every cave mouth
- * and the great sea cliff with a ledge to walk along. Works on a TerrainModel,
+ * Chooses where the places of data/world.js lie, lets each shape its ground
+ * (sites/, abilities/site-ground.js) and makes the great sea cliff with a
+ * ledge to walk along. Works on a TerrainModel,
  * without DOM or Three.js. Distances are metres and do not scale with the
  * island: a door is as high on a small island as on a large one.
  *
@@ -23,9 +23,11 @@
     if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.world)) {
         require("./data/world.js");
     }
+    if (typeof require === "function" && !InselAdventure.Catalogs) {
+        require("./catalogs.js");   // brings the classes of all places along
+    }
+    const Sites = InselAdventure.Sites, { ManyForms, ShapesGround, OpenSea } = InselAdventure.SiteAbilities;
     const WORLD = InselAdventure.GameData.world, CLIFF = WORLD.cliff;   // a is the way along the cliff in metres
-    /* Metres around each form that stay free of what the people of the sun left, see assets/scenes/relic-*.glb. */
-    const RELIC_ROOM = { head: 4.4, pillars: 4.6, guardian: 4.2, stelae: 4.4, pointer: 3.8, gate: 5.6, snake: 5.4, altar: 4.6, fallen: 4.4, house: 5.4 };
 
     /** Height of the ledge along the cliff. */
     function ledgeAt(a) {
@@ -77,7 +79,8 @@
         },
         plan: function (places, entry, count) {
             const at = places.model.place(entry.at[0], entry.at[1]), x = at[0], z = at[1];
-            const out = entry.turn != null ? entry.turn : entry.form === "pointer" ? places.toNearestGoal(x, z) : count * 2.4;
+            const many = Sites.settings(entry.kind, ManyForms);
+            const out = entry.turn != null ? entry.turn : many && many.forms[entry.form].points ? places.toNearestGoal(x, z) : count * 2.4;
             return { x: x, z: z, out: out, h: places.model.carvedHeightAt(x, z) };
         },
         /** On the lonely rock off the starting beach, see plan() in sea-rocks.js. */
@@ -86,19 +89,17 @@
             return { x: Math.cos(theta) * r - Math.cos(facing) * entry.away, z: Math.sin(theta) * r + Math.sin(facing) * entry.away, out: facing, h: 0 };
         }
     };
-    /* What a place keeps of its entry; the rest only helps to find the spot. */
-    const KEPT = ["room", "index", "clear", "spots", "flat", "fade", "face", "late", "deep", "wide", "crown", "range", "form"];
 
     class TerrainPlaces {
         constructor(model) {
             /** @type {any[]} */ this.goals;
             this.model = model;
+            /** Every place, a Site each. @type {any[]} */
             this.list = [];
             this.settled = false;   // true once the island under the places is final
             this.cliff = this.shore(CLIFF.direction);
-            this.village = this.shore(WORLD.places.find(function (entry) {
-                return entry.kind === "village";
-            }).direction);
+            /** Those that were there from the start and shape the ground: { place, abilities, range }. @type {any[]} */
+            this.shaping = [];
             this.plan();
         }
 
@@ -129,32 +130,35 @@
                 return p.kind === kind;
             });
         }
+        /** All that can do this, in the order of data/world.js. @param {any} Skill @returns {any[]} */
+        able(Skill) {
+            return this.list.filter(function (p) {
+                return p.has(Skill);
+            });
+        }
 
         plan() {
             const self = this;
             this.goals = [];
-            WORLD.places.forEach(function (entry) {
-                const count = self.find(entry.kind).length, at = SITES[entry.site](self, entry, count), extra = {};
-                KEPT.forEach(function (key) {
-                    if (key in entry) {
-                        extra[key] = entry[key];
-                    }
-                });
-                if (entry.site === "ledge") {
-                    extra.a = entry.along;
+            Sites.named(WORLD.places).forEach(function (/** @type {any} */ one) {
+                const entry = one.entry, place = new one.Kind(one.id, SITES[entry.site](self, entry, self.find(entry.kind).length), entry);
+                self.list.push(place);
+                if (place.has(ShapesGround) && !place.late) {
+                    self.shaping.push(self.shaper(place));
                 }
-                if (entry.yard) {
-                    extra.yard = WORLD.yards[entry.yard];
-                }
-                if (entry.kind === "relic") {
-                    extra.clear = RELIC_ROOM[entry.form]; extra.late = true;
-                }
-                const place = self.add(entry.kind, at.x, at.z, at.out, at.h, extra);
-                place.id = entry.kind + (count || "");
                 if (entry.goal) {
                     self.goals.push(place);
                 }
             });
+        }
+        /** What a place does to the ground, and how far around it. @param {any} place */
+        shaper(place) {
+            const abilities = place.abilities.filter(function (/** @type {any} */ a) {
+                return a instanceof ShapesGround;
+            });
+            return { place: place, abilities: abilities, range: Math.max.apply(null, abilities.map(function (/** @type {any} */ a) {
+                return a.range;
+            })) };
         }
         /** Pointers show the way to the nearest temple. */
         toNearestGoal(x, z) {
@@ -270,7 +274,7 @@
         shape(x, z, h) {
             const theta = Math.atan2(z, x), r = Math.hypot(x, z), noise = this.model.noise;
             const s = this.model.coastRadius(theta) - r;
-            let a = this.along(this.cliff, theta);
+            const a = this.along(this.cliff, theta);
             if (Math.abs(a) < CLIFF.half + 330 && s > -30 && s < 280) {
                 /* Land behind the edge, falling back to its own height at the ends. */
                 const wide = smooth(-CLIFF.half - 270, -CLIFF.half - 95, a) * smooth(CLIFF.half + 290, CLIFF.half + 110, a);
@@ -289,65 +293,30 @@
                     h = mix(h, mix(plain, step, path), Math.max(wide, path));
                 }
             }
-            a = this.along(this.village, theta);
-            if (Math.abs(a) < 125 && s > -10 && s < 170) {
-                h = mix(h, 0.3 + 2.0 * smooth(4, 30, s) + Math.max(0, s - 60) * 0.03 + 0.25 * noise.value(x * 0.05, z * 0.05), smooth(120, 62, Math.abs(a)) * smooth(-4, 6, s) * smooth(165, 80, s));
-            }
-            for (let i = 0; i < this.list.length; i++) {
-                if (!this.list[i].late) {
-                    h = this.shapeSite(this.list[i], x, z, h);
-                }
+            for (let i = 0; i < this.shaping.length; i++) {
+                h = this.shapeSite(this.shaping[i], x, z, h);
             }
             return h;
         }
-        /** Ground height with one place worked into it. */
-        shapeSite(p, x, z, h) {
-            const noise = this.model.noise, dx = x - p.x, dz = z - p.z;
-            if (Math.abs(dx) > (p.range || 110) || Math.abs(dz) > (p.range || 110)) {
+        /** Ground height with one place worked into it. @param {{ place: any, abilities: any[], range: number }} one @param {number} x @param {number} z @param {number} h */
+        shapeSite(one, x, z, h) {
+            if (Math.abs(x - one.place.x) > one.range || Math.abs(z - one.place.z) > one.range) {
                 return h;
             }
-            if (p.flat) {
-                return mix(h, p.h, smooth(p.fade, p.flat, Math.hypot(dx, dz)));
+            for (let i = 0; i < one.abilities.length; i++) {
+                h = one.abilities[i].shape(x, z, h, this);
             }
-            if (p.kind === "ship") {
-                return mix(h, p.h, smooth(34, 14, Math.hypot(dx, dz)));
-            }
-            if (p.kind === "cliffCave") {
-                /* A level step before the door. */
-                const du = dx * p.ux + dz * p.uz, dv = Math.abs(dx * p.uz - dz * p.ux);
-                return mix(h, p.h, smooth(20, 8, dv) * smooth(-3.5, 1, du) * smooth(16, 12.5, du));
-            }
-            if (!p.face) {
-                return h;
-            }
-            const u = dx * p.ux + dz * p.uz, v = Math.abs(dx * p.uz - dz * p.ux);
-            /* Knoll of rock over the mouth, level ground before it. */
-            const crown = p.h + (p.crown || 9.5) + 2 * noise.value(x * 0.05 + 7, z * 0.05 + 2), deep = p.deep || 34;
-            h = mix(h, Math.max(h, crown), smooth(p.wide ? p.wide + 24 : 26, p.wide || 10, v) * smooth(-0.5, -7.5, u) * smooth(-deep - 41, -deep, u));
-            if (p.yard) {
-                h = mix(h, this.yardHeight(p, u) + 0.10 * noise.value(x * 0.09, z * 0.09), smooth(17, 0, this.yardDistance(p, x, z)));
-            }
-            return mix(h, p.h, smooth(20, 7.5, v) * smooth(-4.5, 0.5, u) * smooth(34, 13, u));
-        }
-        yardHeight(p, u) {
-            return p.h - Math.max(0, u - 6) * p.yard.fall;
-        }
-        /** Metres to the level ground of a settlement, 0 on it. */
-        yardDistance(p, x, z) {
-            const dx = x - p.x, dz = z - p.z, u = dx * p.ux + dz * p.uz, v = dx * p.uz - dz * p.ux, y = p.yard;
-            return Math.hypot(Math.max(0, y.u0 - u, u - y.u1), Math.max(0, y.v0 - v, v - y.v1));
+            return h;
         }
         /** Works the late sites into the finished height grid and keeps them free from now on; returns the changed grid points. */
         open() {
             const self = this, model = this.model, row = model.terrainSegments + 1, step = model.terrainStep, half = model.terrainSize / 2, changed = [];
             this.opened = true;
-            this.list.forEach(function (p) {
-                if (!p.late || !p.range) {
-                    return;
-                }
-                for (let k = Math.ceil((p.z - p.range + half) / step); k <= (p.z + p.range + half) / step; k++) {
-                    for (let i = Math.ceil((p.x - p.range + half) / step); i <= (p.x + p.range + half) / step; i++) {
-                        const at = k * row + i, h = self.shapeSite(p, i * step - half, k * step - half, model.heights[at]);
+            this.lateShapers().forEach(function (one) {
+                const p = one.place, range = one.range;
+                for (let k = Math.ceil((p.z - range + half) / step); k <= (p.z + range + half) / step; k++) {
+                    for (let i = Math.ceil((p.x - range + half) / step); i <= (p.x + range + half) / step; i++) {
+                        const at = k * row + i, h = self.shapeSite(one, i * step - half, k * step - half, model.heights[at]);
                         if (Math.abs(h - model.heights[at]) > 0.005) {
                             model.heights[at] = h; changed.push(at);
                         }
@@ -364,16 +333,29 @@
             });
         }
 
+        /** Late places that change the ground. */
+        lateShapers() {
+            const self = this;
+            if (!this.shapingLate) {
+                /** @type {any[]} */ this.shapingLate = this.able(ShapesGround).filter(function (p) {
+                    return p.late;
+                }).map(function (p) {
+                    return self.shaper(p);
+                });
+            }
+            return this.shapingLate;
+        }
+        /** Has the ground here changed with a late place? */
         nearLate(x, z) {
-            return this.list.some(function (p) {
-                return p.late && p.range && Math.abs(x - p.x) < p.range && Math.abs(z - p.z) < p.range;
+            return this.lateShapers().some(function (one) {
+                return Math.abs(x - one.place.x) < one.range && Math.abs(z - one.place.z) < one.range;
             });
         }
 
         /** Water kept free of rocks: around the wreck, the piers and the cliff view. */
         seaFree(x, z, r) {
-            return this.list.every(function (p) {
-                return p.kind === "ship" ? Math.hypot(x - p.x, z - p.z) > 30 + r : p.kind === "village" ? Math.hypot(x - p.x - p.ux * 45, z - p.z - p.uz * 45) > 62 + r : true;
+            return this.able(OpenSea).every(function (p) {
+                return p.get(OpenSea).allows(x, z, r);
             });
         }
         /** The strip along the foot of the upper cliff wall, where rock has come down. */
@@ -387,28 +369,16 @@
         }
         /** Does this place need the spot? */
         taken(p, x, z, margin) {
-            if (p.spots) {
+            if (p.entry.spots) {
                 /* Palms may stand between the huts. */
-                const lx = (x - p.x) * p.uz - (z - p.z) * p.ux, lz = (x - p.x) * p.ux + (z - p.z) * p.uz;
-                return p.spots.some(function (s) {
-                    return Math.hypot(lx - s[0], lz - s[1]) < s[2] + margin;
+                const at = p.toLocal(x, z);
+                return p.entry.spots.some(function (s) {
+                    return Math.hypot(at.x - s[0], at.z - s[1]) < s[2] + margin;
                 });
             }
-            /* What stands in the woods can be seen from the front. */
-            if (p.form && Math.hypot(x - p.x - p.ux * 5, z - p.z - p.uz * 5) < 3.6 + margin) {
-                return true;
-            }
-            if (p.yard && Math.abs(x - p.x) < 150 && Math.abs(z - p.z) < 150 && this.yardDistance(p, x, z) < margin + 0.01) {
-                return true;
-            }
-            if (p.late && p.face) {
-                /* The new rock face is too steep for anything to stand on. */
-                const dx = x - p.x, dz = z - p.z, u = dx * p.ux + dz * p.uz;
-                if (u > -10 - margin && u < 2 + margin && Math.abs(dx * p.uz - dz * p.ux) < p.wide + 20) {
-                    return true;
-                }
-            }
-            return !!p.clear && Math.hypot(x - p.x - (p.face ? p.ux * 4 : 0), z - p.z - (p.face ? p.uz * 4 : 0)) < p.clear + margin;
+            return p.abilities.some(function (a) {
+                return a.takes && a.takes(x, z, margin);
+            });
         }
         /** True where nothing may grow or lie about. */
         reserved(x, z, margin) {

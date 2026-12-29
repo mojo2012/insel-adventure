@@ -31,15 +31,16 @@
  *   the middle to the wall, there the ground is measured; room: metres kept free around the
  *   middle; vine: direction in which the vines hang. The first three count as discoveries.
  * horizon: the islands far out at sea, in the same way.
- * yards: level ground before a gate, u out of the mountain, v across.
- * places: what stands on the island. kind: what is built there (places.js). site: how the
- *   spot is found, the names are in SITES of terrain-places.js: ledge (along the
- *   cliff), shore (in a direction, or from the start), sight (at a sight), ridge,
- *   hillside, mountainFoot (the best one near at, not further than search), beside (another
- *   place), plan (just there), offshore. turn: where it faces, otherwise chosen.
- *   clear: metres without trees; spots: the same as [x, z, radius] around it; flat, fade:
- *   levelled ground and its edge; face: a steep wall for a cave mouth; late: came to the
- *   island after games had been saved, see terrain-places.js. New places go to the end.
+ * places: what stands on the island. kind: a class in sites/, which says what it can do
+ *   and how much ground it needs. site: how the spot is found, the names are in SITES of
+ *   terrain-places.js: ledge (along the cliff), shore (in a direction, or from the start),
+ *   sight (at a sight), ridge, hillside, mountainFoot (the best one near at, not further
+ *   than search), beside (another place), plan (just there), offshore. turn: where it
+ *   faces, otherwise chosen. room: a cave of its own, see caves.js; form: which one of a
+ *   few; spots: only these stay free, [x, z, radius] around it; goal: old pointers show
+ *   the way there; sign, tip: another mark on the map than the others of its kind;
+ *   onMap: false for those without one; late: came to the island after games had been
+ *   saved, see terrain-places.js. New places go to the end.
  */
 (function (global) {
     "use strict";
@@ -169,75 +170,66 @@
             { "model": "horizon/islet-2", "x": -3600, "z": -2050 },
             { "model": "horizon/islet-3", "x": 1120, "z": -3320 }
         ],
-        "yards": {
-            "settlement": { "u0": 16, "u1": 98, "v0": -34, "v1": 32, "fall": 0.018 },
-            "court": { "u0": 14, "u1": 92, "v0": -31, "v1": 31, "fall": 0.02 }
-        },
         "places": [
-            { "kind": "cliffCave", "room": "small", "site": "ledge", "along": -96, "inland": 25, "index": 0, "clear": 9 },
-            { "kind": "cliffCave", "room": "home", "site": "ledge", "along": -46, "inland": 25, "index": 1, "clear": 9 },
-            { "kind": "cliffCave", "room": "hall", "site": "ledge", "along": 6, "inland": 25, "index": 2, "clear": 9 },
-            { "kind": "cliffCave", "room": "small", "site": "ledge", "along": 58, "inland": 25, "index": 3, "clear": 9 },
-            { "kind": "cliffCave", "room": "store", "site": "ledge", "along": 100, "inland": 25, "index": 4, "clear": 9 },
-            { "kind": "village", "site": "shore", "direction": 0.80, "inland": 34, "height": 2.3, "clear": 62,
+            { "kind": "cliffCave", "room": "small", "site": "ledge", "along": -96, "inland": 25, "onMap": false },
+            { "kind": "cliffCave", "room": "home", "site": "ledge", "along": -46, "inland": 25, "onMap": false },
+            { "kind": "cliffCave", "room": "hall", "site": "ledge", "along": 6, "inland": 25 },
+            { "kind": "cliffCave", "room": "small", "site": "ledge", "along": 58, "inland": 25, "onMap": false },
+            { "kind": "cliffCave", "room": "store", "site": "ledge", "along": 100, "inland": 25, "onMap": false },
+            { "kind": "village", "site": "shore", "direction": 0.80, "inland": 34, "height": 2.3,
                 "spots": [[-11, -4, 6.2], [10, -3, 6.5], [-22, 6, 6], [23, -1, 6.1], [1, -16, 7.2], [-31, -7, 5.9], [33, 11, 6.1], [13.2, 52.5, 6.3],
-                    [0, 0, 7.5], [0, 14, 9], [2, 24, 8], [-15, 21, 7], [16, 20, 8], [-30, 28, 7], [34, 26, 5]],
-                "huts": [
-                    [-11, -4, 0.35, 2.6, 2.0, 1.1, "good"], [10, -3, -0.4, 2.9, 2.2, 1.0, "open"], [-22, 6, 0.6, 2.4, 1.9, 1.2, "broken"],
-                    [23, -1, -0.6, 2.5, 2.0, 1.1, "fallen"], [1, -16, 0, 3.6, 2.5, 1.2, "good"], [-31, -7, 0.5, 2.3, 1.8, 1.0, "fallen"],
-                    [33, 11, -0.7, 2.5, 1.9, 1.3, "broken"], [13.2, 52.5, -1.5708, 2.7, 2.1, 0, "good", 1.45, true]
-                ] },
-            { "kind": "ship", "site": "shore", "direction": -2.99, "inland": -58, "height": -5.2, "clear": 0 },
-            { "kind": "temple", "site": "sight", "sight": "sunTemple", "clear": 52, "flat": 38, "fade": 100, "goal": true },
-            { "kind": "fortress", "site": "ridge", "at": [-520, -640], "search": 170, "clear": 36, "flat": 25, "fade": 52 },
-            { "kind": "mine", "site": "hillside", "at": [-930, 800], "search": 190, "index": 0, "clear": 13, "face": true },
-            { "kind": "cave", "site": "hillside", "at": [-330, 1130], "search": 190, "index": 1, "clear": 13, "face": true },
-            { "kind": "cave", "site": "hillside", "at": [-1000, -660], "search": 190, "index": 2, "clear": 13, "face": true },
-            { "kind": "cave", "site": "hillside", "at": [480, -640], "search": 190, "index": 3, "clear": 13, "face": true },
-            { "kind": "colliery", "site": "mountainFoot", "at": [-642.4, 506.2], "search": 8, "clear": 13, "face": true, "late": true, "deep": 108, "wide": 46, "crown": 13.5, "yard": "settlement", "range": 150 },
-            { "kind": "settlement", "site": "beside", "place": "colliery", "clear": 0, "late": true, "yard": "settlement" },
-            { "kind": "firetemple", "site": "mountainFoot", "at": [520, -1002.4], "search": 8, "clear": 13, "face": true, "late": true, "deep": 120, "wide": 34, "crown": 15.5, "yard": "court", "range": 162, "goal": true },
-            { "kind": "firesite", "site": "beside", "place": "firetemple", "clear": 0, "late": true, "yard": "court" },
-            { "kind": "relic", "form": "head", "site": "plan", "at": [684, 897] },
-            { "kind": "relic", "form": "altar", "site": "plan", "at": [-22, 803] },
-            { "kind": "relic", "form": "pointer", "site": "plan", "at": [241, 1502] },
-            { "kind": "relic", "form": "pillars", "site": "plan", "at": [-573, 316] },
-            { "kind": "relic", "form": "fallen", "site": "plan", "at": [-285, -998] },
-            { "kind": "relic", "form": "gate", "site": "plan", "at": [401, -198] },
-            { "kind": "relic", "form": "guardian", "site": "plan", "at": [573, 2] },
-            { "kind": "relic", "form": "stelae", "site": "plan", "at": [-98, -92] },
-            { "kind": "relic", "form": "snake", "site": "plan", "at": [396, 578] },
-            { "kind": "relic", "form": "house", "site": "plan", "at": [300, 217] },
-            { "kind": "relic", "form": "head", "site": "plan", "at": [-493, -1221] },
-            { "kind": "relic", "form": "altar", "site": "plan", "at": [552, 1133] },
-            { "kind": "relic", "form": "pointer", "site": "plan", "at": [1790, 457] },
-            { "kind": "relic", "form": "pillars", "site": "plan", "at": [-78, 1392] },
-            { "kind": "relic", "form": "fallen", "site": "plan", "at": [141, 397] },
-            { "kind": "relic", "form": "gate", "site": "plan", "at": [-1136, -1206] },
-            { "kind": "relic", "form": "guardian", "site": "plan", "at": [-898, -967] },
-            { "kind": "relic", "form": "house", "site": "plan", "at": [339, -431] },
-            { "kind": "relic", "form": "stelae", "site": "plan", "at": [-900, 1231] },
-            { "kind": "relic", "form": "snake", "site": "plan", "at": [-219, 225] },
-            { "kind": "relic", "form": "head", "site": "plan", "at": [1095, 453] },
-            { "kind": "relic", "form": "altar", "site": "plan", "at": [584, 382] },
-            { "kind": "relic", "form": "pointer", "site": "plan", "at": [-313, 505] },
-            { "kind": "relic", "form": "guardian", "site": "plan", "at": [-449, 1102] },
-            { "kind": "relic", "form": "fallen", "site": "plan", "at": [-538, 566] },
-            { "kind": "relic", "form": "pillars", "site": "plan", "at": [350, -1224] },
-            { "kind": "relic", "form": "stelae", "site": "plan", "at": [-758, 439] },
-            { "kind": "relic", "form": "house", "site": "plan", "at": [-954, 522] },
-            { "kind": "relic", "form": "snake", "site": "plan", "at": [-1328, 1054] },
-            { "kind": "relic", "form": "gate", "site": "plan", "at": [1632, 675] },
-            { "kind": "relic", "form": "head", "site": "plan", "at": [129, -342] },
-            { "kind": "relic", "form": "stelae", "site": "plan", "at": [-352, 754] },
-            { "kind": "relic", "form": "pointer", "site": "plan", "at": [601, -470] },
-            { "kind": "relic", "form": "pillars", "site": "plan", "at": [-1631, 490] },
-            { "kind": "capsized", "site": "offshore", "aside": 0.17, "out": 330, "away": 45, "yaw": -0.42, "clear": 0, "late": true },
+                    [0, 0, 7.5], [0, 14, 9], [2, 24, 8], [-15, 21, 7], [16, 20, 8], [-30, 28, 7], [34, 26, 5]] },
+            { "kind": "ship", "site": "shore", "direction": -2.99, "inland": -58, "height": -5.2 },
+            { "kind": "temple", "site": "sight", "sight": "sunTemple", "goal": true },
+            { "kind": "fortress", "site": "ridge", "at": [-520, -640], "search": 170 },
+            { "kind": "mine", "site": "hillside", "at": [-930, 800], "search": 190 },
+            { "kind": "cave", "room": "crack", "site": "hillside", "at": [-330, 1130], "search": 190 },
+            { "kind": "cave", "room": "tomb", "site": "hillside", "at": [-1000, -660], "search": 190, "sign": "grave", "tip": "grave" },
+            { "kind": "cave", "room": "pool", "site": "hillside", "at": [480, -640], "search": 190, "sign": null, "tip": "caveLake" },
+            { "kind": "colliery", "site": "mountainFoot", "at": [-642.4, 506.2], "search": 8, "late": true },
+            { "kind": "settlement", "site": "beside", "place": "colliery", "late": true },
+            { "kind": "firetemple", "site": "mountainFoot", "at": [520, -1002.4], "search": 8, "late": true, "goal": true },
+            { "kind": "firesite", "site": "beside", "place": "firetemple", "late": true },
+            { "kind": "relic", "form": "head", "site": "plan", "at": [684, 897], "late": true },
+            { "kind": "relic", "form": "altar", "site": "plan", "at": [-22, 803], "late": true },
+            { "kind": "relic", "form": "pointer", "site": "plan", "at": [241, 1502], "late": true },
+            { "kind": "relic", "form": "pillars", "site": "plan", "at": [-573, 316], "late": true },
+            { "kind": "relic", "form": "fallen", "site": "plan", "at": [-285, -998], "late": true },
+            { "kind": "relic", "form": "gate", "site": "plan", "at": [401, -198], "late": true },
+            { "kind": "relic", "form": "guardian", "site": "plan", "at": [573, 2], "late": true },
+            { "kind": "relic", "form": "stelae", "site": "plan", "at": [-98, -92], "late": true },
+            { "kind": "relic", "form": "snake", "site": "plan", "at": [396, 578], "late": true },
+            { "kind": "relic", "form": "house", "site": "plan", "at": [300, 217], "late": true },
+            { "kind": "relic", "form": "head", "site": "plan", "at": [-493, -1221], "late": true },
+            { "kind": "relic", "form": "altar", "site": "plan", "at": [552, 1133], "late": true },
+            { "kind": "relic", "form": "pointer", "site": "plan", "at": [1790, 457], "late": true },
+            { "kind": "relic", "form": "pillars", "site": "plan", "at": [-78, 1392], "late": true },
+            { "kind": "relic", "form": "fallen", "site": "plan", "at": [141, 397], "late": true },
+            { "kind": "relic", "form": "gate", "site": "plan", "at": [-1136, -1206], "late": true },
+            { "kind": "relic", "form": "guardian", "site": "plan", "at": [-898, -967], "late": true },
+            { "kind": "relic", "form": "house", "site": "plan", "at": [339, -431], "late": true },
+            { "kind": "relic", "form": "stelae", "site": "plan", "at": [-900, 1231], "late": true },
+            { "kind": "relic", "form": "snake", "site": "plan", "at": [-219, 225], "late": true },
+            { "kind": "relic", "form": "head", "site": "plan", "at": [1095, 453], "late": true },
+            { "kind": "relic", "form": "altar", "site": "plan", "at": [584, 382], "late": true },
+            { "kind": "relic", "form": "pointer", "site": "plan", "at": [-313, 505], "late": true },
+            { "kind": "relic", "form": "guardian", "site": "plan", "at": [-449, 1102], "late": true },
+            { "kind": "relic", "form": "fallen", "site": "plan", "at": [-538, 566], "late": true },
+            { "kind": "relic", "form": "pillars", "site": "plan", "at": [350, -1224], "late": true },
+            { "kind": "relic", "form": "stelae", "site": "plan", "at": [-758, 439], "late": true },
+            { "kind": "relic", "form": "house", "site": "plan", "at": [-954, 522], "late": true },
+            { "kind": "relic", "form": "snake", "site": "plan", "at": [-1328, 1054], "late": true },
+            { "kind": "relic", "form": "gate", "site": "plan", "at": [1632, 675], "late": true },
+            { "kind": "relic", "form": "head", "site": "plan", "at": [129, -342], "late": true },
+            { "kind": "relic", "form": "stelae", "site": "plan", "at": [-352, 754], "late": true },
+            { "kind": "relic", "form": "pointer", "site": "plan", "at": [601, -470], "late": true },
+            { "kind": "relic", "form": "pillars", "site": "plan", "at": [-1631, 490], "late": true },
+            { "kind": "capsized", "site": "offshore", "aside": 0.17, "out": 330, "away": 45, "yaw": -0.42, "late": true },
             { "kind": "flotsam", "form": "camp", "site": "shore", "from": "start", "along": -140, "inland": 0, "height": 1, "late": true,
                 "spots": [[-25, -31, 6], [-8, -16, 7], [3, -24, 4.5], [14, -20, 8], [27, -25, 5], [-17, -21, 4], [-13.5, -24, 3], [33, -20, 2]] },
-            { "kind": "flotsam", "form": "few", "site": "shore", "from": "start", "along": -46, "inland": 0, "height": 1, "late": true, "spots": [[0, -19, 4.5]] },
-            { "kind": "flotsam", "form": "few", "site": "shore", "from": "start", "along": 70, "inland": 0, "height": 1, "late": true, "spots": [[0, -19, 4.5]] },
-            { "kind": "balloon", "form": "balloon", "site": "plan", "at": [-29, 1007], "turn": 3.5, "late": true, "spots": [[0, 0, 7], [0, 7, 5.5], [0, 15, 5], [0, 22, 4]] }
+            { "kind": "flotsam", "form": "few", "site": "shore", "from": "start", "along": -46, "inland": 0, "height": 1, "late": true, "spots": [[0, -19, 4.5]], "onMap": false },
+            { "kind": "flotsam", "form": "few", "site": "shore", "from": "start", "along": 70, "inland": 0, "height": 1, "late": true, "spots": [[0, -19, 4.5]], "onMap": false },
+            { "kind": "balloon", "site": "plan", "at": [-29, 1007], "turn": 3.5, "late": true, "spots": [[0, 0, 7], [0, 7, 5.5], [0, 15, 5], [0, 22, 4]] }
         ]
     };
     if (typeof module !== "undefined" && module.exports) {

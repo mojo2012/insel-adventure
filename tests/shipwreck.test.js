@@ -34,7 +34,7 @@ test("the remains lie on dry sand near the start", () => {
     assert.equal(ashore.length, 3);
     assert.ok(ashore.some(p => Math.hypot(p.x - terrain.spawn.x, p.z - terrain.spawn.z) < 100));
     for (const p of ashore) {
-        for (const s of p.spots) {
+        for (const s of p.entry.spots) {
             const q = world(p, s[0], s[1]);
             assert.equal(terrain.waterDepthAt(q.x, q.z), 0, p.id);
             assert.ok(terrain.groundHeightAt(q.x, q.z) > 0.1 && terrain.groundHeightAt(q.x, q.z) < 3.5, p.id);

@@ -40,6 +40,7 @@ test("every place the game knows has a sign on the map", () => {
     const app = read("assets/js/minimap.js"), table = app.match(/const SIGHT_LOOKS = \{[\s\S]*?\};/)[0];
     const signs = [...table.matchAll(/: \["(\w+)"/g)].map((m) => m[1]);
     assert.ok(signs.length > 5);
+    signs.push(...Object.values(globalThis.InselAdventure.Catalogs.sights).flatMap((look) => look.sign || []));
     signs.forEach((name) => assert.ok(PaperMap.SYMBOLS.includes(name), name));
 });
 

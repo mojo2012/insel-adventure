@@ -37,13 +37,14 @@
                 }
             });
         }
-        const hunt = new InselAdventure.Hunt();
+        const hunt = new InselAdventure.Hunt(), FillsWater = InselAdventure.SiteAbilities.FillsWater, hulls = terrain.places.able(FillsWater);
         const wildlife = InselAdventure.Wildlife.create(THREE, {
             models,
             ground: groundH,
             depth: function (x, z) {
-                const ship = terrain.places.find("ship")[0];
-                if (ship && Math.hypot(x - ship.x, z - ship.z) < 15 || instancing.rockWithin(x, z, 1.4)) {
+                if (hulls.some(function (/** @type {any} */ hull) {
+                    return hull.get(FillsWater).fills(x, z);
+                }) || instancing.rockWithin(x, z, 1.4)) {
                     return 0;
                 }
                 return terrain.waterDepthAt(x, z);

@@ -20,9 +20,10 @@ const { packed, read: files, names, SCENES, MODELS } = require("../tools/models/
 
 const SURFACES = ["stone", "rock", "carved", "wood", "iron", "cloth", "clay", "leather", "pages", "gold", "quartz", "shimmer", "gills", "fungus", "sand", "basalt", "mossy", "ember", "thatch", "silk", "boulder", "cliff"];
 const PICTURES = ["voyage", "hands", "mountain", "hunt"];
+const { Hollow } = globalThis.InselAdventure.SiteAbilities;
 const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND));
 terrain.places.open();
-const caves = terrain.places.list.filter((p) => ["cave", "cliffCave", "mine", "colliery", "firetemple"].includes(p.kind));
+const caves = terrain.places.able(Hollow);
 const materials = () => Object.fromEntries(SURFACES.map((name) => [name, new THREE.MeshStandardMaterial({ name, color: 0x808080 })]));
 
 async function scenes() {
@@ -45,7 +46,7 @@ test("the page gets the scenes as they are in the files (node tools/models/pack.
 
 test("every place of the island and the stranded boats, the stone circle and the great cliff have a scene, with surfaces and pictures the game knows", async () => {
     const all = await scenes();
-    assert.deepEqual(Object.keys(all).sort(), [...new Set(terrain.places.list.map((p) => p.kind === "relic" ? "relic-" + p.form : p.id)), "wreck1", "wreck2", "stonecircle", "cliff"].sort());
+    assert.deepEqual(Object.keys(all).sort(), [...new Set(terrain.places.list.map((p) => p.scene)), "wreck1", "wreck2", "stonecircle", "cliff"].sort());
     for (const [id, root] of Object.entries(all)) {
         root.traverse((o) => {
             if (o.isMesh && o.material.userData.surface) {
@@ -63,7 +64,7 @@ test("every place of the island and the stranded boats, the stone circle and the
 test("finds of the caves are in their scene, once, within reach on the floor of the cave", async () => {
     const all = await scenes();
     for (const place of caves) {
-        const plan = place.kind === "cliffCave" ? place.room : place.kind !== "cave" ? place.kind : ["", "crack", "tomb", "pool"][place.index];
+        const plan = place.get(Hollow).plan;
         const field = new CaveField(place, plan, (x, z) => terrain.groundHeightAt(x, z), terrain.noise);
         let marks = 0;
         all[place.id].traverse((o) => {
