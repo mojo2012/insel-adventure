@@ -275,7 +275,7 @@ water and shaders stay rules, with their numbers as data.
 - [x] Finds at the sea (`data/finds.js`), the animals and where they live (`data/animals.js`).
 - [x] Hunting (`data/hunting.js`), fishing, worms and traps (`data/fishing.js`), the songbirds, where mushrooms and palms grow.
 - [x] Age, wood and bark of trees, planted fruit (`data/forestry.js`), pits, water, clay and mining (`data/digging.js`), the day, needs and sleep (`data/needs.js`).
-- [ ] The ground as a height map, see "The island as a file" below.
+- [x] The ground as a height map, see "The island as a file" below.
 
 ### Everything drawn, and whether it is a file yet
 
@@ -331,7 +331,7 @@ depth map of the sea, the light around the rocks, name signs of other players.
 
 ### The island as a file
 
-Decided, not started. One folder per island, with pictures, lists and a small file that says how
+Under way. One folder per island, with pictures, lists and a small file that says how
 large everything is; there is no common file format for a whole world, but one for each part. So
 whoever makes a mod can also paint an island of their own. The ground is a height map, not a
 Blender file: walking, digging and water need the even grid, and caves and overhangs are models
@@ -343,9 +343,9 @@ number in the grid, so the grid has to keep its size or old saves are carried ov
       ladders and sights are named by where they stand. Games from before still have numbers and need
       no carrying over: with the first change of the planting `SAME_WORLD` becomes 12, and they lose only
       what they note about single things. Players send each other numbers, they have the same island.
-- [ ] 2. The ground as a height map: a grey PNG with 16 bit (8 would make steps), 705 x 705
-      points, one about every 6.7 m, made once from what is calculated today (about 1.4 s at every
-      start). Nothing changes to the eye.
+- [x] 2. The ground as a height map: `assets/islands/home/ground.png`, grey with 16 bit, 705 x 705
+      points, a centimetre each grey (`height-map.js`, `tools/height-map.js`). It is the finished ground, with
+      banks mended and places levelled; `spots.js` beside it says where the places stand.
 - [x] 3. The planting: every tree, stone, reed and pile in a list with place, size and seed
       (`assets/islands/home/planting.js`, `planter.js`), a script and not JSON because of `file://`. The rules that found the
       places stay for planting anew (`tools/plant-island.js`).

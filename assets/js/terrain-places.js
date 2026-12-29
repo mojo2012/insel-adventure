@@ -138,11 +138,14 @@
         }
 
         plan() {
-            const self = this;
+            const self = this, found = this.model.painted && InselAdventure.GameData.spots || {};
             this.goals = [];
             Sites.named(WORLD.places).forEach(function (/** @type {any} */ one) {
-                const entry = one.entry, place = new one.Kind(one.id, SITES[entry.site](self, entry, self.find(entry.kind).length), entry);
+                const entry = one.entry, spot = found[one.id];
+                const place = new one.Kind(one.id, spot || SITES[entry.site](self, entry, self.find(entry.kind).length), entry);
                 self.list.push(place);
+                /* The painted ground is already as this place needs it. */
+                place.inGround = !!spot;
                 if (place.has(ShapesGround) && !place.late) {
                     self.shaping.push(self.shaper(place));
                 }
@@ -333,12 +336,12 @@
             });
         }
 
-        /** Late places that change the ground. */
+        /** Places that still change the ground: the late ones, on a painted island those that came after it was painted. */
         lateShapers() {
             const self = this;
             if (!this.shapingLate) {
                 /** @type {any[]} */ this.shapingLate = this.able(ShapesGround).filter(function (p) {
-                    return p.late;
+                    return self.model.painted ? !p.inGround : p.late;
                 }).map(function (p) {
                     return self.shaper(p);
                 });

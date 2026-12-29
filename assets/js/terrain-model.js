@@ -527,13 +527,32 @@
                 z: Math.sin(wreck.direction) * this.coastRadius(wreck.direction) * wreck.share
             };
             this.landmarks = this.buildLandmarks();
-            this.buildRelief();
-            this.levelLandmarks();
+            this.terrainSize = config.terrainSize;
+            this.terrainSegments = config.terrainSegments;
+            this.terrainStep = this.terrainSize / this.terrainSegments;
+            /** Does the ground come finished from the map of the island, or is it calculated from the plan? */
+            this.painted = this.readMap();
+            if (!this.painted) {
+                this.buildRelief();
+                this.levelLandmarks();
+            }
             if (InselAdventure.TerrainPlaces) {
                 this.places = new InselAdventure.TerrainPlaces(this);
             }
             this.buildTrailProfiles();
-            this.buildHeightGrid();
+            if (!this.painted) {
+                this.buildHeightGrid();
+            }
+        }
+
+        /** Takes the ground from assets/islands/home/ground.png (height-map.js), if this is that island. */
+        readMap() {
+            const { ground, world } = InselAdventure.GameData;
+            if (!ground || this.config.islandSize !== InselAdventure.GameConfig.ISLAND || ground.points !== this.terrainSegments + 1) {
+                return false;
+            }
+            this.heights = InselAdventure.HeightMap.heights(ground, world.ground);
+            return true;
         }
 
         /** World position of a point of the authored plan (normal scale). */
@@ -929,8 +948,11 @@
             return Math.min(half * (1 + 0.85 * river.ford), valley * 0.62);
         }
 
-        /** Analytic height after lakes and river gorges are carved. */
+        /** Analytic height after lakes and river gorges are carved; on a painted island the ground as it is. @param {number} x @param {number} z */
         carvedHeightAt(x, z) {
+            if (this.painted) {
+                return this.naturalHeightAt(x, z);
+            }
             let h = this.baseHeightAt(x, z);
             for (let i = 0; i < this.lakes.length; i++) {
                 const lake = this.lakes[i];
@@ -1102,9 +1124,6 @@
         }
 
         buildHeightGrid() {
-            this.terrainSize = this.config.terrainSize;
-            this.terrainSegments = this.config.terrainSegments;
-            this.terrainStep = this.terrainSize / this.terrainSegments;
             const row = this.terrainSegments + 1;
             this.heights = new Float32Array(row * row);
             for (let gz = 0; gz <= this.terrainSegments; gz++) {
@@ -1123,8 +1142,11 @@
          * Returns the changed grid points.
          */
         settleCliffFoot() {
-            const row = this.terrainSegments + 1, changed = [];
+            const row = this.terrainSegments + 1, /** @type {number[]} */ changed = [];
             this.places.settled = true;
+            if (this.painted) {
+                return changed;
+            }
             for (let i = 0; i < row * row; i++) {
                 const x = -this.terrainSize / 2 + (i % row) * this.terrainStep, z = -this.terrainSize / 2 + Math.floor(i / row) * this.terrainStep;
                 if (!this.places.cliffFoot(x, z)) {
@@ -1144,7 +1166,10 @@
          * after planting. Returns the changed grid points.
          */
         fillRiverPits() {
-            const row = this.terrainSegments + 1, h = this.heights, changed = [];
+            const row = this.terrainSegments + 1, h = this.heights, /** @type {number[][]} */ changed = [];
+            if (this.painted) {
+                return [];
+            }
             for (let i = row + 1; i < row * (row - 1) - 1; i++) {
                 const around = (h[i - 1] + h[i + 1] + h[i - row] + h[i + row] + h[i - row - 1] + h[i - row + 1] + h[i + row - 1] + h[i + row + 1]) / 8;
                 if (h[i] < 1 || around - h[i] < 7) {
@@ -1175,6 +1200,9 @@
         mendRiverShores() {
             const row = this.terrainSegments + 1, step = this.terrainStep, half = this.terrainSize / 2, h = this.heights, changed = new Set();
             let i;
+            if (this.painted) {
+                return [];
+            }
             function raise(i, to) {
                 if (to > h[i] + 0.01) {
                     h[i] = to; changed.add(i);
@@ -1229,6 +1257,17 @@
                 });
             }
             return Array.from(changed);
+        }
+
+        /**
+         * Everything at once that otherwise happens to the calculated ground while the island is planted
+         * (river-scenery.js, crag-scenery.js, site-clearing.js, ground-finish.js): how it looks in the end.
+         */
+        finishGround() {
+            this.fillRiverPits();
+            this.mendRiverShores();
+            this.places.open();
+            this.settleCliffFoot();
         }
 
         /**

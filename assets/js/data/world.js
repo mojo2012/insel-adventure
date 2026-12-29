@@ -12,6 +12,9 @@
  * outline: [degrees, share of the radius], the coast; calm: directions with a
  *   straight shore. start, lighthouse, wreck: on the shore in a direction; inland: metres
  *   from the sea, share: of the way to it.
+ * ground: metres of the darkest (black) and the brightest (white) grey of assets/islands/home/ground.png, the
+ *   finished ground of the island. Peaks, lakes, ridges and so on shape it only when that picture is made
+ *   anew from here (tools/height-map.js --calculate); water, trails and the map on paper still follow this file.
  * peaks: h height, s how wide. lakes, volcano, plateaus: r radius. ridges: from
  *   1 to 2, w wide.
  * rivers: pts are [x, z, height of the bed] and only stake out the valley; the
@@ -33,7 +36,8 @@
  *   the middle to the wall, there the ground is measured; room: metres kept free around the
  *   middle; vine: direction in which the vines hang. The first of them count as discoveries (numbered).
  * horizon: the islands far out at sea, in the same way.
- * places: what stands on the island. kind: a class in sites/, which says what it can do
+ * places: what stands on the island; the spots found are written down in assets/islands/home/spots.js, and count
+ *   until they are taken out there. kind: a class in sites/, which says what it can do
  *   and how much ground it needs. site: how the spot is found, the names are in SITES of
  *   terrain-places.js: ledge (along the cliff), shore (in a direction, or from the start),
  *   sight (at a sight), ridge, hillside, mountainFoot (the best one near at, not further
@@ -58,6 +62,7 @@
             [-11, 0.83], [3, 0.80], [16, 0.90], [26, 0.86], [36, 0.66], [47, 0.61], [57, 0.74], [66, 0.92],
             [74, 0.93], [90, 0.80], [104, 0.88], [115, 1.00], [126, 1.15], [136, 1.22], [144, 1.36], [152, 1.26], [162, 0.93], [175, 0.77]
         ],
+        "ground": { "black": -100, "white": 555.35 },
         "calm": [1.5707963267948966, -2.28, -2.80, 0.80, -1.4815602639760803],
         "start": { "direction": 1.5707963267948966, "inland": 58 },
         "lighthouse": { "direction": -1.4815602639760803, "inland": 42 },

@@ -113,8 +113,10 @@ test("animals live where the island has a place for them, and butterflies have f
         assert.ok(file("models/" + Kind.model + ".glb"), Kind.id);
     }
     const places = GameData.world.places.map((place) => place.id || place.kind);
-    for (const [kind, place, , , count] of animals.homes) {
-        assert.ok(Animals.get(kind) && places.includes(place) && count > 0, kind + " at " + place);
+    for (const [kind, place, x, z, count] of animals.homes) {
+        /* Without a place x and z are the spot itself. */
+        const there = place ? places.includes(place) : Math.hypot(x, z) < 2350;
+        assert.ok(Animals.get(kind) && there && count > 0, kind + " at " + place);
     }
     for (const flower of animals.meadows.flowers) {
         assert.ok(meadow.some((plant) => plant.kind === flower), flower);

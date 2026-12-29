@@ -303,6 +303,13 @@ The outline of the island is drawn by hand (`OUTLINE` in
 irregularities on top. The authored plan of mountains, lakes, rivers and
 trails is moved along with it (`TerrainModel.place`).
 
+The ground itself is a picture: `assets/islands/home/ground.png`, grey with 16 bit, one point every
+6.68 m, north is up. Every grey is a centimetre, the sea level is 10000. Paint it with a program
+that keeps 16 bit (GIMP, Krita, Blender), then run `node tools/height-map.js`; the commit hook does it
+too. Water, trails and the planting do not move along. The relief below is how the picture
+was made from the plan, `node tools/height-map.js --calculate` makes it anew and forgets what was
+painted; islands of other sizes are still calculated at the start.
+
 - **Relief:** peaks, ridges, plateaus and the volcano are "uplifted"
   with noise-bent outlines, then rivers erode them on a coarse grid
   (`terrain-erosion.js`), which leaves branching valleys, spurs and
@@ -1140,7 +1147,11 @@ Three.js dependency and can be tested in Node.
   the plan of `data/world.js` scaled by `GameConfig`, cliff/plateau/gorge
   height field, trail ramps, height grid with triangle-exact grounding
   queries, forest-density mask and safe-position lookup for old saves;
-  `mendRiverShores` piles up even banks where a river runs just above the sea
+  `mendRiverShores` piles up even banks where a river runs just above the sea.
+  If the island has a painted ground (`painted`), all of that rests and the picture counts
+- `assets/js/height-map.js` — `HeightMap`: packs and unpacks that picture, greys to metres
+- `assets/islands/home/ground.png`, `ground.js` — the ground of the island, and the same as the page loads it
+- `assets/islands/home/spots.js` — where the places of the island stand
 - `assets/js/tree-species.js` — `TreeSpecies`: the forms of all
   `Broadleaf` and `Conifer` classes with name and colour, and which one grows at a place: weeping and
   white willow, poplar and plane on banks, ash and elm in the floodplain, oak,
