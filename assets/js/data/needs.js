@@ -14,7 +14,7 @@
   data.needs = {
     /* seconds: length of a day; night: [from, to]; survived: hour at which a night counts as survived; season: days, the
        first is spring; warm: nights of the year that never get cold, [from, before], counted from 0. */
-    day: { seconds: 1200, night: [19.2, 6.2], survived: 6.5, season: 15, warm: [10, 35] },
+    day: { seconds: 21600, night: [19.2, 6.2], survived: 6.5, season: 15, warm: [10, 35] },
     /* Share of all hunger and thirst, and of all strain, that counts: they stay in the background of the adventure. */
     share: { needs: 0.3, effort: 0.35 },
 
