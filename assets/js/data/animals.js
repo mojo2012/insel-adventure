@@ -39,12 +39,16 @@
            jaw: chewing while it eats, open at least and by so much more, beats;
            tail: sway to the side, beats eating and otherwise, rests: share of the sway
            in the quiet spells between, quiet: how often those spells come, from: above
-           this the tail is fully awake, slowest: its beats never go below this share;
-           lift: how far down the tail the lift of the class still counts, tip: the same
-           for the tip; bob: up and down of the tail root, beats. */
+           this the tail is fully awake; bob: up and down of the tail root, beats;
+           longTail: one of many joints. sway and bob: how far each joint turns, beats,
+           bobs: up and down so much more often than to the side, lag: each joint later
+           than the one before, trails: seconds it hangs behind in a turn, follows: how
+           fast it does, feels: at which parts of its length it looks for the ground,
+           sinks: how much of a ground that falls away it follows, most: bend at most. */
         gait: {
             jaw: { open: 0.16, more: 0.14, beats: 3.2 },
-            tail: { sway: 0.35, eating: 5.5, otherwise: 1.7, rests: 0.15, quiet: 0.6, from: 0.2, slowest: 0.3, lift: 0.55, bob: 0.1, beats: 2.1 }
+            tail: { sway: 0.35, eating: 5.5, otherwise: 1.7, rests: 0.15, quiet: 0.6, from: 0.2, bob: 0.1, beats: 2.1 },
+            longTail: { sway: 0.075, bob: 0.012, beats: 0.75, bobs: 1.3, lag: 0.55, trails: 1.6, follows: 1.5, feels: [0.45, 0.75, 1], sinks: 0.4, most: 0.9 }
         },
         ponds: {
             square: 24, fresh: 0.35, shallow: [0.25, 0.45], deep: [2.2, 1.5], flow: [0.022, 0.008], bank: [9, 4],
