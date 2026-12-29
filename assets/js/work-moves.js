@@ -21,7 +21,8 @@
        runs when the tool or hand does its work. Fresh movement input
        before the impact cancels the approach and the swing alike.
        Started by a click (act("mouse")) the player only turns, no step.
-       target: { x, z, r radius, height above the feet, stay }. */
+       target: { x, z, r radius, height above the feet, stay, beat: called at the
+       beats of a movement that has some }. */
     var MOVES = InselAdventure.PlayerAnimation.ACTIONS;
     var playerAction = null;
     /* A click works from where the player stands; E steps up to the target. */
@@ -48,7 +49,7 @@
       if (game.input && game.input.stance && game.input.stance.want === 2) game.input.stance.set(1);   // nobody works lying down
       var reach = InselAdventure.PlayerAnimation.reachFor(type, target && target.r || 0);
       playerAction = {
-        type: type, t: 0, target: target, reach: reach, onImpact: onImpact, done: false, again: false,
+        type: type, t: 0, target: target, reach: reach, onImpact: onImpact, done: false, again: false, beats: 0,
         walk: target && !target.stay && !stay ? 2.6 : 0, source: stay ? "mouse" : undefined, turned: 0, stuck: 0, pace: 0, wantHeld: null, distance: reach.distance,
         height: target && target.height, hitX: target ? target.x : S.px, hitZ: target ? target.z : S.pz
       };
@@ -164,6 +165,7 @@
         a.hitX = a.target.x - Math.sin(face + side + side * 0.9) * near; a.hitZ = a.target.z - Math.cos(face + side + side * 0.9) * near;
       }
       a.t += dt;
+      if (move.beats && a.target.beat && a.t >= move.beats[a.beats]) { a.beats++; a.target.beat(); }
       if (!a.done && a.t >= move.impact) {
         a.done = true;
         if (a.type === "build") sfx.hammer();

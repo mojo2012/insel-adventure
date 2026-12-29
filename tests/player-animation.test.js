@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/js/core.js");
-const { ACTIONS, gait, footPath, reachFor } = require("../assets/js/player-animation.js");
+const { ACTIONS, playing, gait, footPath, reachFor } = require("../assets/js/player-animation.js");
 
 test("feet stay in place on the ground at every speed", () => {
   for (const speed of [0.8, 1.6, 2.6, 3.5, 6, 9.2]) {
@@ -37,6 +37,14 @@ test("work movements take a realistic time and hit before they can be left", () 
     if (!a.upper && name !== "build") assert.ok(a.free > a.impact, name);
   }
   assert.ok(reachFor("chop", 0.25).distance > 0.8 && reachFor("chop", 0.25).distance < 1.5);
+});
+
+test("a hole is dug with three strokes in the poses of one", () => {
+  const { dig, digHole } = ACTIONS;
+  assert.deepEqual(playing("chop", 0.4), ["chop", 0.4]);
+  for (const beat of digHole.beats) assert.ok(Math.abs(playing("digHole", beat)[1] - 0.72) < 0.05, "the blade goes in");
+  for (let i = 0; i < 3; i++) assert.ok(Math.abs(playing("digHole", digHole.impact + i * digHole.every)[1] - dig.impact) < 0.05, "the earth comes out");
+  assert.deepEqual(playing("digHole", digHole.duration), ["dig", dig.duration]);
 });
 
 test("every tool on the belt has a place in the fist", () => {

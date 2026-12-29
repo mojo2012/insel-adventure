@@ -200,7 +200,7 @@
    * minus gravel (soft-ground.js). Geometry without aSoft reads (0, 0, 0, 1),
    * which is none of them.
    */
-  function surface(material, tex, pits, doors, treeShade, pitSizes, /** @type {{ value: number } | undefined} */ groundDetail) {
+  function surface(material, tex, pits, doors, treeShade, pitMouths, /** @type {{ value: number } | undefined} */ groundDetail) {
     material.onBeforeCompile = function (/** @type {any} */ shader) {
       shader.uniforms.uTreeShade = treeShade;
       shader.uniforms.uGroundDetail = groundDetail || { value: 1 };
@@ -212,7 +212,7 @@
       shader.uniforms.uGravel = { value: tex.gravel };
       shader.uniforms.uMud = { value: tex.mud };
       shader.uniforms.uPits = pits;
-      shader.uniforms.uPitSizes = pitSizes;
+      shader.uniforms.uPitMouths = pitMouths;
       shader.uniforms.uDoors = doors;
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", "#include <common>\nattribute vec3 aGround;\nattribute vec4 aSoft;\nvarying vec4 vSoft;\nvarying vec3 vGround;\nvarying vec3 vSurface;\nvarying float vUp;\nuniform float uGroundDetail;")
@@ -243,7 +243,7 @@
           "varying vec3 vSurface;",
           "varying float vUp;",
           "uniform vec4 uPits[" + pits.value.length + "];",
-          "uniform float uPitSizes[" + pits.value.length + "];",
+          "uniform vec4 uPitMouths[" + pits.value.length + "];",
           "uniform vec4 uDoors[" + doors.value.length + "];",
           "uniform float uTreeShade;",
           "uniform float uGroundDetail;",
@@ -254,11 +254,11 @@
           "#include <clipping_planes_fragment>",
           "/* Leave out the ground inside dug pits; PitModel fills the gap. */",
           "for (int i = 0; i < " + pits.value.length + "; i++) {",
-          "  vec2 off = vSurface.xz - uPits[i].xy;",
+          "  vec2 off = vSurface.xz - uPits[i].xy - uPitMouths[i].xy;",
           "  if (dot(off, off) < 1.0) {",
           "    float a = atan(off.y, off.x);",
           "    float edge = " + InselAdventure.PitModel.RADIUS.toFixed(3) + " * (1.02 + 0.07 * sin(a * 3.0 + uPits[i].z) + 0.05 * sin(a * 5.0 + uPits[i].w));",
-          "    if (length(off) < edge * uPitSizes[i]) discard;",
+          "    if (length(off) < edge * uPitMouths[i].z) discard;",
           "  }",
           "}",
           "/* And in front of caves: a passage widens from inside (xy) to outside (zw). */",

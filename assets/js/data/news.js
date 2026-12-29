@@ -13,6 +13,14 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Verbessert", title: "Graben mit drei Stichen",
+      text: "Ein neues Loch bläht sich nicht mehr auf: Die Figur sticht dreimal zu, jedes Mal wird es breiter und tiefer, die Erde fliegt zur Seite, und dort wächst der Haufen. Auch beim Tiefergraben und in Gräben sinkt der Boden jetzt sichtbar ab.",
+      en: { title: "Digging in three strokes",
+        text: "A new hole no longer blows up like a balloon: you drive the shovel in three times, and each time it gets wider and deeper, the earth flies aside, and the heap grows there. When you dig deeper or dig a trench, you now see the ground sink, too." } },
+    { tag: "Behoben", title: "Kein Loch im Loch",
+      text: "In gegrabenen Löchern im Gras sah man durch den Boden hindurch: mit WebGPU in großen Flecken, mit WebGL in kleinen Splittern. Jetzt ist die Erde dicht.",
+      en: { title: "No holes in the hole",
+        text: "In holes dug in the grass you saw right through the ground: in large patches with WebGPU, in small splinters with WebGL. Now the earth is solid." } },
     { tag: "Behoben", title: "Durchsichtige Bäume ohne Lücken",
       text: "Mit WebGPU fehlten einem Baum, der vor der Figur durchsichtig wird, ganze Streifen. Jetzt ist er vollständig zu sehen.",
       en: { title: "See-through trees without gaps",

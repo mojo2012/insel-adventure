@@ -15,7 +15,7 @@
   /* The classic shaders in short. cut() is where Three.js's nodes take over. */
   var VERTEX = [
     "#include <common>", "#include <fog_pars_vertex>",
-    "varying vec3 vColor; varying vec2 vMapUv; varying vec2 vBumpMapUv;",
+    "varying vec3 vColor; varying float vColorAlpha; varying vec2 vMapUv; varying vec2 vBumpMapUv;",
     "void main() {",
     "#include <uv_vertex>", "#include <color_vertex>", "#include <beginnormal_vertex>", "#include <begin_vertex>",
     "vec3 localAt = transformed, localNormal = objectNormal;",
@@ -54,7 +54,7 @@
     "gl_FragColor = diffuseColor;", "}"].join("\n");
   var FRAGMENT = [
     "#include <common>", "#include <fog_pars_fragment>",
-    "varying vec3 vColor; varying vec2 vMapUv; varying vec2 vBumpMapUv;",
+    "varying vec3 vColor; varying float vColorAlpha; varying vec2 vMapUv; varying vec2 vBumpMapUv;",
     "#ifdef USE_MAP", "uniform sampler2D map;", "#endif",
     "#ifdef USE_BUMPMAP", "uniform sampler2D bumpMap;", "#endif",
     "void main() {",
@@ -73,13 +73,13 @@
   var CHUNKS = {
     common: "", clipping_planes_fragment: "", project_vertex: "", opaque_fragment: "", colorspace_fragment: "", lights_basic_fragment: "",
     uv_vertex: "#ifdef USE_MAP\nvMapUv = (mapTransform * vec3(uv, 1.0)).xy;\n#endif\n#ifdef USE_BUMPMAP\nvBumpMapUv = (bumpMapTransform * vec3(uv, 1.0)).xy;\n#endif",
-    color_vertex: "#ifdef USE_COLOR\nvColor = color;\n#endif\n#ifdef USE_INSTANCING_COLOR\n#ifdef USE_COLOR\nvColor = color * instanceColor;\n#else\nvColor = instanceColor;\n#endif\n#endif",
+    color_vertex: "#ifdef USE_COLOR\nvColor = color;\n#endif\n#ifdef USE_INSTANCING_COLOR\n#ifdef USE_COLOR\nvColor = color * instanceColor;\n#else\nvColor = instanceColor;\n#endif\n#endif\n#ifdef USE_COLOR_ALPHA\nvColorAlpha = colorWhole.a;\n#endif",
     beginnormal_vertex: "vec3 objectNormal = normal;",
     begin_vertex: "vec3 transformed = position;",
     fog_pars_vertex: "#ifdef USE_FOG\nvarying vec3 vFogView;\n#endif",
     fog_vertex: "#ifdef USE_FOG\nvFogView = mvPosition.xyz;\n#endif",
     map_fragment: "#ifdef USE_MAP\ndiffuseColor *= texture2D(map, vMapUv);\n#endif",
-    color_fragment: "#if defined(USE_COLOR) || defined(USE_INSTANCING_COLOR)\ndiffuseColor.rgb *= vColor;\n#endif",
+    color_fragment: "#if defined(USE_COLOR) || defined(USE_INSTANCING_COLOR)\ndiffuseColor.rgb *= vColor;\n#endif\n#ifdef USE_COLOR_ALPHA\ndiffuseColor.a *= vColorAlpha;\n#endif",
     alphatest_fragment: "#ifdef USE_ALPHATEST\nif (diffuseColor.a < alphaTest) discard;\n#endif",
     roughnessmap_fragment: "float roughnessFactor = roughness;",
     metalnessmap_fragment: "float metalnessFactor = metalness;",
@@ -141,6 +141,8 @@
       set("WEBGPU", this.topDown); set("USE_FOG", material.fog && builder.fogNode);
       set("USE_MAP", material.map); set("USE_BUMPMAP", material.bumpMap);
       set("USE_COLOR", material.vertexColors && builder.geometry.hasAttribute("color"));
+      /* Colours with a fourth number: earth and torn cloth fray out where it is low. */
+      set("USE_COLOR_ALPHA", !own && !points && defines.USE_COLOR && builder.geometry.getAttribute("color").itemSize === 4);
       set("USE_ALPHATEST", material.alphaTest > 0); set("FLAT_SHADED", material.flatShading || !own && !this.basic && !builder.geometry.hasAttribute("normal"));
       set("DOUBLE_SIDED", material.side === THREE.DoubleSide); set("FLIP_SIDED", material.side === THREE.BackSide);
       set("NUM_DIR_LIGHTS", !this.basic && sun); set("USE_SIZEATTENUATION", material.sizeAttenuation);
@@ -179,6 +181,10 @@
       this.at = names.gl_Position = T.property("vec4", "clipAt"); this.dot = names.gl_PointSize = T.property("float", "dotSize");
       var program = new InselAdventure.GlslNodes.Program(THREE, treeOf(this.text.vertexShader, this.vertexDefines), { uniforms: this.uniforms, geometry: geometry, names: names, tag: "v", hold: object.isInstancedMesh ? { instanceMatrix: "mat4" } : {}, hooks: hooks, topDown: this.topDown });
       ["position", "normal", "uv", "color"].forEach(function (name) { names[name] = function () { return program.attribute(name, name === "uv" ? "vec2" : "vec3"); }; });
+      if (this.defines.USE_COLOR_ALPHA) {
+        /* Read once with all four numbers: Three.js takes a second reading for the same as the first. */
+        Object.assign(names, { colorWhole: function () { return program.attribute("color", "vec4"); }, color: function () { return program.attribute("color", "vec4").rgb; } });
+      }
       if (object.isInstancedMesh) {
         var pooled = object.userData.pool && InselAdventure.WebGpuCulling.current.instance(false);
         names.instanceMatrix = pooled ? pooled.matrix : InselAdventure.WebGpuSteady.matrixNode(THREE);
