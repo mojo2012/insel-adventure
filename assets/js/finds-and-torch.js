@@ -10,17 +10,18 @@
 
     function create(THREE, game) {
         var {
-            reducedMotion, models, _up, pParts, ITEMS, places, S, initAudio, noiseBurst, sfx, closeOtherDialogs, dialogsChanged, recordDiscovery, toast,
+            reducedMotion, models, _up, pParts, places, S, initAudio, noiseBurst, sfx, closeOtherDialogs, dialogsChanged, recordDiscovery, toast,
             refreshHUD, bumpChip, isNight
         } = game;
-        var Items = InselAdventure.Items, { GivesLight } = InselAdventure.ItemAbilities;
+        var Items = InselAdventure.Items, { GivesLight } = InselAdventure.ItemAbilities, { Tells, KnowsFires, Shines } = InselAdventure.RelicAbilities;
         var $ = function (id) {
             return document.getElementById(id);
         };
 
         /* ================= Finds and torch ================= */
+        /** The card with a piece of the story. @param {any} relic */
         function showFind(relic) {
-            $("findKicker").textContent = relic.loot ? phrase("findsAndTorch.found") : phrase("findsAndTorch.findCountTotal", { count: places.log.count(), total: places.log.total() });
+            $("findKicker").textContent = phrase("findsAndTorch.findCountTotal", { count: places.log.count(), total: places.log.total() });
             $("findName").textContent = relic.title;
             $("findText").textContent = relic.text;
             closeOtherDialogs("find");
@@ -51,7 +52,7 @@
                 lightFire(find); return;
             }
             if (find.gate) {
-                var discs = places.log.discs(), all = InselAdventure.RelicLog.DISCS;
+                var { found: discs, all } = places.log.keys(relic.id);
                 if (discs < all) {
                     sfx.denied(); toast(phrase("findsAndTorch.threeRoundHollowsEach", { discs, all })); return;
                 }
@@ -64,21 +65,7 @@
             function done() {
                 places.take(find);
                 recordDiscovery("find", relic.id, relic.title);
-                if (relic.loot) {
-                    var got = Object.keys(relic.loot).map(function (type) {
-                        S.inv[type] = (S.inv[type] || 0) + relic.loot[type];
-                        bumpChip(type);
-                        return relic.loot[type] + " " + ITEMS[type].label;
-                    });
-                    sfx.pickup();
-                    toast(phrase("findsAndTorch.titleFoundList", { title: relic.title, list: got.join(", ") }));
-                } else {
-                    if (relic.tool) {
-                        S.tools[relic.tool] = true; game.equipTool(relic.tool, false);
-                    }
-                    sfx.fanfare();
-                    showFind(relic);
-                }
+                relic.taken({ S, sfx, toast, bumpChip, equipTool: game.equipTool, showFind });
                 refreshHUD();
                 game.saving.saveGame("action");
             }
@@ -103,7 +90,7 @@
             noiseBurst(0.7, 900, 0.22);
             if (result === "wrong") {
                 sfx.denied();
-                toast((places.log.has("beasts") ? phrase("findsAndTorch.coldDraftAllFires") : phrase("findsAndTorch.coldDraftAllFiresGo")));
+                toast((places.log.can(KnowsFires) ? phrase("findsAndTorch.coldDraftAllFires") : phrase("findsAndTorch.coldDraftAllFiresGo")));
             } else if (result === "open") {
                 sfx.fanfare(); noiseBurst(4.5, 140, 0.4);
                 toast(phrase("findsAndTorch.allThreeFiresBurning"));
@@ -117,7 +104,7 @@
             var log = places.log, list = $("findsList");
             $("findsTitle").textContent = phrase("findsAndTorch.findsCountTotal", { count: log.count(), total: log.total() });
             list.innerHTML = log.count() ? "" : phrase("findsAndTorch.nothingFoundYetOld");
-            InselAdventure.RelicLog.FINDS.forEach(function (relic) {
+            InselAdventure.Relics.able(Tells).forEach(function (/** @type {any} */ relic) {
                 if (!log.has(relic.id)) {
                     return;
                 }
@@ -143,7 +130,7 @@
                 pParts.handL.add(g);
                 return g;
             })();
-        /* The carbide lamp from the great mine takes the place of all torches. */
+        /* Whatever Shines (the carbide lamp from the great mine) takes the place of all torches. */
         var lampModel = (function () {
             var made = models.piece("tools/lamp"), g = made.group;
             g.userData.light = made.part("light");
@@ -153,7 +140,7 @@
             return g;
         })();
         function lampOwned() {
-            return places.log.has("carbide");
+            return places.log.can(Shines);
         }
         function setTorch(on) {
             var lamp = on && lampOwned();

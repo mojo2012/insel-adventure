@@ -5,7 +5,7 @@ require("../assets/js/core.js");
 require("../assets/js/terrain-erosion.js");
 require("../assets/js/terrain-places.js");
 const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
-const { RelicLog } = require("../assets/js/relics.js");
+const { Relics } = globalThis.InselAdventure;
 
 const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND));
 const relics = terrain.places.find("relic");
@@ -50,6 +50,6 @@ test("relics take no room before the island is planted", () => {
 test("finds in the woods belong to an existing relic of the right form", () => {
     const forms = { wayman: "pointer", bighead: "head", sunstone: "altar", fallenking: "fallen", earthsnake: "snake", "s-hut": "house", "s-pillar": "pillars" };
     for (const [id, form] of Object.entries(forms)) {
-        assert.equal(relics.find(p => p.id === RelicLog.get(id).place).form, form, id);
+        assert.equal(relics.find(p => p.id === Relics.get(id).place).form, form, id);
     }
 });

@@ -164,7 +164,7 @@
             }
             return act;
         }
-        var { Leans } = InselAdventure.GearAbilities;
+        var { Leans } = InselAdventure.GearAbilities, { Holds } = InselAdventure.RelicAbilities;
         /** Finds, doors, ladders and storage right in front. */
         function doorPrompt(here) {
             var { wall, find, door } = here;
@@ -176,8 +176,8 @@
             if (game.mineCart.near() && !find) {
                 act = { kind: "cart", label: phrase("prompt.get"), prompt: phrase("prompt.getIntoMineCart"), x: S.px, z: S.pz, markerScale: 1 };
             } else if (find) {
-                act = { kind: "find", find: find, label: find.fire && find.fire !== "gate" ? phrase("prompt.light") : find.relic.id === InselAdventure.RelicLog.FALL ? phrase("prompt.view") : find.relic.loot || find.gate ? phrase("prompt.open") : find.relic.stays ? phrase("prompt.view") : phrase("prompt.take"),
-                    prompt: find.fire && find.fire !== "gate" ? phrase("prompt.lightTitle", { title: find.relic.title }) : find.fire || find.relic.id === InselAdventure.RelicLog.FALL ? phrase("prompt.lookTitle", { title: find.relic.title }) : find.relic.loot || find.gate ? phrase("prompt.openTitle", { title: find.relic.title }) : find.relic.stays ? phrase("prompt.lookTitle", { title: find.relic.title }) : phrase("prompt.takeTitle", { title: find.relic.title }),
+                act = { kind: "find", find: find, label: find.fire && find.fire !== "gate" ? phrase("prompt.light") : find.relic.id === InselAdventure.RelicLog.FALL ? phrase("prompt.view") : find.gate || find.relic.has(Holds) ? phrase("prompt.open") : find.relic.stays ? phrase("prompt.view") : phrase("prompt.take"),
+                    prompt: find.fire && find.fire !== "gate" ? phrase("prompt.lightTitle", { title: find.relic.title }) : find.fire || find.relic.id === InselAdventure.RelicLog.FALL ? phrase("prompt.lookTitle", { title: find.relic.title }) : find.gate || find.relic.has(Holds) ? phrase("prompt.openTitle", { title: find.relic.title }) : find.relic.stays ? phrase("prompt.lookTitle", { title: find.relic.title }) : phrase("prompt.takeTitle", { title: find.relic.title }),
                     x: S.px, z: S.pz, markerScale: 1 };
             } else if (game.siting && !S.swimming) {
                 act = sitingAction();

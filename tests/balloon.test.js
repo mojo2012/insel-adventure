@@ -5,7 +5,7 @@ require("../assets/js/core.js");
 require("../assets/js/terrain-erosion.js");
 require("../assets/js/terrain-places.js");
 const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
-const { RelicLog } = require("../assets/js/relics.js");
+const { Relics, RelicAbilities } = globalThis.InselAdventure;
 const IA = globalThis.InselAdventure;
 require("../assets/js/balloon.js");
 const { Balloon } = IA;
@@ -47,8 +47,8 @@ test("the envelope is torn but holds together and stays clear of heads", () => {
 });
 
 test("finds of the balloon lie on ground kept free", () => {
-    const all = RelicLog.all().filter(f => f.place === "balloon");
-    assert.ok(all.some(f => f.loot) && all.some(f => !f.loot));
+    const all = Relics.able().filter(f => f.constructor.place === "balloon");
+    assert.ok(all.some(f => f.has(RelicAbilities.Holds)) && all.some(f => f.has(RelicAbilities.Tells)));
     for (const f of all) {
         const at = finds("balloon")[f.id], p = world(at[0], at[2]); assert.ok(terrain.places.late(p.x, p.z, 0), f.id);
     }

@@ -176,7 +176,7 @@
                 return;
             }
             InselAdventure.SleepRules.apply(S, plan, spot.kind, {
-                nearFire: !!crafting.nearCampfire() || places.log.has("heart"),
+                nearFire: !!crafting.nearCampfire() || places.log.can(InselAdventure.RelicAbilities.Warms),
                 sheltered: spot.ref.has(House) ||
           !!home.playerInHut() || !!parts.roofed(S.px, S.pz, S.py)
             });

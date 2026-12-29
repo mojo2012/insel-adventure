@@ -112,9 +112,9 @@
             $("staminaRow").classList.toggle("low", S.stamina < 20);
             var torches = Items.count(S, InselAdventure.ItemAbilities.GivesLight);
             $("btnTorch").innerHTML = S.torch > 0 ? phrase("gameHud.putOut")
-                : places.log.has("carbide") ? phrase("gameHud.lamp") : torches > 0 ? phrase("gameHud.torchCount", { count: torches }) : phrase("gameHud.torch");
-            $("btnTorch").title = S.torch > 0 ? (places.log.has("carbide") ? phrase("gameHud.putOutLamp") : phrase("gameHud.putOutTorch"))
-                : places.log.has("carbide") ? phrase("gameHud.lightCarbideLampNever")
+                : places.log.can(InselAdventure.RelicAbilities.Shines) ? phrase("gameHud.lamp") : torches > 0 ? phrase("gameHud.torchCount", { count: torches }) : phrase("gameHud.torch");
+            $("btnTorch").title = S.torch > 0 ? (places.log.can(InselAdventure.RelicAbilities.Shines) ? phrase("gameHud.putOutLamp") : phrase("gameHud.putOutTorch"))
+                : places.log.can(InselAdventure.RelicAbilities.Shines) ? phrase("gameHud.lightCarbideLampNever")
                     : torches > 0 ? phrase("gameHud.lightTorchUses1")
                         : phrase("gameHud.noTorchMakeSome");
             $("btnTorch").style.display = S.torch > 0 || places.daylight() < 0.4 || isNight() ? "" : "none";

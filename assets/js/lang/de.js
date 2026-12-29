@@ -1117,6 +1117,281 @@
                 slideDesc: "Schnell am Seil hinuntergleiten. Langsam hinunterklettern geht mit S oder dem Joystick nach unten."
             }
         },
+        relics: {
+            hook: {
+                title: "Angelhaken aus Muschel",
+                text: "Fein geschliffen aus einer großen Muschel. Wer hier oben im Kliff wohnte, holte sein Essen aus dem Meer tief unten."
+            },
+            figure: {
+                title: "Tonfigur",
+                text: "Eine kleine Gestalt mit ausgebreiteten Armen und einer Sonne auf der Brust. Der Daumenabdruck des Töpfers ist noch im Ton zu sehen."
+            },
+            voyage: {
+                title: "Wandbild der großen Fahrt",
+                text: "Boote mit vielen Menschen, darüber die Sonne. Die Boote fahren nicht zur Insel her, sondern von ihr weg. Warum ist das Volk der Sonne fortgegangen?"
+            },
+            knots: {
+                title: "Knotenschnüre",
+                text: "Bunte Schnüre mit Hunderten von Knoten: So hat das Volk der Sonne gezählt und erzählt. Am Ende hängt eine Schnur ganz ohne Knoten."
+            },
+            jar: {
+                title: "Versiegelter Krug",
+                text: "Im Krug liegen verkohlte Maiskörner. Auf dem Siegel sind drei Scheiben und eine Tür eingeritzt."
+            },
+            disc1: {
+                title: "Sonnenscheibe des Morgens",
+                text: "Eine schwere goldene Scheibe mit einer aufgehenden Sonne. Am Rand sind Kerben, als würde sie genau in eine runde Vertiefung passen."
+            },
+            lost: {
+                title: "Zettel eines Verirrten",
+                text: "„Fackel aus. Ich höre Wasser tropfen und zähle die Schritte. Wer das findet: Der Schatz ist echt. Der Tempel macht nur mit allen drei Scheiben auf. — J. Brandt, Zimmermann der Morgenstern“"
+            },
+            disc2: {
+                title: "Sonnenscheibe des Mittags",
+                text: "Auf dieser Scheibe steht die Sonne ganz oben. Sie lag auf dem Grab eines Menschen, der sehr wichtig gewesen sein muss."
+            },
+            mountain: {
+                title: "Wandbild vom Feuerberg",
+                text: "Der Berg spuckt Feuer, ein roter Strom läuft herab, und die Menschen heben die Arme. Neben ihnen wartet ein Boot. Das ist also passiert."
+            },
+            bowl: {
+                title: "Opferschale",
+                text: "Am Wasser unter der Erde haben sie Blumen und Früchte abgelegt. In der Schale kleben noch Samen."
+            },
+            minebook: {
+                title: "Grubenbuch",
+                text: "„14. März 1792. Wieder nur taubes Gestein. Kapitän Harms will tiefer graben, die Männer wollen heim. Nachts knackt das Holz. Brandt sagt, der Berg mag uns nicht.“"
+            },
+            lamp: {
+                title: "Grubenlampe",
+                text: "Eine Öllampe aus Messing, eingeritzt sind die Buchstaben J. B. und das Schiff „Morgenstern“. Der Docht ist trocken."
+            },
+            warning: {
+                title: "Warnschild am Stollen",
+                text: "„BETRETEN VERBOTEN! Hinterer Gang eingestürzt am 2. Mai 1792. Gott sei ihnen gnädig.“"
+            },
+            calendar: {
+                title: "Bildsäule der drei Sonnen",
+                text: "Drei Sonnen nebeneinander: eine geht auf, eine steht hoch, eine geht unter. Darunter ein Tor. Morgen, Mittag, Abend – zusammen öffnen sie es."
+            },
+            mask: {
+                title: "Goldmaske des Sonnenkönigs",
+                text: "Hinter dem Tor lag sie die ganze Zeit. Innen steht in Bildzeichen: „Wir gehen über das Meer, wenn der Berg spricht. Wer nach uns kommt, soll die Insel achten.“"
+            },
+            disc3: {
+                title: "Sonnenscheibe des Abends",
+                text: "Eine untergehende Sonne über dem Meer. Hier oben haben sie jeden Abend gewartet, bis das Licht verschwand."
+            },
+            spear: {
+                title: "Klinge aus Vulkanglas",
+                text: "Schwarz, glatt und schärfer als jedes Messer. Der Wächter hat sie wohl beim Aufbruch vergessen."
+            },
+            diary: {
+                title: "Tagebuch der Fischer",
+                text: "„Die Netze bleiben leer, und im Riff ziehen die Haie immer engere Kreise. Morgen fahren wir alle zu den Verwandten auf die Nachbarinsel. Großmutter sagt den Pfählen Lebewohl.“"
+            },
+            toy: {
+                title: "Spielzeugboot",
+                text: "Ein kleines Auslegerboot, aus einem Stück geschnitzt. Am Bug ist ein lachendes Gesicht."
+            },
+            logbook: {
+                title: "Logbuch der Morgenstern",
+                text: "„9. November 1791. Sturm aus Südwest, das Ruder ist gebrochen. Voraus ein hohes Kliff mit Fenstern darin. Fenster! Gott steh uns bei. — Harms, Kapitän“"
+            },
+            bell: {
+                title: "Schiffsglocke",
+                text: "Grün angelaufen, aber sie klingt noch. Am Rand steht: „MORGENSTERN – HAMBURG 1784“."
+            },
+            pickaxe: {
+                title: "Spitzhacke",
+                text: "Der Schmied hat sie frisch geschärft und dann liegen lassen. Damit kommst du an Erzadern und durch Geröll: nimm sie in die Hand (Taste Q oder Inventar) und schlag mit E zu."
+            },
+            carbide: {
+                title: "Karbidlampe",
+                text: "Eine Grubenlampe aus Messing, daneben eine volle Dose Karbid. Sie leuchtet heller als jede Fackel und brennt nicht ab. Mit T zündest du sie an."
+            },
+            payroll: {
+                title: "Lohnbuch der Grube St. Barbara",
+                text: "„1889: 12 Mann. 1893: 41 Mann. 1896: 38 Mann, davon 4 ohne Lohn, da verstorben.“ Die letzte Seite ist leer bis auf einen Satz: „Alle ausbezahlt. 3. Oktober 1897.“"
+            },
+            mineplan: {
+                title: "Grubenriss",
+                text: "Eine Zeichnung der Stollen: links der Pferdestall und die ersoffene Sohle, rechts der Abbau. Hinter dem Bruch im Hauptstollen steht mit rotem Stift: „Silberhöhle – nicht melden!“"
+            },
+            letter: {
+                title: "Brief an Theres",
+                text: "„Liebe Theres, das Schiff kommt erst im Herbst. Wir haben ein altes Loch angebohrt, da lagen Bretter mit deutscher Schrift drin, hundert Jahre alt! Einer hieß Brandt. Der Steiger sagt, wir sollen den Mund halten. Dein Josef“"
+            },
+            harmonica: {
+                title: "Mundharmonika",
+                text: "Verbeult, aber zwei Töne gehen noch. In den Deckel hat jemand geritzt: „Sonntags für alle“."
+            },
+            doll: {
+                title: "Stoffpuppe",
+                text: "Aus Fördergurt und Putzlappen genäht. Es haben also auch Kinder hier gelebt."
+            },
+            graves: {
+                title: "Vier Kreuze am Hang",
+                text: "„Hier ruhen Anton, Josef, Mirko und der kleine Luis. Glück auf, der Berg hat sie behalten. 19. September 1897.“"
+            },
+            ponies: {
+                title: "Namen im Pferdestall",
+                text: "Über den Krippen stehen mit Kreide „Lotte“ und „Max“. Darunter Striche für jede Schicht. Bei Lotte steht zuletzt: „Darf wieder auf die Wiese.“"
+            },
+            silver: {
+                title: "Tagebuch des Steigers",
+                text: "„Hinter dem Hauptstollen ist der Berg hohl. Kristalle, groß wie ein Mann, und an der Wand eine Sonne, viel älter als alles von uns. Als wir sie anfassten, hat der Berg gebebt. Ich habe den Gang selbst zugesprengt. Wer das liest: Lass sie in Ruhe.“"
+            },
+            beasts: {
+                title: "Bildtafel der drei Tiere",
+                text: "Drei Tiere, von links nach rechts. Zuerst weckt die Schlange die Glut in der Erde. Dann ruft der Vogel den Wind herbei. Zuletzt schlägt der Jaguar die Augen auf, und der Berg öffnet sein Herz."
+            },
+            mirror: {
+                title: "Spiegel aus Vulkanglas",
+                text: "Schwarz und glatt wie ein See bei Nacht. Damit haben die Priester den Rauch über dem Krater beobachtet, ohne sich zum Berg umzudrehen. Das galt als unhöflich."
+            },
+            sandals: {
+                title: "Zwei Sandalen",
+                text: "Ordentlich nebeneinandergestellt, neben der Schlafbank. Wer hier wohnte, ist barfuß losgelaufen."
+            },
+            tally: {
+                title: "Schnur der ruhigen Tage",
+                text: "Ein Knoten für jeden Tag, an dem der Berg schlief. Tausende, immer im gleichen Abstand. Die letzten drei sind hastig geknüpft, und der letzte ist nicht zugezogen."
+            },
+            spring: {
+                title: "Bank an der warmen Quelle",
+                text: "In den Stein sind Hände geritzt, große und ganz kleine. Hier haben sie sich gewaschen und gewärmt, bevor sie zum Feuer gingen."
+            },
+            heart: {
+                title: "Herz des Feuerbergs",
+                text: "Ein Stein aus Vulkanglas, in dem noch Glut lebt. Er ist warm, aber er verbrennt dich nicht. Solange du ihn trägst, frierst du nachts nicht mehr."
+            },
+            farewell: {
+                title: "Tafel der letzten Priesterin",
+                text: "Eine Frau steht allein vor dem Berg, die Boote sind schon klein am Horizont. Unter ihr drei Zeichen: „Ich bleibe. Ich singe ihm vor. Fahrt, solange er zuhört.“"
+            },
+            wayman: {
+                title: "Der steinerne Wegweiser",
+                text: "Die Figur streckt den Arm aus und zeigt mit dem Finger in die Ferne. Auf dem Sockel sind Fußspuren eingeritzt, eine hinter der anderen. Wer ihr folgt, kommt wohl zu einem Tempel."
+            },
+            bighead: {
+                title: "Der schlafende Riese",
+                text: "Ein Kopf, größer als ein Mensch, halb in der Erde versunken. Auf der Stirn trägt er die Sonne. Die Wurzeln halten ihn fest, als wollte der Wald ihn behalten."
+            },
+            sunstone: {
+                title: "Der Sonnenstein",
+                text: "Zwölf Kerben laufen um den runden Stein, eine für jeden Monat. In der Mulde in der Mitte steht Regenwasser, und mittags spiegelt sich darin die Sonne."
+            },
+            fallenking: {
+                title: "Der gestürzte König",
+                text: "Die Füße stehen noch auf dem Sockel, der Rest liegt im Laub. An den Knöcheln sind Spuren von Meißeln. Die Figur ist nicht umgefallen, jemand hat sie gestürzt."
+            },
+            earthsnake: {
+                title: "Die Schlange unter der Erde",
+                text: "Sie taucht aus dem Boden auf und wieder hinein. Zwischen den Zähnen steckt eine alte Blume aus Ton. Die Menschen der Sonne haben ihr offenbar Geschenke gebracht."
+            },
+            albatros: {
+                title: "Namensbrett der Albatros",
+                text: "Jemand hat das Brett aufgestellt, damit man es vom Meer aus sieht. Draußen liegt das Schiff gekentert am Felsen. Der Wind singt noch in den Masten."
+            },
+            campnote: {
+                title: "Zettel im Lager",
+                text: "„12. Mai 1903. Drei Nächte gewartet, kein Segel. Wir sind zu viert und gehen die Küste entlang nach Norden, zum Leuchtturm. Wer nach uns kommt: Nehmt euch, was ihr braucht. — Lene Petersen, Köchin“"
+            },
+            lifeboat: {
+                title: "Rettungsboot Nummer 2",
+                text: "Kieloben und mit einem Loch im Rumpf. Innen sind vier Striche eingeritzt und dahinter ein Wort: „Alle.“"
+            },
+            balloon: {
+                title: "Der Korb der Aurora",
+                text: "Er pendelt an seinen Seilen, der kleine Ofen ist kalt. Die Eiche hat den Ballon aufgefangen wie eine Hand. Aus dem Korb hängt noch eine Decke, und innen klebt ein Zettel: „Bitte nicht füttern.“"
+            },
+            flightlog: {
+                title: "Fahrtenbuch der Ida Wolff",
+                text: "„3. August 1902. Von oben ist die Insel wunderschön: im Westen ein Kliff voller Fenster, im Norden ein Leuchtturm, und am Vulkan schaut ein Gesicht aus dem Berg! Dann kam die Bö. Bin heil unten, der Ballon nicht. Den Blick hätte ich trotzdem nicht verpassen wollen.“"
+            },
+            "s-cliff": {
+                title: "Vorratskrug"
+            },
+            "s-mine": {
+                title: "Werkzeugkiste"
+            },
+            "s-pool": {
+                title: "Alter Krug"
+            },
+            "s-crack": {
+                title: "Kiste eines Schatzsuchers"
+            },
+            "s-ship": {
+                title: "Kiste im Laderaum"
+            },
+            "s-deck": {
+                title: "Kiste des Zimmermanns"
+            },
+            "s-village": {
+                title: "Vorratskrug der Fischer"
+            },
+            "s-fort": {
+                title: "Krug der Wächter"
+            },
+            "s-smith": {
+                title: "Kiste des Maschinisten"
+            },
+            "s-miner": {
+                title: "Proviantkiste"
+            },
+            "s-powder": {
+                title: "Kiste im Pulverhaus"
+            },
+            "s-stope": {
+                title: "Kiste der Hauer"
+            },
+            "s-deep": {
+                title: "Truhe in der tiefen Kammer"
+            },
+            "s-shrine": {
+                title: "Krug mit Opfergaben"
+            },
+            "s-priest": {
+                title: "Vorratskrug der Priester"
+            },
+            "s-ember": {
+                title: "Krug mit gelbem Pulver"
+            },
+            "s-fire": {
+                title: "Truhe hinter dem Feuer"
+            },
+            "s-hut": {
+                title: "Krug in der Waldruine"
+            },
+            "s-pillar": {
+                title: "Krug zwischen den Säulen"
+            },
+            "s-galley": {
+                title: "Truhe der Köchin"
+            },
+            "s-carpenter": {
+                title: "Truhe des Schiffszimmermanns"
+            },
+            "s-cargo": {
+                title: "Frachtkiste"
+            },
+            "s-lamps": {
+                title: "Kiste aus dem Laderaum"
+            },
+            "s-tide1": {
+                title: "Angespülte Kiste"
+            },
+            "s-tide2": {
+                title: "Angespülte Kiste"
+            },
+            "s-pilot": {
+                title: "Reisetruhe der Ballonfahrerin"
+            },
+            "s-ballast": {
+                title: "Werkzeugkiste der Aurora"
+            }
+        },
         places: {
             fire: {
                 wait: "wartet am Lagerfeuer",
@@ -1489,7 +1764,6 @@
                 bogGroundGivingWay: "Ein Moor! Der Boden gibt nach und hält deine Füße fest — springen geht hier nicht. Geh weiter oder such dir einen Weg außen herum."
             },
             findsAndTorch: {
-                found: "Gefunden",
                 findCountTotal: "Fundstück {count}/{total}",
                 tunnelHasCollapsedTake: "Hier ist der Stollen eingestürzt. Nimm die Spitzhacke in die Hand (Taste Q oder Inventar) und räume den Weg frei.",
                 tunnelHasCollapsedPickaxe: "Hier ist der Stollen eingestürzt. Mit einer Spitzhacke kämst du durch. Vielleicht liegt in der Schmiede der Siedlung noch eine.",
@@ -2119,130 +2393,6 @@
                 galeForceGustsWalking: "Sturmböen! Gegen den Wind kommst du langsamer voran. Im Wald und unter einem Dach bist du geschützt.",
                 hardFallHurtYourself: "Harter Sturz! Du hast dir wehgetan — Kliffs sind gefährlich.",
                 runningOutAirSurface: "Dir geht die Luft aus! Schnell auftauchen!"
-            },
-            relics: {
-                shellFishhook: "Angelhaken aus Muschel",
-                finelyGroundLargeShell: "Fein geschliffen aus einer großen Muschel. Wer hier oben im Kliff wohnte, holte sein Essen aus dem Meer tief unten.",
-                clayFigure: "Tonfigur",
-                figureOutstretchedArmsSun: "Eine kleine Gestalt mit ausgebreiteten Armen und einer Sonne auf der Brust. Der Daumenabdruck des Töpfers ist noch im Ton zu sehen.",
-                muralGreatVoyage: "Wandbild der großen Fahrt",
-                boatsFullPeopleSun: "Boote mit vielen Menschen, darüber die Sonne. Die Boote fahren nicht zur Insel her, sondern von ihr weg. Warum ist das Volk der Sonne fortgegangen?",
-                knottedCords: "Knotenschnüre",
-                colorfulCordsHundredsKnots: "Bunte Schnüre mit Hunderten von Knoten: So hat das Volk der Sonne gezählt und erzählt. Am Ende hängt eine Schnur ganz ohne Knoten.",
-                sealedJar: "Versiegelter Krug",
-                insideJarLieCharred: "Im Krug liegen verkohlte Maiskörner. Auf dem Siegel sind drei Scheiben und eine Tür eingeritzt.",
-                sunDiscMorning: "Sonnenscheibe des Morgens",
-                heavyGoldenDiscRising: "Eine schwere goldene Scheibe mit einer aufgehenden Sonne. Am Rand sind Kerben, als würde sie genau in eine runde Vertiefung passen.",
-                noteLostMan: "Zettel eines Verirrten",
-                torchOutHearWater: "„Fackel aus. Ich höre Wasser tropfen und zähle die Schritte. Wer das findet: Der Schatz ist echt. Der Tempel macht nur mit allen drei Scheiben auf. — J. Brandt, Zimmermann der Morgenstern“",
-                sunDiscNoon: "Sonnenscheibe des Mittags",
-                discSunStandsHighest: "Auf dieser Scheibe steht die Sonne ganz oben. Sie lag auf dem Grab eines Menschen, der sehr wichtig gewesen sein muss.",
-                muralFireMountain: "Wandbild vom Feuerberg",
-                mountainSpitsFireRed: "Der Berg spuckt Feuer, ein roter Strom läuft herab, und die Menschen heben die Arme. Neben ihnen wartet ein Boot. Das ist also passiert.",
-                offeringBowl: "Opferschale",
-                waterBeneathEarthThey: "Am Wasser unter der Erde haben sie Blumen und Früchte abgelegt. In der Schale kleben noch Samen.",
-                mineJournal: "Grubenbuch",
-                march141792Again: "„14. März 1792. Wieder nur taubes Gestein. Kapitän Harms will tiefer graben, die Männer wollen heim. Nachts knackt das Holz. Brandt sagt, der Berg mag uns nicht.“",
-                minersLamp: "Grubenlampe",
-                brassOilLampEngraved: "Eine Öllampe aus Messing, eingeritzt sind die Buchstaben J. B. und das Schiff „Morgenstern“. Der Docht ist trocken.",
-                warningSignTunnel: "Warnschild am Stollen",
-                keepOutRearPassage: "„BETRETEN VERBOTEN! Hinterer Gang eingestürzt am 2. Mai 1792. Gott sei ihnen gnädig.“",
-                pictureColumnThreeSuns: "Bildsäule der drei Sonnen",
-                threeSunsSideSide: "Drei Sonnen nebeneinander: eine geht auf, eine steht hoch, eine geht unter. Darunter ein Tor. Morgen, Mittag, Abend – zusammen öffnen sie es.",
-                goldenMaskSunKing: "Goldmaske des Sonnenkönigs",
-                layBehindGateAll: "Hinter dem Tor lag sie die ganze Zeit. Innen steht in Bildzeichen: „Wir gehen über das Meer, wenn der Berg spricht. Wer nach uns kommt, soll die Insel achten.“",
-                sunDiscEvening: "Sonnenscheibe des Abends",
-                sunSettingOverSea: "Eine untergehende Sonne über dem Meer. Hier oben haben sie jeden Abend gewartet, bis das Licht verschwand.",
-                volcanicGlassBlade: "Klinge aus Vulkanglas",
-                blackSmoothSharperThan: "Schwarz, glatt und schärfer als jedes Messer. Der Wächter hat sie wohl beim Aufbruch vergessen.",
-                fishermensDiary: "Tagebuch der Fischer",
-                netsStayEmptyReef: "„Die Netze bleiben leer, und im Riff ziehen die Haie immer engere Kreise. Morgen fahren wir alle zu den Verwandten auf die Nachbarinsel. Großmutter sagt den Pfählen Lebewohl.“",
-                toyBoat: "Spielzeugboot",
-                outriggerBoatCarvedSingle: "Ein kleines Auslegerboot, aus einem Stück geschnitzt. Am Bug ist ein lachendes Gesicht.",
-                logbookMorgenstern: "Logbuch der Morgenstern",
-                november91791Gale: "„9. November 1791. Sturm aus Südwest, das Ruder ist gebrochen. Voraus ein hohes Kliff mit Fenstern darin. Fenster! Gott steh uns bei. — Harms, Kapitän“",
-                shipsBell: "Schiffsglocke",
-                tarnishedGreenButStill: "Grün angelaufen, aber sie klingt noch. Am Rand steht: „MORGENSTERN – HAMBURG 1784“.",
-                pickaxe: "Spitzhacke",
-                blacksmithHadJustSharpened: "Der Schmied hat sie frisch geschärft und dann liegen lassen. Damit kommst du an Erzadern und durch Geröll: nimm sie in die Hand (Taste Q oder Inventar) und schlag mit E zu.",
-                carbideLamp: "Karbidlampe",
-                brassMinersLampFull: "Eine Grubenlampe aus Messing, daneben eine volle Dose Karbid. Sie leuchtet heller als jede Fackel und brennt nicht ab. Mit T zündest du sie an.",
-                payrollStBarbaraMine: "Lohnbuch der Grube St. Barbara",
-                n188912Men1893: "„1889: 12 Mann. 1893: 41 Mann. 1896: 38 Mann, davon 4 ohne Lohn, da verstorben.“ Die letzte Seite ist leer bis auf einen Satz: „Alle ausbezahlt. 3. Oktober 1897.“",
-                minePlan: "Grubenriss",
-                drawingTunnelsLeftPony: "Eine Zeichnung der Stollen: links der Pferdestall und die ersoffene Sohle, rechts der Abbau. Hinter dem Bruch im Hauptstollen steht mit rotem Stift: „Silberhöhle – nicht melden!“",
-                letterTheres: "Brief an Theres",
-                dearTheresShipWont: "„Liebe Theres, das Schiff kommt erst im Herbst. Wir haben ein altes Loch angebohrt, da lagen Bretter mit deutscher Schrift drin, hundert Jahre alt! Einer hieß Brandt. Der Steiger sagt, wir sollen den Mund halten. Dein Josef“",
-                harmonica: "Mundharmonika",
-                dentedButTwoNotes: "Verbeult, aber zwei Töne gehen noch. In den Deckel hat jemand geritzt: „Sonntags für alle“.",
-                ragDoll: "Stoffpuppe",
-                sewnConveyorBeltCleaning: "Aus Fördergurt und Putzlappen genäht. Es haben also auch Kinder hier gelebt.",
-                fourCrossesSlope: "Vier Kreuze am Hang",
-                restAntonJosefMirko: "„Hier ruhen Anton, Josef, Mirko und der kleine Luis. Glück auf, der Berg hat sie behalten. 19. September 1897.“",
-                namesPonyStable: "Namen im Pferdestall",
-                aboveMangersLotteMax: "Über den Krippen stehen mit Kreide „Lotte“ und „Max“. Darunter Striche für jede Schicht. Bei Lotte steht zuletzt: „Darf wieder auf die Wiese.“",
-                mineForemansDiary: "Tagebuch des Steigers",
-                behindMainTunnelMountain: "„Hinter dem Hauptstollen ist der Berg hohl. Kristalle, groß wie ein Mann, und an der Wand eine Sonne, viel älter als alles von uns. Als wir sie anfassten, hat der Berg gebebt. Ich habe den Gang selbst zugesprengt. Wer das liest: Lass sie in Ruhe.“",
-                pictureTabletThreeAnimals: "Bildtafel der drei Tiere",
-                threeAnimalsLeftRight: "Drei Tiere, von links nach rechts. Zuerst weckt die Schlange die Glut in der Erde. Dann ruft der Vogel den Wind herbei. Zuletzt schlägt der Jaguar die Augen auf, und der Berg öffnet sein Herz.",
-                volcanicGlassMirror: "Spiegel aus Vulkanglas",
-                blackSmoothLakeNight: "Schwarz und glatt wie ein See bei Nacht. Damit haben die Priester den Rauch über dem Krater beobachtet, ohne sich zum Berg umzudrehen. Das galt als unhöflich.",
-                twoSandals: "Zwei Sandalen",
-                setNeatlySideSide: "Ordentlich nebeneinandergestellt, neben der Schlafbank. Wer hier wohnte, ist barfuß losgelaufen.",
-                cordQuietDays: "Schnur der ruhigen Tage",
-                oneKnotEveryDay: "Ein Knoten für jeden Tag, an dem der Berg schlief. Tausende, immer im gleichen Abstand. Die letzten drei sind hastig geknüpft, und der letzte ist nicht zugezogen.",
-                benchWarmSpring: "Bank an der warmen Quelle",
-                handsCarvedIntoStone: "In den Stein sind Hände geritzt, große und ganz kleine. Hier haben sie sich gewaschen und gewärmt, bevor sie zum Feuer gingen.",
-                heartFireMountain: "Herz des Feuerbergs",
-                stoneVolcanicGlassEmbers: "Ein Stein aus Vulkanglas, in dem noch Glut lebt. Er ist warm, aber er verbrennt dich nicht. Solange du ihn trägst, frierst du nachts nicht mehr.",
-                tabletLastPriestess: "Tafel der letzten Priesterin",
-                womanStandsAloneBefore: "Eine Frau steht allein vor dem Berg, die Boote sind schon klein am Horizont. Unter ihr drei Zeichen: „Ich bleibe. Ich singe ihm vor. Fahrt, solange er zuhört.“",
-                stoneWaymarker: "Der steinerne Wegweiser",
-                figureStretchesOutArm: "Die Figur streckt den Arm aus und zeigt mit dem Finger in die Ferne. Auf dem Sockel sind Fußspuren eingeritzt, eine hinter der anderen. Wer ihr folgt, kommt wohl zu einem Tempel.",
-                sleepingGiant: "Der schlafende Riese",
-                headLargerThanPerson: "Ein Kopf, größer als ein Mensch, halb in der Erde versunken. Auf der Stirn trägt er die Sonne. Die Wurzeln halten ihn fest, als wollte der Wald ihn behalten.",
-                sunstone: "Der Sonnenstein",
-                twelveNotchesRunAround: "Zwölf Kerben laufen um den runden Stein, eine für jeden Monat. In der Mulde in der Mitte steht Regenwasser, und mittags spiegelt sich darin die Sonne.",
-                toppledKing: "Der gestürzte König",
-                feetStillStandBase: "Die Füße stehen noch auf dem Sockel, der Rest liegt im Laub. An den Knöcheln sind Spuren von Meißeln. Die Figur ist nicht umgefallen, jemand hat sie gestürzt.",
-                snakeBeneathEarth: "Die Schlange unter der Erde",
-                risesOutGroundDives: "Sie taucht aus dem Boden auf und wieder hinein. Zwischen den Zähnen steckt eine alte Blume aus Ton. Die Menschen der Sonne haben ihr offenbar Geschenke gebracht.",
-                nameboardAlbatros: "Namensbrett der Albatros",
-                someoneSetBoardUp: "Jemand hat das Brett aufgestellt, damit man es vom Meer aus sieht. Draußen liegt das Schiff gekentert am Felsen. Der Wind singt noch in den Masten.",
-                noteCamp: "Zettel im Lager",
-                may121903Waited: "„12. Mai 1903. Drei Nächte gewartet, kein Segel. Wir sind zu viert und gehen die Küste entlang nach Norden, zum Leuchtturm. Wer nach uns kommt: Nehmt euch, was ihr braucht. — Lene Petersen, Köchin“",
-                lifeboatNumber2: "Rettungsboot Nummer 2",
-                keelUpHoleHull: "Kieloben und mit einem Loch im Rumpf. Innen sind vier Striche eingeritzt und dahinter ein Wort: „Alle.“",
-                basketAurora: "Der Korb der Aurora",
-                swaysRopesLittleBurner: "Er pendelt an seinen Seilen, der kleine Ofen ist kalt. Die Eiche hat den Ballon aufgefangen wie eine Hand. Aus dem Korb hängt noch eine Decke, und innen klebt ein Zettel: „Bitte nicht füttern.“",
-                idaWolffsFlightLog: "Fahrtenbuch der Ida Wolff",
-                august31902Above: "„3. August 1902. Von oben ist die Insel wunderschön: im Westen ein Kliff voller Fenster, im Norden ein Leuchtturm, und am Vulkan schaut ein Gesicht aus dem Berg! Dann kam die Bö. Bin heil unten, der Ballon nicht. Den Blick hätte ich trotzdem nicht verpassen wollen.“",
-                storageJar: "Vorratskrug",
-                toolbox: "Werkzeugkiste",
-                oldJar: "Alter Krug",
-                treasureHuntersChest: "Kiste eines Schatzsuchers",
-                chestHold: "Kiste im Laderaum",
-                carpentersChest: "Kiste des Zimmermanns",
-                fishermensStorageJar: "Vorratskrug der Fischer",
-                guardsJar: "Krug der Wächter",
-                engineersChest: "Kiste des Maschinisten",
-                provisionsChest: "Proviantkiste",
-                chestPowderHouse: "Kiste im Pulverhaus",
-                hewersChest: "Kiste der Hauer",
-                chestDeepChamber: "Truhe in der tiefen Kammer",
-                jarOfferings: "Krug mit Opfergaben",
-                priestsStorageJar: "Vorratskrug der Priester",
-                jarYellowPowder: "Krug mit gelbem Pulver",
-                chestBehindFire: "Truhe hinter dem Feuer",
-                jarForestRuin: "Krug in der Waldruine",
-                jarBetweenColumns: "Krug zwischen den Säulen",
-                cooksChest: "Truhe der Köchin",
-                shipsCarpentersChest: "Truhe des Schiffszimmermanns",
-                cargoCrate: "Frachtkiste",
-                crateHold: "Kiste aus dem Laderaum",
-                washedUpCrate: "Angespülte Kiste",
-                balloonistsTravelTrunk: "Reisetruhe der Ballonfahrerin",
-                toolboxAurora: "Werkzeugkiste der Aurora"
             },
             restartDialog: {
                 guestCantRestartOwn: "Als Gast kannst du nicht neu starten — dein eigener Spielstand bleibt, wie er ist. Trenne die Verbindung im Multiplayer-Dialog, um zurückzukehren.",

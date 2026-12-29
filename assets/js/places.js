@@ -226,12 +226,13 @@
             return made[name].clone();
         }
         /* Finds: small models that vanish when they are taken. */
-        RelicLog.all().forEach(function (relic) {
+        InselAdventure.Relics.able().forEach(function (/** @type {any} */ relic) {
+            var Kind = relic.constructor;
             var cave = caves.filter(function (c) {
-                return c.place.id === relic.place;
+                return c.place.id === Kind.place;
             })[0];
             var site = sites.filter(function (s) {
-                return s.place.id === relic.place;
+                return s.place.id === Kind.place;
             })[0];
             if (!cave && !site) {
                 return;
@@ -239,12 +240,16 @@
             if (site) {
                 cave = { scene: site.scene, place: { h: site.base, rot: site.place.rot }, field: { toWorld: site.world, floorLocal: site.ground } };
             }
-            /* Where the file of the place has it, else where the list of finds says. */
+            /* Where the file of the place has it, else where its class says. */
             var drawn = cave.scene && cave.scene.finds[relic.id];
-            var at = drawn ? [drawn.x, drawn.y, drawn.z] : relic.at, x = at[0], z = at[at.length - 1], y = at.length > 2 ? at[1] : cave.field.floorLocal(x, z), world = cave.field.toWorld(x, z);
+            var at = drawn ? [drawn.x, drawn.y, drawn.z] : Kind.at;
+            if (!at) {
+                throw new Error("Thing \"" + relic.id + "\": the scene file of " + Kind.place + " has no mark for it (find), and the class does not say where it is (at).");
+            }
+            var x = at[0], z = at[at.length - 1], y = at.length > 2 ? at[1] : cave.field.floorLocal(x, z), world = cave.field.toWorld(x, z);
             var /** @type {any} */ find = { relic: relic, x: world.x, y: cave.place.h + y, z: world.z, mesh: null };
-            if (relic.model) {
-                find.mesh = model("finds/" + relic.model);
+            if (Kind.model) {
+                find.mesh = model(Kind.model);
                 find.mesh.position.set(find.x, find.y, find.z);
                 find.mesh.rotation.y = cave.place.rot + (drawn ? drawn.rot : 0);
                 find.mesh.visible = false;

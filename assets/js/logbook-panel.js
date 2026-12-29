@@ -90,9 +90,7 @@
                 if (item) {
                     return phrase("logbook.itemFound", { item: item.label });
                 }
-                var find = InselAdventure.RelicLog.FINDS.find(function (f) {
-                    return f.id === key;
-                });
+                var find = InselAdventure.Relics.one(key);
                 return find ? find.title : entry.title;
             }
             if (entry.kind === "recipe") {
@@ -115,7 +113,7 @@
                     recordDiscovery("place", lm.id, lm.name, day);
                 }
             });
-            InselAdventure.RelicLog.FINDS.forEach(function (f) {
+            InselAdventure.Relics.able(InselAdventure.RelicAbilities.Tells).forEach(function (/** @type {any} */ f) {
                 if (places.log.has(f.id)) {
                     recordDiscovery("find", f.id, f.title, day);
                 }

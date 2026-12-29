@@ -99,7 +99,7 @@
         /** Hunger, thirst, cold and what the player is told about it. */
         function survive(dt, sprint) {
             // Survival rules live in SurvivalSystem; this layer only presents them.
-            var nearFire = Fire.warms(game.entities) || Hearth.warms(game.entities) || places.log.has("heart");
+            var nearFire = Fire.warms(game.entities) || Hearth.warms(game.entities) || places.log.can(InselAdventure.RelicAbilities.Warms);
             /* Lava heat: the crater lake and its streams, and the lakes in the
                hall of the fire temple. Nearer is hotter; touching is death. */
             var lavaHeat = sights.lava.plan.heatAt(S.px, S.pz, S.py);

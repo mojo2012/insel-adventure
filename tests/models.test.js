@@ -67,12 +67,12 @@ test("every building has its parts, a collider and only surfaces the game knows"
 });
 
 test("there is a file for every tool, fruit and find, and none too many", () => {
-    const { FruitTrees, RelicLog } = globalThis.InselAdventure, all = names(MODELS), of = (folder) => all.filter((name) => name.startsWith(folder + "/"));
+    const { FruitTrees, Relics } = globalThis.InselAdventure, all = names(MODELS), of = (folder) => all.filter((name) => name.startsWith(folder + "/"));
     /* What is drawn in the hand, thrown or cast. */
     const tools = Object.keys(Catalogs.tools).filter((tool) => tool !== "hand").concat("arrow", "float", "torch", "lamp");
     assert.deepEqual(of("tools"), [...new Set(tools)].map((tool) => "tools/" + tool).sort());
     assert.deepEqual(of("food"), ["coconut", "berry", ...FruitTrees.NAMES].map((kind) => "food/" + kind).sort());
-    assert.deepEqual(of("finds"), [...new Set(RelicLog.all().map((relic) => relic.model).filter(Boolean))].map((model) => "finds/" + model).sort());
+    assert.deepEqual(of("finds"), [...new Set(Relics.all().map((relic) => relic.model).filter(Boolean))].sort());
 });
 
 test("there is a file for all that lies over the fire", () => {

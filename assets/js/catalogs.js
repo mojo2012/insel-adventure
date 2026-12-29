@@ -1,6 +1,6 @@
 /**
  * Insel Adventure - the things of the game: the data of data/ and the texts of
- * lang/ put together in Catalogs, with the classes of entities/, tools/, items/, animals/ and wilds/.
+ * lang/ put together in Catalogs, with the classes of entities/, tools/, items/, animals/, wilds/ and relics/.
  *
  * Whoever needs an item, tool, recipe or building asks here and gets one object
  * with its numbers and its names. A new item is a class in items/ and needs its texts in
@@ -97,6 +97,19 @@
         require("./wilds/trees-fruit.js");
         require("./wilds/stones.js");
         require("./wilds/trunks.js");
+        require("./data/world.js");
+        require("./relics/cliff.js");
+        require("./relics/caves.js");
+        require("./relics/mine.js");
+        require("./relics/sun-people.js");
+        require("./relics/village.js");
+        require("./relics/morgenstern.js");
+        require("./relics/settlement.js");
+        require("./relics/colliery.js");
+        require("./relics/fire-mountain.js");
+        require("./relics/woods.js");
+        require("./relics/albatros.js");
+        require("./relics/aurora.js");
     }
 
     /** Every entry of a table with its texts. An unknown text is left out here and found by the test. */
@@ -270,6 +283,31 @@
                 throw new Error("Thing \"" + Kind.id + "\": Seed.grows: nothing called \"" + seed.grows + "\" grows OnFields.");
             }
         });
+        /* What there is to find, and what is written about it. */
+        var { Relics, RelicAbilities: { Tells, Holds, IsTool } } = InselAdventure, /** @type {string[]} */ places = [], /** @type {Record<string, number>} */ many = {};
+        data.world.places.forEach(function (/** @type {any} */ entry) {
+            var before = many[entry.kind] || 0;   // cave, cave1, cave2, as in terrain-places.js
+            places.push(entry.kind + (before || ""));
+            many[entry.kind] = before + 1;
+        });
+        Relics.all().forEach(function (/** @type {any} */ Kind) {
+            var who = "Thing \"" + Kind.id + "\": ", holds = Relics.settings(Kind.id, Holds), tool = Relics.settings(Kind.id, IsTool);
+            worded(Relics, Kind, "relics", texts.relics[Kind.id]);
+            if (!holds && !Relics.ability(Kind.id, Tells)) {
+                throw new Error(who + "a find needs the ability Tells or Holds, else there is nothing in it for the player.");
+            }
+            if (places.indexOf(Kind.place) < 0) {
+                throw new Error(who + "there is no place \"" + Kind.place + "\" in data/world.js. There are: " + places.join(", ") + ".");
+            }
+            Object.keys(holds ? holds.items : {}).forEach(function (item) {
+                if (!(item in items)) {
+                    throw new Error(who + "Holds.items: there is no item \"" + item + "\".");
+                }
+            });
+            if (tool && !(tool.tool in tools)) {
+                throw new Error(who + "IsTool.tool: there is no tool \"" + tool.tool + "\".");
+            }
+        });
         return Object.freeze({
             items: items,
             eatOrder: Object.freeze(things.eaten),
@@ -290,6 +328,7 @@
             gear: Object.freeze(texts.gear),
             animals: Object.freeze(texts.animals),
             wilds: Object.freeze(texts.wilds),
+            relics: Object.freeze(texts.relics),
             /* Words about being at a fire or workshop, and those every recipe may use. */
             places: Object.freeze(texts.places),
             work: Object.freeze(texts.work),

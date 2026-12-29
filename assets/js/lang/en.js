@@ -1117,6 +1117,281 @@
                 slideDesc: "Glide down the rope quickly. To climb down slowly, use S or push the joystick down."
             }
         },
+        relics: {
+            hook: {
+                title: "Shell fishhook",
+                text: "Finely ground from a large shell. Whoever lived up here in the cliff fetched their food from the sea far below."
+            },
+            figure: {
+                title: "Clay figure",
+                text: "A small figure with outstretched arms and a sun on its chest. The potter's thumbprint can still be seen in the clay."
+            },
+            voyage: {
+                title: "Mural of the great voyage",
+                text: "Boats full of people, the sun above them. The boats are not sailing to the island but away from it. Why did the People of the Sun leave?"
+            },
+            knots: {
+                title: "Knotted cords",
+                text: "Colorful cords with hundreds of knots: this is how the People of the Sun counted and told their stories. At the end hangs a cord with no knots at all."
+            },
+            jar: {
+                title: "Sealed jar",
+                text: "Inside the jar lie charred kernels of corn. Three discs and a door are scratched into the seal."
+            },
+            disc1: {
+                title: "Sun disc of the morning",
+                text: "A heavy golden disc with a rising sun. There are notches along the rim, as if it were made to fit exactly into a round hollow."
+            },
+            lost: {
+                title: "Note from a lost man",
+                text: "“Torch is out. I hear water dripping and I count my steps. Whoever finds this: the treasure is real. The temple opens only with all three discs. — J. Brandt, carpenter of the Morgenstern”"
+            },
+            disc2: {
+                title: "Sun disc of noon",
+                text: "On this disc the sun stands at its highest. It lay on the grave of someone who must have been very important."
+            },
+            mountain: {
+                title: "Mural of the fire mountain",
+                text: "The mountain spits fire, a red river runs down, and the people raise their arms. Beside them a boat is waiting. So that is what happened."
+            },
+            bowl: {
+                title: "Offering bowl",
+                text: "By the water beneath the earth they laid down flowers and fruit. Seeds still cling to the bowl."
+            },
+            minebook: {
+                title: "Mine journal",
+                text: "“March 14, 1792. Again nothing but barren rock. Captain Harms wants to dig deeper, the men want to go home. At night the timbers creak. Brandt says the mountain does not like us.”"
+            },
+            lamp: {
+                title: "Miner's lamp",
+                text: "A brass oil lamp, engraved with the letters J. B. and the ship “Morgenstern”. The wick is dry."
+            },
+            warning: {
+                title: "Warning sign at the tunnel",
+                text: "“KEEP OUT! Rear passage collapsed on May 2, 1792. God have mercy on them.”"
+            },
+            calendar: {
+                title: "Picture column of the three suns",
+                text: "Three suns side by side: one rising, one high in the sky, one setting. Below them a gate. Morning, noon, evening – together they open it."
+            },
+            mask: {
+                title: "Golden mask of the Sun King",
+                text: "It lay behind the gate all this time. Inside, in picture signs, it says: “We go across the sea when the mountain speaks. Whoever comes after us shall honor the island.”"
+            },
+            disc3: {
+                title: "Sun disc of the evening",
+                text: "A sun setting over the sea. Up here they waited every evening until the light was gone."
+            },
+            spear: {
+                title: "Volcanic glass blade",
+                text: "Black, smooth and sharper than any knife. The guard must have forgotten it when they all set out."
+            },
+            diary: {
+                title: "The fishermen's diary",
+                text: "“The nets stay empty, and in the reef the sharks are drawing ever tighter circles. Tomorrow we all sail to our relatives on the next island. Grandmother is saying farewell to the stilts.”"
+            },
+            toy: {
+                title: "Toy boat",
+                text: "A small outrigger boat, carved from a single piece. On the bow is a laughing face."
+            },
+            logbook: {
+                title: "Logbook of the Morgenstern",
+                text: "“November 9, 1791. Gale from the southwest, the rudder is broken. Ahead a high cliff with windows in it. Windows! God help us. — Harms, Captain”"
+            },
+            bell: {
+                title: "Ship's bell",
+                text: "Tarnished green, but it still rings. Around the rim it says: “MORGENSTERN – HAMBURG 1784”."
+            },
+            pickaxe: {
+                title: "Pickaxe",
+                text: "The blacksmith had just sharpened it and then left it behind. It gets you at ore veins and through rubble: take it in your hand (key Q or inventory) and strike with E."
+            },
+            carbide: {
+                title: "Carbide lamp",
+                text: "A brass miner's lamp, with a full can of carbide next to it. It shines brighter than any torch and never burns out. Light it with T."
+            },
+            payroll: {
+                title: "Payroll of the St. Barbara mine",
+                text: "“1889: 12 men. 1893: 41 men. 1896: 38 men, 4 of them without wages, being deceased.” The last page is empty except for one line: “All paid off. October 3, 1897.”"
+            },
+            mineplan: {
+                title: "Mine plan",
+                text: "A drawing of the tunnels: on the left the pony stable and the flooded level, on the right the workings. Behind the collapse in the main tunnel someone wrote in red pencil: “Silver cave – do not report!”"
+            },
+            letter: {
+                title: "Letter to Theres",
+                text: "“Dear Theres, the ship won't come until fall. We drilled into an old hole, and in it lay boards with German writing on them, a hundred years old! One of them was called Brandt. The foreman says we should keep our mouths shut. Yours, Josef”"
+            },
+            harmonica: {
+                title: "Harmonica",
+                text: "Dented, but two notes still work. Someone has scratched into the cover: “Sundays, for everyone”."
+            },
+            doll: {
+                title: "Rag doll",
+                text: "Sewn from conveyor belt and cleaning rags. So children lived here too."
+            },
+            graves: {
+                title: "Four crosses on the slope",
+                text: "“Here rest Anton, Josef, Mirko and little Luis. Farewell, miners, the mountain has kept them. September 19, 1897.”"
+            },
+            ponies: {
+                title: "Names in the pony stable",
+                text: "Above the mangers, “Lotte” and “Max” are written in chalk. Below them a stroke for every shift. The last entry under Lotte reads: “Allowed back out to the meadow.”"
+            },
+            silver: {
+                title: "The mine foreman's diary",
+                text: "“Behind the main tunnel the mountain is hollow. Crystals as tall as a man, and on the wall a sun, far older than anything of ours. When we touched it, the mountain shook. I blasted the passage shut myself. Whoever reads this: leave it in peace.”"
+            },
+            beasts: {
+                title: "Picture tablet of the three animals",
+                text: "Three animals, from left to right. First the snake wakes the embers in the earth. Then the bird calls the wind. Last of all the jaguar opens its eyes, and the mountain opens its heart."
+            },
+            mirror: {
+                title: "Volcanic glass mirror",
+                text: "Black and smooth as a lake at night. The priests used it to watch the smoke above the crater without turning around to face the mountain. That was considered rude."
+            },
+            sandals: {
+                title: "Two sandals",
+                text: "Set neatly side by side, next to the sleeping bench. Whoever lived here ran off barefoot."
+            },
+            tally: {
+                title: "Cord of the quiet days",
+                text: "One knot for every day the mountain slept. Thousands of them, always evenly spaced. The last three were tied in haste, and the very last was never pulled tight."
+            },
+            spring: {
+                title: "Bench by the warm spring",
+                text: "Hands are carved into the stone, large ones and very small ones. Here they washed and warmed themselves before they went to the fire."
+            },
+            heart: {
+                title: "Heart of the fire mountain",
+                text: "A stone of volcanic glass with embers still alive inside. It is warm, but it does not burn you. As long as you carry it, you no longer freeze at night."
+            },
+            farewell: {
+                title: "Tablet of the last priestess",
+                text: "A woman stands alone before the mountain, the boats already small on the horizon. Below her are three signs: “I will stay. I will sing to him. Sail while he is listening.”"
+            },
+            wayman: {
+                title: "The stone waymarker",
+                text: "The figure stretches out its arm and points a finger into the distance. Footprints are carved into the base, one behind the other. Whoever follows it will surely come to a temple."
+            },
+            bighead: {
+                title: "The sleeping giant",
+                text: "A head, larger than a person, half sunk into the earth. On its brow it wears the sun. The roots hold it fast, as if the forest wanted to keep it."
+            },
+            sunstone: {
+                title: "The sunstone",
+                text: "Twelve notches run around the round stone, one for each month. Rainwater stands in the hollow at its center, and at noon the sun is mirrored in it."
+            },
+            fallenking: {
+                title: "The toppled king",
+                text: "The feet still stand on the base, the rest lies among the leaves. There are chisel marks at the ankles. The statue did not fall over; someone brought it down."
+            },
+            earthsnake: {
+                title: "The snake beneath the earth",
+                text: "It rises out of the ground and dives back in. An old clay flower is stuck between its teeth. It seems the People of the Sun brought it gifts."
+            },
+            albatros: {
+                title: "Nameboard of the Albatros",
+                text: "Someone set the board up so that it can be seen from the sea. Out there the ship lies capsized on the rocks. The wind still sings in its masts."
+            },
+            campnote: {
+                title: "Note in the camp",
+                text: "“May 12, 1903. Waited three nights, no sail. There are four of us, and we are walking north along the coast to the lighthouse. Whoever comes after us: take what you need. — Lene Petersen, cook”"
+            },
+            lifeboat: {
+                title: "Lifeboat number 2",
+                text: "Keel up, with a hole in the hull. Four strokes are scratched on the inside, and after them a single word: “All.”"
+            },
+            balloon: {
+                title: "The basket of the Aurora",
+                text: "It sways on its ropes, the little burner cold. The oak caught the balloon like a hand. A blanket still hangs from the basket, and inside there is a note: “Please do not feed.”"
+            },
+            flightlog: {
+                title: "Ida Wolff's flight log",
+                text: "“August 3, 1902. From above, the island is beautiful: in the west a cliff full of windows, in the north a lighthouse, and by the volcano a face looks out of the mountain! Then came the gust. I am down in one piece, the balloon is not. Still, I would not have missed that view.”"
+            },
+            "s-cliff": {
+                title: "Storage jar"
+            },
+            "s-mine": {
+                title: "Toolbox"
+            },
+            "s-pool": {
+                title: "Old jar"
+            },
+            "s-crack": {
+                title: "A treasure hunter's chest"
+            },
+            "s-ship": {
+                title: "Chest in the hold"
+            },
+            "s-deck": {
+                title: "The carpenter's chest"
+            },
+            "s-village": {
+                title: "The fishermen's storage jar"
+            },
+            "s-fort": {
+                title: "The guards' jar"
+            },
+            "s-smith": {
+                title: "The engineer's chest"
+            },
+            "s-miner": {
+                title: "Provisions chest"
+            },
+            "s-powder": {
+                title: "Chest in the powder house"
+            },
+            "s-stope": {
+                title: "The hewers' chest"
+            },
+            "s-deep": {
+                title: "Chest in the deep chamber"
+            },
+            "s-shrine": {
+                title: "Jar of offerings"
+            },
+            "s-priest": {
+                title: "The priests' storage jar"
+            },
+            "s-ember": {
+                title: "Jar of yellow powder"
+            },
+            "s-fire": {
+                title: "Chest behind the fire"
+            },
+            "s-hut": {
+                title: "Jar in the forest ruin"
+            },
+            "s-pillar": {
+                title: "Jar between the columns"
+            },
+            "s-galley": {
+                title: "The cook's chest"
+            },
+            "s-carpenter": {
+                title: "The ship's carpenter's chest"
+            },
+            "s-cargo": {
+                title: "Cargo crate"
+            },
+            "s-lamps": {
+                title: "Crate from the hold"
+            },
+            "s-tide1": {
+                title: "Washed-up crate"
+            },
+            "s-tide2": {
+                title: "Washed-up crate"
+            },
+            "s-pilot": {
+                title: "The balloonist's travel trunk"
+            },
+            "s-ballast": {
+                title: "Toolbox of the Aurora"
+            }
+        },
         places: {
             fire: {
                 wait: "waiting at the campfire",
@@ -1489,7 +1764,6 @@
                 bogGroundGivingWay: "A bog! The ground is giving way and holds your feet fast — you can't jump here. Keep moving or find a way around it."
             },
             findsAndTorch: {
-                found: "Found",
                 findCountTotal: "Find {count}/{total}",
                 tunnelHasCollapsedTake: "The tunnel has collapsed here. Take the pickaxe in hand (key Q or inventory) and clear the way.",
                 tunnelHasCollapsedPickaxe: "The tunnel has collapsed here. With a pickaxe you could get through. Maybe there is still one in the settlement's forge.",
@@ -2119,130 +2393,6 @@
                 galeForceGustsWalking: "Gale-force gusts! Walking into the wind slows you down. In the forest and under a roof you are sheltered.",
                 hardFallHurtYourself: "Hard fall! You hurt yourself — cliffs are dangerous.",
                 runningOutAirSurface: "You are running out of air! Surface, quickly!"
-            },
-            relics: {
-                shellFishhook: "Shell fishhook",
-                finelyGroundLargeShell: "Finely ground from a large shell. Whoever lived up here in the cliff fetched their food from the sea far below.",
-                clayFigure: "Clay figure",
-                figureOutstretchedArmsSun: "A small figure with outstretched arms and a sun on its chest. The potter's thumbprint can still be seen in the clay.",
-                muralGreatVoyage: "Mural of the great voyage",
-                boatsFullPeopleSun: "Boats full of people, the sun above them. The boats are not sailing to the island but away from it. Why did the People of the Sun leave?",
-                knottedCords: "Knotted cords",
-                colorfulCordsHundredsKnots: "Colorful cords with hundreds of knots: this is how the People of the Sun counted and told their stories. At the end hangs a cord with no knots at all.",
-                sealedJar: "Sealed jar",
-                insideJarLieCharred: "Inside the jar lie charred kernels of corn. Three discs and a door are scratched into the seal.",
-                sunDiscMorning: "Sun disc of the morning",
-                heavyGoldenDiscRising: "A heavy golden disc with a rising sun. There are notches along the rim, as if it were made to fit exactly into a round hollow.",
-                noteLostMan: "Note from a lost man",
-                torchOutHearWater: "“Torch is out. I hear water dripping and I count my steps. Whoever finds this: the treasure is real. The temple opens only with all three discs. — J. Brandt, carpenter of the Morgenstern”",
-                sunDiscNoon: "Sun disc of noon",
-                discSunStandsHighest: "On this disc the sun stands at its highest. It lay on the grave of someone who must have been very important.",
-                muralFireMountain: "Mural of the fire mountain",
-                mountainSpitsFireRed: "The mountain spits fire, a red river runs down, and the people raise their arms. Beside them a boat is waiting. So that is what happened.",
-                offeringBowl: "Offering bowl",
-                waterBeneathEarthThey: "By the water beneath the earth they laid down flowers and fruit. Seeds still cling to the bowl.",
-                mineJournal: "Mine journal",
-                march141792Again: "“March 14, 1792. Again nothing but barren rock. Captain Harms wants to dig deeper, the men want to go home. At night the timbers creak. Brandt says the mountain does not like us.”",
-                minersLamp: "Miner's lamp",
-                brassOilLampEngraved: "A brass oil lamp, engraved with the letters J. B. and the ship “Morgenstern”. The wick is dry.",
-                warningSignTunnel: "Warning sign at the tunnel",
-                keepOutRearPassage: "“KEEP OUT! Rear passage collapsed on May 2, 1792. God have mercy on them.”",
-                pictureColumnThreeSuns: "Picture column of the three suns",
-                threeSunsSideSide: "Three suns side by side: one rising, one high in the sky, one setting. Below them a gate. Morning, noon, evening – together they open it.",
-                goldenMaskSunKing: "Golden mask of the Sun King",
-                layBehindGateAll: "It lay behind the gate all this time. Inside, in picture signs, it says: “We go across the sea when the mountain speaks. Whoever comes after us shall honor the island.”",
-                sunDiscEvening: "Sun disc of the evening",
-                sunSettingOverSea: "A sun setting over the sea. Up here they waited every evening until the light was gone.",
-                volcanicGlassBlade: "Volcanic glass blade",
-                blackSmoothSharperThan: "Black, smooth and sharper than any knife. The guard must have forgotten it when they all set out.",
-                fishermensDiary: "The fishermen's diary",
-                netsStayEmptyReef: "“The nets stay empty, and in the reef the sharks are drawing ever tighter circles. Tomorrow we all sail to our relatives on the next island. Grandmother is saying farewell to the stilts.”",
-                toyBoat: "Toy boat",
-                outriggerBoatCarvedSingle: "A small outrigger boat, carved from a single piece. On the bow is a laughing face.",
-                logbookMorgenstern: "Logbook of the Morgenstern",
-                november91791Gale: "“November 9, 1791. Gale from the southwest, the rudder is broken. Ahead a high cliff with windows in it. Windows! God help us. — Harms, Captain”",
-                shipsBell: "Ship's bell",
-                tarnishedGreenButStill: "Tarnished green, but it still rings. Around the rim it says: “MORGENSTERN – HAMBURG 1784”.",
-                pickaxe: "Pickaxe",
-                blacksmithHadJustSharpened: "The blacksmith had just sharpened it and then left it behind. It gets you at ore veins and through rubble: take it in your hand (key Q or inventory) and strike with E.",
-                carbideLamp: "Carbide lamp",
-                brassMinersLampFull: "A brass miner's lamp, with a full can of carbide next to it. It shines brighter than any torch and never burns out. Light it with T.",
-                payrollStBarbaraMine: "Payroll of the St. Barbara mine",
-                n188912Men1893: "“1889: 12 men. 1893: 41 men. 1896: 38 men, 4 of them without wages, being deceased.” The last page is empty except for one line: “All paid off. October 3, 1897.”",
-                minePlan: "Mine plan",
-                drawingTunnelsLeftPony: "A drawing of the tunnels: on the left the pony stable and the flooded level, on the right the workings. Behind the collapse in the main tunnel someone wrote in red pencil: “Silver cave – do not report!”",
-                letterTheres: "Letter to Theres",
-                dearTheresShipWont: "“Dear Theres, the ship won't come until fall. We drilled into an old hole, and in it lay boards with German writing on them, a hundred years old! One of them was called Brandt. The foreman says we should keep our mouths shut. Yours, Josef”",
-                harmonica: "Harmonica",
-                dentedButTwoNotes: "Dented, but two notes still work. Someone has scratched into the cover: “Sundays, for everyone”.",
-                ragDoll: "Rag doll",
-                sewnConveyorBeltCleaning: "Sewn from conveyor belt and cleaning rags. So children lived here too.",
-                fourCrossesSlope: "Four crosses on the slope",
-                restAntonJosefMirko: "“Here rest Anton, Josef, Mirko and little Luis. Farewell, miners, the mountain has kept them. September 19, 1897.”",
-                namesPonyStable: "Names in the pony stable",
-                aboveMangersLotteMax: "Above the mangers, “Lotte” and “Max” are written in chalk. Below them a stroke for every shift. The last entry under Lotte reads: “Allowed back out to the meadow.”",
-                mineForemansDiary: "The mine foreman's diary",
-                behindMainTunnelMountain: "“Behind the main tunnel the mountain is hollow. Crystals as tall as a man, and on the wall a sun, far older than anything of ours. When we touched it, the mountain shook. I blasted the passage shut myself. Whoever reads this: leave it in peace.”",
-                pictureTabletThreeAnimals: "Picture tablet of the three animals",
-                threeAnimalsLeftRight: "Three animals, from left to right. First the snake wakes the embers in the earth. Then the bird calls the wind. Last of all the jaguar opens its eyes, and the mountain opens its heart.",
-                volcanicGlassMirror: "Volcanic glass mirror",
-                blackSmoothLakeNight: "Black and smooth as a lake at night. The priests used it to watch the smoke above the crater without turning around to face the mountain. That was considered rude.",
-                twoSandals: "Two sandals",
-                setNeatlySideSide: "Set neatly side by side, next to the sleeping bench. Whoever lived here ran off barefoot.",
-                cordQuietDays: "Cord of the quiet days",
-                oneKnotEveryDay: "One knot for every day the mountain slept. Thousands of them, always evenly spaced. The last three were tied in haste, and the very last was never pulled tight.",
-                benchWarmSpring: "Bench by the warm spring",
-                handsCarvedIntoStone: "Hands are carved into the stone, large ones and very small ones. Here they washed and warmed themselves before they went to the fire.",
-                heartFireMountain: "Heart of the fire mountain",
-                stoneVolcanicGlassEmbers: "A stone of volcanic glass with embers still alive inside. It is warm, but it does not burn you. As long as you carry it, you no longer freeze at night.",
-                tabletLastPriestess: "Tablet of the last priestess",
-                womanStandsAloneBefore: "A woman stands alone before the mountain, the boats already small on the horizon. Below her are three signs: “I will stay. I will sing to him. Sail while he is listening.”",
-                stoneWaymarker: "The stone waymarker",
-                figureStretchesOutArm: "The figure stretches out its arm and points a finger into the distance. Footprints are carved into the base, one behind the other. Whoever follows it will surely come to a temple.",
-                sleepingGiant: "The sleeping giant",
-                headLargerThanPerson: "A head, larger than a person, half sunk into the earth. On its brow it wears the sun. The roots hold it fast, as if the forest wanted to keep it.",
-                sunstone: "The sunstone",
-                twelveNotchesRunAround: "Twelve notches run around the round stone, one for each month. Rainwater stands in the hollow at its center, and at noon the sun is mirrored in it.",
-                toppledKing: "The toppled king",
-                feetStillStandBase: "The feet still stand on the base, the rest lies among the leaves. There are chisel marks at the ankles. The statue did not fall over; someone brought it down.",
-                snakeBeneathEarth: "The snake beneath the earth",
-                risesOutGroundDives: "It rises out of the ground and dives back in. An old clay flower is stuck between its teeth. It seems the People of the Sun brought it gifts.",
-                nameboardAlbatros: "Nameboard of the Albatros",
-                someoneSetBoardUp: "Someone set the board up so that it can be seen from the sea. Out there the ship lies capsized on the rocks. The wind still sings in its masts.",
-                noteCamp: "Note in the camp",
-                may121903Waited: "“May 12, 1903. Waited three nights, no sail. There are four of us, and we are walking north along the coast to the lighthouse. Whoever comes after us: take what you need. — Lene Petersen, cook”",
-                lifeboatNumber2: "Lifeboat number 2",
-                keelUpHoleHull: "Keel up, with a hole in the hull. Four strokes are scratched on the inside, and after them a single word: “All.”",
-                basketAurora: "The basket of the Aurora",
-                swaysRopesLittleBurner: "It sways on its ropes, the little burner cold. The oak caught the balloon like a hand. A blanket still hangs from the basket, and inside there is a note: “Please do not feed.”",
-                idaWolffsFlightLog: "Ida Wolff's flight log",
-                august31902Above: "“August 3, 1902. From above, the island is beautiful: in the west a cliff full of windows, in the north a lighthouse, and by the volcano a face looks out of the mountain! Then came the gust. I am down in one piece, the balloon is not. Still, I would not have missed that view.”",
-                storageJar: "Storage jar",
-                toolbox: "Toolbox",
-                oldJar: "Old jar",
-                treasureHuntersChest: "A treasure hunter's chest",
-                chestHold: "Chest in the hold",
-                carpentersChest: "The carpenter's chest",
-                fishermensStorageJar: "The fishermen's storage jar",
-                guardsJar: "The guards' jar",
-                engineersChest: "The engineer's chest",
-                provisionsChest: "Provisions chest",
-                chestPowderHouse: "Chest in the powder house",
-                hewersChest: "The hewers' chest",
-                chestDeepChamber: "Chest in the deep chamber",
-                jarOfferings: "Jar of offerings",
-                priestsStorageJar: "The priests' storage jar",
-                jarYellowPowder: "Jar of yellow powder",
-                chestBehindFire: "Chest behind the fire",
-                jarForestRuin: "Jar in the forest ruin",
-                jarBetweenColumns: "Jar between the columns",
-                cooksChest: "The cook's chest",
-                shipsCarpentersChest: "The ship's carpenter's chest",
-                cargoCrate: "Cargo crate",
-                crateHold: "Crate from the hold",
-                washedUpCrate: "Washed-up crate",
-                balloonistsTravelTrunk: "The balloonist's travel trunk",
-                toolboxAurora: "Toolbox of the Aurora"
             },
             restartDialog: {
                 guestCantRestartOwn: "As a guest you can't restart — your own saved game stays as it is. Disconnect in the multiplayer dialog to go back.",

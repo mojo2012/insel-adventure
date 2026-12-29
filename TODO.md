@@ -179,7 +179,7 @@ entries that refer to it, or the game gets too slow:
 
 Places and story:
 
-- [ ] Relics and what one reads (`relics.js`, titles and models still in the code)
+- [x] Relics and what one reads (`relic.js`, `relics/`: 48 finds and 27 supplies, their texts under `relics` in `lang/`)
 - [ ] Kinds of places: cave, mine, temple, village, ship and others (`places.js`, `terrain-places.js`)
 - [ ] What moves there: gates, doors, the mine cart, the balloon
 - [ ] Discoveries and the aim of the game (win condition)

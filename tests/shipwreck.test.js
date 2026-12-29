@@ -5,7 +5,7 @@ require("../assets/js/core.js");
 require("../assets/js/terrain-erosion.js");
 require("../assets/js/terrain-places.js");
 const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
-const { RelicLog } = require("../assets/js/relics.js");
+const { Relics, RelicAbilities } = globalThis.InselAdventure;
 const DayAndNeeds = require("../assets/js/day-and-needs.js");
 const fs = require("node:fs"), path = require("node:path");
 
@@ -43,10 +43,10 @@ test("the remains lie on dry sand near the start", () => {
 });
 
 test("finds and supplies of the ship are on ground kept free for them", () => {
-    const all = RelicLog.all().filter(f => /^flotsam/.test(f.place));
-    assert.ok(all.filter(f => f.loot).length >= 5);
+    const all = Relics.able().filter(f => /^flotsam/.test(f.constructor.place));
+    assert.ok(all.filter(f => f.has(RelicAbilities.Holds)).length >= 5);
     for (const f of all) {
-        const at = finds(f.place)[f.id], p = ashore.find(q => q.id === f.place), q = world(p, at[0], at[2]);
+        const at = finds(f.constructor.place)[f.id], p = ashore.find(q => q.id === f.constructor.place), q = world(p, at[0], at[2]);
         assert.ok(terrain.places.late(q.x, q.z, 0), f.id);
         assert.equal(terrain.places.reserved(q.x, q.z, 0), false, "taken only after planting");
     }

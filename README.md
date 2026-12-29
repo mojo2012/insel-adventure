@@ -294,7 +294,7 @@ lying there and is butchered with the knife (`E`) into raw meat, which
 roasts at a campfire or smokes in the smokehouse; a herd needs three days
 to recover. Finds tell
 what happened; the inventory lists them and shows their text again. Finds
-marked `stays` in `relics.js` are looked at, all others are taken along.
+that `Stays` (`assets/js/relics/`) are looked at, all others are taken along.
 
 ## Terrain, forest and trees
 
@@ -968,7 +968,7 @@ Every change has to keep to these three rules.
 3. **The game stays easy to mod: engine and content are kept apart.** The engine knows how
    things work, the content says what there is. Content is `assets/js/data/`, `assets/js/lang/`,
    `assets/js/entities/`, `assets/js/pieces/`, `assets/js/tools/`, `assets/js/items/`,
-   `assets/js/animals/`, `assets/js/wilds/`,
+   `assets/js/animals/`, `assets/js/wilds/`, `assets/js/relics/`,
    `assets/models/` and `assets/scenes/`, and each can be maintained without the engine, also by
    hand with a text editor or Blender. So numbers, names and lists belong in the
    data tables and not in the code; the engine asks for properties of a thing and does
@@ -1165,8 +1165,12 @@ Three.js dependency and can be tested in Node.
 - `assets/js/interiors.js` — `CaveField` (caves as distance fields: walls,
   floor, daylight, collision) and `SolidBoxes` (floors, stairs and walls of
   buildings), free of DOM and Three.js
-- `assets/js/relics.js` — `RelicLog`: all finds with their story and which
-  of them the player has taken
+- `assets/js/relic.js` — `Relic`: what there is to find in the old places, one class each in `assets/js/relics/`, one file for
+  every part of the story. Abilities: `Tells` (a card with a piece of the story), `Stays` (only looked at), `Holds` (supplies),
+  `IsTool`, `OpensGate`, `Warms`, `Shines` (a lamp that never burns out), `KnowsFires`. Title and story are under `relics.<id>`
+  in `lang/`. Where it lies is marked in the scene file of the place (custom property `find` with the id)
+- `assets/js/relics.js` — `RelicLog`: which finds the player has taken and which gates are open; `log.can(Warms)` asks for
+  what was found that can do something
 - `assets/js/animal-models.js`, `wildlife.js` — coats and bones for the bodies in
   `assets/models/animals`; herds that come and go around the player
 - `assets/js/old-paths.js` — `OldPaths`: finds the old stone paths over

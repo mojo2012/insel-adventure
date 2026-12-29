@@ -13,7 +13,7 @@ require("../assets/js/terrain-erosion.js");
 require("../assets/js/terrain-places.js");
 const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
 const { CaveField, SolidBoxes } = require("../assets/js/interiors.js");
-const { RelicLog } = require("../assets/js/relics.js");
+const { RelicLog } = require("../assets/js/relics.js"), { Relics } = globalThis.InselAdventure;
 const { load, loadScenes } = require("../assets/js/model-store.js");
 const { read } = require("../assets/js/place-scenes.js");
 const { packed, read: files, names, SCENES, MODELS } = require("../tools/models/pack.js");
@@ -71,7 +71,7 @@ test("finds of the caves are in their scene, once, within reach on the floor of 
                 marks++;
             }
         });
-        const scene = read(THREE, all[place.id], materials(), await store()), wanted = RelicLog.all().filter((r) => r.place === place.id);
+        const scene = read(THREE, all[place.id], materials(), await store()), wanted = Relics.all().filter((r) => r.place === place.id);
         assert.deepEqual(Object.keys(scene.finds).sort(), wanted.map((r) => r.id).sort(), place.id);
         assert.equal(marks, wanted.length, place.id + " has a find twice");
         for (const relic of wanted) {
@@ -125,7 +125,7 @@ test("the settlement stands on its ground, its finds can be reached and its cabi
         assert.ok(plant.kind === "shrub" && Math.abs(at.y - ground(at.x, at.z)) < 0.4, "shrub at " + at.toArray());
     }
     const floor = (x, z, from) => Math.max(ground(x, z), boxes.floorAt(x, z, from) ?? -Infinity);
-    const wanted = RelicLog.all().filter((r) => r.place === "settlement");
+    const wanted = Relics.all().filter((r) => r.place === "settlement");
     assert.deepEqual(Object.keys(scene.finds).sort(), wanted.map((r) => r.id).sort());
     for (const [id, at] of Object.entries(scene.finds)) {
     /* From somewhere within arm's length, on the ground or a floor, not in a wall. */
@@ -231,10 +231,10 @@ test("finds of temples, village, ships and balloon are in their scene, once", as
                 marks.push(o.userData.find);
             }
         });
-        assert.deepEqual(marks.sort(), RelicLog.all().filter((r) => r.place === place.id).map((r) => r.id).sort(), place.id);
+        assert.deepEqual(marks.sort(), Relics.all().filter((r) => r.place === place.id).map((r) => r.id).sort(), place.id);
     }
     /* Relics in the woods share files, so theirs are in the list. */
-    for (const relic of RelicLog.all()) {
+    for (const relic of Relics.all()) {
         assert.equal(!!relic.at, /^relic/.test(relic.place), relic.id);
     }
 });
