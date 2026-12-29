@@ -6,7 +6,8 @@
  * are drawn by GroundCover.Grass.
  *
  * A tool cuts with cut(x, z, radius, now) and gets the square metres back.
- * Which tools can do it, and how wide, say their ability CutsGrass (tool.js).
+ * How high it gets, how fast it grows back and how it slows says its kind (CoversMeadows in
+ * abilities/stands.js). Which tools can do it, and how wide, say their ability CutsGrass (tool.js).
  */
 (function (global) {
   "use strict";
@@ -14,10 +15,8 @@
   /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var CELL = 4;
-  var MAX_HEIGHT = 1.3;   // metres, where the field is full
-  var SLOW_FROM = 0.05;   // metres: below this grass does not hold back
-  var SLOW_FULL = 0.6;    // metres: full resistance from here
-  var CUT_FROM = 0.3;     // metres: worth cutting from here
+  if (typeof require === "function" && !(InselAdventure.WildAbilities && InselAdventure.WildAbilities.CoversMeadows)) require("./wilds/stands.js");
+  var RULES = InselAdventure.WildAbilities.CoversMeadows.here, SLOWS = RULES.slows;
 
   class TallGrass {
     /** field(x, z): how much grass belongs there, 0..1. */
@@ -40,29 +39,29 @@
     }
     /** Height of the grass at a spot, 0 (just cut) to 1 (full grown). */
     grown(x, z, now) {
-      var list = this.grid.get(TallGrass.key(x, z)), age = TallGrass.REGROW_HOURS;
+      var list = this.grid.get(TallGrass.key(x, z)), age = RULES.backHours;
       for (var i = 0; list && i < list.length; i++) {
         if (Math.hypot(list[i].x - x, list[i].z - z) <= list[i].r + 1e-6) age = Math.min(age, now - list[i].at);
       }
-      return Math.max(0, age / TallGrass.REGROW_HOURS);
+      return Math.max(0, age / RULES.backHours);
     }
     /** One grass, one height in metres: the field says how high it
-        stands there (0..1.3 m), grown says how far it is back after
+        stands there, grown says how far it is back after
         cutting. Drawing and walking both read this height. */
     heightAt(/** @type {number} */ x, /** @type {number} */ z, /** @type {number} */ now) {
-      return Math.sqrt(Math.max(0, this.field(x, z))) * MAX_HEIGHT * this.grown(x, z, now);
+      return Math.sqrt(Math.max(0, this.field(x, z))) * RULES.height * this.grown(x, z, now);
     }
     /** How much the grass holds back whoever walks there, 0..1: nothing
-        below SLOW_FROM, full at SLOW_FULL. */
+        below slows.from, full at slows.full. */
     resistance(x, z, now) {
       var height = this.heightAt(x, z, now);
-      return Math.max(0, Math.min(1, (height - SLOW_FROM) / (SLOW_FULL - SLOW_FROM)));
+      return Math.max(0, Math.min(1, (height - SLOWS.from) / (SLOWS.full - SLOWS.from)));
     }
     /** Walking speed left at a resistance. */
-    static pace(resistance) { return 1 - 0.5 * resistance; }
-    static canSprint(resistance) { return resistance < 0.4; }
+    static pace(resistance) { return 1 - (1 - SLOWS.pace) * resistance; }
+    static canSprint(resistance) { return resistance < SLOWS.sprint; }
     /** Is there grass to cut? */
-    stands(x, z, now) { return this.heightAt(x, z, now) > CUT_FROM; }
+    stands(x, z, now) { return this.heightAt(x, z, now) > RULES.cutFrom; }
     /** Cuts everything within the radius; returns the square metres of grass it gave. */
     cut(x, z, radius, now) {
       var hit = 0, all = 0, step = radius / 3;
@@ -81,7 +80,7 @@
     rebuild(cuts) { this.reset(); cuts.forEach(this.add, this); }
     /** Forgets what is full grown again. */
     prune(now) {
-      var left = this.cuts.filter(function (c) { return now - c.at < TallGrass.REGROW_HOURS; });
+      var left = this.cuts.filter(function (c) { return now - c.at < RULES.backHours; });
       if (left.length < this.cuts.length) this.rebuild(left);
     }
     /** [[x, z, radius, hour], ...] */
@@ -91,11 +90,10 @@
     restore(list, now) {
       this.rebuild((Array.isArray(list) ? list : []).filter(function (e) {
         return Array.isArray(e) && e.length === 4 && e.every(Number.isFinite) && e[2] > 0 && e[2] <= 5 &&
-          e[3] <= now + 1 && now - e[3] < TallGrass.REGROW_HOURS;
+          e[3] <= now + 1 && now - e[3] < RULES.backHours;
       }).slice(-TallGrass.MOST).map(function (e) { return { x: e[0], z: e[1], r: e[2], at: e[3] }; }));
     }
   }
-  TallGrass.REGROW_HOURS = 96;
   /** Cuts that are remembered; the oldest go first. */
   TallGrass.MOST = 1500;
 

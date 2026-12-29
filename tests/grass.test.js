@@ -3,6 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 ["tall-grass"].forEach((name) => require("../assets/js/" + name + ".js"));
 const { TallGrass } = /** @type {any} */ (globalThis).InselAdventure;
+const BACK = /** @type {any} */ (globalThis).InselAdventure.WildAbilities.CoversMeadows.here.backHours;
 
 test("one grass height drives slowing, sprinting and cutting", () => {
   const full = new TallGrass(() => 1);
@@ -22,5 +23,5 @@ test("cut grass is short and grows back", () => {
   const grass = new TallGrass(() => 1);
   assert.ok(grass.cut(0, 0, 1, 100) > 0);
   assert.equal(grass.heightAt(0, 0, 100), 0);
-  assert.ok(grass.heightAt(0, 0, 100 + TallGrass.REGROW_HOURS) > 1.2);
+  assert.ok(grass.heightAt(0, 0, 100 + BACK) > 1.2);
 });

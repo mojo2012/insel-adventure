@@ -10,7 +10,7 @@
   Items.add(class Grain extends Item {
     static id = "grain";
     static category = "food";
-    static abilities = [new Seed()];
+    static abilities = [new Seed({ grows: "grain" })];
   });
   Items.add(class Flour extends Item {
     static id = "flour";

@@ -279,11 +279,11 @@
           run: owned ? !equipped && function () { equipTool(type, true); refreshInventoryPanel(true); } : stored ? null : toBook("tools")
         };
       }
-      var item = ITEMS[type], have = S.inv[type] > 0, food = Items.trait(type, Food), use = have && Items.trait(type, Used);
+      var item = ITEMS[type], have = S.inv[type] > 0, food = Items.trait(type, Food), use = have && Items.trait(type, Used), sown = Items.trait(type, InselAdventure.ItemAbilities.Seed);
       var craft = !use && !food && !(have && Items.trait(type, Lasting)) && Items.trait(type, InBook);
       return {
         name: item.plural, count: String(S.inv[type] || 0), owned: true,
-        desc: InselAdventure.fillText(item.desc, { hunger: food && food.settings.hunger, yield: InselAdventure.Farm.YIELD }),
+        desc: InselAdventure.fillText(item.desc, { hunger: food && food.settings.hunger, yield: sown && InselAdventure.Wilds.settings(sown.settings.grows, InselAdventure.WildAbilities.OnFields).gives }),
         action: food ? phrase("inventoryPanel.eat") : craft ? item.makeText : use || Items.trait(type, Poisonous) ? item.useText : "",
         run: food ? have && function () { game.gathering.eat(type); refreshInventoryPanel(true); }
           : use ? leaving(function () { use.use(game); }) : craft ? toBook(craft.settings.page) : null

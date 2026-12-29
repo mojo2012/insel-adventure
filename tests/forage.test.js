@@ -83,11 +83,19 @@ test("what is found is an item, and places in the save game stay apart", () => {
   for (const Kind of Wilds.all()) {
     const gives = Wilds.settings(Kind.id, A.Gives);
     assert.ok(Catalogs.items[gives.item], Kind.id);
-    assert.ok(gives.backHours || IA.Items.trait(gives.item, IA.ItemAbilities.Gathered), Kind.id);
+    const cut = Kind.abilities.find((/** @type {any} */ a) => a.settings.backHours && !(a instanceof A.Gives));
+    assert.ok(gives.backHours || cut || IA.Items.trait(gives.item, IA.ItemAbilities.Gathered), Kind.id);
   }
   const marks = [...new Set(Wilds.able(A.Patch).map((/** @type {any} */ one) => one.ability.constructor))].map((/** @type {any} */ Place) => Place.mark);
   assert.deepEqual(marks, ["m", "f"], "old saves know them by these, and the order decides what grows where");
   for (const [kind, where] of /** @type {any} */ (globalThis).InselAdventure.GameData.finds.shore.start) assert.ok(Wilds.settings(kind, A.LiesAtShore).share[where] > 0, kind);
+});
+
+test("where reeds stand is always the same, and more kinds share the places", () => {
+  assert.equal(A.kindAt(A.InClumps, 3, 4), "reed");
+  assert.equal(A.kindAt(A.GrowsWild, -300, 41), "grain");
+  assert.equal(Wilds.says("reed", "short", { got: 2, one: "eine Matte", need: 6, have: 2 }), "+2 Schilf — für eine Matte brauchst du 6 (du hast 2).");
+  assert.ok(Wilds.settings(IA.Items.settings("grain", IA.ItemAbilities.Seed).grows, A.OnFields));
 });
 
 test("no other file asks for a find by its name", () => {

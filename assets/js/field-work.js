@@ -17,14 +17,17 @@
 
     var Tools = InselAdventure.Tools, { CutsReed, CutsGrass, Reaps, Tills } = InselAdventure.ToolAbilities;
     var Items = InselAdventure.Items, { Seed } = InselAdventure.ItemAbilities;
+    var Wilds = InselAdventure.Wilds, { InClumps, OnFields, GrowsWild, CoversMeadows, Gives, kindAt } = InselAdventure.WildAbilities;
+    var GRASS = /** @type {any} */ (Wilds.able(CoversMeadows)[0]).kind;
+    /** Puts so many of an item in the bag. @param {string} item @param {number} count */
+    function gain(item, count) { S.inv[item] = (S.inv[item] || 0) + count; bumpChip(item); }
 
     /* ================= Reeds and the mat made of them ================= */
-    var REED_REACH = 2.4;
     /** Shows clumps as they are: full grown, or cut down to the stubble. */
     function showReeds(clumps) {
       clumps.forEach(function (clump) {
         clump.entries.forEach(function (entry) {
-          entry.stubble = reedBeds.isCut(clump.id) ? 0.15 : 1;
+          entry.stubble = reedBeds.isCut(clump.id) ? clump.rules.stubble : 1;
           if (entry.mesh) writeEntry(entry);
         });
       });
@@ -34,7 +37,7 @@
       if (!clump || reedBeds.isCut(clump.id)) return;
       var cuts = Tools.choose(S, CutsReed);
       if (!cuts) {
-        toast(phrase("fieldWork.cutReedsNeedKnife"));
+        toast(Wilds.says(clump.kind, "needsTool"));
         sfx.denied();
         return;
       }
@@ -46,23 +49,23 @@
         var got = cuts.yields(cut);
         showReeds([clump]);
         tire(cuts.settings.stamina);
-        S.inv.reed = (S.inv.reed || 0) + got.reed;
-        bumpChip("reed");
-        if (got.grassTuft) {
-          S.inv.grassTuft = (S.inv.grassTuft || 0) + got.grassTuft;
-          bumpChip("grassTuft");
-        }
+        var item = Wilds.settings(clump.kind, Gives).item;
+        gain(item, got.much);
+        if (got.grassTuft) gain(Wilds.settings(GRASS, Gives).item, got.grassTuft);
         noiseBurst(0.18, 3200, 0.14);
-        chipBurst(clump.x, groundH(clump.x, clump.z) + 0.7, clump.z, 0xa8b060, 9, 1.2, 1.4);
-        toast(cuts.praise(got.reed) || reedWords(got.reed));
+        chipBurst(clump.x, groundH(clump.x, clump.z) + 0.7, clump.z, Wilds.settings(clump.kind, InClumps).chips, 9, 1.2, 1.4);
+        var words = cuts.praise(got.much) || reedWords(clump.kind, item, got.much);
+        if (words) toast(words);
         refreshHUD();
         game.saving.saveGame("action");
       });
     }
-    /** How far the reeds go: what the first thing made of them needs. */
-    function reedWords(/** @type {number} */ got) {
-      var thing = BUILDINGS[InselAdventure.Catalogs.buildOrder.find(function (/** @type {string} */ key) { return BUILDINGS[key].cost.reed; })], need = thing.cost.reed, one = thing.one;
-      return S.inv.reed < need ? phrase("fieldWork.gotGotNeedNeed", { got, need, one, reed: S.inv.reed }) : phrase("fieldWork.gotGotReedEnough", { got, one, reed: S.inv.reed });
+    /** How far they go: what the first thing made of them needs. */
+    function reedWords(/** @type {string} */ kind, /** @type {string} */ item, /** @type {number} */ got) {
+      var thing = BUILDINGS[InselAdventure.Catalogs.buildOrder.find(function (/** @type {string} */ key) { return BUILDINGS[key].cost[item]; })];
+      if (!thing) return "";
+      var need = thing.cost[item], one = thing.one;
+      return Wilds.says(kind, S.inv[item] < need ? "short" : "enough", { got, need, one, have: S.inv[item] });
     }
     /* ================= Cutting tall grass ================= */
     /** Where the next stroke of the tool in hand would cut tall grass, or null. */
@@ -83,17 +86,15 @@
         tallGrassView.replant(spot.x, spot.z, tool.radius); grass.replant(spot.x, spot.z, tool.radius);
         tire(tool.stamina);
         noiseBurst(0.18, 3200, 0.14);
-        chipBurst(spot.x, groundH(spot.x, spot.z) + 0.6, spot.z, 0xb0a860, 12, 1.4, 1.5);
+        chipBurst(spot.x, groundH(spot.x, spot.z) + 0.6, spot.z, Wilds.settings(GRASS, CoversMeadows).chips, 12, 1.4, 1.5);
         var got = Math.max(1, Math.round(area / tool.tuft));
-        S.inv.grassTuft = (S.inv.grassTuft || 0) + got;
-        bumpChip("grassTuft");
+        gain(Wilds.settings(GRASS, Gives).item, got);
         var branch = false;
         if (tool.branch && Math.random() < tool.branch) {
-          S.inv.branch = (S.inv.branch || 0) + 1;
-          bumpChip("branch");
+          gain("branch", 1);
           branch = true;
         }
-        toast((branch ? phrase("fieldWork.gotGrassGot1", { got }) : phrase("fieldWork.gotGrassGotWay", { got })));
+        toast(Wilds.says(GRASS, branch ? "gotBranch" : "got", { got }));
         refreshHUD();
         game.saving.saveGame("action");
       });
@@ -101,17 +102,18 @@
     /* ================= Fields and grain ================= */
     /** Wild grain in small patches on open meadows; the same on every start. */
     var farm = new InselAdventure.Farm((function wildGrain() {
-      var random = mulberry(20261224), list = [], patches = 0, cover = {};
+      var random = mulberry(20261224), list = /** @type {any[]} */ ([]), patches = 0, cover = {};
+      if (!Wilds.able(GrowsWild).length) return list;
       for (var i = 0; i < 6000 && patches < 26; i++) {
         /* The first patches grow within a walk of the beach. */
         var a = random() * 6.283, close = patches < 3, d = close ? 70 + random() * 190 : Math.sqrt(random()) * TERRAIN_SIZE * 0.42;
         var x = (close ? SPAWN.x : 0) + Math.cos(a) * d, z = (close ? SPAWN.z : 0) + Math.sin(a) * d;
         if (!open(x, z) || list.some(function (w) { return Math.hypot(w.x - x, w.z - z) < 60; })) continue;
         patches++;
-        var r = 2 + random() * 1.8;
+        var r = 2 + random() * 1.8, kind = kindAt(GrowsWild, x, z);
         for (var k = 0; k < 24; k++) {
           var b = random() * 6.283, e = Math.sqrt(random()) * r, wx = x + Math.cos(b) * e, wz = z + Math.sin(b) * e;
-          if (open(wx, wz)) list.push({ x: wx, z: wz });
+          if (open(wx, wz)) list.push({ x: wx, z: wz, kind: kind });
         }
       }
       function open(x, z) {
@@ -140,20 +142,21 @@
       if (reaps) {
         var radius = reaps.settings.radius, d = 0.4 + radius;
         found = farm.ripeNear(S.px + fx * d, S.pz + fz * d, radius, now);
-        if (found) return { kind: "reap", found: found, label: phrase("fieldWork.harvest"), prompt: phrase("fieldWork.harvestGrain"), x: S.px + fx * d, z: S.pz + fz * d, markerScale: radius };
+        if (found) return { kind: "reap", found: found, label: phrase("fieldWork.harvest"), prompt: Wilds.says(found.kind, "reapPrompt"), x: S.px + fx * d, z: S.pz + fz * d, markerScale: radius };
       }
       var spot = farm.spotAt(S.px + fx * 1.35, S.pz + fz * 1.35), info = { kind: "info", x: spot.x, z: spot.z, markerScale: 0.9 };
       function tell(label, text) { info.label = label; info.prompt = info.info = text; return info; }
       if (spot.cell) {
         var grown = InselAdventure.Farm.growth(spot.cell, now);
         if (grown === null) {
-          return Items.carried(S, Seed)
-            ? { kind: "sow", spot: spot, label: phrase("fieldWork.sow"), prompt: phrase("fieldWork.sowGrainHaveGrain", { grain: Items.count(S, Seed) }), x: spot.x, z: spot.z, markerScale: 0.9 }
+          var seed = Items.carried(S, Seed);
+          return seed
+            ? { kind: "sow", spot: spot, label: phrase("fieldWork.sow"), prompt: Wilds.says(seed.settings.grows, "sowPrompt", { have: S.inv[seed.item] }), x: spot.x, z: spot.z, markerScale: 0.9 }
             : tell(phrase("fieldWork.field"), phrase("fieldWork.tilledSowNeedGrain"));
         }
         if (grown < 1) {
           var left = Math.max(1, Math.ceil(InselAdventure.Farm.hoursLeft(spot.cell, now)));
-          return tell(phrase("fieldWork.grain"), (left > 24 ? phrase("fieldWork.grainGrowingRipeAbout", { decimal: InselAdventure.decimal(Math.round(left / 24 * 2) / 2) }) : phrase("fieldWork.grainGrowingRipeLeft", { left })));
+          return tell(Wilds.says(spot.cell.crop, "name"), left > 24 ? Wilds.says(spot.cell.crop, "growsDays", { decimal: InselAdventure.decimal(Math.round(left / 24 * 2) / 2) }) : Wilds.says(spot.cell.crop, "growsHours", { left }));
         }
       }
       if (!reaps && (found = farm.ripeNear(S.px + fx, S.pz + fz, 1.2, now))) {
@@ -161,7 +164,7 @@
         var stowed = Tools.choose(S, Reaps);
         return Object.assign({ x: found.x, z: found.z, markerScale: 0.9 }, stowed
           ? { kind: "equip", tool: stowed.tool, label: stowed.says("take"), prompt: stowed.says("reapTake") }
-          : { kind: "info", label: phrase("fieldWork.ripeGrain"), prompt: phrase("fieldWork.ripeGrainHarvestNeed"), info: phrase("fieldWork.harvestNeedScythe3") });
+          : { kind: "info", label: Wilds.says(found.kind, "ripe"), prompt: Wilds.says(found.kind, "needsToolHint"), info: Wilds.says(found.kind, "needsTool") });
       }
       if (!tills) return null;
       var why = tillBlockReason(spot);
@@ -202,12 +205,12 @@
       if (!Items.carried(S, Seed)) return;
       beginAction("plant", { x: spot.x, z: spot.z, r: 0.2, stay: true }, function () {
         var seed = Items.carried(S, Seed);
-        if (!seed || !farm.sow(farm.spotAt(spot.x, spot.z).cell, absHours())) return;
+        if (!seed || !farm.sow(farm.spotAt(spot.x, spot.z).cell, absHours(), seed.settings.grows)) return;
         S.inv[seed.item]--;
         sfx.plant();
         if (!S.announced.sown) {
           S.announced.sown = true;
-          toast(phrase("fieldWork.sownCanHarvestAbout", { decimal: InselAdventure.decimal(InselAdventure.Farm.GROW_HOURS / 24) }));
+          toast(Wilds.says(seed.settings.grows, "sown", { decimal: InselAdventure.decimal(Wilds.settings(seed.settings.grows, OnFields).hours / 24) }));
         }
         refreshHUD();
         game.saving.saveGame("action");
@@ -219,15 +222,14 @@
       var radius = reaps.settings.radius, d = 0.4 + radius, heading = controlHeading();
       var x = S.px + Math.sin(heading) * d, z = S.pz + Math.cos(heading) * d;
       beginAction("mow", { x: x, z: z, r: 0.3, stay: true }, function () {
-        var ripe = farm.ripeNear(x, z, radius, absHours()), got = ripe ? farm.harvest(ripe, absHours()) : 0;
-        if (!got) return;
+        var ripe = farm.ripeNear(x, z, radius, absHours()), got = ripe ? farm.harvest(ripe, absHours()) : [];
+        if (!ripe || !got.length) return;
         if (tallGrass.cut(x, z, radius, absHours())) { tallGrassView.replant(x, z, radius); grass.replant(x, z, radius); }
         tire(reaps.settings.stamina);
-        S.inv.grain = (S.inv.grain || 0) + got;
-        bumpChip("grain");
+        got.forEach(function (/** @type {any} */ one) { gain(one.item, one.count); });
         noiseBurst(0.22, 3000, 0.16);
-        chipBurst(x, groundH(x, z) + 0.6, z, 0xd9b45a, 16, 1.6, 1.6);
-        toast((ripe.cells.length ? phrase("fieldWork.gotGrain", { got }) : phrase("fieldWork.gotGrainHoeKey", { got })));
+        chipBurst(x, groundH(x, z) + 0.6, z, Wilds.settings(ripe.kind, OnFields).chips, 16, 1.6, 1.6);
+        got.forEach(function (/** @type {any} */ one) { toast(Wilds.says(one.kind, ripe.cells.length ? "got" : "gotWild", { got: one.count })); });
         refreshHUD();
         game.saving.saveGame("action");
       });
@@ -255,7 +257,7 @@
       }
       if (wantSprint && !InselAdventure.TallGrass.canSprint(grassHold) && !S.announced.grass) {
         S.announced.grass = true;
-        toast(phrase("fieldWork.cantRunTallGrass"));
+        toast(Wilds.says(GRASS, "noRunning"));
         setTimeout(function () { S.announced.grass = false; }, 60000);
       }
     }
@@ -301,7 +303,7 @@
     }
 
     return {
-      REED_REACH, showReeds, cutReed, tallGrassAhead, cutTallGrass, farm, farmView, fieldAction, tooTiredFor, tillField, sowField, reapGrain,
+      showReeds, cutReed, tallGrassAhead, cutTallGrass, farm, farmView, fieldAction, tooTiredFor, tillField, sowField, reapGrain,
       get grassHold() { return grassHold; }, wadeThroughGrass, footing, sinkIn, regrowTallGrass
     };
   }

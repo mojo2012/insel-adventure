@@ -168,7 +168,7 @@ entries that refer to it, or the game gets too slow:
 
 - [ ] Trees: leafy, conifers, palms and the 8 kinds of fruit trees
 - [x] Piles to gather: coconuts, bushes with berries, wood and stones (`wilds/piles.js`, `abilities/piles.js`)
-- [ ] Reeds, tall grass, grain
+- [x] Reeds, tall grass, grain (`wilds/stands.js`, `abilities/stands.js`): one class with the rules per kind, never one per stalk
 - [x] Flowers, mushrooms, shells and starfish (`wild.js`, classes in `wilds/`): `GrowsInWoods`, `GrowsInMeadows`, `LiesAtShore`, `Gives`.
       `tests/forage.test.js` watches that no other file asks for one by name
 - [ ] Boulders, rocks for the hammer, veins of ore, old trunks

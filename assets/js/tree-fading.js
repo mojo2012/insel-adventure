@@ -67,7 +67,9 @@
     addWind(game.PARTS.frond.material, 0.055, 0.85);
     addWind(game.PARTS.frond.lods[0].material, 0.055, 0.85);
     addWind(game.PARTS.frond.lods[1].material, 0.055, 0.85);
-    addWind(game.PARTS.reed.material, 0.045, 1.7, true);
+    InselAdventure.Wilds.able(InselAdventure.WildAbilities.InClumps).forEach(function (/** @type {any} */ one) {
+      addWind(game.PARTS[game.partOf(InselAdventure.Wilds.get(one.kind).models[0])].material, 0.045, 1.7, true);
+    });
     addWind(game.PARTS.pine.material, 0.020, 1.0);
     addWind(game.PARTS.pine.lods[0].material, 0.020, 1.0);
     addWind(game.PARTS.pine.lods[1].material, 0.020, 1.0);

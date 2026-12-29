@@ -2,7 +2,8 @@
  * Insel Adventure - fields, sowing and harvesting grain.
  *
  * Farm remembers tilled cells of a world-wide grid, what was sown when, and
- * where wild grain was cut. Times are absolute game hours. It is pure and runs
+ * where wild grain was cut. How long a crop takes and what it gives says its kind (OnFields and
+ * GrowsWild in abilities/stands.js). Times are absolute game hours. It is pure and runs
  * without Three.js. create() draws the furrows and stalks around the player.
  *
  * Which tools harvest, and how wide, say their ability Reaps (tool.js).
@@ -11,6 +12,8 @@
   "use strict";
   /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  if (typeof require === "function" && !(InselAdventure.WildAbilities && InselAdventure.WildAbilities.OnFields)) require("./wilds/stands.js");
+  var Wilds = InselAdventure.Wilds, { OnFields, GrowsWild, Gives } = InselAdventure.WildAbilities;
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
   function hash(a, b, c) {
@@ -19,8 +22,15 @@
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   }
 
+  /** @param {string} crop @returns {any} */
+  function rules(crop) { return Wilds.settings(crop, OnFields); }
+  /** @param {string} crop @returns {any} */
+  function wildRules(crop) { return Wilds.settings(crop, GrowsWild); }
+  /** The crop of old saves, which do not say what was sown. @returns {string} */
+  function firstCrop() { return /** @type {any} */ (Wilds.able(OnFields)[0]).kind; }
+
   class Farm {
-    /** wild: [{ x, z }] clumps of wild grain; their order must not change.
+    /** wild: [{ x, z, kind }] clumps of wild grain; their order must not change.
         version counts every change, changes only those of the tilled ground. */
     constructor(wild) {
       /** @type {Map<any, any>} */ this.cells;
@@ -37,44 +47,47 @@
     till(x, z, now) {
       var s = this.spotAt(x, z);
       if (s.cell || this.cells.size >= Farm.MOST) return false;
-      this.cells.set(s.i + "," + s.j, { i: s.i, j: s.j, x: s.x, z: s.z, tilled: now, sown: null });
+      this.cells.set(s.i + "," + s.j, { i: s.i, j: s.j, x: s.x, z: s.z, tilled: now, sown: null, crop: null });
       this.version++; this.changes++;
       return true;
     }
-    sow(cell, now) {
+    /** @param {any} cell @param {number} now @param {string} crop a class of wilds/ */
+    sow(cell, now, crop) {
       if (!cell || cell.sown != null) return false;
-      cell.sown = now; this.version++;
+      cell.sown = now; cell.crop = crop; this.version++;
       return true;
     }
     /** 0 just sown .. 1 ripe; null where nothing grows. */
-    static growth(cell, now) { return cell.sown == null ? null : clamp((now - cell.sown) / Farm.GROW_HOURS, 0, 1); }
-    static hoursLeft(cell, now) { return Math.max(0, Farm.GROW_HOURS - (now - cell.sown)); }
-    wildStands(index, now) { return !this.wildCut.has(index) || now - this.wildCut.get(index) >= Farm.WILD_HOURS; }
-    /** What is ripe within the radius: { cells, wild (indices), x, z of the nearest } or null. */
+    static growth(cell, now) { return cell.sown == null ? null : clamp((now - cell.sown) / rules(cell.crop).hours, 0, 1); }
+    static hoursLeft(cell, now) { return Math.max(0, rules(cell.crop).hours - (now - cell.sown)); }
+    wildStands(index, now) { return !this.wildCut.has(index) || now - this.wildCut.get(index) >= wildRules(this.wild[index].kind).backHours; }
+    /** What is ripe within the radius: { cells, wild (indices), x, z and kind of the nearest } or null. */
     ripeNear(x, z, radius, now) {
-      var self = this, best = 1e9, out = { cells: /** @type {any[]} */ ([]), wild: /** @type {any[]} */ ([]), x: x, z: z }, reach = Math.ceil(radius / Farm.CELL);
-      function near(o) {
+      var self = this, best = 1e9, out = { cells: /** @type {any[]} */ ([]), wild: /** @type {any[]} */ ([]), x: x, z: z, kind: "" }, reach = Math.ceil(radius / Farm.CELL);
+      function near(o, kind) {
         var d = Math.hypot(o.x - x, o.z - z);
         if (d > radius) return false;
-        if (d < best) { best = d; out.x = o.x; out.z = o.z; }
+        if (d < best) { best = d; out.x = o.x; out.z = o.z; out.kind = kind; }
         return true;
       }
       var at = this.spotAt(x, z);
       for (var i = at.i - reach; i <= at.i + reach; i++) {
         for (var j = at.j - reach; j <= at.j + reach; j++) {
           var cell = this.cells.get(i + "," + j);
-          if (cell && Farm.growth(cell, now) === 1 && near(cell)) out.cells.push(cell);
+          if (cell && Farm.growth(cell, now) === 1 && near(cell, cell.crop)) out.cells.push(cell);
         }
       }
-      this.wild.forEach(function (w, index) { if (self.wildStands(index, now) && near(w)) out.wild.push(index); });
+      this.wild.forEach(function (w, index) { if (self.wildStands(index, now) && near(w, w.kind)) out.wild.push(index); });
       return best < 1e9 ? out : null;
     }
-    /** Cuts what ripeNear() found; returns the grain it gives. */
+    /** Cuts what ripeNear() found; returns what it gives: [{ kind, item, count }], @returns {{ kind: string, item: string, count: number }[]} */
     harvest(found, now) {
-      found.cells.forEach(function (cell) { cell.sown = null; cell.tilled = now; });
-      found.wild.forEach((index) => { this.wildCut.set(index, now); });
+      var /** @type {Map<string, number>} */ got = new Map();
+      function more(/** @type {string} */ kind, /** @type {number} */ count) { got.set(kind, (got.get(kind) || 0) + count); }
+      found.cells.forEach(function (cell) { more(cell.crop, rules(cell.crop).gives); cell.sown = null; cell.crop = null; cell.tilled = now; });
+      found.wild.forEach((index) => { var kind = this.wild[index].kind; more(kind, wildRules(kind).gives); this.wildCut.set(index, now); });
       this.version++;
-      return found.cells.length * Farm.YIELD + found.wild.length * Farm.WILD_YIELD;
+      return Array.from(got, function (one) { return { kind: one[0], item: Wilds.settings(one[0], Gives).item, count: one[1] }; });
     }
     /** Crops where wet(x, z) are hours further than time alone would have them. */
     water(hours, now, wet) {
@@ -96,12 +109,13 @@
       this.cells.forEach((cell, key) => {
         if (cell.sown == null && now - cell.tilled > Farm.FALLOW_HOURS) { this.cells.delete(key); this.version++; this.changes++; }
       });
-      this.wildCut.forEach((at, index) => { if (now - at >= Farm.WILD_HOURS) this.wildCut.delete(index); });
+      this.wildCut.forEach((_at, index) => { if (this.wildStands(index, now)) this.wildCut.delete(index); });
     }
+    /** Cells: [i, j, tilled, sown, crop], the crop only when it is not that of old saves. */
     serialize() {
       function r(v) { return v == null ? null : Math.round(v * 10) / 10; }
       return {
-        cells: Array.from(this.cells.values()).map(function (c) { return [c.i, c.j, r(c.tilled), r(c.sown)]; }),
+        cells: Array.from(this.cells.values()).map(function (c) { return [c.i, c.j, r(c.tilled), r(c.sown)].concat(c.crop && c.crop !== firstCrop() ? [c.crop] : []); }),
         wild: Array.from(this.wildCut).map(function (e) { return [e[0], r(e[1])]; })
       };
     }
@@ -111,7 +125,8 @@
       (data && Array.isArray(data.cells) ? data.cells : []).slice(0, Farm.MOST).forEach((e) => {
         if (!Array.isArray(e) || !Number.isInteger(e[0]) || !Number.isInteger(e[1]) || !time(e[2]) || e[3] != null && !time(e[3])) return;
         this.till((e[0] + 0.5) * Farm.CELL, (e[1] + 0.5) * Farm.CELL, e[2]);
-        if (e[3] != null) this.sow(this.cells.get(e[0] + "," + e[1]), e[3]);
+        var crop = e[4] == null ? firstCrop() : e[4];
+        if (e[3] != null && rules(crop)) this.sow(this.cells.get(e[0] + "," + e[1]), e[3], crop);
       });
       (data && Array.isArray(data.wild) ? data.wild : []).forEach((e) => {
         if (Array.isArray(e) && this.wild[e[0]] && time(e[1])) this.wildCut.set(e[0], e[1]);
@@ -121,11 +136,7 @@
   }
   Farm.CELL = 1.5;            // metres
   Farm.MOST = 400;            // cells
-  Farm.GROW_HOURS = 60;
-  Farm.WILD_HOURS = 120;
   Farm.FALLOW_HOURS = 240;
-  Farm.YIELD = 3;             // grains from a cell sown with one
-  Farm.WILD_YIELD = 1;
 
   /* ---------- Presentation ---------- */
 
@@ -143,10 +154,11 @@
       soil.material.color.setScalar(0.51 / options.soil.mean[1]);   // as light as the sand before
     }
     soil.receiveShadow = true; soil.frustumCulled = true; soil.visible = false;
-    var stalkGeo = options.models.shape("plants/wheat");
     var stalkMat = options.wind(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-    var crops = null, seen = "", dummy = new THREE.Object3D(), tint = new THREE.Color();
-    var young = new THREE.Color(0x6f9c34), ripe = new THREE.Color(0xb8a268);
+    var seen = "", dummy = new THREE.Object3D(), tint = new THREE.Color();
+    var looks = Wilds.able(OnFields).map(function (/** @type {any} */ one) {
+      return { kind: one.kind, geo: options.models.shape(Wilds.get(one.kind).models[0]), crops: /** @type {any} */ (null), young: new THREE.Color(one.ability.settings.young), ripe: new THREE.Color(one.ability.settings.ripe) };
+    });
     group.add(soil);
 
     /* Four furrows per cell that run on into the next one. */
@@ -179,10 +191,12 @@
       soil.geometry.setIndex(idx);
       soil.geometry.computeVertexNormals();
     }
-    function plant(list) {
+    /** Draws the stalks of one kind. @param {any} look @param {any[]} all of every kind */
+    function plant(look, all) {
+      var list = all.filter(function (p) { return p.kind === look.kind; }), crops = look.crops;
       if (!crops || crops.instanceMatrix.count < list.length) {
         if (crops) { group.remove(crops); crops.dispose(); }
-        crops = new THREE.InstancedMesh(stalkGeo, stalkMat, Math.max(256, Math.ceil(list.length * 1.4)));
+        crops = look.crops = new THREE.InstancedMesh(look.geo, stalkMat, Math.max(256, Math.ceil(list.length * 1.4)));
         crops.setColorAt(0, tint);
         crops.castShadow = crops.receiveShadow = true;
         group.add(crops);
@@ -194,7 +208,7 @@
         dummy.scale.set(mix(0.55, 1, p.g), p.high * mix(0.10, 1, smooth(0, 0.85, p.g)), mix(0.55, 1, p.g));
         dummy.updateMatrix();
         crops.setMatrixAt(n, dummy.matrix);
-        crops.setColorAt(n, tint.copy(young).lerp(ripe, smooth(0.6, 1, p.g)).multiplyScalar(p.light));
+        crops.setColorAt(n, tint.copy(look.young).lerp(look.ripe, smooth(0.6, 1, p.g)).multiplyScalar(p.light));
       });
       crops.instanceMatrix.needsUpdate = crops.instanceColor.needsUpdate = true;
       if (list.length) crops.computeBoundingSphere();
@@ -213,7 +227,7 @@
           if (g === null) return;
           for (var k = 0; k < 12; k++) {
             /* Sown along the furrows. */
-            list.push({ g: g, turn: hash(c.i, c.j, k) * 6.283, high: 0.92 + 0.16 * hash(c.j, c.i, k), light: 0.85 + 0.25 * hash(k, c.i, c.j),
+            list.push({ kind: c.crop, g: g, turn: hash(c.i, c.j, k) * 6.283, high: 0.92 + 0.16 * hash(c.j, c.i, k), light: 0.85 + 0.25 * hash(k, c.i, c.j),
               x: (c.i + (k % 3 + 0.5 + (hash(c.i, k, c.j) - 0.5) * 0.5) / 3) * CELL,
               z: (c.j + (Math.floor(k / 3) + 0.5 + (hash(k, c.j, c.i) - 0.5) * 0.35) / 4) * CELL });
           }
@@ -222,10 +236,10 @@
           if (Math.hypot(w.x - x, w.z - z) > REACH || !farm.wildStands(i, now)) return;
           for (var k = 0; k < 3; k++) {
             var a = hash(i, k, 21) * 6.283, d = 0.32 * k * 0.6;
-            list.push({ g: 1, x: w.x + Math.cos(a) * d, z: w.z + Math.sin(a) * d, turn: a, high: 0.82 + 0.3 * hash(i, k, 22), light: 0.82 + 0.3 * hash(i, k, 23) });
+            list.push({ kind: w.kind, g: 1, x: w.x + Math.cos(a) * d, z: w.z + Math.sin(a) * d, turn: a, high: 0.82 + 0.3 * hash(i, k, 22), light: 0.82 + 0.3 * hash(i, k, 23) });
           }
         });
-        plough(cells); plant(list);
+        plough(cells); looks.forEach(function (look) { plant(look, list); });
       }
     };
   }

@@ -210,7 +210,7 @@ test("tall grass and pruning rules persist and regrow", () => {
   assert.deepEqual(IA.Tools.able(IA.ToolAbilities.CutsGrass).map((/** @type {any} */ cuts) => cuts.tool), ["knife", "sickle", "machete", "scythe"], "what mows tall grass");
   assert.match(app, /pruneCuts: pruneCuts/, "pruning saved");
   assert.match(app, /Äste abschneiden/, "prune prompt");
-  assert.match(app, /Im hohen Gras kannst du nicht rennen/, "slow communicated");
+  assert.match(app, /says\(GRASS, "noRunning"\)/, "slow communicated");
 });
 
 test("help and inventory tabs are in the page", () => {

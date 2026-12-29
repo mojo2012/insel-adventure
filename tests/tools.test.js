@@ -37,8 +37,8 @@ test("what one thing needs, some tool can do", () => {
   const fits = (/** @type {any} */ tree) => Tools.able(A.Fells).filter((/** @type {any} */ fells) => fells.can(tree)).map((/** @type {any} */ fells) => [fells.tool, fells.left(tree)]);
   assert.deepEqual(fits(oak), [["axe", 7]]);
   assert.deepEqual(fits(giant), [["bandsaw", 7]]);
-  assert.deepEqual(Tools.skill("knife", A.CutsReed).yields(2), { reed: 2, grassTuft: 0 });
-  assert.deepEqual(Tools.skill("sickle", A.CutsReed).yields(2), { reed: 3, grassTuft: 1 });
+  assert.deepEqual(Tools.skill("knife", A.CutsReed).yields(2), { much: 2, grassTuft: 0 });
+  assert.deepEqual(Tools.skill("sickle", A.CutsReed).yields(2), { much: 3, grassTuft: 1 });
   for (const Skill of [A.Builds, A.Digs, A.DigsLittle, A.Tills, A.Nets, A.Fishes, A.Butchers, A.TakesBark, A.Mines]) assert.ok(Tools.able(Skill).length > 0, Skill.name);
 });
 

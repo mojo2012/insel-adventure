@@ -12,7 +12,7 @@
     var {
       smooth, mulberry, config, D, H, LAKES, VOLCANO, RIVERS, SPAWN, LANDMARKS, coastRadius, vnoise, islandPoint, moisture, pathDirection, riverInfo,
       inLake, groundH, groundSlope, groundBaseY, shoreDistance, palmHabitatAt, coastalPalmBandAt, siteTaken, TRUNK_SHAPES, limbWidth, moundAt, treeGeo, qEuler, qDir,
-      tinted, treeFormAt, RIPE_NUT, GREEN_NUT, instanceBatcher, addInstance, collisionGrid, addCollider, rockWithin
+      tinted, treeFormAt, RIPE_NUT, GREEN_NUT, instanceBatcher, addInstance, collisionGrid, addCollider, rockWithin, partOf
     } = game;
 
     /* ================= Vegetation ================= */
@@ -494,17 +494,23 @@
         }
       }
     }
-    var REED_COLS = [0xffffff, 0xe6f0d8, 0xffeec4, 0xd2dfc4];
+    /* Reeds, or what else grows in clumps where there are more kinds. */
+    var Wilds = InselAdventure.Wilds, { InClumps, kindAt } = InselAdventure.WildAbilities;
     var reedBeds = new InselAdventure.ReedBeds();
+    /** What stands in clumps at a place. @param {number} x @param {number} z @returns {{ kind: string, part: string, colours: number[] }} */
+    function reedAt(x, z) {
+      var kind = kindAt(InClumps, x, z);
+      return { kind: kind, part: partOf(Wilds.get(kind).models[0]), colours: Wilds.settings(kind, InClumps).colours.map(function (/** @type {any} */ one) { return one.colour; }) };
+    }
     function addReedCluster(x, z) {
-      var entries = [];
+      var entries = [], reed = reedAt(x, z);
       for (var i = 0; i < 4; i++) {
         var rx = x + (game.rng() - 0.5) * 1.1, rz = z + (game.rng() - 0.5) * 1.1;
-        entries.push(addInstance("reed", rx, groundH(rx, rz) - 0.15, rz,
+        entries.push(addInstance(reed.part, rx, groundH(rx, rz) - 0.15, rz,
           qEuler((game.rng() - 0.5) * 0.22, game.rng() * 3, (game.rng() - 0.5) * 0.22),
-          1.5 + game.rng(), 1.15 + game.rng() * 0.9, 1.5 + game.rng(), pick(REED_COLS)));
+          1.5 + game.rng(), 1.15 + game.rng() * 0.9, 1.5 + game.rng(), pick(reed.colours)));
       }
-      reedBeds.add(x, z, entries);
+      reedBeds.add(x, z, reed.kind, entries);
     }
     function addRock(x, z, s) {
       if (siteTaken(x, z, s)) return;
@@ -691,11 +697,11 @@
           if (bd >= lk.r * 1.4) continue;
           for (var row = 0; row < belt.rows; row++) {
             var bx = lk.x + dx * (bd + row * belt.between) + (beltRng() - 0.5) * 1.6, bz = lk.z + dz * (bd + row * belt.between) + (beltRng() - 0.5) * 1.6;
-            var by = groundH(bx, bz), wide = 1.5 + beltRng() * 0.9;
+            var reed = reedAt(bx, bz), by = groundH(bx, bz), wide = 1.5 + beltRng() * 0.9;
             if (by > lk.level + 0.35 || by < lk.level - 1.1) continue;
-            reedBeds.add(bx, bz, [addInstance("reed", bx, by - 0.1, bz,
+            reedBeds.add(bx, bz, reed.kind, [addInstance(reed.part, bx, by - 0.1, bz,
               qEuler((beltRng() - 0.5) * 0.16, beltRng() * 6, (beltRng() - 0.5) * 0.16),
-              wide, 1.2 + beltRng() * 0.7, wide, REED_COLS[Math.floor(beltRng() * REED_COLS.length)])]);
+              wide, 1.2 + beltRng() * 0.7, wide, reed.colours[Math.floor(beltRng() * reed.colours.length)])]);
           }
         }
       });
@@ -775,7 +781,7 @@
 
     return {
       within, countOf, LEAF_COLS, PINE_COLS, WET_STONE_COLS, ROCK_COLS, BASALT_COLS, pick, axisPoint, qYawPitch, treeRegistry, treeGrid, treeRoomAt, pruneInlandPalms,
-      thinTrees, addLeafy, fruitTrees, appleTrees, isTreeFruit, leafBall, addPine, REED_COLS, reedBeds, addReedCluster, addRock
+      thinTrees, addLeafy, fruitTrees, appleTrees, isTreeFruit, leafBall, addPine, reedAt, reedBeds, addReedCluster, addRock
     };
   }
 

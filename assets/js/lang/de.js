@@ -875,6 +875,33 @@
         alsoHere: "<b>G</b> — Fisch und Fleisch salzen"
       }
     },
+    wilds: {
+      reed: {
+        cut: "Schilf schneiden",
+        needsTool: "Zum Schilfschneiden brauchst du ein Messer (1 Holz, 1 Stein — Taste B).",
+        needsToolHint: "Schilf: zum Schneiden brauchst du ein Messer (Taste <b>B</b>)",
+        short: "+{got} Schilf — für {one} brauchst du {need} (du hast {have}).",
+        enough: "+{got} Schilf ({have}) — genug für {one}, Taste B."
+      },
+      grain: {
+        name: "Getreide",
+        sowPrompt: "<b>E</b> — Körner säen (du hast {have})",
+        sown: "Gesät. In etwa {decimal} Tagen kannst du ernten.",
+        growsDays: "Das Getreide wächst — reif in etwa {decimal} Tagen.",
+        growsHours: "Das Getreide wächst — reif in {left} {left|Stunde|Stunden}.",
+        ripe: "Reifes Getreide",
+        reapPrompt: "<b>E</b> — Getreide ernten",
+        needsTool: "Zum Ernten brauchst du eine Sense (3 Holz, 2 Stein — Taste B).",
+        needsToolHint: "Reifes Getreide: zum Ernten brauchst du eine Sense (Taste <b>B</b>)",
+        got: "+{got} Körner",
+        gotWild: "+{got} Körner — mit der Hacke (Taste Q oder Inventar) legst du ein eigenes Feld an."
+      },
+      grass: {
+        got: "+{got} Grasbüschel — der Weg durchs hohe Gras ist frei. Es wächst in ein paar Tagen nach.",
+        gotBranch: "+{got} Grasbüschel und +1 Ast — der Weg durchs hohe Gras ist frei. Es wächst in ein paar Tagen nach.",
+        noRunning: "Im hohen Gras kannst du nicht rennen. Mit Sichel (9) oder Machete (Q) schneidest du dir einen Weg frei."
+      }
+    },
     animals: {
       iguana: { label: "Leguan", wounded: "Getroffen! Der Leguan flieht verletzt." },
       boar: { label: "Wildschwein", wounded: "Getroffen! Das Wildschwein flieht verletzt." },
@@ -1073,7 +1100,6 @@
         peelOffStripBark: "Mit dem Messer einen Streifen Rinde lösen (noch {strips} {strips|Streifen|Streifen}). Kostet Ausdauer.",
         needAxeKey: "Dafür brauchst du eine Axt (Taste B).",
         ancientGiantTooThickAxe: "Dieser uralte Riese ist zu dick für Axt, Säge und Machete. Stelle eine Bandsäge her (3 Holz, 2 Äste, 2 Eisenerz).",
-        cutReeds: "Schilf schneiden",
         chooseHowLongNext: "Dauer im nächsten Schritt wählen.",
         closeDoor: "Tür schließen",
         openDoor: "Tür öffnen",
@@ -1370,24 +1396,11 @@
         gainedStoneRockBlows: "+{gained} Stein (Felsen: noch {blows} {blows|Schlag|Schläge})"
       },
       fieldWork: {
-        cutReedsNeedKnife: "Zum Schilfschneiden brauchst du ein Messer (1 Holz, 1 Stein — Taste B).",
         exhaustedRestSitDown: "Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).",
-        gotGotNeedNeed: "+{got} Schilf — für {one} brauchst du {need} (du hast {reed}).",
-        gotGotReedEnough: "+{got} Schilf ({reed}) — genug für {one}, Taste B.",
-        gotGrassGot1: "+{got} Grasbüschel und +1 Ast — der Weg durchs hohe Gras ist frei. Es wächst in ein paar Tagen nach.",
-        gotGrassGotWay: "+{got} Grasbüschel — der Weg durchs hohe Gras ist frei. Es wächst in ein paar Tagen nach.",
         harvest: "Ernten",
-        harvestGrain: "<b>E</b> — Getreide ernten",
         sow: "Säen",
-        sowGrainHaveGrain: "<b>E</b> — Körner säen (du hast {grain})",
         field: "Feld",
         tilledSowNeedGrain: "Umgeackert. Zum Säen brauchst du Körner — aus wildem Getreide oder alten Tonkrügen.",
-        grain: "Getreide",
-        grainGrowingRipeAbout: "Das Getreide wächst — reif in etwa {decimal} Tagen.",
-        grainGrowingRipeLeft: "Das Getreide wächst — reif in {left} {left|Stunde|Stunden}.",
-        ripeGrain: "Reifes Getreide",
-        ripeGrainHarvestNeed: "Reifes Getreide: zum Ernten brauchst du eine Sense (Taste <b>B</b>)",
-        harvestNeedScythe3: "Zum Ernten brauchst du eine Sense (3 Holz, 2 Stein — Taste B).",
         till: "Umackern",
         tillSoil: "<b>E</b> — Boden umackern",
         noSoil: "Hier ist kein Erdboden.",
@@ -1397,10 +1410,6 @@
         cantTendAnyMore: "Mehr Felder kannst du nicht bestellen.",
         tilledPressNowSow: "Umgeackert. Mit E säst du jetzt ein Korn.",
         tilledFindGrainWild: "Umgeackert. Körner findest du in wildem Getreide auf der Wiese und in alten Tonkrügen.",
-        sownCanHarvestAbout: "Gesät. In etwa {decimal} Tagen kannst du ernten.",
-        gotGrain: "+{got} Körner",
-        gotGrainHoeKey: "+{got} Körner — mit der Hacke (Taste Q oder Inventar) legst du ein eigenes Feld an.",
-        cantRunTallGrass: "Im hohen Gras kannst du nicht rennen. Mit Sichel (9) oder Machete (Q) schneidest du dir einen Weg frei.",
         mudSlowGoing: "Matsch! Hier kommst du nur langsam voran, und Sprünge bleiben niedrig.",
         mireSinkPastKnees: "Morast! Du sinkst bis über die Knie ein. Wer stehen bleibt, sinkt tiefer — springen geht hier kaum noch.",
         bogGroundGivingWay: "Ein Moor! Der Boden gibt nach und hält deine Füße fest — springen geht hier nicht. Geh weiter oder such dir einen Weg außen herum."
@@ -1702,7 +1711,6 @@
         pick: "Pflücken",
         pickForageLabelPoisonous: "<b>F</b> — {forageLabel} pflücken (giftig — nicht essen!)",
         pickForageLabel: "<b>F</b> — {forageLabel} pflücken",
-        cutReeds: "Schilf schneiden",
         searchBottom: "Am Grund suchen",
         searchBottomShellsStarfish: "<b>E</b> — am Grund suchen. Sichtbare Muscheln, Seesterne und Krebse findest du fast sicher, sonst nur selten etwas. <b>Leertaste</b> — auftauchen.",
         ownLabelGrowingWill: "{ownLabel} wächst und trägt in {days} {days|Tag|Tagen} die ersten {plural}.",
@@ -1747,7 +1755,6 @@
         digLittle: "Klein graben",
         dig: "Graben",
         digHoleDigTrench: "<b>E</b> — Loch graben · <b>2</b> — Graben ziehen",
-        reedsCutThemNeed: "Schilf: zum Schneiden brauchst du ein Messer (Taste <b>B</b>)",
         makeKnife: "Messer herstellen",
         cutGrass: "Gras schneiden",
         otherAction: "<b>G</b> — andere Aktion",
