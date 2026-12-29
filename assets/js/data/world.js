@@ -42,203 +42,205 @@
  *   island after games had been saved, see terrain-places.js. New places go to the end.
  */
 (function (global) {
-  "use strict";
+    "use strict";
 
-  /** @type {GameParts} */
-  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-  var data = InselAdventure.GameData || (InselAdventure.GameData = {});
+    /** @type {GameParts} */
+    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
-  data.world = {
-    "outline": [
-      [-172, 0.80], [-158, 0.93], [-146, 1.02], [-131, 0.99], [-117, 0.93], [-106, 0.84],
-      [-95, 0.86], [-85, 0.98], [-75, 0.93], [-62, 0.95], [-51, 1.17], [-41, 1.36], [-32, 1.30], [-21, 1.02],
-      [-11, 0.83], [3, 0.80], [16, 0.90], [26, 0.86], [36, 0.66], [47, 0.61], [57, 0.74], [66, 0.92],
-      [74, 0.93], [90, 0.80], [104, 0.88], [115, 1.00], [126, 1.15], [136, 1.22], [144, 1.36], [152, 1.26], [162, 0.93], [175, 0.77]
-    ],
-    "calm": [1.5707963267948966, -2.28, -2.80, 0.80, -1.4815602639760803],
-    "start": { "direction": 1.5707963267948966, "inland": 58 },
-    "lighthouse": { "direction": -1.4815602639760803, "inland": 42 },
-    "wreck": { "direction": -2.28, "share": 0.982 },
-    "peaks": [
-      { "x": -260, "z": -520, "h": 118, "s": 232 }, { "x": 250, "z": -1080, "h": 40, "s": 230 },
-      { "x": 1020, "z": 160, "h": 62, "s": 235 }, { "x": -1080, "z": 280, "h": 54, "s": 260 },
-      { "x": 330, "z": -1280, "h": 56, "s": 220 }, { "x": 560, "z": 1010, "h": 34, "s": 225 },
-      { "x": -740, "z": 880, "h": 32, "s": 230 }, { "x": -1250, "z": -760, "h": 46, "s": 240 },
-      { "x": -820, "z": -760, "h": 70, "s": 245 }, { "x": 300, "z": -760, "h": 54, "s": 230 },
-      { "x": -80, "z": -1420, "h": 42, "s": 245 }, { "x": 1180, "z": 520, "h": 48, "s": 235 },
-      { "x": -420, "z": 1080, "h": 36, "s": 260 }, { "x": 980, "z": 880, "h": 38, "s": 250 },
-      { "x": 1420, "z": -120, "h": 36, "s": 235 }, { "x": -1420, "z": 120, "h": 44, "s": 245 },
-      { "x": -1320, "z": -980, "h": 46, "s": 250 }
-    ],
-    "lakes": [
-      { "x": -540, "z": -60, "r": 275, "floor": 8.5, "level": 12.3 },
-      { "x": 820, "z": 560, "r": 190, "floor": 17.5, "level": 20.6 }
-    ],
-    "volcano": { "x": 780, "z": -1060, "r": 560, "h": 150, "crater": 108 },
-    "ridges": [
-      { "x1": -1320, "z1": -980, "x2": -820, "z2": -760, "h": 24, "w": 300 },
-      { "x1": -820, "z1": -760, "x2": -260, "z2": -520, "h": 41, "w": 320 },
-      { "x1": -260, "z1": -520, "x2": 300, "z2": -760, "h": 33, "w": 300 },
-      { "x1": 300, "z1": -760, "x2": 430, "z2": -900, "h": 25, "w": 270 },
-      { "x1": -760, "z1": -1330, "x2": -80, "z2": -1420, "h": 21, "w": 300 },
-      { "x1": -1320, "z1": -420, "x2": -1080, "z2": 280, "h": 29, "w": 300 },
-      { "x1": 880, "z1": -260, "x2": 1080, "z2": 60, "h": 26, "w": 270 },
-      { "x1": 1080, "z1": 60, "x2": 1180, "z2": 520, "h": 22, "w": 280 },
-      { "x1": -980, "z1": 760, "x2": -420, "z2": 1080, "h": 21, "w": 340 },
-      { "x1": 420, "z1": 1120, "x2": 980, "z2": 880, "h": 21, "w": 340 },
-      { "x1": 1240, "z1": -620, "x2": 1420, "z2": -120, "h": 20, "w": 270 },
-      { "x1": -1420, "z1": 120, "x2": -1240, "z2": 620, "h": 18, "w": 300 }
-    ],
-    "plateaus": [
-      { "x": -60, "z": 330, "r": 430, "h": 50 },
-      { "x": 1320, "z": 1080, "r": 350, "h": 40 },
-      { "x": -1080, "z": -1180, "r": 330, "h": 54 }
-    ],
-    "rivers": [
-      { "name": "Bergfluss", "valley": 64, "meander": 58, "width": 0.85, "pts": [[-110, -390, 94], [-260, -330, 80], [-360, -270, 56], [-410, -225, 32], [-448, -188, 10.8]], "fords": [[-360, -270]] },
-      { "name": "Vulkanfluss", "valley": 72, "meander": 38, "width": 1, "pts": [[1040, -880, 72], [1150, -830, 40], [1240, -790, 15], [1380, -705, 3.5], [1560, -610, 1.8], [1760, -480, 0.4], [1990, -355, -2]], "fords": [[1560, -610]] },
-      { "name": "Südfluss", "valley": 78, "meander": 55, "width": 1, "pts": [[170, 520, 34], [240, 700, 15], [300, 860, 12], [430, 1220, 6], [495, 1450, 0.9], [520, 1560, 0.5], [580, 1900, -1.2]], "fords": [[365, 1040]] },
-      { "name": "Westfluss", "valley": 68, "meander": 43, "width": 1, "pts": [[-1060, 90, 52], [-1180, 180, 44], [-1220, 400, 30], [-1240, 620, 16], [-1310, 800, 4.5], [-1380, 980, 3], [-1480, 1330, -0.8], [-1530, 1500, -2]], "fords": [[-1240, 620]] },
-      { "name": "Nordfluss", "valley": 62, "meander": 53, "width": 0.9, "pts": [[-400, -1160, 26], [-510, -1440, 20], [-555, -1700, 6], [-580, -1950, -0.5], [-590, -2090, -2.5]], "fords": [[-555, -1700]] },
-      { "name": "Seeabfluss", "valley": 74, "meander": 35, "width": 1, "pts": [[-700, 120, 10.6], [-820, 430, 8.8], [-900, 800, 6.2], [-850, 1180, 3.4], [-700, 1560, 0.6], [-560, 1920, -0.8], [-545, 2070, -2.5]], "fords": [[-850, 1180], [-700, 1560]] },
-      { "name": "Ostbach", "valley": 52, "meander": 42, "width": 0.7, "pts": [[1060, 290, 76], [985, 440, 52], [960, 470, 32], [925, 515, 19.5]], "fords": [] },
-      { "name": "Trockenschlucht", "valley": 88, "meander": 66, "width": 0.9, "dry": true, "pts": [[870, 870, 44], [1040, 1010, 25], [1330, 1240, 14], [1410, 1320, 5]], "fords": [[1040, 1010]] },
-      { "name": "Südostbach", "valley": 46, "meander": 32, "width": 0.62, "joins": "Südfluss", "pts": [[610, 700, 24], [500, 800, 18], [300, 860, 12.5]], "fords": [[330, 852]] },
-      { "name": "Westbach", "valley": 46, "meander": 36, "width": 0.62, "joins": "Westfluss", "pts": [[-1010, 290, 34], [-1140, 465, 24], [-1240, 620, 16.5]], "fords": [] },
-      { "name": "Plateauabfluss", "valley": 48, "meander": 38, "width": 0.65, "joins": "Seeabfluss", "pts": [[-260, 760, 24], [-540, 920, 15], [-850, 1180, 3.9]], "fords": [] },
-      { "name": "Vulkanbach", "valley": 44, "meander": 44, "width": 0.6, "joins": "Vulkanfluss", "pts": [[1300, -260, 34], [1400, -430, 20], [1560, -610, 2.3]], "fords": [] }
-    ],
-    "trails": [
-      [[0, 1880], [-30, 1450], [-80, 1050], [-160, 650], [-300, 260], [-258, 90]],
-      [[0, 1880], [180, 1500], [330, 1180], [365, 1040], [300, 760], [170, 520]],
-      [[-258, 90], [-238, -60], [-190, -190], [-100, -290], [-40, -390], [-90, -480], [-180, -520], [-250, -515]],
-      [[365, 1040], [600, 970], [770, 1030], [1200, 870], [1250, 760]],
-      [[-850, 1180], [-780, 760], [-690, 360], [-630, 235]]
-    ],
-    "sights": [
-      { "id": "lake", "of": ["lakes", 0], "r": 300 },
-      { "id": "peak", "of": ["peaks", 0], "r": 210 },
-      { "id": "circle", "at": [1080, -420], "r": 110, "level": true },
-      { "id": "lighthouse", "of": ["lighthouse"], "r": 150 },
-      { "id": "giantTree", "at": [-1180, -520], "r": 130, "level": true },
-      { "id": "sunTemple", "at": [1250, 760], "r": 120, "level": true },
-      { "id": "secondWreck", "of": ["northWestWreck"], "r": 130 },
-      { "id": "volcano", "of": ["volcano"], "r": 300 }
-    ],
-    "cliff": { "direction": -2.80, "half": 130, "ledge": 21, "top": 47, "up": 95, "down": 85 },
-    "arches": [
-      { "model": "nature/arch-1", "x": -920.74, "z": 1135.93, "turn": 0.1763 },
-      { "model": "nature/arch-2", "x": -943.02, "z": -826.67, "turn": -3.0767 },
-      { "model": "nature/arch-3", "x": 1047.45, "z": 350.47, "turn": -1.7541 },
-      { "model": "nature/arch-4", "x": 393.01, "z": 884.23, "turn": 2.8972 },
-      { "model": "nature/arch-5", "x": -1430.57, "z": -815.35, "turn": 1.6176 },
-      { "model": "nature/arch-6", "x": -933.10, "z": 351.85, "turn": 0.8783 }
-    ],
-    "crags": [
-      { "model": "nature/crag-low", "wide": 26, "gentle": 0.5, "steep": 0.85 },
-      { "model": "nature/crag-roof", "wide": 21, "gentle": 0.5, "steep": 0.95 },
-      { "model": "nature/crag-face", "wide": 28, "gentle": 0.8, "steep": 1.3 },
-      { "model": "nature/crag-face2", "wide": 20, "gentle": 0.8, "steep": 1.3 },
-      { "model": "nature/crag-wall", "wide": 27, "gentle": 1.2, "steep": 9 },
-      { "model": "nature/crag-pillars", "wide": 11, "gentle": 0.45, "steep": 1.5, "crest": true },
-      { "model": "nature/crag-slabs", "wide": 9, "gentle": 0, "steep": 0.9, "crest": true }
-    ],
-    "rocks": [
-      { "model": "nature/vine-rock-1", "x": 123.28, "z": 1526.47, "r": 6.01, "room": 6.39, "vine": 3.03 },
-      { "model": "nature/vine-rock-2", "x": -5.41, "z": -1159.68, "r": 6.70, "room": 7.03, "vine": 1.18 },
-      { "model": "nature/vine-rock-3", "x": -204.18, "z": 737.50, "r": 5.25, "room": 5.31, "vine": 1.53 },
-      { "model": "nature/vine-rock-4", "x": -1555.41, "z": 1407.26, "r": 5.97, "room": 6.14, "vine": 0.31 },
-      { "model": "nature/vine-rock-5", "x": -1315.42, "z": 669.33, "r": 4.97, "room": 5.29, "vine": 0.24 },
-      { "model": "nature/vine-rock-6", "x": 1612.22, "z": -816.40, "r": 5.34, "room": 5.99, "vine": 2.33 },
-      { "model": "nature/vine-rock-7", "x": 1533.82, "z": -1355.04, "r": 4.22, "room": 4.52, "vine": 1.69 },
-      { "model": "nature/vine-rock-8", "x": 1540.88, "z": 243.45, "r": 6.52, "room": 6.77, "vine": 2.45 },
-      { "model": "nature/vine-rock-9", "x": -831.02, "z": -146.35, "r": 5.15, "room": 5.63, "vine": 1.39 },
-      { "model": "nature/vine-rock-10", "x": -929.27, "z": -928.65, "r": 5.94, "room": 7.13, "vine": 0.84 },
-      { "model": "nature/vine-rock-11", "x": 787.24, "z": -352.40, "r": 5.82, "room": 6.02, "vine": 1.75 },
-      { "model": "nature/vine-rock-12", "x": 135.61, "z": 1170.73, "r": 4.77, "room": 5.24, "vine": 1.52 },
-      { "model": "nature/vine-rock-13", "x": -1360.77, "z": -1067.36, "r": 4.25, "room": 4.55, "vine": 1.08 },
-      { "model": "nature/vine-rock-14", "x": 1073.02, "z": 456.55, "r": 6.73, "room": 6.71, "vine": 2.01 }
-    ],
-    "horizon": [
-      { "model": "horizon/cliffs", "x": -3050, "z": -2450 },
-      { "model": "horizon/ridge", "x": 3300, "z": -1500 },
-      { "model": "horizon/twins", "x": 2450, "z": 2850 },
-      { "model": "horizon/meadow", "x": -3450, "z": 1050 },
-      { "model": "horizon/volcano", "x": 600, "z": -3550 },
-      { "model": "horizon/islet-1", "x": 3050, "z": 3250 },
-      { "model": "horizon/islet-2", "x": -3600, "z": -2050 },
-      { "model": "horizon/islet-3", "x": 1120, "z": -3320 }
-    ],
-    "yards": {
-      "settlement": { "u0": 16, "u1": 98, "v0": -34, "v1": 32, "fall": 0.018 },
-      "court": { "u0": 14, "u1": 92, "v0": -31, "v1": 31, "fall": 0.02 }
-    },
-    "places": [
-      { "kind": "cliffCave", "room": "small", "site": "ledge", "along": -96, "inland": 25, "index": 0, "clear": 9 },
-      { "kind": "cliffCave", "room": "home", "site": "ledge", "along": -46, "inland": 25, "index": 1, "clear": 9 },
-      { "kind": "cliffCave", "room": "hall", "site": "ledge", "along": 6, "inland": 25, "index": 2, "clear": 9 },
-      { "kind": "cliffCave", "room": "small", "site": "ledge", "along": 58, "inland": 25, "index": 3, "clear": 9 },
-      { "kind": "cliffCave", "room": "store", "site": "ledge", "along": 100, "inland": 25, "index": 4, "clear": 9 },
-      { "kind": "village", "site": "shore", "direction": 0.80, "inland": 34, "height": 2.3, "clear": 62,
-        "spots": [[-11, -4, 6.2], [10, -3, 6.5], [-22, 6, 6], [23, -1, 6.1], [1, -16, 7.2], [-31, -7, 5.9], [33, 11, 6.1], [13.2, 52.5, 6.3],
-          [0, 0, 7.5], [0, 14, 9], [2, 24, 8], [-15, 21, 7], [16, 20, 8], [-30, 28, 7], [34, 26, 5]],
-        "huts": [
-          [-11, -4, 0.35, 2.6, 2.0, 1.1, "good"], [10, -3, -0.4, 2.9, 2.2, 1.0, "open"], [-22, 6, 0.6, 2.4, 1.9, 1.2, "broken"],
-          [23, -1, -0.6, 2.5, 2.0, 1.1, "fallen"], [1, -16, 0, 3.6, 2.5, 1.2, "good"], [-31, -7, 0.5, 2.3, 1.8, 1.0, "fallen"],
-          [33, 11, -0.7, 2.5, 1.9, 1.3, "broken"], [13.2, 52.5, -1.5708, 2.7, 2.1, 0, "good", 1.45, true]
-        ] },
-      { "kind": "ship", "site": "shore", "direction": -2.99, "inland": -58, "height": -5.2, "clear": 0 },
-      { "kind": "temple", "site": "sight", "sight": "sunTemple", "clear": 52, "flat": 38, "fade": 100, "goal": true },
-      { "kind": "fortress", "site": "ridge", "at": [-520, -640], "search": 170, "clear": 36, "flat": 25, "fade": 52 },
-      { "kind": "mine", "site": "hillside", "at": [-930, 800], "search": 190, "index": 0, "clear": 13, "face": true },
-      { "kind": "cave", "site": "hillside", "at": [-330, 1130], "search": 190, "index": 1, "clear": 13, "face": true },
-      { "kind": "cave", "site": "hillside", "at": [-1000, -660], "search": 190, "index": 2, "clear": 13, "face": true },
-      { "kind": "cave", "site": "hillside", "at": [480, -640], "search": 190, "index": 3, "clear": 13, "face": true },
-      { "kind": "colliery", "site": "mountainFoot", "at": [-642.4, 506.2], "search": 8, "clear": 13, "face": true, "late": true, "deep": 108, "wide": 46, "crown": 13.5, "yard": "settlement", "range": 150 },
-      { "kind": "settlement", "site": "beside", "place": "colliery", "clear": 0, "late": true, "yard": "settlement" },
-      { "kind": "firetemple", "site": "mountainFoot", "at": [520, -1002.4], "search": 8, "clear": 13, "face": true, "late": true, "deep": 120, "wide": 34, "crown": 15.5, "yard": "court", "range": 162, "goal": true },
-      { "kind": "firesite", "site": "beside", "place": "firetemple", "clear": 0, "late": true, "yard": "court" },
-      { "kind": "relic", "form": "head", "site": "plan", "at": [684, 897] },
-      { "kind": "relic", "form": "altar", "site": "plan", "at": [-22, 803] },
-      { "kind": "relic", "form": "pointer", "site": "plan", "at": [241, 1502] },
-      { "kind": "relic", "form": "pillars", "site": "plan", "at": [-573, 316] },
-      { "kind": "relic", "form": "fallen", "site": "plan", "at": [-285, -998] },
-      { "kind": "relic", "form": "gate", "site": "plan", "at": [401, -198] },
-      { "kind": "relic", "form": "guardian", "site": "plan", "at": [573, 2] },
-      { "kind": "relic", "form": "stelae", "site": "plan", "at": [-98, -92] },
-      { "kind": "relic", "form": "snake", "site": "plan", "at": [396, 578] },
-      { "kind": "relic", "form": "house", "site": "plan", "at": [300, 217] },
-      { "kind": "relic", "form": "head", "site": "plan", "at": [-493, -1221] },
-      { "kind": "relic", "form": "altar", "site": "plan", "at": [552, 1133] },
-      { "kind": "relic", "form": "pointer", "site": "plan", "at": [1790, 457] },
-      { "kind": "relic", "form": "pillars", "site": "plan", "at": [-78, 1392] },
-      { "kind": "relic", "form": "fallen", "site": "plan", "at": [141, 397] },
-      { "kind": "relic", "form": "gate", "site": "plan", "at": [-1136, -1206] },
-      { "kind": "relic", "form": "guardian", "site": "plan", "at": [-898, -967] },
-      { "kind": "relic", "form": "house", "site": "plan", "at": [339, -431] },
-      { "kind": "relic", "form": "stelae", "site": "plan", "at": [-900, 1231] },
-      { "kind": "relic", "form": "snake", "site": "plan", "at": [-219, 225] },
-      { "kind": "relic", "form": "head", "site": "plan", "at": [1095, 453] },
-      { "kind": "relic", "form": "altar", "site": "plan", "at": [584, 382] },
-      { "kind": "relic", "form": "pointer", "site": "plan", "at": [-313, 505] },
-      { "kind": "relic", "form": "guardian", "site": "plan", "at": [-449, 1102] },
-      { "kind": "relic", "form": "fallen", "site": "plan", "at": [-538, 566] },
-      { "kind": "relic", "form": "pillars", "site": "plan", "at": [350, -1224] },
-      { "kind": "relic", "form": "stelae", "site": "plan", "at": [-758, 439] },
-      { "kind": "relic", "form": "house", "site": "plan", "at": [-954, 522] },
-      { "kind": "relic", "form": "snake", "site": "plan", "at": [-1328, 1054] },
-      { "kind": "relic", "form": "gate", "site": "plan", "at": [1632, 675] },
-      { "kind": "relic", "form": "head", "site": "plan", "at": [129, -342] },
-      { "kind": "relic", "form": "stelae", "site": "plan", "at": [-352, 754] },
-      { "kind": "relic", "form": "pointer", "site": "plan", "at": [601, -470] },
-      { "kind": "relic", "form": "pillars", "site": "plan", "at": [-1631, 490] },
-      { "kind": "capsized", "site": "offshore", "aside": 0.17, "out": 330, "away": 45, "yaw": -0.42, "clear": 0, "late": true },
-      { "kind": "flotsam", "form": "camp", "site": "shore", "from": "start", "along": -140, "inland": 0, "height": 1, "late": true,
-        "spots": [[-25, -31, 6], [-8, -16, 7], [3, -24, 4.5], [14, -20, 8], [27, -25, 5], [-17, -21, 4], [-13.5, -24, 3], [33, -20, 2]] },
-      { "kind": "flotsam", "form": "few", "site": "shore", "from": "start", "along": -46, "inland": 0, "height": 1, "late": true, "spots": [[0, -19, 4.5]] },
-      { "kind": "flotsam", "form": "few", "site": "shore", "from": "start", "along": 70, "inland": 0, "height": 1, "late": true, "spots": [[0, -19, 4.5]] },
-      { "kind": "balloon", "form": "balloon", "site": "plan", "at": [-29, 1007], "turn": 3.5, "late": true, "spots": [[0, 0, 7], [0, 7, 5.5], [0, 15, 5], [0, 22, 4]] }
-    ]
-  };
-  if (typeof module !== "undefined" && module.exports) module.exports = data;
+    data.world = {
+        "outline": [
+            [-172, 0.80], [-158, 0.93], [-146, 1.02], [-131, 0.99], [-117, 0.93], [-106, 0.84],
+            [-95, 0.86], [-85, 0.98], [-75, 0.93], [-62, 0.95], [-51, 1.17], [-41, 1.36], [-32, 1.30], [-21, 1.02],
+            [-11, 0.83], [3, 0.80], [16, 0.90], [26, 0.86], [36, 0.66], [47, 0.61], [57, 0.74], [66, 0.92],
+            [74, 0.93], [90, 0.80], [104, 0.88], [115, 1.00], [126, 1.15], [136, 1.22], [144, 1.36], [152, 1.26], [162, 0.93], [175, 0.77]
+        ],
+        "calm": [1.5707963267948966, -2.28, -2.80, 0.80, -1.4815602639760803],
+        "start": { "direction": 1.5707963267948966, "inland": 58 },
+        "lighthouse": { "direction": -1.4815602639760803, "inland": 42 },
+        "wreck": { "direction": -2.28, "share": 0.982 },
+        "peaks": [
+            { "x": -260, "z": -520, "h": 118, "s": 232 }, { "x": 250, "z": -1080, "h": 40, "s": 230 },
+            { "x": 1020, "z": 160, "h": 62, "s": 235 }, { "x": -1080, "z": 280, "h": 54, "s": 260 },
+            { "x": 330, "z": -1280, "h": 56, "s": 220 }, { "x": 560, "z": 1010, "h": 34, "s": 225 },
+            { "x": -740, "z": 880, "h": 32, "s": 230 }, { "x": -1250, "z": -760, "h": 46, "s": 240 },
+            { "x": -820, "z": -760, "h": 70, "s": 245 }, { "x": 300, "z": -760, "h": 54, "s": 230 },
+            { "x": -80, "z": -1420, "h": 42, "s": 245 }, { "x": 1180, "z": 520, "h": 48, "s": 235 },
+            { "x": -420, "z": 1080, "h": 36, "s": 260 }, { "x": 980, "z": 880, "h": 38, "s": 250 },
+            { "x": 1420, "z": -120, "h": 36, "s": 235 }, { "x": -1420, "z": 120, "h": 44, "s": 245 },
+            { "x": -1320, "z": -980, "h": 46, "s": 250 }
+        ],
+        "lakes": [
+            { "x": -540, "z": -60, "r": 275, "floor": 8.5, "level": 12.3 },
+            { "x": 820, "z": 560, "r": 190, "floor": 17.5, "level": 20.6 }
+        ],
+        "volcano": { "x": 780, "z": -1060, "r": 560, "h": 150, "crater": 108 },
+        "ridges": [
+            { "x1": -1320, "z1": -980, "x2": -820, "z2": -760, "h": 24, "w": 300 },
+            { "x1": -820, "z1": -760, "x2": -260, "z2": -520, "h": 41, "w": 320 },
+            { "x1": -260, "z1": -520, "x2": 300, "z2": -760, "h": 33, "w": 300 },
+            { "x1": 300, "z1": -760, "x2": 430, "z2": -900, "h": 25, "w": 270 },
+            { "x1": -760, "z1": -1330, "x2": -80, "z2": -1420, "h": 21, "w": 300 },
+            { "x1": -1320, "z1": -420, "x2": -1080, "z2": 280, "h": 29, "w": 300 },
+            { "x1": 880, "z1": -260, "x2": 1080, "z2": 60, "h": 26, "w": 270 },
+            { "x1": 1080, "z1": 60, "x2": 1180, "z2": 520, "h": 22, "w": 280 },
+            { "x1": -980, "z1": 760, "x2": -420, "z2": 1080, "h": 21, "w": 340 },
+            { "x1": 420, "z1": 1120, "x2": 980, "z2": 880, "h": 21, "w": 340 },
+            { "x1": 1240, "z1": -620, "x2": 1420, "z2": -120, "h": 20, "w": 270 },
+            { "x1": -1420, "z1": 120, "x2": -1240, "z2": 620, "h": 18, "w": 300 }
+        ],
+        "plateaus": [
+            { "x": -60, "z": 330, "r": 430, "h": 50 },
+            { "x": 1320, "z": 1080, "r": 350, "h": 40 },
+            { "x": -1080, "z": -1180, "r": 330, "h": 54 }
+        ],
+        "rivers": [
+            { "name": "Bergfluss", "valley": 64, "meander": 58, "width": 0.85, "pts": [[-110, -390, 94], [-260, -330, 80], [-360, -270, 56], [-410, -225, 32], [-448, -188, 10.8]], "fords": [[-360, -270]] },
+            { "name": "Vulkanfluss", "valley": 72, "meander": 38, "width": 1, "pts": [[1040, -880, 72], [1150, -830, 40], [1240, -790, 15], [1380, -705, 3.5], [1560, -610, 1.8], [1760, -480, 0.4], [1990, -355, -2]], "fords": [[1560, -610]] },
+            { "name": "Südfluss", "valley": 78, "meander": 55, "width": 1, "pts": [[170, 520, 34], [240, 700, 15], [300, 860, 12], [430, 1220, 6], [495, 1450, 0.9], [520, 1560, 0.5], [580, 1900, -1.2]], "fords": [[365, 1040]] },
+            { "name": "Westfluss", "valley": 68, "meander": 43, "width": 1, "pts": [[-1060, 90, 52], [-1180, 180, 44], [-1220, 400, 30], [-1240, 620, 16], [-1310, 800, 4.5], [-1380, 980, 3], [-1480, 1330, -0.8], [-1530, 1500, -2]], "fords": [[-1240, 620]] },
+            { "name": "Nordfluss", "valley": 62, "meander": 53, "width": 0.9, "pts": [[-400, -1160, 26], [-510, -1440, 20], [-555, -1700, 6], [-580, -1950, -0.5], [-590, -2090, -2.5]], "fords": [[-555, -1700]] },
+            { "name": "Seeabfluss", "valley": 74, "meander": 35, "width": 1, "pts": [[-700, 120, 10.6], [-820, 430, 8.8], [-900, 800, 6.2], [-850, 1180, 3.4], [-700, 1560, 0.6], [-560, 1920, -0.8], [-545, 2070, -2.5]], "fords": [[-850, 1180], [-700, 1560]] },
+            { "name": "Ostbach", "valley": 52, "meander": 42, "width": 0.7, "pts": [[1060, 290, 76], [985, 440, 52], [960, 470, 32], [925, 515, 19.5]], "fords": [] },
+            { "name": "Trockenschlucht", "valley": 88, "meander": 66, "width": 0.9, "dry": true, "pts": [[870, 870, 44], [1040, 1010, 25], [1330, 1240, 14], [1410, 1320, 5]], "fords": [[1040, 1010]] },
+            { "name": "Südostbach", "valley": 46, "meander": 32, "width": 0.62, "joins": "Südfluss", "pts": [[610, 700, 24], [500, 800, 18], [300, 860, 12.5]], "fords": [[330, 852]] },
+            { "name": "Westbach", "valley": 46, "meander": 36, "width": 0.62, "joins": "Westfluss", "pts": [[-1010, 290, 34], [-1140, 465, 24], [-1240, 620, 16.5]], "fords": [] },
+            { "name": "Plateauabfluss", "valley": 48, "meander": 38, "width": 0.65, "joins": "Seeabfluss", "pts": [[-260, 760, 24], [-540, 920, 15], [-850, 1180, 3.9]], "fords": [] },
+            { "name": "Vulkanbach", "valley": 44, "meander": 44, "width": 0.6, "joins": "Vulkanfluss", "pts": [[1300, -260, 34], [1400, -430, 20], [1560, -610, 2.3]], "fords": [] }
+        ],
+        "trails": [
+            [[0, 1880], [-30, 1450], [-80, 1050], [-160, 650], [-300, 260], [-258, 90]],
+            [[0, 1880], [180, 1500], [330, 1180], [365, 1040], [300, 760], [170, 520]],
+            [[-258, 90], [-238, -60], [-190, -190], [-100, -290], [-40, -390], [-90, -480], [-180, -520], [-250, -515]],
+            [[365, 1040], [600, 970], [770, 1030], [1200, 870], [1250, 760]],
+            [[-850, 1180], [-780, 760], [-690, 360], [-630, 235]]
+        ],
+        "sights": [
+            { "id": "lake", "of": ["lakes", 0], "r": 300 },
+            { "id": "peak", "of": ["peaks", 0], "r": 210 },
+            { "id": "circle", "at": [1080, -420], "r": 110, "level": true },
+            { "id": "lighthouse", "of": ["lighthouse"], "r": 150 },
+            { "id": "giantTree", "at": [-1180, -520], "r": 130, "level": true },
+            { "id": "sunTemple", "at": [1250, 760], "r": 120, "level": true },
+            { "id": "secondWreck", "of": ["northWestWreck"], "r": 130 },
+            { "id": "volcano", "of": ["volcano"], "r": 300 }
+        ],
+        "cliff": { "direction": -2.80, "half": 130, "ledge": 21, "top": 47, "up": 95, "down": 85 },
+        "arches": [
+            { "model": "nature/arch-1", "x": -920.74, "z": 1135.93, "turn": 0.1763 },
+            { "model": "nature/arch-2", "x": -943.02, "z": -826.67, "turn": -3.0767 },
+            { "model": "nature/arch-3", "x": 1047.45, "z": 350.47, "turn": -1.7541 },
+            { "model": "nature/arch-4", "x": 393.01, "z": 884.23, "turn": 2.8972 },
+            { "model": "nature/arch-5", "x": -1430.57, "z": -815.35, "turn": 1.6176 },
+            { "model": "nature/arch-6", "x": -933.10, "z": 351.85, "turn": 0.8783 }
+        ],
+        "crags": [
+            { "model": "nature/crag-low", "wide": 26, "gentle": 0.5, "steep": 0.85 },
+            { "model": "nature/crag-roof", "wide": 21, "gentle": 0.5, "steep": 0.95 },
+            { "model": "nature/crag-face", "wide": 28, "gentle": 0.8, "steep": 1.3 },
+            { "model": "nature/crag-face2", "wide": 20, "gentle": 0.8, "steep": 1.3 },
+            { "model": "nature/crag-wall", "wide": 27, "gentle": 1.2, "steep": 9 },
+            { "model": "nature/crag-pillars", "wide": 11, "gentle": 0.45, "steep": 1.5, "crest": true },
+            { "model": "nature/crag-slabs", "wide": 9, "gentle": 0, "steep": 0.9, "crest": true }
+        ],
+        "rocks": [
+            { "model": "nature/vine-rock-1", "x": 123.28, "z": 1526.47, "r": 6.01, "room": 6.39, "vine": 3.03 },
+            { "model": "nature/vine-rock-2", "x": -5.41, "z": -1159.68, "r": 6.70, "room": 7.03, "vine": 1.18 },
+            { "model": "nature/vine-rock-3", "x": -204.18, "z": 737.50, "r": 5.25, "room": 5.31, "vine": 1.53 },
+            { "model": "nature/vine-rock-4", "x": -1555.41, "z": 1407.26, "r": 5.97, "room": 6.14, "vine": 0.31 },
+            { "model": "nature/vine-rock-5", "x": -1315.42, "z": 669.33, "r": 4.97, "room": 5.29, "vine": 0.24 },
+            { "model": "nature/vine-rock-6", "x": 1612.22, "z": -816.40, "r": 5.34, "room": 5.99, "vine": 2.33 },
+            { "model": "nature/vine-rock-7", "x": 1533.82, "z": -1355.04, "r": 4.22, "room": 4.52, "vine": 1.69 },
+            { "model": "nature/vine-rock-8", "x": 1540.88, "z": 243.45, "r": 6.52, "room": 6.77, "vine": 2.45 },
+            { "model": "nature/vine-rock-9", "x": -831.02, "z": -146.35, "r": 5.15, "room": 5.63, "vine": 1.39 },
+            { "model": "nature/vine-rock-10", "x": -929.27, "z": -928.65, "r": 5.94, "room": 7.13, "vine": 0.84 },
+            { "model": "nature/vine-rock-11", "x": 787.24, "z": -352.40, "r": 5.82, "room": 6.02, "vine": 1.75 },
+            { "model": "nature/vine-rock-12", "x": 135.61, "z": 1170.73, "r": 4.77, "room": 5.24, "vine": 1.52 },
+            { "model": "nature/vine-rock-13", "x": -1360.77, "z": -1067.36, "r": 4.25, "room": 4.55, "vine": 1.08 },
+            { "model": "nature/vine-rock-14", "x": 1073.02, "z": 456.55, "r": 6.73, "room": 6.71, "vine": 2.01 }
+        ],
+        "horizon": [
+            { "model": "horizon/cliffs", "x": -3050, "z": -2450 },
+            { "model": "horizon/ridge", "x": 3300, "z": -1500 },
+            { "model": "horizon/twins", "x": 2450, "z": 2850 },
+            { "model": "horizon/meadow", "x": -3450, "z": 1050 },
+            { "model": "horizon/volcano", "x": 600, "z": -3550 },
+            { "model": "horizon/islet-1", "x": 3050, "z": 3250 },
+            { "model": "horizon/islet-2", "x": -3600, "z": -2050 },
+            { "model": "horizon/islet-3", "x": 1120, "z": -3320 }
+        ],
+        "yards": {
+            "settlement": { "u0": 16, "u1": 98, "v0": -34, "v1": 32, "fall": 0.018 },
+            "court": { "u0": 14, "u1": 92, "v0": -31, "v1": 31, "fall": 0.02 }
+        },
+        "places": [
+            { "kind": "cliffCave", "room": "small", "site": "ledge", "along": -96, "inland": 25, "index": 0, "clear": 9 },
+            { "kind": "cliffCave", "room": "home", "site": "ledge", "along": -46, "inland": 25, "index": 1, "clear": 9 },
+            { "kind": "cliffCave", "room": "hall", "site": "ledge", "along": 6, "inland": 25, "index": 2, "clear": 9 },
+            { "kind": "cliffCave", "room": "small", "site": "ledge", "along": 58, "inland": 25, "index": 3, "clear": 9 },
+            { "kind": "cliffCave", "room": "store", "site": "ledge", "along": 100, "inland": 25, "index": 4, "clear": 9 },
+            { "kind": "village", "site": "shore", "direction": 0.80, "inland": 34, "height": 2.3, "clear": 62,
+                "spots": [[-11, -4, 6.2], [10, -3, 6.5], [-22, 6, 6], [23, -1, 6.1], [1, -16, 7.2], [-31, -7, 5.9], [33, 11, 6.1], [13.2, 52.5, 6.3],
+                    [0, 0, 7.5], [0, 14, 9], [2, 24, 8], [-15, 21, 7], [16, 20, 8], [-30, 28, 7], [34, 26, 5]],
+                "huts": [
+                    [-11, -4, 0.35, 2.6, 2.0, 1.1, "good"], [10, -3, -0.4, 2.9, 2.2, 1.0, "open"], [-22, 6, 0.6, 2.4, 1.9, 1.2, "broken"],
+                    [23, -1, -0.6, 2.5, 2.0, 1.1, "fallen"], [1, -16, 0, 3.6, 2.5, 1.2, "good"], [-31, -7, 0.5, 2.3, 1.8, 1.0, "fallen"],
+                    [33, 11, -0.7, 2.5, 1.9, 1.3, "broken"], [13.2, 52.5, -1.5708, 2.7, 2.1, 0, "good", 1.45, true]
+                ] },
+            { "kind": "ship", "site": "shore", "direction": -2.99, "inland": -58, "height": -5.2, "clear": 0 },
+            { "kind": "temple", "site": "sight", "sight": "sunTemple", "clear": 52, "flat": 38, "fade": 100, "goal": true },
+            { "kind": "fortress", "site": "ridge", "at": [-520, -640], "search": 170, "clear": 36, "flat": 25, "fade": 52 },
+            { "kind": "mine", "site": "hillside", "at": [-930, 800], "search": 190, "index": 0, "clear": 13, "face": true },
+            { "kind": "cave", "site": "hillside", "at": [-330, 1130], "search": 190, "index": 1, "clear": 13, "face": true },
+            { "kind": "cave", "site": "hillside", "at": [-1000, -660], "search": 190, "index": 2, "clear": 13, "face": true },
+            { "kind": "cave", "site": "hillside", "at": [480, -640], "search": 190, "index": 3, "clear": 13, "face": true },
+            { "kind": "colliery", "site": "mountainFoot", "at": [-642.4, 506.2], "search": 8, "clear": 13, "face": true, "late": true, "deep": 108, "wide": 46, "crown": 13.5, "yard": "settlement", "range": 150 },
+            { "kind": "settlement", "site": "beside", "place": "colliery", "clear": 0, "late": true, "yard": "settlement" },
+            { "kind": "firetemple", "site": "mountainFoot", "at": [520, -1002.4], "search": 8, "clear": 13, "face": true, "late": true, "deep": 120, "wide": 34, "crown": 15.5, "yard": "court", "range": 162, "goal": true },
+            { "kind": "firesite", "site": "beside", "place": "firetemple", "clear": 0, "late": true, "yard": "court" },
+            { "kind": "relic", "form": "head", "site": "plan", "at": [684, 897] },
+            { "kind": "relic", "form": "altar", "site": "plan", "at": [-22, 803] },
+            { "kind": "relic", "form": "pointer", "site": "plan", "at": [241, 1502] },
+            { "kind": "relic", "form": "pillars", "site": "plan", "at": [-573, 316] },
+            { "kind": "relic", "form": "fallen", "site": "plan", "at": [-285, -998] },
+            { "kind": "relic", "form": "gate", "site": "plan", "at": [401, -198] },
+            { "kind": "relic", "form": "guardian", "site": "plan", "at": [573, 2] },
+            { "kind": "relic", "form": "stelae", "site": "plan", "at": [-98, -92] },
+            { "kind": "relic", "form": "snake", "site": "plan", "at": [396, 578] },
+            { "kind": "relic", "form": "house", "site": "plan", "at": [300, 217] },
+            { "kind": "relic", "form": "head", "site": "plan", "at": [-493, -1221] },
+            { "kind": "relic", "form": "altar", "site": "plan", "at": [552, 1133] },
+            { "kind": "relic", "form": "pointer", "site": "plan", "at": [1790, 457] },
+            { "kind": "relic", "form": "pillars", "site": "plan", "at": [-78, 1392] },
+            { "kind": "relic", "form": "fallen", "site": "plan", "at": [141, 397] },
+            { "kind": "relic", "form": "gate", "site": "plan", "at": [-1136, -1206] },
+            { "kind": "relic", "form": "guardian", "site": "plan", "at": [-898, -967] },
+            { "kind": "relic", "form": "house", "site": "plan", "at": [339, -431] },
+            { "kind": "relic", "form": "stelae", "site": "plan", "at": [-900, 1231] },
+            { "kind": "relic", "form": "snake", "site": "plan", "at": [-219, 225] },
+            { "kind": "relic", "form": "head", "site": "plan", "at": [1095, 453] },
+            { "kind": "relic", "form": "altar", "site": "plan", "at": [584, 382] },
+            { "kind": "relic", "form": "pointer", "site": "plan", "at": [-313, 505] },
+            { "kind": "relic", "form": "guardian", "site": "plan", "at": [-449, 1102] },
+            { "kind": "relic", "form": "fallen", "site": "plan", "at": [-538, 566] },
+            { "kind": "relic", "form": "pillars", "site": "plan", "at": [350, -1224] },
+            { "kind": "relic", "form": "stelae", "site": "plan", "at": [-758, 439] },
+            { "kind": "relic", "form": "house", "site": "plan", "at": [-954, 522] },
+            { "kind": "relic", "form": "snake", "site": "plan", "at": [-1328, 1054] },
+            { "kind": "relic", "form": "gate", "site": "plan", "at": [1632, 675] },
+            { "kind": "relic", "form": "head", "site": "plan", "at": [129, -342] },
+            { "kind": "relic", "form": "stelae", "site": "plan", "at": [-352, 754] },
+            { "kind": "relic", "form": "pointer", "site": "plan", "at": [601, -470] },
+            { "kind": "relic", "form": "pillars", "site": "plan", "at": [-1631, 490] },
+            { "kind": "capsized", "site": "offshore", "aside": 0.17, "out": 330, "away": 45, "yaw": -0.42, "clear": 0, "late": true },
+            { "kind": "flotsam", "form": "camp", "site": "shore", "from": "start", "along": -140, "inland": 0, "height": 1, "late": true,
+                "spots": [[-25, -31, 6], [-8, -16, 7], [3, -24, 4.5], [14, -20, 8], [27, -25, 5], [-17, -21, 4], [-13.5, -24, 3], [33, -20, 2]] },
+            { "kind": "flotsam", "form": "few", "site": "shore", "from": "start", "along": -46, "inland": 0, "height": 1, "late": true, "spots": [[0, -19, 4.5]] },
+            { "kind": "flotsam", "form": "few", "site": "shore", "from": "start", "along": 70, "inland": 0, "height": 1, "late": true, "spots": [[0, -19, 4.5]] },
+            { "kind": "balloon", "form": "balloon", "site": "plan", "at": [-29, 1007], "turn": 3.5, "late": true, "spots": [[0, 0, 7], [0, 7, 5.5], [0, 15, 5], [0, 22, 4]] }
+        ]
+    };
+    if (typeof module !== "undefined" && module.exports) {
+        module.exports = data;
+    }
 })(typeof window !== "undefined" ? window : globalThis);

@@ -1591,6 +1591,9 @@ you push. The game itself needs neither npm nor a build:
 npx eslint@9.39.5 .
 ```
 
+It also keeps the format: four spaces as in `.editorconfig`, and every block in braces
+on lines of its own. `npx eslint@9.39.5 --fix .` puts that right by itself.
+
 ```bash
 npx -p typescript@6.0.3 tsc -p .
 ```

@@ -16,207 +16,274 @@
  * look of its own (see look). Parts that share a mesh are drawn in one go.
  */
 (function (global) {
-  "use strict";
+    "use strict";
 
-  /** @type {GameParts} */
-  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-  var Packing = InselAdventure.ModelPacking || require("./model-packing.js");
-  var FarShapes = InselAdventure.FarShapes || require("./far-shapes.js");
-  var MeshTools = InselAdventure.MeshTools || (require("./core.js"), require("./mesh-tools.js"), InselAdventure.MeshTools);
+    /** @type {GameParts} */
+    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    var Packing = InselAdventure.ModelPacking || require("./model-packing.js");
+    var FarShapes = InselAdventure.FarShapes || require("./far-shapes.js");
+    var MeshTools = InselAdventure.MeshTools || (require("./core.js"), require("./mesh-tools.js"), InselAdventure.MeshTools);
 
-  /** The box of the part named collider, in the frame of the model: { hx, hz, height, radius } or null. */
-  function takeCollider(THREE, root) {
-    var part = root.getObjectByName("collider");
-    if (!part) return null;
-    root.updateMatrixWorld(true);
-    var box = new THREE.Box3().setFromObject(part), size = box.getSize(new THREE.Vector3()), radius = part.userData.radius;
-    part.removeFromParent();
-    return { hx: size.x / 2, hz: size.z / 2, height: box.max.y, radius: radius || Math.max(size.x, size.z) / 2 };
-  }
-
-  /** The same shape with its lowest points further down; one of its own for every place. */
-  function reaching(geometry, down) {
-    var made = geometry.clone(), at = made.attributes.position, low = Infinity, i;
-    for (i = 0; i < at.count; i++) low = Math.min(low, at.getY(i));
-    for (i = 0; i < at.count; i++) if (at.getY(i) < low + 0.001) at.setY(i, low - down);
-    made.computeBoundingBox();
-    made.computeBoundingSphere();
-    return made;
-  }
-
-  /** Meshes side by side with the same shape and material become one instanced mesh. */
-  function gather(THREE, parent) {
-    var sets = [];
-    parent.children.forEach(function (o) {
-      gather(THREE, o);
-      if (!o.isMesh || o.children.length) return;
-      var set = sets.find(function (list) { return list[0].geometry === o.geometry && list[0].material === o.material; });
-      if (set) set.push(o); else sets.push([o]);
-    });
-    sets.forEach(function (list) {
-      if (list.length < 2) return;
-      var all = new THREE.InstancedMesh(list[0].geometry, list[0].material, list.length);
-      all.name = list[0].name;
-      list.forEach(function (o, i) { o.updateMatrix(); all.setMatrixAt(i, o.matrix); });
-      parent.remove.apply(parent, list);
-      parent.add(all);
-    });
-  }
-
-  /**
-   * Meshes as one geometry with their colours in its corners. The property tint of a
-   * material is the colour it shows only as an example: the game gives every object
-   * one of its own, so that one is taken out again.
-   */
-  function joined(THREE, meshes) {
-    return MeshTools.mergeParts(THREE, meshes.map(function (mesh) {
-      var geo = mesh.geometry.clone(), painted = geo.attributes.color, count = geo.attributes.position.count, color = mesh.material.color.clone(), col = [];
-      if (mesh.material.userData.tint) {
-        var out = new THREE.Color(mesh.material.userData.tint);
-        color.setRGB(color.r / out.r, color.g / out.g, color.b / out.b);
-      }
-      /* Colours in a file end at 1. */
-      color.multiplyScalar(mesh.material.userData.bright || 1);
-      for (var i = 0; i < count; i++) col.push(color.r * (painted ? painted.getX(i) : 1), color.g * (painted ? painted.getY(i) : 1), color.b * (painted ? painted.getZ(i) : 1));
-      geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-      return { geo: geo, matrix: mesh.matrixWorld };
-    }));
-  }
-  function glows(material) { return !!material.emissive && material.emissive.getHex() > 0; }
-
-  /** Takes roughness and metalness from the corners of the shape, like the colour. */
-  function pieceMaterial(THREE, side) {
-    var material = new THREE.MeshStandardMaterial({ vertexColors: true, side: side });
-    material.onBeforeCompile = function (shader) {
-      shader.vertexShader = "attribute vec2 aSurface;\nvarying vec2 vSurface;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvSurface = aSurface;");
-      shader.fragmentShader = "varying vec2 vSurface;\n" + shader.fragmentShader
-        .replace("#include <roughnessmap_fragment>", "float roughnessFactor = vSurface.x;")
-        .replace("#include <metalnessmap_fragment>", "float metalnessFactor = vSurface.y;");
-    };
-    material.customProgramCacheKey = function () { return "piece-surface"; };
-    return material;
-  }
-
-  class ModelStore {
-    constructor(THREE) {
-      this.THREE = THREE;
-      this.models = {};
-      this.looks = {};
-      this.files = {};
-      this.pieces = {};
-      this.pieceMaterials = {};   // front only, both sides
+    /** The box of the part named collider, in the frame of the model: { hx, hz, height, radius } or null. */
+    function takeCollider(THREE, root) {
+        var part = root.getObjectByName("collider");
+        if (!part) {
+            return null;
+        }
+        root.updateMatrixWorld(true);
+        var box = new THREE.Box3().setFromObject(part), size = box.getSize(new THREE.Vector3()), radius = part.userData.radius;
+        part.removeFromParent();
+        return { hx: size.x / 2, hz: size.z / 2, height: box.max.y, radius: radius || Math.max(size.x, size.z) / 2 };
     }
-    /** What a surface that is no photograph looks like: dress(mesh, properties of the material) gives it that. */
-    look(surface, dress) { this.looks[surface] = dress; }
-    add(name, root) {
-      root.updateMatrixWorld(true);
-      this.files[name] = root;
+
+    /** The same shape with its lowest points further down; one of its own for every place. */
+    function reaching(geometry, down) {
+        var made = geometry.clone(), at = made.attributes.position, low = Infinity, i;
+        for (i = 0; i < at.count; i++) {
+            low = Math.min(low, at.getY(i));
+        }
+        for (i = 0; i < at.count; i++) {
+            if (at.getY(i) < low + 0.001) {
+                at.setY(i, low - down);
+            }
+        }
+        made.computeBoundingBox();
+        made.computeBoundingSphere();
+        return made;
     }
-    /** The scene of a file as it is; not to be changed. */
-    file(name) {
-      if (!this.files[name]) throw new Error("no model " + name);
-      return this.files[name];
-    }
-    /**
-     * A file as one geometry { position, normal, uv, color }, for things there are hundreds
-     * of. Its userData are the properties of the objects, and surface that of the material.
-     */
-    shape(name) { return this.shapeOf(this.file(name)); }
-    /** The same for every object of a file by itself: { its name: geometry }. */
-    shapes(name) {
-      var self = this;
-      return this.file(name).children.reduce(function (made, part) { made[part.name] = self.shapeOf(part); return made; }, {});
-    }
-    shapeOf(root) {
-      /** @type {any[]} */
-      var meshes = [];
-      root.traverse(function (o) { if (o.isMesh) meshes.push(o); });
-      var geometry = joined(this.THREE, meshes);
-      geometry.userData = Object.assign({}, ...meshes.map(function (mesh) { return mesh.userData; }));
-      geometry.userData.surface = meshes[0].material.userData.surface;
-      if (meshes.length === 1) { geometry.morphAttributes = meshes[0].geometry.morphAttributes; FarShapes.pass(geometry, meshes[0].geometry); }
-      return geometry;
-    }
-    /**
-     * A small thing in as few meshes as can be, each would cost a draw call for the
-     * picture and one for the shadow: { group, part(name) }. All of plain colour is
-     * one mesh (two, if some of it is seen from both sides); what glows, lines and named points stay on their own.
-     */
-    piece(name) {
-      var THREE = this.THREE, materials = this.pieceMaterials;
-      if (!this.pieces[name]) {
-        var made = this.pieces[name] = new THREE.Group(), plain = {};
-        this.file(name).traverse(function (o) {
-          if (o.isMesh && !glows(o.material)) (plain[o.material.side] = plain[o.material.side] || []).push(o);
-          else if (o.isMesh || o.isLine || !o.children.length) {
-            var own = o.clone();
-            o.matrixWorld.decompose(own.position, own.quaternion, own.scale);
-            made.add(own);
-          }
+
+    /** Meshes side by side with the same shape and material become one instanced mesh. */
+    function gather(THREE, parent) {
+        var sets = [];
+        parent.children.forEach(function (o) {
+            gather(THREE, o);
+            if (!o.isMesh || o.children.length) {
+                return;
+            }
+            var set = sets.find(function (list) {
+                return list[0].geometry === o.geometry && list[0].material === o.material;
+            });
+            if (set) {
+                set.push(o);
+            } else {
+                sets.push([o]);
+            }
         });
-        Object.keys(plain).forEach(function (side) {
-          var geometry = joined(THREE, plain[side]), surface = [];
-          plain[side].forEach(function (o) {
-            for (var i = 0; i < o.geometry.attributes.position.count; i++) surface.push(o.material.roughness, o.material.metalness);
-          });
-          geometry.setAttribute("aSurface", new THREE.Float32BufferAttribute(surface, 2));
-          var mesh = new THREE.Mesh(geometry, materials[side] = materials[side] || pieceMaterial(THREE, Number(side)));
-          mesh.castShadow = true;
-          made.add(mesh);
+        sets.forEach(function (list) {
+            if (list.length < 2) {
+                return;
+            }
+            var all = new THREE.InstancedMesh(list[0].geometry, list[0].material, list.length);
+            all.name = list[0].name;
+            list.forEach(function (o, i) {
+                o.updateMatrix(); all.setMatrixAt(i, o.matrix);
+            });
+            parent.remove.apply(parent, list);
+            parent.add(all);
         });
-      }
-      var group = this.pieces[name].clone(true);
-      return { group: group, part: function (part) { return group.getObjectByName(part); } };
     }
-    prepare(name) {
-      var THREE = this.THREE, looks = this.looks, root = this.file(name);
-      gather(THREE, root);
-      root.traverse(function (o) {
-        if (!o.isMesh) return;
-        o.castShadow = o.receiveShadow = !glows(o.material);
-        /* Texture coordinates from the editor stay; without any the game lays its own. */
-        o.geometry.userData.ownUv = !!o.geometry.attributes.uv;
-      });
-      var collider = takeCollider(THREE, root);
-      root.traverse(function (o) {
-        var given = o.isMesh && o.material.userData, dress = given && looks[given.surface];
-        if (dress) dress(o, given);
-      });
-      return (this.models[name] = { root: root, collider: collider });
-    }
-    /** One more of a model: { group, collider, part(name) }. down: metres the foot reaches deeper. */
-    make(name, down) {
-      var model = this.models[name] || this.prepare(name);
-      var group = model.root.clone(true), foot = down > 0 && group.getObjectByName("foot");
-      if (foot) foot.traverse(function (o) { if (o.isMesh) o.geometry = reaching(o.geometry, down); });
-      return { group: group, collider: model.collider, part: function (part) { return group.getObjectByName(part); } };
-    }
-  }
 
-  /** Resolves to the packed files { name: packed } as Three.js scenes { name: scene }. */
-  function parse(data) {
-    var loader = new InselAdventure.GLTFLoader(), scenes = {};
-    return Promise.all(Object.keys(data).map(function (name) {
-      return loader.parseAsync(Packing.unpack(data[name]), "").then(function (gltf) { scenes[name] = FarShapes.take(gltf.scene); });
-    })).then(function () { return scenes; });
-  }
-  /** Resolves to the store with every model of assets/models. */
-  function load(THREE) {
-    var data = InselAdventure.ModelData || {};
-    InselAdventure.ModelData = null;
-    return parse(data).then(function (scenes) {
-      var store = new ModelStore(THREE);
-      Object.keys(scenes).forEach(function (name) { store.add(name, scenes[name]); });
-      return store;
-    });
-  }
-  /** Resolves to the furnished places of assets/scenes, see place-scenes.js. */
-  function loadScenes() {
-    var data = InselAdventure.SceneData || {};
-    InselAdventure.SceneData = null;
-    return parse(data);
-  }
+    /**
+     * Meshes as one geometry with their colours in its corners. The property tint of a
+     * material is the colour it shows only as an example: the game gives every object
+     * one of its own, so that one is taken out again.
+     */
+    function joined(THREE, meshes) {
+        return MeshTools.mergeParts(THREE, meshes.map(function (mesh) {
+            var geo = mesh.geometry.clone(), painted = geo.attributes.color, count = geo.attributes.position.count, color = mesh.material.color.clone(), col = [];
+            if (mesh.material.userData.tint) {
+                var out = new THREE.Color(mesh.material.userData.tint);
+                color.setRGB(color.r / out.r, color.g / out.g, color.b / out.b);
+            }
+            /* Colours in a file end at 1. */
+            color.multiplyScalar(mesh.material.userData.bright || 1);
+            for (var i = 0; i < count; i++) {
+                col.push(color.r * (painted ? painted.getX(i) : 1), color.g * (painted ? painted.getY(i) : 1), color.b * (painted ? painted.getZ(i) : 1));
+            }
+            geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+            return { geo: geo, matrix: mesh.matrixWorld };
+        }));
+    }
+    function glows(material) {
+        return !!material.emissive && material.emissive.getHex() > 0;
+    }
 
-  InselAdventure.ModelStore = { load: load, loadScenes: loadScenes };
-  if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.ModelStore;
+    /** Takes roughness and metalness from the corners of the shape, like the colour. */
+    function pieceMaterial(THREE, side) {
+        var material = new THREE.MeshStandardMaterial({ vertexColors: true, side: side });
+        material.onBeforeCompile = function (shader) {
+            shader.vertexShader = "attribute vec2 aSurface;\nvarying vec2 vSurface;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvSurface = aSurface;");
+            shader.fragmentShader = "varying vec2 vSurface;\n" + shader.fragmentShader
+                .replace("#include <roughnessmap_fragment>", "float roughnessFactor = vSurface.x;")
+                .replace("#include <metalnessmap_fragment>", "float metalnessFactor = vSurface.y;");
+        };
+        material.customProgramCacheKey = function () {
+            return "piece-surface";
+        };
+        return material;
+    }
+
+    class ModelStore {
+        constructor(THREE) {
+            this.THREE = THREE;
+            this.models = {};
+            this.looks = {};
+            this.files = {};
+            this.pieces = {};
+            this.pieceMaterials = {};   // front only, both sides
+        }
+        /** What a surface that is no photograph looks like: dress(mesh, properties of the material) gives it that. */
+        look(surface, dress) {
+            this.looks[surface] = dress;
+        }
+        add(name, root) {
+            root.updateMatrixWorld(true);
+            this.files[name] = root;
+        }
+        /** The scene of a file as it is; not to be changed. */
+        file(name) {
+            if (!this.files[name]) {
+                throw new Error("no model " + name);
+            }
+            return this.files[name];
+        }
+        /**
+         * A file as one geometry { position, normal, uv, color }, for things there are hundreds
+         * of. Its userData are the properties of the objects, and surface that of the material.
+         */
+        shape(name) {
+            return this.shapeOf(this.file(name));
+        }
+        /** The same for every object of a file by itself: { its name: geometry }. */
+        shapes(name) {
+            var self = this;
+            return this.file(name).children.reduce(function (made, part) {
+                made[part.name] = self.shapeOf(part); return made;
+            }, {});
+        }
+        shapeOf(root) {
+            /** @type {any[]} */
+            var meshes = [];
+            root.traverse(function (o) {
+                if (o.isMesh) {
+                    meshes.push(o);
+                }
+            });
+            var geometry = joined(this.THREE, meshes);
+            geometry.userData = Object.assign({}, ...meshes.map(function (mesh) {
+                return mesh.userData;
+            }));
+            geometry.userData.surface = meshes[0].material.userData.surface;
+            if (meshes.length === 1) {
+                geometry.morphAttributes = meshes[0].geometry.morphAttributes; FarShapes.pass(geometry, meshes[0].geometry);
+            }
+            return geometry;
+        }
+        /**
+         * A small thing in as few meshes as can be, each would cost a draw call for the
+         * picture and one for the shadow: { group, part(name) }. All of plain colour is
+         * one mesh (two, if some of it is seen from both sides); what glows, lines and named points stay on their own.
+         */
+        piece(name) {
+            var THREE = this.THREE, materials = this.pieceMaterials;
+            if (!this.pieces[name]) {
+                var made = this.pieces[name] = new THREE.Group(), plain = {};
+                this.file(name).traverse(function (o) {
+                    if (o.isMesh && !glows(o.material)) {
+                        (plain[o.material.side] = plain[o.material.side] || []).push(o);
+                    } else if (o.isMesh || o.isLine || !o.children.length) {
+                        var own = o.clone();
+                        o.matrixWorld.decompose(own.position, own.quaternion, own.scale);
+                        made.add(own);
+                    }
+                });
+                Object.keys(plain).forEach(function (side) {
+                    var geometry = joined(THREE, plain[side]), surface = [];
+                    plain[side].forEach(function (o) {
+                        for (var i = 0; i < o.geometry.attributes.position.count; i++) {
+                            surface.push(o.material.roughness, o.material.metalness);
+                        }
+                    });
+                    geometry.setAttribute("aSurface", new THREE.Float32BufferAttribute(surface, 2));
+                    var mesh = new THREE.Mesh(geometry, materials[side] = materials[side] || pieceMaterial(THREE, Number(side)));
+                    mesh.castShadow = true;
+                    made.add(mesh);
+                });
+            }
+            var group = this.pieces[name].clone(true);
+            return { group: group, part: function (part) {
+                return group.getObjectByName(part);
+            } };
+        }
+        prepare(name) {
+            var THREE = this.THREE, looks = this.looks, root = this.file(name);
+            gather(THREE, root);
+            root.traverse(function (o) {
+                if (!o.isMesh) {
+                    return;
+                }
+                o.castShadow = o.receiveShadow = !glows(o.material);
+                /* Texture coordinates from the editor stay; without any the game lays its own. */
+                o.geometry.userData.ownUv = !!o.geometry.attributes.uv;
+            });
+            var collider = takeCollider(THREE, root);
+            root.traverse(function (o) {
+                var given = o.isMesh && o.material.userData, dress = given && looks[given.surface];
+                if (dress) {
+                    dress(o, given);
+                }
+            });
+            return (this.models[name] = { root: root, collider: collider });
+        }
+        /** One more of a model: { group, collider, part(name) }. down: metres the foot reaches deeper. */
+        make(name, down) {
+            var model = this.models[name] || this.prepare(name);
+            var group = model.root.clone(true), foot = down > 0 && group.getObjectByName("foot");
+            if (foot) {
+                foot.traverse(function (o) {
+                    if (o.isMesh) {
+                        o.geometry = reaching(o.geometry, down);
+                    }
+                });
+            }
+            return { group: group, collider: model.collider, part: function (part) {
+                return group.getObjectByName(part);
+            } };
+        }
+    }
+
+    /** Resolves to the packed files { name: packed } as Three.js scenes { name: scene }. */
+    function parse(data) {
+        var loader = new InselAdventure.GLTFLoader(), scenes = {};
+        return Promise.all(Object.keys(data).map(function (name) {
+            return loader.parseAsync(Packing.unpack(data[name]), "").then(function (gltf) {
+                scenes[name] = FarShapes.take(gltf.scene);
+            });
+        })).then(function () {
+            return scenes;
+        });
+    }
+    /** Resolves to the store with every model of assets/models. */
+    function load(THREE) {
+        var data = InselAdventure.ModelData || {};
+        InselAdventure.ModelData = null;
+        return parse(data).then(function (scenes) {
+            var store = new ModelStore(THREE);
+            Object.keys(scenes).forEach(function (name) {
+                store.add(name, scenes[name]);
+            });
+            return store;
+        });
+    }
+    /** Resolves to the furnished places of assets/scenes, see place-scenes.js. */
+    function loadScenes() {
+        var data = InselAdventure.SceneData || {};
+        InselAdventure.SceneData = null;
+        return parse(data);
+    }
+
+    InselAdventure.ModelStore = { load: load, loadScenes: loadScenes };
+    if (typeof module !== "undefined" && module.exports) {
+        module.exports = InselAdventure.ModelStore;
+    }
 })(typeof window !== "undefined" ? window : globalThis);

@@ -7,67 +7,81 @@
  * if the game itself fails to start.
  */
 (function (global) {
-  "use strict";
+    "use strict";
 
-  /** @type {GameParts} */
-  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    /** @type {GameParts} */
+    var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
-  if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.news)) require("./data/news.js");
-  var ENTRIES = InselAdventure.GameData.news;
+    if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.news)) {
+        require("./data/news.js");
+    }
+    var ENTRIES = InselAdventure.GameData.news;
 
-  /* The tags in English; "Build 127" and the like stay. */
-  var TAGS = {
-    Anzeige: "Display", Aussehen: "Look", Behoben: "Fixed", Einstellungen: "Settings", Insel: "Island", Jagd: "Hunting", Kamera: "Camera",
-    Karte: "Map", Klettern: "Climbing", Landschaft: "Landscape", Leistung: "Performance", Neu: "New", Spiel: "Game", Spielstand: "Saves",
-    Start: "Start", Steuerung: "Controls", Testen: "Testing", Verbessert: "Improved", Welt: "World"
-  };
+    /* The tags in English; "Build 127" and the like stay. */
+    var TAGS = {
+        Anzeige: "Display", Aussehen: "Look", Behoben: "Fixed", Einstellungen: "Settings", Insel: "Island", Jagd: "Hunting", Kamera: "Camera",
+        Karte: "Map", Klettern: "Climbing", Landschaft: "Landscape", Leistung: "Performance", Neu: "New", Spiel: "Game", Spielstand: "Saves",
+        Start: "Start", Steuerung: "Controls", Testen: "Testing", Verbessert: "Improved", Welt: "World"
+    };
 
-  /** Flip the panel; returns whether it is open now. */
-  function toggle(button, panel, chevron) {
-    panel.hidden = !panel.hidden;
-    button.setAttribute("aria-expanded", panel.hidden ? "false" : "true");
-    if (chevron) chevron.textContent = panel.hidden ? "▸" : "▾";
-    return !panel.hidden;
-  }
+    /** Flip the panel; returns whether it is open now. */
+    function toggle(button, panel, chevron) {
+        panel.hidden = !panel.hidden;
+        button.setAttribute("aria-expanded", panel.hidden ? "false" : "true");
+        if (chevron) {
+            chevron.textContent = panel.hidden ? "▸" : "▾";
+        }
+        return !panel.hidden;
+    }
 
-  /** The words of an entry in the language of the game; German where nobody translated it. */
-  function wordsOf(entry, language) {
-    var words = language !== "de" && entry[language] || entry;
-    return { tag: language !== "de" && TAGS[entry.tag] || entry.tag, title: words.title, text: words.text };
-  }
+    /** The words of an entry in the language of the game; German where nobody translated it. */
+    function wordsOf(entry, language) {
+        var words = language !== "de" && entry[language] || entry;
+        return { tag: language !== "de" && TAGS[entry.tag] || entry.tag, title: words.title, text: words.text };
+    }
 
-  function render(document, list) {
-    ENTRIES.map(function (entry) { return wordsOf(entry, InselAdventure.Texts ? InselAdventure.Texts.language : "de"); }).forEach(function (entry) {
-      var item = document.createElement("li");
-      var tag = document.createElement("span");
-      tag.className = "newsTag";
-      tag.textContent = entry.tag;
-      var title = document.createElement("b");
-      title.className = "newsTitle";
-      title.textContent = entry.title;
-      var text = document.createElement("span");
-      text.className = "newsText";
-      text.textContent = entry.text;
-      item.appendChild(tag);
-      item.appendChild(title);
-      item.appendChild(text);
-      list.appendChild(item);
-    });
-  }
+    function render(document, list) {
+        ENTRIES.map(function (entry) {
+            return wordsOf(entry, InselAdventure.Texts ? InselAdventure.Texts.language : "de");
+        }).forEach(function (entry) {
+            var item = document.createElement("li");
+            var tag = document.createElement("span");
+            tag.className = "newsTag";
+            tag.textContent = entry.tag;
+            var title = document.createElement("b");
+            title.className = "newsTitle";
+            title.textContent = entry.title;
+            var text = document.createElement("span");
+            text.className = "newsText";
+            text.textContent = entry.text;
+            item.appendChild(tag);
+            item.appendChild(title);
+            item.appendChild(text);
+            list.appendChild(item);
+        });
+    }
 
-  function start(document) {
-    var button = document.getElementById("btnNews");
-    var panel = document.getElementById("newsPanel");
-    var list = document.getElementById("newsList");
-    if (!button || !panel || !list) return;
-    render(document, list);
-    button.addEventListener("click", function () {
-      toggle(button, panel, document.getElementById("newsChevron"));
-      if (!panel.hidden && button.scrollIntoView) button.scrollIntoView({ block: "start", behavior: "smooth" });
-    });
-  }
+    function start(document) {
+        var button = document.getElementById("btnNews");
+        var panel = document.getElementById("newsPanel");
+        var list = document.getElementById("newsList");
+        if (!button || !panel || !list) {
+            return;
+        }
+        render(document, list);
+        button.addEventListener("click", function () {
+            toggle(button, panel, document.getElementById("newsChevron"));
+            if (!panel.hidden && button.scrollIntoView) {
+                button.scrollIntoView({ block: "start", behavior: "smooth" });
+            }
+        });
+    }
 
-  InselAdventure.Changelog = { ENTRIES: ENTRIES, TAGS: TAGS, wordsOf: wordsOf, toggle: toggle, render: render };
-  if (global.document) start(global.document);
-  if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.Changelog;
+    InselAdventure.Changelog = { ENTRIES: ENTRIES, TAGS: TAGS, wordsOf: wordsOf, toggle: toggle, render: render };
+    if (global.document) {
+        start(global.document);
+    }
+    if (typeof module !== "undefined" && module.exports) {
+        module.exports = InselAdventure.Changelog;
+    }
 })(typeof window !== "undefined" ? window : globalThis);
