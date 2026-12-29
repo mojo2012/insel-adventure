@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Behoben", title: "Freier Flug im Hauptmenü",
+            text: "Hinter dem Hauptmenü flog die Kamera im Wald mitten durch Bäume. Jetzt sucht sie sich einen freien Weg und schwenkt zwischen den Stämmen enger.",
+            en: { title: "A clear flight in the main menu",
+                text: "Behind the main menu the camera flew right through trees in the woods. Now it looks for a clear way and swings less between the trunks." } },
         { tag: "Neu", title: "Ein Erdwall neben dem Graben",
             text: "Was die Schaufel aus einem Graben holt, verschwindet nicht mehr: Die Erde liegt als Wall daneben, im Sand aus Sand. Schüttest du den Graben zu, kommt sie von dort wieder hinein. Stört der Wall, schaufle ihn einfach weg.",
             en: { title: "A wall of earth beside the trench",

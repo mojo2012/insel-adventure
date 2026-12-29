@@ -1364,7 +1364,8 @@ Three.js dependency and can be tested in Node.
   things whose materials name their kind (`clad` in `game-app.js`). Baked by
   `tools/bake-photo-textures.py`; without them the painted textures are used
 - `assets/js/menu-view.js` — `MenuView`: finds a free view of the saved spot for
-  the main menu, above the ground and not behind rocks
+  the main menu, above the ground, not behind rocks and with no tree in the way
+  of its swing
 - `assets/js/ground-cover.js` — `GroundCover`: the terrain surface (meadow,
   forest floor, sand, gravel), grass blades streamed around the player, and
   the reeds

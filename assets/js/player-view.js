@@ -9,7 +9,7 @@
 
     function create(THREE, game) {
         const {
-            clamp, lerp, smooth, reducedMotion, waterLevelAt, groundH, camera, forestStreamer, treeRegistry, player, pParts, vineRocks, rockArches, places,
+            clamp, lerp, smooth, reducedMotion, waterLevelAt, groundH, camera, fading, player, pParts, vineRocks, rockArches, places,
             S, parts, home, hunting, angling, footing, input, climbing
         } = game;
 
@@ -198,12 +198,7 @@
                         return rock.sight(from.x, from.y, from.z, x / way, y / way, z / way, way) >= way - 0.01;
                     });
                 },
-                crowded: function (x, y, z) {
-                    function near(t) {
-                        return !t.felled && Math.hypot(t.x - x, t.z - z) < 13 && groundH(t.x, t.z) + (t.height || 12) > y - 2;
-                    }
-                    return treeRegistry.some(near) || forestStreamer.entriesNear(x, z, 13).length > 0;
-                }
+                trees: fading.treesNear(S.px, S.pz, InselAdventure.MenuView.REACH)
             }), { at: at, px: S.px, py: S.py, pz: S.pz });
             return menuSeen;
         }
