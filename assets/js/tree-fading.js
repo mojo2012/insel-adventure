@@ -211,6 +211,22 @@
         /* Trees made of single meshes: { meshes(): what they are made of, now: material -> fade }. */
         const fadeUniformTrees = [];
         function registerFadeUniformTree(meshes) {
+            /* One form for every caller: a function giving the meshes. An
+               array of materials (planted trees) is wrapped by scanning the
+               scene for meshes wearing them, so no caller can register a
+               shape the fading loop cannot call. */
+            if (typeof meshes !== "function") {
+                const materials = Array.isArray(meshes) ? meshes : [];
+                meshes = function () {
+                    const found = [];
+                    scene.traverse(function (object) {
+                        if (object.isMesh && materials.indexOf(object.material) >= 0) {
+                            found.push(object);
+                        }
+                    });
+                    return found;
+                };
+            }
             fadeUniformTrees.push({ meshes: meshes, now: new Map() });
         }
         /* Closest points between the sight segment A-B and a tree axis C-D. */
