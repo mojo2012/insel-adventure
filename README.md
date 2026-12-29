@@ -339,7 +339,11 @@ trails is moved along with it (`TerrainModel.place`).
   lakes, caves and landmarks free, and gives way to buildings in older saves.
 - **Trenches** (`trenches.js`): with the shovel in hand `2` switches between
   digging a hole, digging a trench and heaping earth up. A trench is real
-  ground, up to 1.8 m deep: one walks through it, and grass goes. Where it
+  ground, up to 1.8 m deep: one walks through it, and grass goes. The earth
+  lies beside it as a wall of up to 0.42 m, to the right of the digger, or to the
+  left where something is in the way; none is left where both sides are taken.
+  Filling the trench in uses the wall up, and a stroke on the wall clears it
+  away. It never counts as a dam for a river. Where the trench
   meets a river or lake and lies lower than the water, it fills up bit by bit,
   never above its lowest bank; filled in, it cuts the water off and the rest
   drains away. One can drink from it, and fields within 4 m of the water grow
@@ -1367,7 +1371,7 @@ Three.js dependency and can be tested in Node.
   mist per group of falls, all moved in the shaders. Fewer particles at lower
   quality and with distance, slower with reduced motion.
 - `assets/js/trenches.js` — `Trenches`: ground dug away in small cells, and
-  the water that finds its way in; also earth heaped up and beds washed out by
+  the water that finds its way in; also the wall beside it, earth heaped up and beds washed out by
   rivers. `Trenches.view` draws them.
 - `assets/js/river-courses.js` — `RiverCourses`: finds dams and ways out of
   rivers and lakes, searches the lowest way down, lays the new bed and cuts

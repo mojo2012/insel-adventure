@@ -13,6 +13,10 @@
     var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Neu", title: "Ein Erdwall neben dem Graben",
+            text: "Was die Schaufel aus einem Graben holt, verschwindet nicht mehr: Die Erde liegt als Wall daneben, im Sand aus Sand. Schüttest du den Graben zu, kommt sie von dort wieder hinein. Stört der Wall, schaufle ihn einfach weg.",
+            en: { title: "A wall of earth beside the trench",
+                text: "What the shovel takes out of a trench no longer vanishes: the earth lies beside it as a wall, made of sand on sandy ground. Fill the trench in and it goes back from there. If the wall is in the way, just shovel it off." } },
         { tag: "Behoben", title: "Gräben im Sand",
             text: "Wer am Strand oder im Kies einen Graben zog, stand in dunkler Walderde. Jetzt bleiben Boden und Wände Sand und Kies, nur feuchter und nach unten hin dunkler, wie bei den Löchern.",
             en: { title: "Trenches in the sand",

@@ -389,6 +389,30 @@
             });
             return taken ? phrase("pitWork.somethingLyingGrowingWay") : null;
         }
+        /** To which side the earth of a stroke is thrown: to the right, but where some lies already, on that side; null where it finds no place. @param {{ x: number, z: number }} spot */
+        function throwTo(spot) {
+            var far = Math.hypot(spot.x - S.px, spot.z - S.pz) || 1, ahead = { x: (spot.x - S.px) / far, z: (spot.z - S.pz) / far };
+            var sides = [{ x: -ahead.z, z: ahead.x }, { x: ahead.z, z: -ahead.x }].filter(function (side) {
+                return takesEarth(spot.x + side.x * InselAdventure.Trenches.ASIDE, spot.z + side.z * InselAdventure.Trenches.ASIDE);
+            });
+            return sides.filter(function (side) {
+                return trenches.walled(spot.x + side.x * InselAdventure.Trenches.ASIDE, spot.z + side.z * InselAdventure.Trenches.ASIDE, 1);
+            })[0] || sides[0] || null;
+        }
+        /** Can loose earth lie here without burying something? @param {number} x @param {number} z */
+        function takesEarth(x, z) {
+            if (trenches.near(x, z, 0.7) || terrain.naturalWaterAt(x, z) > 0 || riverCourses.inStream(x, z, 0.5) || terrain.naturalHeightAt(x, z) < 0.3) {
+                return false;
+            }
+            if (rockNear(x, z, 0.9) || game.crags.near(x, z, 0.9) || bridgeNear(x, z, 1.2) || siteTaken(x, z, 1) || nodeCovers(x, z)) {
+                return false;
+            }
+            return !digBlockReason({ x: x, z: z }, { obstaclesOnly: true });
+        }
+        /** Colour of the crumbs that fly. @param {number} x @param {number} z */
+        function crumbColor(x, z) {
+            return pitInLoose({ x: x, z: z }) ? 0xb09a6e : 0x5d4226;
+        }
         /** The rivers find their way anew; adds the ground they changed to the cells in changed. */
         function leadRivers(changed, tell) {
             var before = riverCourses.streams.length, dams = riverCourses.dams.length;
@@ -452,12 +476,16 @@
                     return;
                 }
                 var dam = filling && !(trenches.near(spot.x, spot.z, InselAdventure.Trenches.BLADE * 0.8) && !riverCourses.inStream(spot.x, spot.z, 0));
-                var changed = !filling ? trenches.dig(spot.x, spot.z) : dam ? trenches.heap(spot.x, spot.z, damTop(spot)) : trenches.fill(spot.x, spot.z);
+                var aside = filling ? null : throwTo(spot), changed = !filling ? trenches.dig(spot.x, spot.z, aside) : dam ? trenches.heap(spot.x, spot.z, damTop(spot)) : trenches.fill(spot.x, spot.z);
                 if (!changed.size) {
                     toast(filling ? phrase("pitWork.everythingAlreadyFilled") : phrase("pitWork.cantGoAnyDeeper")); return;
                 }
                 tire(digs.settings.trench.stamina);
-                chipBurst(spot.x, groundH(spot.x, spot.z) + 0.35, spot.z, 0x5d4226, 18, 2.6, 2.4);
+                chipBurst(spot.x, groundH(spot.x, spot.z) + 0.35, spot.z, crumbColor(spot.x, spot.z), 18, 2.6, 2.4);
+                if (aside) {
+                    var ax = spot.x + aside.x * InselAdventure.Trenches.ASIDE, az = spot.z + aside.z * InselAdventure.Trenches.ASIDE;
+                    chipBurst(ax, groundH(ax, az) + 0.5, az, crumbColor(ax, az), 14, 1.6, 1);
+                }
                 leadRivers(changed, true);
                 showTrenches(changed, false, true);
                 if (!filling && !S.announced.trench) {

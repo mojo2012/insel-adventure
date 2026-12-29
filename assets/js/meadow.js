@@ -334,10 +334,10 @@
             if (game.places) {
                 list = list.concat(game.places.glades);
             }
-            /* Nothing is left standing where a trench runs. */
+            /* Nothing is left standing where a trench runs or its earth lies. */
             if (game.riverside.trenches.size) {
                 list.push({ x: 0, z: 0, r: 1e9, covers: function (x, z) {
-                    return game.riverside.trenches.depthAt(x, z) > 0.04;
+                    return Math.abs(game.riverside.trenches.depthAt(x, z)) > 0.04;
                 } });
             }
             return list;
