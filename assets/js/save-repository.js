@@ -194,7 +194,12 @@
     // Version 10 was the time when everybody had the largest island, version 11
     // has the normal one for everybody. Games from an island of another size
     // are thrown away once, on loading; those from the normal one go on.
-    SaveGameRepository.VERSION = 11;
+    // Version 12 names trees, stones, piles and sights by their place and not
+    // by their number (place-names.js), so the island may change from now on.
+    // Games from before still have numbers; they are right as long as nothing on
+    // the island is planted anew. Then SAME_WORLD becomes 12 and what they note about single
+    // things is dropped.
+    SaveGameRepository.VERSION = 12;
     // Since this version everything on the normal island is where it is now.
     SaveGameRepository.SAME_WORLD = 9;
 

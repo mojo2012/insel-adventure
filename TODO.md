@@ -340,9 +340,10 @@ already (crags, cliff). What the player digs is saved as the difference to the m
 (`trenches.js`); that stays, the game never writes to the map itself. The cells are saved by their
 number in the grid, so the grid has to keep its size or old saves are carried over. In this order:
 
-- [ ] 1. Saves by position: felled trees and gathered things are saved by the order of
-      planting, so any change of the ground or the planting would take away the wrong ones.
-      Old saves are carried over once. Useful by itself.
+- [x] 1. Saves by position (`place-names.js`, save version 12): felled trees, stones, piles, reeds, apples, coconuts,
+      ladders and sights are named by where they stand. Games from before still have numbers and need
+      no carrying over: with the first change of the planting `SAME_WORLD` becomes 12, and they lose only
+      what they note about single things. Players send each other numbers, they have the same island.
 - [ ] 2. The ground as a height map: a grey PNG with 16 bit (8 would make steps), 705 x 705
       points, one about every 6.7 m, made once from what is calculated today (about 1.4 s at every
       start). Nothing changes to the eye.

@@ -57,8 +57,8 @@
             return new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0, "YXZ"));
         }
         /* Detailed fellable trees live in TreeRegistry; streamed forest in ForestStreamer. */
-        /** Registry of detailed, fellable trees. The id is the deterministic
-         * generation order, which is what the save game stores for felled trees. */
+        /** Registry of detailed, fellable trees. The id is the order of
+         * planting; saved games name trees by their place (place-names.js). */
         class TreeRegistry {
             constructor() {
                 this.trees = [];
@@ -93,7 +93,7 @@
         const treeRegistry = treeRegistryObject.trees;
         const treeGrid = treeRegistryObject.grid;
         /* Trees that stood too close to a larger one are taken out again after
-           planting. They keep their id, because save games refer to trees by it. */
+           planting. They keep their id, because what older games saved and other players send refers to trees by it. */
         const plantedRoom = {};
         function treeRoomAt(x, z, room) {
             const cx = Math.floor(x / 24), cz = Math.floor(z / 24);

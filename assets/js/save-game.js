@@ -11,7 +11,7 @@
 
     function create(game) {
         const {
-            clamp, saveRepository, config, terrain, waterDepthAt, groundH, scene, waterLook, hammerRocks, updateHammerRock, writeEntry,
+            clamp, saveRepository, placeNames, config, terrain, waterDepthAt, groundH, scene, waterLook, hammerRocks, updateHammerRock, writeEntry,
             updateChunkVisibility, forestStreamer, treeRegistry, reedBeds, boulders, updateBoulderVisual, refreshLocalGround, tallGrass,
             tallGrassView, refreshToolVisibility, seaLife, pondLife, forage, nodes, emptyNode, vineRocks, rockArches, trenches, riverCourses,
             raisedFloorAt, places, SIGHTS, S, everyBuilding, parts, hunt, hutGroundAt, standingHeight, entities,
@@ -187,7 +187,8 @@
             if (reason === "snapshot") {
                 return data;
             }
-            if (!saveRepository.save(data)) {
+            const named = placeNames.write(data);
+            if (!saveRepository.save(named)) {
                 if (!saveFailed) {
                     toast(phrase("saveGame.browserCantSaveGame"));
                 }
@@ -195,7 +196,7 @@
                 return false;
             }
             saveFailed = false;
-            game.existingSave = data;
+            game.existingSave = named;
             if (game.session && game.session.mp && game.session.mp.role === "host" &&
           reason === "action") {
                 game.session.mpQueueWorld();
@@ -519,7 +520,7 @@
                 });
             }
             deadwood.rebuild();
-            if (Array.isArray(d.bark)) {
+            if (sameWorld && Array.isArray(d.bark)) {
                 d.bark.slice(0, 2000).forEach(function (entry) {
                     if (!Array.isArray(entry) || typeof entry[0] !== "string" ||
               !Array.isArray(entry[1])) {
@@ -641,8 +642,10 @@
                 forage.restoreCollected(d.forageCollected, absHours());
             }
         }
-        function applySave(d) {
-            /* Ids of trees, boulders and gathered things only fit the same terrain. */
+        /** Takes a saved game or a snapshot. */
+        function applySave(saved) {
+            const d = placeNames.read(saved);
+            /* Trees, boulders and gathered things of older games only fit the same terrain. */
             const sameWorld = d.v >= InselAdventure.SaveGameRepository.SAME_WORLD;
             restoreBasesAndRivers(d, sameWorld);
             restorePlayer(d, sameWorld);

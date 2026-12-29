@@ -7,7 +7,7 @@
  * the game from before each change (EditBackups).
  *
  * What is taken away for good is in the save under "cleared":
- *   { trees: [index], forest: ["gx:gz"], boulders: [id], nodes: [index] }.
+ *   { trees: [index], forest: ["gx:gz"], boulders: [id], nodes: [index] }, with places for the numbers (place-names.js).
  *
  * Ids of things are texts: "tree:12", "forest:3:-7", "boulder:4", "rock:9",
  * "gather:31", and for what the player built "<kind>:<x>:<z>".
@@ -433,7 +433,7 @@
     function create(game) {
         const {
             S, treeRegistry, forestStreamer, boulders, updateBoulderVisual, hammerRocks, nodes, setNodeScale, writeEntry, standingHeight, groundH,
-            waterDepthAt, waterLevelAt, saveGame, applySave, resetGame, refreshHUD, refreshToolBelt, refreshToolVisibility, toast, ITEMS, TOOLS
+            waterDepthAt, waterLevelAt, placeNames, saveGame, applySave, resetGame, refreshHUD, refreshToolBelt, refreshToolVisibility, toast, ITEMS, TOOLS
         } = game;
         const Grid = InselAdventure.BuildingGrid, { Founds } = InselAdventure.PieceAbilities;
         let storage = null;
@@ -593,7 +593,7 @@
         function change(changes, why, who) {
             mustBeFree();
             const before = saveGame("snapshot"), at = { x: S.px, y: S.py, z: S.pz }, out = WorldEdits.apply(before, changes, world);
-            const kept = storage && backups.add("change", why || out.done.join("; "), before);
+            const kept = storage && backups.add("change", why || out.done.join("; "), placeNames.write(before));
             if (!kept) {
                 no("Nothing was changed: the browser has no room for the copy of the game from before.");
             }
@@ -633,7 +633,7 @@
             if (minutes >= 5 && !anyway) {
                 no("The user has played " + minutes + " minutes since then, and going back takes all of that away too. Ask the user first, then use anyway; or make single changes instead.");
             }
-            const now = saveGame("snapshot"), /** @type {any} */ kept = backups.add("undo", "going back to before: " + entry.why, now);
+            const now = saveGame("snapshot"), /** @type {any} */ kept = backups.add("undo", "going back to before: " + entry.why, placeNames.write(now));
             if (!kept) {
                 no("Nothing was changed: the browser has no room for the copy of the game from now.");
             }

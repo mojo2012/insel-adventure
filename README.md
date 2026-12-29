@@ -1208,6 +1208,8 @@ Three.js dependency and can be tested in Node.
   movement, camera, animals and shelter need no special case
 - `assets/js/save-repository.js` — `SaveGameRepository`: localStorage
   persistence under `insel-adventure-save-v1`, versioned with migration
+- `assets/js/place-names.js` — `PlaceNames`: in a saved game trees, stones, piles and sights are named by where they stand,
+  not by the number they have in the running game, so one tree more on the island does not mix up the others
 - `assets/js/player-model.js` — `PlayerModel`: the player character from
   `assets/models/figure`, the grain of skin, cloth and leather, and the hand tools
 - `assets/js/player-animation.js` — `PlayerAnimation`: movement (and turning on the spot, `footwork`) of the

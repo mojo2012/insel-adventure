@@ -185,7 +185,7 @@
         });
 
         /* Extra gatherable stone, appended after every original node so old
-           save indices stay valid: dense piles inside the stone fields plus
+           saves with numbers stay valid: dense piles inside the stone fields plus
            a geologically weighted scatter over the whole island (cliff feet,
            mountain slopes, river banks, rocky coast, dry ground - hardly
            any in moist flat meadows, none on trails or at the spawn). */

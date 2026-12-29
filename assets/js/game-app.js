@@ -1713,11 +1713,14 @@
             hud.refreshHUD();
         }
 
+        const placeNames = new IA.PlaceNames({
+            trees: planting.treeRegistry, boulders: stones.boulders, rocks: instancing.hammerRocks, nodes: resources.nodes, reeds: planting.reedBeds.clumps
+        }, SIGHTS);
         const saving = IA.SaveGame.create({
             get worldEdits() {
                 return worldEdits;
             },
-            clamp, saveRepository, get existingSave() {
+            clamp, saveRepository, placeNames, get existingSave() {
                 return existingSave;
             }, set existingSave(value) {
                 existingSave = value;
@@ -2382,7 +2385,7 @@
         const worldEdits = IA.WorldEdits.create({
             S, treeRegistry: planting.treeRegistry, forestStreamer: forest.forestStreamer, boulders: stones.boulders, updateBoulderVisual: stones.updateBoulderVisual,
             hammerRocks: instancing.hammerRocks, nodes: resources.nodes, setNodeScale: resources.setNodeScale, writeEntry: instancing.writeEntry,
-            standingHeight: home.standingHeight, groundH, waterDepthAt, waterLevelAt, saveGame: saving.saveGame, applySave: saving.applySave, resetGame,
+            standingHeight: home.standingHeight, groundH, waterDepthAt, waterLevelAt, placeNames, saveGame: saving.saveGame, applySave: saving.applySave, resetGame,
             refreshHUD: hud.refreshHUD, refreshToolBelt: bag.refreshToolBelt, refreshToolVisibility, toast: hud.toast, ITEMS: resources.ITEMS, TOOLS,
             get climb() {
                 return climbing.climb;
