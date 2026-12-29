@@ -500,7 +500,7 @@
         sights = IA.Landmarks.create(THREE, {
             get rng() {
                 return rng;
-            }, PEAKS, VOLCANO, SPAWN, LIGHTHOUSE, NW_WRECK, LANDMARKS, groundH, groundBaseY, scene, models, scenes, nature,
+            }, VOLCANO, SPAWN, LIGHTHOUSE, NW_WRECK, LANDMARKS, groundH, groundBaseY, scene, models, scenes, nature,
             groundTex: ground.groundTex, glowTexture: waters.glowTexture, treeTex: shapes.treeTex, treeGeo: shapes.treeGeo,
             collisionGrid: instancing.collisionGrid, addCollider: instancing.addCollider, LEAF_COLS: planting.LEAF_COLS, pick: planting.pick,
             H, boulderMaterials: stones.boulderMaterials, addTreeFade: fading.addTreeFade, registerFadeUniformTree: fading.registerFadeUniformTree

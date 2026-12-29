@@ -29,6 +29,9 @@
     if (typeof require === "function" && !InselAdventure.GameData.planting) {
         require("./data/planting.js");
     }
+    if (typeof require === "function" && !InselAdventure.IslandLines) {
+        require("./island-lines.js");
+    }
     if (typeof require === "function" && !InselAdventure.PlantCover) {
         require("./plant-cover.js");
     }
@@ -36,6 +39,8 @@
        heights by config.heightScale and the relief multipliers. */
     const WORLD = InselAdventure.GameData.world;
 
+    /* Directions in which the distance of the coast is known. */
+    const COAST_STEPS = 4096;
     /* Rivers and trails find their nearest segments through grids of this cell. */
     const GRID_CELL = 180;
     function gridKey(x, z) {
@@ -121,13 +126,24 @@
      * query, which all current callers do.
      */
     class RiverSystem {
-        constructor(config, lakes, trails) {
+        /** drawn: the rivers of lines.js, finished; otherwise they are made from the plan. @param {any} config @param {any[]} lakes @param {any[]} trails @param {any[]} [drawn] */
+        constructor(config, lakes, trails, drawn) {
             this.config = config;
             this.lakes = lakes;
             this.trails = trails || [];
             this.segments = [];
             this.grid = {};
             this.result = { dist: 1e9, bed: 0, valley: 60, prog: 0, ford: 0, dry: false, width: 1, grad: 0, river: null };
+            /** Are these the rivers as they are drawn? */
+            this.drawn = !!drawn;
+            if (drawn) {
+                this.rivers = drawn.map((river) => ({
+                    name: river.name, dry: !!river.dry, joins: river.joins || null, width: river.width, valley: river.valley, fords: river.fords,
+                    path: InselAdventure.IslandLines.course(river)
+                }));
+                this.rivers.forEach(this.enter, this);
+                return;
+            }
             this.rivers = WORLD.rivers.map((authored) => {
                 return this.scaleRiver(authored);
             });
@@ -212,7 +228,7 @@
          * river moves together.
          */
         buildPath(river) {
-            let i, k, s;
+            let i, k;
             const raw = [];
             for (i = 0; i < river.pts.length - 1; i++) {
                 const p1 = river.pts[i], p2 = river.pts[i + 1];
@@ -386,7 +402,12 @@
             for (i = 1; i < river.path.length; i++) {
                 river.path[i].bed = Math.min(river.path[i].bed, river.path[i - 1].bed);
             }
-            for (s = 0; s < river.path.length - 1; s++) {
+            this.enter(river);
+        }
+
+        /** Makes a finished river known to info(). @param {any} river */
+        enter(river) {
+            for (let s = 0; s < river.path.length - 1; s++) {
                 const segment = { river: river, a: river.path[s], b: river.path[s + 1] };
                 const segmentIndex = this.segments.length;
                 this.segments.push(segment);
@@ -430,9 +451,9 @@
             result.prog = lerp(best.a.prog, best.b.prog, bestT);
             result.dry = !!best.river.dry;
             result.width = best.river.width || 1;
-            /* length2 is that of the last segment looked at, not of the best one. The river beds are
-               built with it, so correcting it moves the ground under old saves. */
-            result.grad = Math.abs(best.a.bed - best.b.bed) / Math.sqrt(length2);
+            /* For a river made from the plan length2 is that of the last segment looked at, not of the best one: the ground of
+               the island was built with it. */
+            result.grad = Math.abs(best.a.bed - best.b.bed) / (this.drawn ? Math.hypot(best.a.x - best.b.x, best.a.z - best.b.z) || 1 : Math.sqrt(length2));
             result.river = best.river;
             result.ford = 0;
             const fords = best.river.fords || [];
@@ -467,6 +488,12 @@
             this.trenches = null;
             const scale = config.scale;
             const heightScale = config.heightScale;
+            this.terrainSize = config.terrainSize;
+            this.terrainSegments = config.terrainSegments;
+            this.terrainStep = this.terrainSize / this.terrainSegments;
+            /** Does the ground come finished from the map of the island, or is it calculated from the plan? */
+            this.painted = this.readMap();
+            const lines = this.painted && InselAdventure.GameData.lines || null;
 
             function place(x, z) {
                 return placeOnIsland(x, z, config);
@@ -479,7 +506,7 @@
                     s: p.s * scale
                 };
             });
-            this.lakes = WORLD.lakes.map(function (lake) {
+            this.lakes = lines ? lines.lakes : WORLD.lakes.map(function (lake) {
                 const at = place(lake.x, lake.z);
                 return {
                     x: at[0], z: at[1], r: lake.r * scale,
@@ -487,8 +514,8 @@
                     level: lake.level * heightScale
                 };
             });
-            const cone = place(WORLD.volcano.x, WORLD.volcano.z);
-            this.volcano = {
+            const cone = lines ? null : place(WORLD.volcano.x, WORLD.volcano.z);
+            this.volcano = !cone ? lines.volcano : {
                 x: cone[0],
                 z: cone[1],
                 r: WORLD.volcano.r * scale,
@@ -512,14 +539,18 @@
                     h: plateau.h * heightScale * config.plateauHeightMultiplier
                 };
             });
-            this.trails = WORLD.trails.map(function (trail) {
+            this.trails = lines ? lines.trails : WORLD.trails.map(function (trail) {
                 return trail.map(function (p) {
                     return place(p[0], p[1]);
                 });
             });
-            this.riverSystem = new RiverSystem(config, this.lakes, this.trails);
+            this.riverSystem = new RiverSystem(config, this.lakes, this.trails, lines && lines.rivers);
             this.rivers = this.riverSystem.rivers;
-            this.buildCoastline();
+            if (lines) {
+                this.coastTable = InselAdventure.IslandLines.coastTable(lines.coast, COAST_STEPS);
+            } else {
+                this.buildCoastline();
+            }
 
             const near = Math.max(0.75, scale), light = WORLD.lighthouse, wreck = WORLD.wreck;
             this.spawn = { x: 0, z: this.coastRadius(WORLD.start.direction) - WORLD.start.inland * near };
@@ -529,12 +560,15 @@
                 x: Math.cos(wreck.direction) * this.coastRadius(wreck.direction) * wreck.share,
                 z: Math.sin(wreck.direction) * this.coastRadius(wreck.direction) * wreck.share
             };
-            this.landmarks = this.buildLandmarks();
-            this.terrainSize = config.terrainSize;
-            this.terrainSegments = config.terrainSegments;
-            this.terrainStep = this.terrainSize / this.terrainSegments;
-            /** Does the ground come finished from the map of the island, or is it calculated from the plan? */
-            this.painted = this.readMap();
+            if (lines) {
+                const { start, lighthouse, wreck: other } = lines;
+                this.spawn = { x: start[0], z: start[1] };
+                this.lighthouse = { x: lighthouse[0], z: lighthouse[1] };
+                this.northWestWreck = { x: other[0], z: other[1] };
+            }
+            /** Where bridges of logs cross a river: [x, z, and roughly the way they lead]. @type {number[][]} */
+            this.bridges = lines ? lines.bridges : WORLD.bridges.map((/** @type {number[]} */ [x = 0, z = 0, ...way]) => [...place(x, z), ...way]);
+            this.landmarks = this.buildLandmarks(lines && lines.sights);
             if (!this.painted) {
                 this.buildRelief();
                 this.levelLandmarks();
@@ -565,10 +599,11 @@
             return placeOnIsland(x, z, this.config);
         }
 
-        buildLandmarks() {
+        /** drawn: where they are, by their names. @param {Record<string, number[]> | null} [drawn] */
+        buildLandmarks(drawn) {
             const self = this, wide = Math.sqrt(this.config.scale);
             return WORLD.sights.map(function (sight) {
-                const at = sight.at ? self.place(sight.at[0], sight.at[1]) : null;
+                const at = drawn && drawn[sight.id] || (sight.at ? self.place(sight.at[0], sight.at[1]) : null);
                 let of = sight.of && self[sight.of[0]];
                 if (of && sight.of.length > 1) {
                     of = of[sight.of[1]];
@@ -583,7 +618,7 @@
          * second wreck keep a calm shore.
          */
         buildCoastline() {
-            const steps = 4096, noise = this.noise, table = new Float32Array(steps + 1);
+            const steps = COAST_STEPS, noise = this.noise, table = new Float32Array(steps + 1);
             const calm = WORLD.calm.slice();
             this.rivers.forEach((river) => {
                 const mouth = river.pts[river.pts.length - 1];

@@ -14,7 +14,8 @@
  *   node tools/island-maps.js                     packs them into maps.js, which the page loads;
  *                                                 needed after every change, .githooks/pre-commit does it too
  *   node tools/island-maps.js --calculate         draws all of them anew from the rules, what was painted is lost:
- *                                                 the ground and spots.js, where the places stand, from data/world.js,
+ *                                                 the ground, spots.js (where the places stand) and lines.js (coast,
+ *                                                 rivers, trails) from data/world.js,
  *                                                 everything else by the rules in assets/js/
  *   node tools/island-maps.js --calculate forest  only this one, on the ground as it is painted. Also: ground, tall-grass, soil ...
  *
@@ -27,7 +28,7 @@ const zlib = require("node:zlib");
 ["core", "data/world", "terrain-erosion", "terrain-places", "terrain-model", "soil", "soft-ground"].forEach((name) => require("../assets/js/" + name + ".js"));
 const { IslandMaps, GameConfig, TerrainModel, GameData, PlantCover, Soil, SoftGround } = /** @type {any} */ (globalThis).InselAdventure;
 
-const HOME = path.join(__dirname, "..", "assets", "islands", "home"), PACKED = path.join(HOME, "maps.js"), SPOTS = path.join(HOME, "spots.js");
+const HOME = path.join(__dirname, "..", "assets", "islands", "home"), PACKED = path.join(HOME, "maps.js"), SPOTS = path.join(HOME, "spots.js"), LINES = path.join(HOME, "lines.js");
 /** File, how many bits, and the names for the page of what is in it: one grey, or red, green and blue. @type {[string, number, string[]][]} */
 const PICTURES = [
     ["ground", 16, ["ground"]], ["forest", 8, ["forest"]], ["tall-grass", 8, ["tallGrass"]],
@@ -220,6 +221,91 @@ ${lines.join(",\n")}
 `;
 }
 
+/**
+ * Leaves out points of a line that lie less than so many metres beside it without them.
+ * @param {number[][]} line @param {number} off @returns {number[][]}
+ */
+function thinned(line, off) {
+    const [ax = 0, az = 0] = line[0] || [], [bx = 0, bz = 0] = line[line.length - 1] || [], long = Math.hypot(bx - ax, bz - az) || 1;
+    let far = off, at = 0;
+    line.slice(1, -1).forEach(([x = 0, z = 0], i) => {
+        const beside = Math.abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) / long;
+        if (beside > far) {
+            far = beside; at = i + 1;
+        }
+    });
+    return at ? [...thinned(line.slice(0, at + 1), off), ...thinned(line.slice(at), off).slice(1)] : [line[0] || [], line[line.length - 1] || []];
+}
+
+/** Coast, water, trails and sights as they lie in the end, as the page loads them. @param {any} land */
+function lines(land) {
+    const short = (/** @type {number} */ value, digits = 2) => Number(value.toFixed(digits));
+    const rows = (/** @type {number[][]} */ points, /** @type {number} */ wide) => points.map((point, i) => (i % wide ? " " : "\n        ") + JSON.stringify(point)).join(",");
+    const at = (/** @type {{ x: number, z: number }} */ { x, z }) => JSON.stringify([short(x), short(z)]);
+    const table = land.coastTable, steps = table.length - 1, quarter = steps / 4, /** @type {number[][]} */ coast = [];
+    /* In quarters, so that a line has two different ends. */
+    for (let q = 0; q < 4; q++) {
+        const part = Array.from({ length: quarter + 1 }, (_none, i) => {
+            const angle = (q * quarter + i) / steps * 2 * Math.PI - Math.PI;
+            return [short(Math.cos(angle) * table[q * quarter + i]), short(Math.sin(angle) * table[q * quarter + i])];
+        });
+        coast.push(...thinned(part, 0.1).slice(0, -1));
+    }
+    const lakes = land.lakes.map((/** @type {any} */ { x, z, r, floor, level }) => JSON.stringify({ x: short(x), z: short(z), r: short(r), floor: short(floor), level: short(level) }));
+    const { x, z, r, h, crater } = land.volcano;
+    const rivers = land.rivers.map((/** @type {any} */ river) => {
+        const about = { name: river.name, valley: short(river.valley), width: river.width, ...river.dry && { dry: true }, ...river.joins && { joins: river.joins },
+            fords: river.fords.map((/** @type {number[]} */ ford) => ford.map((value) => short(value))) };
+        const points = river.path.map((/** @type {any} */ p) => [short(p.x), short(p.z), short(p.bed, 3), short(p.prog, 4)]);
+        return `    { ${JSON.stringify(about).slice(1, -1)}, "path": [${rows(points, 5)}\n    ] }`;
+    });
+    const trails = land.trails.map((/** @type {number[][]} */ trail) => "    " + JSON.stringify(trail.map((point) => point.map((value) => short(value)))));
+    const sights = land.landmarks.map((/** @type {any} */ sight) => `${JSON.stringify(sight.id)}: ${at(sight)}`);
+    return `/**
+ * Insel Adventure - the island: coast, water, trails and sights as lines and points.
+ *
+ * Metres from the middle of the island, [x, z]: x runs east, z south. May be changed by hand, but the ground is
+ * painted: move a river and its bed has to be painted anew in ground.png, or it runs over the meadow.
+ *
+ * start: where a new game begins. lighthouse, wreck: where they stand. sights: what counts as discovered, the rest
+ *   about them is in data/world.js.
+ * volcano: r radius, crater its radius, h height above the land around it.
+ * lakes: round, r radius; heights of floor and water above the sea.
+ * bridges: of logs, near [x, z], leading roughly in the direction of the last two numbers. The game looks for the best bank.
+ * trails: ways kept open through the woods, from bend to bend.
+ * coast: once around, seen from the middle it must not turn back. The sea is where the ground lies below 0; beach, palms
+ *   and rocks by the sea keep to this line.
+ * rivers: from the source to the mouth. A point is [x, z, height of the bed, how far along from 0 to 1]: the further, the
+ *   wider the river; the last number may be left out, then the length counts. The water always runs downhill. width: at the
+ *   mouth, 1 is 23 m; valley: metres in which it shapes the land; joins: the river it feeds; fords: shallow; dry: a gorge.
+ *
+ * tools/island-maps.js --calculate ground writes this file anew from data/world.js.
+ */
+(function (global) {
+"use strict";
+const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+const data = InselAdventure.GameData || (InselAdventure.GameData = {});
+data.lines = {
+"start": ${at(land.spawn)},
+"lighthouse": ${at(land.lighthouse)},
+"wreck": ${at(land.northWestWreck)},
+"sights": { ${sights.join(", ")} },
+"volcano": ${JSON.stringify({ x: short(x), z: short(z), r: short(r), h: short(h), crater: short(crater) })},
+"lakes": [${lakes.join(", ")}],
+"bridges": ${JSON.stringify(land.bridges.map((/** @type {number[]} */ bridge) => bridge.map((value) => short(value))))},
+"trails": [
+${trails.join(",\n")}
+],
+"coast": [${rows(coast, 8)}
+],
+"rivers": [
+${rivers.join(",\n")}
+]
+};
+})(typeof window !== "undefined" ? window : globalThis);
+`;
+}
+
 /** Draws pictures anew. @param {string[]} wanted their names, none for all */
 function draw(wanted) {
     const names = PICTURES.map(([name]) => name);
@@ -235,6 +321,7 @@ function draw(wanted) {
             if (name === "ground") {
                 fs.writeFileSync(file(name), png([{ points: land.terrainSegments + 1, greys: IslandMaps.greys(land.heights, GameData.world.ground) }]));
                 fs.writeFileSync(SPOTS, spots(land));
+                fs.writeFileSync(LINES, lines(land));
             } else {
                 fs.writeFileSync(file(name), png(RULES[name]?.(land) || [], bits));
             }

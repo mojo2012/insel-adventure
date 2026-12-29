@@ -355,9 +355,11 @@ number in the grid, so the grid has to keep its size or old saves are carried ov
 - [x] 4. What the ground is made of as pictures: `soil.png` (red sand and stones, green grass, blue gravel),
       `wet.png` (red mud, green morass, blue bog) and `snow.png` (`soil.js`, `soft-ground.js`). The tint of the ground
       (lush, dry, moss, basalt) stays a rule and goes along with what is painted; bare rock follows from the slope.
-- [ ] 5. Rivers, lakes, coast, trails and the places of caves and sights as lines and points (JSON)
-      that can be edited. They are calculated together with the ground now and have to fit it.
-- [ ] A tool that turns the height map into a mesh for Blender and back.
+- [x] 5. Rivers, lakes, coast, trails and sights as lines and points in metres that can be edited:
+      `lines.js` (`island-lines.js`), the places of caves and ruins in `spots.js`. The bed of a river that is moved
+      has to be painted by hand.
+- [ ] A tool that turns the height map into a mesh for Blender and back, with rivers, trails and coast as curves.
+- [ ] A tool that digs the bed of a moved river into the height map.
 
 ## Option: one flow model for water and lava
 

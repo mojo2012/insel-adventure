@@ -13,13 +13,15 @@
  *   straight shore. start, lighthouse, wreck: on the shore in a direction; inland: metres
  *   from the sea, share: of the way to it.
  * ground: metres of the darkest (black) and the brightest (white) grey of assets/islands/home/ground.png, the
- *   finished ground of the island. Peaks, lakes, ridges and so on shape it only when that picture is made
- *   anew from here (tools/island-maps.js --calculate); water, trails and the map on paper still follow this file.
+ *   finished ground of the island. That picture, spots.js and lines.js beside it were made from the plan in here, and
+ *   they count: outline, calm, start, lighthouse, wreck, peaks, lakes, volcano, ridges, plateaus, rivers, bridges, trails and
+ *   the at of sights and places only matter when they are made anew (tools/island-maps.js --calculate ground).
  * peaks: h height, s how wide. lakes, volcano, plateaus: r radius. ridges: from
  *   1 to 2, w wide.
  * rivers: pts are [x, z, height of the bed] and only stake out the valley; the
  *   river bends in it by meander metres. width: share at the mouth; joins: the river it
  *   feeds; fords: shallow, trails cross there; dry: a gorge without water.
+ * bridges: of logs, near [x, z], leading roughly in the direction of the last two numbers.
  * trails: ways kept open through the woods.
  * sights: what counts as discovered; at: a point, or of: something from above; r:
  *   how near; level: even ground. sign: in paper-map.js, or null; tip: which explanation of ui.sights.tips in
@@ -116,6 +118,7 @@
             { "name": "Plateauabfluss", "valley": 48, "meander": 38, "width": 0.65, "joins": "Seeabfluss", "pts": [[-260, 760, 24], [-540, 920, 15], [-850, 1180, 3.9]], "fords": [] },
             { "name": "Vulkanbach", "valley": 44, "meander": 44, "width": 0.6, "joins": "Vulkanfluss", "pts": [[1300, -260, 34], [1400, -430, 20], [1560, -610, 2.3]], "fords": [] }
         ],
+        "bridges": [[365, 1040, 360, -130], [-850, 1180, 380, -50], [1560, -610, 130, -200], [-1240, 620, 360, 140]],
         "trails": [
             [[0, 1880], [-30, 1450], [-80, 1050], [-160, 650], [-300, 260], [-258, 90]],
             [[0, 1880], [180, 1500], [330, 1180], [365, 1040], [300, 760], [170, 520]],

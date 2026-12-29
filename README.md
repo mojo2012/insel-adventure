@@ -317,7 +317,9 @@ The island itself is painted, in grey pictures in `assets/islands/home/`, north 
 - `snow.png`: where snow lies, 8 bit. Steep ground is bare rock whatever is painted.
 
 After painting run `node tools/island-maps.js`; the commit hook does it too. Water, trails and
-single trees do not move along when the ground changes. `node tools/island-maps.js --calculate forest`
+single trees do not move along when the ground changes: coast, lakes, rivers with the height of their beds, bridges,
+trails and sights are lines and points in metres in `lines.js`, places in `spots.js`, trees and stones
+in `planting.js`. All three may be changed by hand; whoever moves a river also paints its bed in `ground.png`. `node tools/island-maps.js --calculate forest`
 draws the forest anew by the rules of `data/planting.js`, on the ground as it is painted. The relief
 below is how the ground was made from the plan, `--calculate ground` makes it anew and forgets what was
 painted; islands of other sizes are still calculated at the start.
@@ -1162,6 +1164,7 @@ Three.js dependency and can be tested in Node.
   `mendRiverShores` piles up even banks where a river runs just above the sea.
   If the island has a painted ground (`painted`), all of that rests and the picture counts
 - `assets/js/island-maps.js` — `IslandMaps`: packs and unpacks the pictures, greys to metres or shares
+- `assets/js/island-lines.js` — `IslandLines`: reads coast and rivers from `assets/islands/home/lines.js`
 - `assets/js/plant-cover.js` — `PlantCover`: how dense forest and tall grass are, from the pictures or by rule
 - `assets/islands/home/*.png`, `maps.js` — ground, forest and tall grass of the island, and the same as the page loads it
 - `assets/islands/home/spots.js` — where the places of the island stand

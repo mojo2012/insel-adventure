@@ -9,7 +9,7 @@
 
     function create(THREE, game) {
         const {
-            PEAKS, VOLCANO, SPAWN, LIGHTHOUSE, NW_WRECK, LANDMARKS, groundH, groundBaseY, scene, models, nature, groundTex, glowTexture, treeTex,
+            VOLCANO, SPAWN, LIGHTHOUSE, NW_WRECK, LANDMARKS, groundH, groundBaseY, scene, models, nature, groundTex, glowTexture, treeTex,
             treeGeo, collisionGrid, addCollider, LEAF_COLS, pick, H, boulderMaterials, addTreeFade, registerFadeUniformTree
         } = game;
 
@@ -136,7 +136,7 @@
             });
 
             /* Summit: cairn and flag. */
-            const pk = PEAKS[0];
+            const pk = LANDMARKS.find((/** @type {any} */ sight) => sight.id === "peak");
             const py = groundBaseY(pk.x, pk.z, 1.6);
             for (i = 0; i < 4; i++) {
                 const cairn = new THREE.Mesh(nature.geo.rock,

@@ -76,9 +76,8 @@
             return tex;
         }
         const logBridges = [];
-        [[365, 1040, 360, -130], [-850, 1180, 380, -50], [1560, -610, 130, -200], [-1240, 620, 360, 140]].forEach(function (ford) {
-            const at = terrain.place(ford[0], ford[1]);
-            const bridge = InselAdventure.LogBridge.plan({ x: at[0], z: at[1] }, ford[2], ford[3], {
+        terrain.bridges.forEach(function (/** @type {number[]} */ ford) {
+            const bridge = InselAdventure.LogBridge.plan({ x: ford[0], z: ford[1] }, ford[2], ford[3], {
                 ground: groundH,
                 water: function (x, z) {
                     return waterDepthAt(x, z) > 0.02 ? waterLevelAt(x, z) : null;
