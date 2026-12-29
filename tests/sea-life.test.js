@@ -124,9 +124,9 @@ test("fish are only drawn in real water and schools turn off the bank", () => {
        above the surface over a rising bank. */
     assert.match(app, /const SWIM_EXIT_DEPTH = 1\.18;/);
     assert.match(app, /Never clamp above the surface/);
-    /* River ribbon is a channel, lake disc fades, falls are dressed. */
+    /* River ribbon is a channel, the lake has its own surface, falls are dressed. */
     assert.match(app, /clamp\(sum \/ 2, 3\.2, 11\)/);
-    assert.match(app, /lk\.r \* 1\.07/);
+    assert.match(app, /lakeSurface\(lk\)/);
     assert.match(app, /dressFalls/);
     assert.match(app, /WaterCourse\.create/);
     /* Mountain slopes get dressing and shader detail. */

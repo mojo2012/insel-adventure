@@ -53,3 +53,11 @@ test("at the mouth the river ends in the sea without an edge above it", () => {
 test("dry rivers have no water", () => {
     assert.equal(new RiverSurface([{ path, dry: true, halfAt: () => 4 }], { ground, lakes: [] }).levelAt(50, 0), null);
 });
+
+test("a hole in the bed fills with water up to the bank behind it", () => {
+    const land = (/** @type {number} */ x, /** @type {number} */ z) => Math.abs(z) > 8 ? 12 : Math.abs(x - 50) < 8 && z < -2 && z > -7 ? 6 : 10 - x * 0.001;
+    const [river] = new RiverSurface([{ path: [{ x: 0, z: 0, bed: 10 }, { x: 100, z: 0, bed: 9.9 }], halfAt: () => 4 }], { ground: land, lakes: [] }).rivers;
+    for (const p of river.stations) {
+        assert.ok(!p.left.open && !p.right.open && p.left.d > 7 && p.right.d > 7, "bank to bank at " + p.x);
+    }
+});

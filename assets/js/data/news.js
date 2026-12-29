@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Verbessert", title: "Wasser sucht sich seinen Weg",
+            text: "Flüsse und Seen folgen jetzt wirklich dem Gelände: Von der Quelle rinnt das Wasser immer am tiefsten Punkt weiter, bis es im Meer ist. Es reicht auch über Löcher im Flussbett hinweg bis ans Ufer und endet dort nicht mehr mit einer Kante in der Luft.",
+            en: { title: "Water finds its own way",
+                text: "Rivers and lakes now truly follow the land: from its spring the water always runs on along the lowest ground until it reaches the sea. It also spans holes in the river bed right up to the bank and no longer ends there with an edge in mid-air." } },
         { tag: "Neu", title: "Ein Erdwall neben dem Graben",
             text: "Was die Schaufel aus einem Graben holt, verschwindet nicht mehr: Die Erde liegt als Wall daneben, im Sand aus Sand. Schüttest du den Graben zu, kommt sie von dort wieder hinein. Stört der Wall, schaufle ihn einfach weg.",
             en: { title: "A wall of earth beside the trench",

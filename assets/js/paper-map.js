@@ -646,13 +646,13 @@
             cx.setLineDash([]);
         }
         lake(cx, V, l) {
-            const x = V.px(l.x), y = V.py(l.z), r = l.r * V.s * 0.97;
+            const x = V.px(l.x), y = V.py(l.z), shore = l.outline ? l.outline(63) : null, r = (shore ? Math.max(...shore) : l.r * 0.97) * V.s;
             if (x + r < 0 || y + r < 0 || x - r > V.w || y - r > V.h) {
                 return;
             }
             cx.save(); cx.beginPath();
             for (let a = 0; a <= 6.3; a += 0.1) {
-                const q = r * (1 + 0.05 * Math.sin(a * 3) + 0.03 * Math.sin(a * 5 + 1)); cx.lineTo(x + q * Math.cos(a), y + q * Math.sin(a));
+                const q = shore ? shore[Math.round(a * 10) % 63] * V.s : r * (1 + 0.05 * Math.sin(a * 3) + 0.03 * Math.sin(a * 5 + 1)); cx.lineTo(x + q * Math.cos(a), y + q * Math.sin(a));
             }
             cx.closePath(); cx.fillStyle = "rgba(120,146,142,.75)"; cx.fill();
             cx.strokeStyle = INK; cx.lineWidth = 1.3; cx.stroke(); cx.clip();

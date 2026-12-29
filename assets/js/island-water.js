@@ -28,10 +28,21 @@
         water.rotation.x = -Math.PI / 2; water.position.y = 0;
         water.renderOrder = 2;
         scene.add(water);
+        /** Level strips over all that belongs to a lake. @param {any} lake */
+        function lakeSurface(lake) {
+            const strips = lake.strips(), geometry = new THREE.BufferGeometry(), normals = new Float32Array(strips.length * 12);
+            for (let i = 1; i < normals.length; i += 3) {
+                normals[i] = 1;
+            }
+            geometry.setAttribute("position", new THREE.Float32BufferAttribute(strips.flatMap((/** @type {number[]} */ [x0, x1, z0, z1]) => [x0, 0, z0, x0, 0, z1, x1, 0, z1, x1, 0, z0]), 3));
+            geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+            geometry.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(strips.length * 8), 2));
+            geometry.setIndex(strips.flatMap((/** @type {number[]} */ _strip, /** @type {number} */ i) => [0, 1, 2, 0, 2, 3].map((corner) => i * 4 + corner)));
+            return geometry;
+        }
         LAKES.forEach(function (lk) {
-            const lake = new THREE.Mesh(new THREE.CircleGeometry(lk.r * 1.07, 64), waterLook.lake);
-            lake.rotation.x = -Math.PI / 2;
-            lake.position.set(lk.x, lk.level, lk.z);
+            const lake = new THREE.Mesh(lakeSurface(lk), waterLook.lake);
+            lake.position.y = lk.level;
             lake.renderOrder = 2;
             scene.add(lake);
         });
@@ -77,7 +88,7 @@
                    level - no rectangular sheet overlapping the lake disc. */
                 function lakeAt(pt) {
                     for (let li = 0; li < LAKES.length; li++) {
-                        if (Math.hypot(pt.x - LAKES[li].x, pt.z - LAKES[li].z) < LAKES[li].r) {
+                        if (InselAdventure.MathUtils.inLake(LAKES[li], pt.x, pt.z)) {
                             return LAKES[li];
                         }
                     }

@@ -14,7 +14,7 @@
 
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    const clamp = InselAdventure.MathUtils.clamp, mix = InselAdventure.MathUtils.lerp;
+    const clamp = InselAdventure.MathUtils.clamp, mix = InselAdventure.MathUtils.lerp, inLake = InselAdventure.MathUtils.inLake;
 
     const STEP = 3, DEPTH = 0.85, FILM = 0.14, CELL = 24;   // metres
     const STEEP = 0.07, FALL = 0.75;                        // slope from which pools form, height of one fall
@@ -100,7 +100,7 @@
         }
         lakeAt(p) {
             return this.world.lakes.filter(function (lake) {
-                return Math.hypot(p.x - lake.x, p.z - lake.z) < lake.r;
+                return inLake(lake, p.x, p.z);
             })[0] || null;
         }
         at(p, off) {
@@ -126,11 +126,20 @@
                     return { d: d, open: false };
                 }
                 /* No bank: the river runs over a rise and lies on the ground as a film. */
-                if (p.pool === null && d > 1.5 && h < p.level - 1.6) {
+                if (p.pool === null && d > 1.5 && h < p.level - 1.6 && !this.bankBeyond(p, side, d, most)) {
                     return { d: Math.min(d, p.half), open: true };
                 }
             }
             return p.pool === null && !bound ? { d: p.half, open: true } : { d: most, open: false };
+        }
+        /** A hole in the bed is full of water as long as a bank comes after it. @param {any} p @param {number} side @param {number} from @param {number} to */
+        bankBeyond(p, side, from, to) {
+            for (let d = from; d <= to; d += 0.5) {
+                if (this.at(p, side * d) > p.level) {
+                    return true;
+                }
+            }
+            return false;
         }
         /** Make the levels fall downstream only, backed up behind sills, with falls where it is steep. */
         static settle(stations) {

@@ -15,7 +15,7 @@
  *                                                 needed after every change, .githooks/pre-commit does it too
  *   node tools/island-maps.js --calculate         draws all of them anew from the rules, what was painted is lost:
  *                                                 the ground, spots.js (where the places stand) and lines.js (coast,
- *                                                 rivers, trails) from data/world.js,
+ *                                                 springs, trails) from data/world.js,
  *                                                 everything else by the rules in assets/js/
  *   node tools/island-maps.js --calculate forest  only this one, on the ground as it is painted. Also: ground, tall-grass, soil ...
  *
@@ -251,33 +251,41 @@ function lines(land) {
         });
         coast.push(...thinned(part, 0.1).slice(0, -1));
     }
-    const lakes = land.lakes.map((/** @type {any} */ { x, z, r, floor, level }) => JSON.stringify({ x: short(x), z: short(z), r: short(r), floor: short(floor), level: short(level) }));
     const { x, z, r, h, crater } = land.volcano;
-    const rivers = land.rivers.map((/** @type {any} */ river) => {
-        const about = { name: river.name, valley: short(river.valley), width: river.width, ...river.dry && { dry: true }, ...river.joins && { joins: river.joins },
-            fords: river.fords.map((/** @type {number[]} */ ford) => ford.map((value) => short(value))) };
-        const points = river.path.map((/** @type {any} */ p) => [short(p.x), short(p.z), short(p.bed, 3), short(p.prog, 4)]);
-        return `    { ${JSON.stringify(about).slice(1, -1)}, "path": [${rows(points, 5)}\n    ] }`;
+    /* The plan has rivers with their widths; a spring has the water that is missing for that. */
+    const inside = (/** @type {any} */ lake, /** @type {any} */ p) => Math.hypot(p.x - lake.x, p.z - lake.z) < lake.r;
+    const wet = land.rivers.filter((/** @type {any} */ river) => !river.dry), /** @type {any[]} */ lakes = land.lakes;
+    const springs = land.rivers.map((/** @type {any} */ river) => {
+        const from = river.path[0], lake = lakes.find((one) => inside(one, from)), here = lake || from;
+        const fed = wet.filter((/** @type {any} */ other) => lake ? other !== river && inside(lake, other.path[other.path.length - 1]) : other.joins === river.name);
+        const flow = fed.reduce((/** @type {number} */ sum, /** @type {any} */ other) => sum - other.width ** 2, river.width ** 2);
+        return { name: river.name, x: short(here.x), z: short(here.z), flow: river.dry ? 0 : short(Math.max(0.1, flow)) };
     });
+    const drains = lakes.filter((lake) => !wet.some((/** @type {any} */ river) => inside(lake, river.path[0]))).map(({ x, z, level }) => ({ x: short(x), z: short(z), level: short(level) }));
+    /* A ford where two rivers meet belongs to both. */
+    const fords = [...new Set(land.rivers.flatMap((/** @type {any} */ river) => river.fords.map((/** @type {number[]} */ ford) => JSON.stringify(ford.map((value) => short(value))))))];
     const trails = land.trails.map((/** @type {number[][]} */ trail) => "    " + JSON.stringify(trail.map((point) => point.map((value) => short(value)))));
     const sights = land.landmarks.map((/** @type {any} */ sight) => `${JSON.stringify(sight.id)}: ${at(sight)}`);
     return `/**
  * Insel Adventure - the island: coast, water, trails and sights as lines and points.
  *
- * Metres from the middle of the island, [x, z]: x runs east, z south. May be changed by hand, but the ground is
- * painted: move a river and its bed has to be painted anew in ground.png, or it runs over the meadow.
+ * Metres from the middle of the island, [x, z]: x runs east, z south. May be changed by hand. Rivers and lakes are not in here:
+ * to move one, paint its trench or its hollow in ground.png.
  *
  * start: where a new game begins. lighthouse, wreck: where they stand. sights: what counts as discovered, the rest
  *   about them is in data/world.js.
  * volcano: r radius, crater its radius, h height above the land around it.
- * lakes: round, r radius; heights of floor and water above the sea.
+ * seaLevel: how high the sea stands, in metres of the ground in ground.png. The coast below does not move along.
+ * springs: where water comes out of the ground. It takes the lowest way to the sea and fills hollows on the way: rivers
+ *   and lakes come from the ground alone (assets/js/water-ways.js). flow: how much water, a river of 1 is 23 m wide at
+ *   its mouth, one of 4 twice as wide; rivers that meet add up; 0 ran dry and leaves a gorge without water. In a bed that
+ *   two share, the first in the list gives the name. A spring in a lake feeds it and names the river that leaves it.
+ * drains: here the ground swallows the water that stands higher than level, so this hollow never runs over.
+ * fords: shallow places of the rivers.
  * bridges: of logs, near [x, z], leading roughly in the direction of the last two numbers. The game looks for the best bank.
  * trails: ways kept open through the woods, from bend to bend.
- * coast: once around, seen from the middle it must not turn back. The sea is where the ground lies below 0; beach, palms
- *   and rocks by the sea keep to this line.
- * rivers: from the source to the mouth. A point is [x, z, height of the bed, how far along from 0 to 1]: the further, the
- *   wider the river; the last number may be left out, then the length counts. The water always runs downhill. width: at the
- *   mouth, 1 is 23 m; valley: metres in which it shapes the land; joins: the river it feeds; fords: shallow; dry: a gorge.
+ * coast: once around, seen from the middle it must not turn back. The sea is where the ground lies below its level; beach,
+ *   palms and rocks by the sea keep to this line.
  *
  * tools/island-maps.js --calculate ground writes this file anew from data/world.js.
  */
@@ -291,15 +299,17 @@ data.lines = {
 "wreck": ${at(land.northWestWreck)},
 "sights": { ${sights.join(", ")} },
 "volcano": ${JSON.stringify({ x: short(x), z: short(z), r: short(r), h: short(h), crater: short(crater) })},
-"lakes": [${lakes.join(", ")}],
+"seaLevel": 0,
+"springs": [
+${springs.map((/** @type {any} */ spring) => "    " + JSON.stringify(spring)).join(",\n")}
+],
+"drains": ${JSON.stringify(drains)},
+"fords": [${fords.join(", ")}],
 "bridges": ${JSON.stringify(land.bridges.map((/** @type {number[]} */ bridge) => bridge.map((value) => short(value))))},
 "trails": [
 ${trails.join(",\n")}
 ],
 "coast": [${rows(coast, 8)}
-],
-"rivers": [
-${rivers.join(",\n")}
 ]
 };
 })(typeof window !== "undefined" ? window : globalThis);
@@ -332,7 +342,7 @@ function draw(wanted) {
     }
 }
 
-module.exports = { png, read, pictures, packed, PACKED };
+module.exports = { lines, calculated, png, read, pictures, packed, PACKED };
 if (require.main === module) {
     const at = process.argv.indexOf("--calculate");
     if (at > 0) {

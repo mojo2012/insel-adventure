@@ -23,6 +23,11 @@
             return value < 0 ? 0 : value > 1 ? 1 : value;
         }
 
+        /** Does a place belong to a lake? One from the plan is round, others know their shape (water-ways.js). @param {any} lake @param {number} x @param {number} z @returns {boolean} */
+        static inLake(lake, x, z) {
+            return lake.covers ? lake.covers(x, z) : Math.hypot(x - lake.x, z - lake.z) < lake.r;
+        }
+
         static lerp(a, b, t) {
             return a + (b - a) * t;
         }

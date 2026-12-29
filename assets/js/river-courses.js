@@ -16,6 +16,9 @@
     "use strict";
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    if (typeof require === "function" && !InselAdventure.LightestFirst) {
+        require("./water-ways.js");
+    }
     const STEP = 3;                               // metres between stations, as in river-surface.js
     const BLOCK = 4;                              // small points of the trenches per step of the search
     const HEAD = 0.1, HOLLOW = 1.5, FAR = 40000;  // least fall, deepest hollow filled on the way, steps searched
@@ -69,7 +72,7 @@
             found = this.land.surface.locate(x, z, 2.5);
             if (!found || found.out > 0) {
                 const lake = this.land.lakes.filter(function (l) {
-                    return Math.hypot(x - l.x, z - l.z) < l.r;
+                    return InselAdventure.MathUtils.inLake(l, x, z);
                 })[0];
                 if (lake && t.plain(gx, gz) < lake.level) {
                     found = { lake: lake, level: lake.level, out: 0 };
@@ -257,41 +260,9 @@
             if (!this.streams.length) {
                 this.paths = new Map();
             }
-            const self = this, t = this.land.trenches, most = Math.floor((t.row - 1) / BLOCK), limit = intake.level - HEAD, heap = [], seen = new Set();
+            const self = this, t = this.land.trenches, most = Math.floor((t.row - 1) / BLOCK), limit = intake.level - HEAD, open = new InselAdventure.LightestFirst(), seen = new Set();
             let low = null, end = null;
             const size = BLOCK * t.fine;
-            function push(node) {
-                let i = heap.length;
-                heap.push(node);
-                while (i) {
-                    const up = (i - 1) >> 1; if (heap[up].f <= node.f) {
-                        break;
-                    } heap[i] = heap[up]; i = up;
-                }
-                heap[i] = node;
-            }
-            function pop() {
-                const top = heap[0], last = heap.pop(), n = heap.length;
-                let i = 0;
-                if (!n) {
-                    return top;
-                }
-                for (;;) {
-                    let a = 2 * i + 1;
-                    if (a >= n) {
-                        break;
-                    }
-                    if (a + 1 < n && heap[a + 1].f < heap[a].f) {
-                        a++;
-                    }
-                    if (heap[a].f >= last.f) {
-                        break;
-                    }
-                    heap[i] = heap[a]; i = a;
-                }
-                heap[i] = last;
-                return top;
-            }
             function visit(i, j, from) {
                 const key = j * 100000 + i;
                 if (i < 1 || j < 1 || i >= most || j >= most || seen.has(key)) {
@@ -329,13 +300,13 @@
                 if (!g.dug && !node.into && self.land.blocked && self.land.blocked(x, z)) {
                     return;
                 }
-                push(node);
+                open.push(node.f, node);
             }
             intake.points.forEach(function (p) {
                 visit(Math.round(p.gx / BLOCK), Math.round(p.gz / BLOCK), null);
             });
-            for (let n = 0; heap.length && n < FAR; n++) {
-                const node = pop();
+            for (let n = 0; open.size && n < FAR; n++) {
+                const node = open.pop();
                 if (node.into && node.long > 8) {
                     end = node; break;
                 }

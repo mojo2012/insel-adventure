@@ -141,7 +141,7 @@
             const self = this, found = this.model.painted && InselAdventure.GameData.spots || {};
             this.goals = [];
             Sites.named(WORLD.places).forEach(function (/** @type {any} */ one) {
-                const entry = one.entry, spot = found[one.id];
+                const entry = one.entry, drawn = found[one.id], spot = drawn && { ...drawn, h: drawn.h - self.model.seaLevel };
                 const place = new one.Kind(one.id, spot || SITES[entry.site](self, entry, self.find(entry.kind).length), entry);
                 self.list.push(place);
                 /* The painted ground is already as this place needs it. */

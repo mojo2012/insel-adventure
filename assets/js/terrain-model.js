@@ -21,7 +21,7 @@
     const MathUtils = InselAdventure.MathUtils;
     const clamp = MathUtils.clamp;
     const lerp = MathUtils.lerp;
-    const smooth = MathUtils.smooth;
+    const smooth = MathUtils.smooth, inLake = MathUtils.inLake;
 
     if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.world)) {
         require("./data/world.js");
@@ -31,6 +31,9 @@
     }
     if (typeof require === "function" && !InselAdventure.IslandLines) {
         require("./island-lines.js");
+    }
+    if (typeof require === "function" && !InselAdventure.WaterWays) {
+        require("./water-ways.js");
     }
     if (typeof require === "function" && !InselAdventure.PlantCover) {
         require("./plant-cover.js");
@@ -126,7 +129,7 @@
      * query, which all current callers do.
      */
     class RiverSystem {
-        /** drawn: the rivers of lines.js, finished; otherwise they are made from the plan. @param {any} config @param {any[]} lakes @param {any[]} trails @param {any[]} [drawn] */
+        /** drawn: rivers that follow the ground (water-ways.js), finished; otherwise they are made from the plan. @param {any} config @param {any[]} lakes @param {any[]} trails @param {any[]} [drawn] */
         constructor(config, lakes, trails, drawn) {
             this.config = config;
             this.lakes = lakes;
@@ -134,13 +137,10 @@
             this.segments = [];
             this.grid = {};
             this.result = { dist: 1e9, bed: 0, valley: 60, prog: 0, ford: 0, dry: false, width: 1, grad: 0, river: null };
-            /** Are these the rivers as they are drawn? */
+            /** Do these rivers follow the finished ground? */
             this.drawn = !!drawn;
             if (drawn) {
-                this.rivers = drawn.map((river) => ({
-                    name: river.name, dry: !!river.dry, joins: river.joins || null, width: river.width, valley: river.valley, fords: river.fords,
-                    path: InselAdventure.IslandLines.course(river)
-                }));
+                this.rivers = drawn;
                 this.rivers.forEach(this.enter, this);
                 return;
             }
@@ -450,7 +450,7 @@
             result.valley = best.river.valley;
             result.prog = lerp(best.a.prog, best.b.prog, bestT);
             result.dry = !!best.river.dry;
-            result.width = best.river.width || 1;
+            result.width = best.a.width === undefined ? best.river.width || 1 : lerp(best.a.width, best.b.width, bestT);
             /* For a river made from the plan length2 is that of the last segment looked at, not of the best one: the ground of
                the island was built with it. */
             result.grad = Math.abs(best.a.bed - best.b.bed) / (this.drawn ? Math.hypot(best.a.x - best.b.x, best.a.z - best.b.z) || 1 : Math.sqrt(length2));
@@ -481,6 +481,7 @@
             /** @type {Record<string, any>} */ this.trailGrid;
             /** @type {any[]} */ this.trailSegments;
             /** @type {number} */ this.terrainStep;
+            /** How high the sea stands in the heights of the map. */ this.seaLevel = 0;
             this.config = config;
             this.noise = new NoiseField();
             /* What lies on top of it, once it is there (river-scenery.js). */
@@ -506,7 +507,8 @@
                     s: p.s * scale
                 };
             });
-            this.lakes = lines ? lines.lakes : WORLD.lakes.map(function (lake) {
+            const ways = lines && this.findWater(lines);
+            this.lakes = ways ? ways.lakes : WORLD.lakes.map(function (lake) {
                 const at = place(lake.x, lake.z);
                 return {
                     x: at[0], z: at[1], r: lake.r * scale,
@@ -544,7 +546,7 @@
                     return place(p[0], p[1]);
                 });
             });
-            this.riverSystem = new RiverSystem(config, this.lakes, this.trails, lines && lines.rivers);
+            this.riverSystem = new RiverSystem(config, this.lakes, this.trails, ways && ways.rivers);
             this.rivers = this.riverSystem.rivers;
             if (lines) {
                 this.coastTable = InselAdventure.IslandLines.coastTable(lines.coast, COAST_STEPS);
@@ -590,8 +592,17 @@
             if (!maps || !maps.ground || this.config.islandSize !== InselAdventure.GameConfig.ISLAND || maps.ground.points !== this.terrainSegments + 1) {
                 return false;
             }
-            this.heights = InselAdventure.IslandMaps.heights(maps.ground, world.ground);
+            /* The sea is 0 for the whole game: where it stands higher, the land lies lower. */
+            const { black, white } = world.ground, sea = this.seaLevel = InselAdventure.GameData.lines?.seaLevel || 0;
+            this.heights = InselAdventure.IslandMaps.heights(maps.ground, { black: black - sea, white: white - sea });
             return true;
+        }
+
+        /** Rivers and lakes from the springs of the island. @param {any} lines */
+        findWater({ springs, drains = [], fords }) {
+            return new InselAdventure.WaterWays({ heights: this.heights, points: this.terrainSegments + 1, step: this.terrainStep }, {
+                springs, fords, drains: drains.map((/** @type {any} */ drain) => ({ ...drain, level: drain.level - this.seaLevel }))
+            });
         }
 
         /** World position of a point of the authored plan (normal scale). */
@@ -1383,8 +1394,7 @@
             let level = 0;
             for (let i = 0; i < this.lakes.length; i++) {
                 const lake = this.lakes[i];
-                const dx = x - lake.x, dz = z - lake.z;
-                if (dx * dx + dz * dz < lake.r * lake.r) {
+                if (inLake(lake, x, z)) {
                     level = lake.level; break;
                 }
             }

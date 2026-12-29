@@ -316,10 +316,12 @@ The island itself is painted, in grey pictures in `assets/islands/home/`, north 
 - `wet.png`: soft ground one sinks into, in the same way: red mud, green morass, blue bog, black none.
 - `snow.png`: where snow lies, 8 bit. Steep ground is bare rock whatever is painted.
 
-After painting run `node tools/island-maps.js`; the commit hook does it too. Water, trails and
-single trees do not move along when the ground changes: coast, lakes, rivers with the height of their beds, bridges,
-trails and sights are lines and points in metres in `lines.js`, places in `spots.js`, trees and stones
-in `planting.js`. All three may be changed by hand; whoever moves a river also paints its bed in `ground.png`. `node tools/island-maps.js --calculate forest`
+After painting run `node tools/island-maps.js`; the commit hook does it too. Rivers and lakes
+follow the ground: `lines.js` only says how high the sea stands and where the springs are, and the water takes the
+lowest way from there, fills hollows to lakes and ends in the sea (`water-ways.js`). To move a river, paint another
+trench; if it runs elsewhere, a bank is too low somewhere. Coast, bridges, fords, trails and sights do not move along,
+they are lines and points in metres in `lines.js`, places in `spots.js`, trees and stones in `planting.js`. All three
+may be changed by hand. `node tools/island-maps.js --calculate forest`
 draws the forest anew by the rules of `data/planting.js`, on the ground as it is painted. The relief
 below is how the ground was made from the plan, `--calculate ground` makes it anew and forgets what was
 painted; islands of other sizes are still calculated at the start.
@@ -1164,7 +1166,8 @@ Three.js dependency and can be tested in Node.
   `mendRiverShores` piles up even banks where a river runs just above the sea.
   If the island has a painted ground (`painted`), all of that rests and the picture counts
 - `assets/js/island-maps.js` — `IslandMaps`: packs and unpacks the pictures, greys to metres or shares
-- `assets/js/island-lines.js` — `IslandLines`: reads coast and rivers from `assets/islands/home/lines.js`
+- `assets/js/island-lines.js` — `IslandLines`: reads the coast from `assets/islands/home/lines.js`
+- `assets/js/water-ways.js` — `WaterWays`: where the water of the springs runs over the ground, rivers and lakes
 - `assets/js/plant-cover.js` — `PlantCover`: how dense forest and tall grass are, from the pictures or by rule
 - `assets/islands/home/*.png`, `maps.js` — ground, forest and tall grass of the island, and the same as the page loads it
 - `assets/islands/home/spots.js` — where the places of the island stand

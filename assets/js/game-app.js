@@ -148,7 +148,7 @@
             return IA.PalmHabitatRules.isHabitat({
                 shoreDistance: shoreDistance(x, z), height: groundH(x, z),
                 slope: groundSlope(x, z), inLake: inLake(x, z),
-                riverDistance: ri ? ri.dist : 9999
+                riverDistance: ri && !ri.dry ? ri.dist : 9999
             });
         }
         /* Low coastal strip where other trees keep out of the palm groves. */

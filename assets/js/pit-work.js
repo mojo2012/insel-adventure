@@ -271,7 +271,7 @@
                 /* Dry bank inside a lake disc is diggable (and clay-rich); only
                    ground at or below the lake surface is too wet. */
                 const lakeWet = LAKES.some(function (lk) {
-                    return Math.hypot(spot.x - lk.x, spot.z - lk.z) < lk.r + 3 &&
+                    return InselAdventure.MathUtils.inLake(lk, spot.x, spot.z) &&
             groundH(spot.x, spot.z) < lk.level + 0.5;
                 });
                 if ((ri && !ri.dry && ri.dist < 9) || lakeWet || waterDepthAt(spot.x, spot.z) > 0.02) {
@@ -317,7 +317,7 @@
         function damTop(spot) {
             const surface = terrain.riverSurface, there = surface.locate(spot.x, spot.z, 2.2) || riverCourses.inStream(spot.x, spot.z, 1) && surface.nearest(surface.grid, spot.x, spot.z, 2);
             if (!there || there.level < 0.6 || LAKES.some(function (l) {
-                return Math.hypot(l.x - spot.x, l.z - spot.z) < l.r && terrain.naturalHeightAt(spot.x, spot.z) < l.level;
+                return InselAdventure.MathUtils.inLake(l, spot.x, spot.z) && terrain.naturalHeightAt(spot.x, spot.z) < l.level;
             })) {
                 return null;
             }

@@ -95,7 +95,7 @@
                     p[side].wide = p[side].open ? p[side].d : d;
                 });
                 const lake = p.lake;
-                p.share = lake ? smooth(lake.r * 0.80, lake.r * 0.97, Math.hypot(p.x - lake.x, p.z - lake.z)) : p.pool === 0 ? smooth(0, 5, self.last - i) : 1;
+                p.share = lake && lake.share ? lake.share(p.x, p.z) : lake ? smooth(lake.r * 0.80, lake.r * 0.97, Math.hypot(p.x - lake.x, p.z - lake.z)) : p.pool === 0 ? smooth(0, 5, self.last - i) : 1;
             });
             for (i = 0; i <= this.last; i += 3) {
                 this.light[i] = daylight(ground, list[i].x, list[i].level, list[i].z);

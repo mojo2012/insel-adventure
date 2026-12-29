@@ -145,7 +145,7 @@
                 const path = rv.path, end = path[path.length - 1];
                 let /** @type {any} */ lk = null;
                 LAKES.forEach(function (cand) {
-                    if (Math.hypot(end.x - cand.x, end.z - cand.z) < cand.r) {
+                    if (InselAdventure.MathUtils.inLake(cand, end.x, end.z)) {
                         lk = cand;
                     }
                 });

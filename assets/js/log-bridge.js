@@ -13,6 +13,7 @@
     const MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp;
 
     const WIDTH = 2.4, STEP = 0.8, THICK = 0.5;   // metres: deck, step one can take, poles and beams
+    const DEEP = 0.3;                             // metres of water a bridge leads over
 
     class LogBridge {
     /** a, b: ends { x, z, y } on dry ground; rise: how much the middle arches. */
@@ -68,7 +69,9 @@
             for (let ox = -28; ox <= 28; ox += 4) {
                 for (let oz = -28; oz <= 28; oz += 4) {
                     const x = at.x + ox, z = at.z + oz;
-                    if (world.water(x, z) === null) {
+                    const level = world.water(x, z);
+                    /* Where a ford is only a film of water nobody needs a bridge. */
+                    if (level === null || level - world.ground(x, z) < DEEP) {
                         continue;
                     }
                     for (let k = -6; k <= 6; k++) {

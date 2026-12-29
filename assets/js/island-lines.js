@@ -1,5 +1,5 @@
 /**
- * Insel Adventure - reads assets/islands/<island>/lines.js: coast, water, trails and sights as they lie on the finished
+ * Insel Adventure - reads assets/islands/<island>/lines.js: the coast as it lies on the finished
  * island, in metres from its middle (x east, z south). What each entry means is said there.
  *
  * No DOM and no Three.js in here.
@@ -10,11 +10,7 @@
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
-    /** East, south, and for rivers the height of the bed and how far along it is, 0 at the source to 1 at the mouth. @typedef {number[]} Point */
-    /**
-     * @typedef {{ name: string, valley: number, width: number, dry?: boolean, joins?: string, fords: Point[], path: Point[] }} River
-     * @typedef {{ x: number, z: number, bed: number, prog: number, half: number }} Station
-     */
+    /** East and south. @typedef {number[]} Point */
 
     /**
      * How far the coast is from the middle in every direction, from west over north and east back to west.
@@ -43,21 +39,7 @@
         return table;
     }
 
-    /** The course of a river. Without a fourth number a point is as far along as its share of the length. @param {River} river @returns {Station[]} */
-    function course({ path }) {
-        let long = 0;
-        const along = path.map(([x = 0, z = 0], i) => {
-            const [px = x, pz = z] = path[i - 1] || [];
-            return long += Math.hypot(x - px, z - pz);
-        });
-        let low = Infinity;
-        return path.map(([x = 0, z = 0, bed = 0, prog], i) => {
-            low = Math.min(low, bed);   // water only flows downhill
-            return { x, z, bed: low, prog: prog ?? (along[i] || 0) / (long || 1), half: 6 };
-        });
-    }
-
-    InselAdventure.IslandLines = { coastTable, course };
+    InselAdventure.IslandLines = { coastTable };
     if (typeof module !== "undefined" && module.exports) {
         module.exports = InselAdventure.IslandLines;
     }
