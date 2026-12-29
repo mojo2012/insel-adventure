@@ -10,10 +10,8 @@
  * windows: the same, openings to the daylight; their floor is the sill.
  * pool: [z, x, level, radius] of water, lava: a list of the same.
  * square: hewn, with straight walls; large: many passages, only the near ones are reckoned with.
- * colliery: rails: the way of the lorries as [z, x]; fall: blows to clear the fallen
- *   gallery, and from how far.
- * firetemple: bowls: in the order in which they have to be lit; gate: r half width,
- *   reach how near one opens it.
+ * rails: the way of the lorries as [z, x], see Railway in site.js.
+ * bowls: bowls of fire in the order in which they have to be lit to open the gate there, see OpenedByFires in fixture.js.
  */
 (function (global) {
     "use strict";
@@ -66,8 +64,7 @@
             ],
             pool: [-81, -28, -3.6, 3.9],
             /* From the ore bunker in the settlement to the end of the mountain. */
-            rails: [[86, -10], [72, -9.4], [58, -7.6], [42, -3.4], [28, -0.4], [16, 0], [0, 0], [-16, 0], [-30, 0], [-44, 0], [-60, 0], [-76, -3], [-92, -4]],
-            fall: { hits: 9, reach: 4.4 }
+            rails: [[86, -10], [72, -9.4], [58, -7.6], [42, -3.4], [28, -0.4], [16, 0], [0, 0], [-16, 0], [-30, 0], [-44, 0], [-60, 0], [-76, -3], [-92, -4]]
         },
         /* The temple of fire on the volcano. */
         firetemple: {
@@ -84,8 +81,7 @@
             pool: [-43, 26.4, -5.75, 2.5],
             /* On both sides of the way. */
             lava: [[-86, -6.9, -8.95, 4.1], [-86, 6.9, -8.95, 4.1]],
-            bowls: [{ id: "snake", x: -6.2, z: -40.8 }, { id: "bird", x: 6.2, z: -40.8 }, { id: "jaguar", x: 0, z: -43.6 }],
-            gate: { x: 0, z: -60.2, r: 1.75, reach: 3.6 }
+            bowls: [{ id: "snake", x: -6.2, z: -40.8 }, { id: "bird", x: 6.2, z: -40.8 }, { id: "jaguar", x: 0, z: -43.6 }]
         }
     };
 

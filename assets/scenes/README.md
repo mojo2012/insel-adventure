@@ -55,7 +55,7 @@ Names are free. What an object is for says a custom property:
 | `find` | An empty where the find with this id lies (`assets/js/relics.js`); it also gives the find its turn. Leave each in its place's file, once |
 | `vein` | Ore for the pickaxe: `coal`, `ironOre`, `copperOre`, `goldNugget` or `quartz`. The object sits in the wall at breast height, its front looks into the gallery; the lumps below it are only to look at |
 | `model` | A model of `assets/models` stands here, for example `props/barrel`: moved, turned and scaled like the object. The mesh the object itself has is only for the editor and is not packed; change `props/barrel.glb`, and every barrel changes. Any other property still works |
-| `until` | It and all objects below it are only there until something has happened: `minefall`, until the fall of rock is cleared, `sungate` and `firegate`, until the gates are open. Its `radius` or `solid` blocks the way as long |
+| `until` | It and all objects below it are only there until something has happened, a class of `assets/js/fixtures/`: `minefall`, until the fall of rock is cleared, `sungate` and `firegate`, until the gates are open. Its `radius` or `solid` blocks the way as long |
 | `ground` | Its height counts from the ground at its spot, wherever the file is used |
 | `part` | Only in `balloon`: `envelope`, `net`, `line`, `shreds` and `basket` are moved by the wind (`assets/js/balloon.js`). In `shreds` the first texture coordinate says how far a corner flutters |
 | `solid` | A box one bumps into and stands on, only in the open. Never drawn. Turn it about the vertical only; its top may slope from back to front, as over a roof. What is drawn is not solid by itself, so move the boxes along with a house |

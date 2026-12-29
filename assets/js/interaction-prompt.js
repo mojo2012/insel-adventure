@@ -164,21 +164,23 @@
             }
             return act;
         }
-        const { Leans } = InselAdventure.GearAbilities, { Holds } = InselAdventure.RelicAbilities;
+        const { Leans } = InselAdventure.GearAbilities, { Holds } = InselAdventure.RelicAbilities, { ClearedWithPick } = InselAdventure.FixtureAbilities;
         /** Finds, doors, ladders and storage right in front. */
         function doorPrompt(here) {
             const { wall, find, door } = here;
             let act = null;
             /* With the pickaxe in hand the fall of rock is work, no sight. */
-            if (find && find.relic.id === InselAdventure.RelicLog.FALL && rockFaceHere()) {
+            if (find && find.thing && find.thing instanceof ClearedWithPick && rockFaceHere()) {
                 return undefined;
             }
             if (game.mineCart.near() && !find) {
-                act = { kind: "cart", label: phrase("prompt.get"), prompt: phrase("prompt.getIntoMineCart"), x: S.px, z: S.pz, markerScale: 1 };
+                act = { kind: "cart", label: phrase("prompt.get"), prompt: game.mineCart.prompt, x: S.px, z: S.pz, markerScale: 1 };
             } else if (find) {
-                act = { kind: "find", find: find, label: find.fire && find.fire !== "gate" ? phrase("prompt.light") : find.relic.id === InselAdventure.RelicLog.FALL ? phrase("prompt.view") : find.gate || find.relic.has(Holds) ? phrase("prompt.open") : find.relic.stays ? phrase("prompt.view") : phrase("prompt.take"),
-                    prompt: find.fire && find.fire !== "gate" ? phrase("prompt.lightTitle", { title: find.relic.title }) : find.fire || find.relic.id === InselAdventure.RelicLog.FALL ? phrase("prompt.lookTitle", { title: find.relic.title }) : find.gate || find.relic.has(Holds) ? phrase("prompt.openTitle", { title: find.relic.title }) : find.relic.stays ? phrase("prompt.lookTitle", { title: find.relic.title }) : phrase("prompt.takeTitle", { title: find.relic.title }),
-                    x: S.px, z: S.pz, markerScale: 1 };
+                const title = find.relic.title, says = find.thing ? find.thing.asks(find)
+                    : find.relic.has(Holds) ? { label: phrase("prompt.open"), prompt: phrase("prompt.openTitle", { title }) }
+                        : find.relic.stays ? { label: phrase("prompt.view"), prompt: phrase("prompt.lookTitle", { title }) }
+                            : { label: phrase("prompt.take"), prompt: phrase("prompt.takeTitle", { title }) };
+                act = { kind: "find", find: find, label: says.label, prompt: says.prompt, x: S.px, z: S.pz, markerScale: 1 };
             } else if (game.siting && !S.swimming) {
                 act = sitingAction();
             } else if (parts.chosen && !S.swimming) {
@@ -246,8 +248,8 @@
                 const face = rockFaceHere();
                 const spotHere = InselAdventure.MiningRules.spotNear(game.mineSpots, face.x, face.y, face.z);
                 const tiredHere = spotHere && InselAdventure.MiningRules.exhausted(spotHere, absHours());
-                act = { kind: "mine", face: face, label: face.fall ? phrase("prompt.clearRubble") : face.ore ? phrase("prompt.mineVein") : phrase("prompt.mineRock"),
-                    prompt: face.fall ? Tools.held(S, Mines).says("clearFall", { left: face.left })
+                act = { kind: "mine", face: face, label: face.clears ? phrase("prompt.clearRubble") : face.ore ? phrase("prompt.mineVein") : phrase("prompt.mineRock"),
+                    prompt: face.clears ? Tools.held(S, Mines).says("clearFall", { left: face.left })
                         : face.ore ? (tiredHere ? phrase("prompt.breakLabelOutVein", { label: ITEMS[face.ore].label }) : phrase("prompt.breakLabelOutVein2", { label: ITEMS[face.ore].label }))
                             : tiredHere
                                 ? phrase("prompt.mineRockSpotExhausted")

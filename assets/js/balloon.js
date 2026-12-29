@@ -167,8 +167,6 @@
     function hang(site) {
         const THREE = site.THREE, parts = site.scene.parts, swing = new Swing(), place = site.place, basket = new THREE.Group();
         const wind = { uDrag: { value: new THREE.Vector4(0, 0, 1, 0) }, uBlow: { value: new THREE.Vector2(0, 0) } };
-        /* Free of tall grass, so that the finds are seen. */
-        site.glade = [0.6, 6.8, 5.0];
         oak(site);
         function blown(name, way) {
             const levels = [parts[name].group, parts[name].far].map(function (group) {

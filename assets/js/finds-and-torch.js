@@ -13,7 +13,7 @@
             reducedMotion, models, _up, pParts, places, S, initAudio, noiseBurst, sfx, closeOtherDialogs, dialogsChanged, recordDiscovery, toast,
             refreshHUD, bumpChip, isNight
         } = game;
-        const Items = InselAdventure.Items, { GivesLight } = InselAdventure.ItemAbilities, { Tells, KnowsFires, Shines } = InselAdventure.RelicAbilities;
+        const Items = InselAdventure.Items, { GivesLight } = InselAdventure.ItemAbilities, { Tells, Shines } = InselAdventure.RelicAbilities;
         const $ = function (id) {
             return document.getElementById(id);
         };
@@ -42,24 +42,8 @@
             if (places.log.has(relic.id)) {
                 return;
             }
-            if (relic.id === InselAdventure.RelicLog.FALL) {
-                sfx.denied();
-                toast(InselAdventure.Tools.choose(S, InselAdventure.ToolAbilities.Mines) ? phrase("findsAndTorch.tunnelHasCollapsedTake")
-                    : phrase("findsAndTorch.tunnelHasCollapsedPickaxe"));
-                return;
-            }
-            if (find.fire) {
-                lightFire(find); return;
-            }
-            if (find.gate) {
-                const { found: discs, all } = places.log.keys(relic.id);
-                if (discs < all) {
-                    sfx.denied(); toast(phrase("findsAndTorch.threeRoundHollowsEach", { discs, all })); return;
-                }
-                places.log.add(relic.id);
-                sfx.fanfare(); noiseBurst(3.2, 180, 0.35);
-                toast(phrase("findsAndTorch.discsClickIntoPlace"));
-                game.saving.saveGame("action");
+            if (find.thing) {
+                find.thing.used(find, { S, sfx, toast, noiseBurst, saveGame: (/** @type {string} */ why) => game.saving.saveGame(why) });
                 return;
             }
             function done() {
@@ -74,30 +58,6 @@
                 done();
             } else {
                 game.work.beginAction("pick", { x: find.x, z: find.z, r: 0, height: find.y - S.py + 0.05 }, done);
-            }
-        }
-        /** The three bowls in the temple of fire and the gate they open. */
-        function lightFire(find) {
-            if (find.fire === "gate") {
-                sfx.denied();
-                toast(phrase("findsAndTorch.sunMadeFlamesThree"));
-                return;
-            }
-            if (!(S.torch > 0)) {
-                sfx.denied(); toast(phrase("findsAndTorch.stillSomeOldCoal")); return;
-            }
-            const result = places.lightBowl(find.fire);
-            noiseBurst(0.7, 900, 0.22);
-            if (result === "wrong") {
-                sfx.denied();
-                toast((places.log.can(KnowsFires) ? phrase("findsAndTorch.coldDraftAllFires") : phrase("findsAndTorch.coldDraftAllFiresGo")));
-            } else if (result === "open") {
-                sfx.fanfare(); noiseBurst(4.5, 140, 0.4);
-                toast(phrase("findsAndTorch.allThreeFiresBurning"));
-                game.saving.saveGame("action");
-            } else {
-                sfx.pickup();
-                toast(phrase("findsAndTorch.fireBlazesUpBurns"));
             }
         }
         function refreshFinds() {

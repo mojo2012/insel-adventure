@@ -134,14 +134,13 @@
             tire(1.8);
             sfx.smash();
             chipBurst(face.x, face.y, face.z, vein ? vein.settings.chips : 0x8d8a80, 16, 3.0, 2.4);
-            if (face.fall) {
+            if (face.clears) {
                 S.inv.stone += 1; S.totals.stone += 1;
                 bumpChip("stone");
-                if (places.clearFall(1)) {
-                    sfx.fell(); sfx.fanfare(); toast(phrase("rockWork.lastBoulderRollsAway"));
+                if (face.clears.blow()) {
+                    sfx.fell(); sfx.fanfare(); toast(face.clears.says("opens"));
                 } else {
-                    const left = face.left - 1;
-                    toast(phrase("rockWork.n1StoneLeftLeft", { left }));
+                    toast(face.clears.says("progress", { left: face.clears.left }));
                 }
             } else {
                 const tired = rules.exhausted(rules.spotNear(mineSpots, face.x, face.y, face.z), now);
@@ -176,7 +175,7 @@
             }
             mineCooldownUntil = performance.now() + 900;
             game.work.beginAction("smash", { x: face.x, z: face.z, r: 0.4, stay: true }, function () {
-                if (face.ore || face.fall) {
+                if (face.ore || face.clears) {
                     strikeVein(face); return;
                 }
                 const now = absHours();

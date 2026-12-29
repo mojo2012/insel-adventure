@@ -5,9 +5,10 @@ const IA = require("../assets/js/core.js") && globalThis.InselAdventure;
 require("../assets/js/terrain-erosion.js");
 require("../assets/js/terrain-places.js");
 const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
-const Plan = require("../assets/js/mine-plan.js");
+const { Rails } = require("../assets/js/mine-plan.js");
 const { CaveField } = require("../assets/js/interiors.js");
 const { RelicLog } = require("../assets/js/relics.js");
+const rails = new Rails(IA.GameData.caves.colliery.rails), lorry = IA.Fixtures.ability("lorry", IA.FixtureAbilities.RollsOnRails);
 
 function mine() {
     const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND)), before = Float32Array.from(terrain.heights), changed = terrain.places.open();
@@ -30,8 +31,8 @@ test("late places change the ground only after planting and only around them", (
 
 test("rails run through open galleries", () => {
     const { field } = mine();
-    for (let s = 0; s <= Plan.main.length; s += 0.5) {
-        const p = Plan.main.at(s);
+    for (let s = 0; s <= rails.length; s += 0.5) {
+        const p = rails.at(s);
         if (p.z > 0) {
             continue;
         }
@@ -43,17 +44,17 @@ test("rails run through open galleries", () => {
 test("a lorry rolls, stops by itself and stays on the free track", () => {
     const cart = { s: 20, v: 0 };
     for (let i = 0; i < 200; i++) {
-        Plan.roll(cart, 0.02, 1, 0, 0, 100);
+        lorry.roll(cart, 0.02, 1, 0, 0, 100);
     }
     assert.ok(cart.v > 3 && cart.v <= 7.5);
     for (let i = 0; i < 6000; i++) {
-        Plan.roll(cart, 0.02, 0, 0, 0, 1000);
+        lorry.roll(cart, 0.02, 0, 0, 0, 1000);
     }
     assert.equal(cart.v, 0);
     let bump = 0;
     cart.s = 20;
     for (let i = 0; i < 2000; i++) {
-        bump = Math.max(bump, Plan.roll(cart, 0.02, 1, 0, 0, 90)); assert.ok(cart.s <= 90);
+        bump = Math.max(bump, lorry.roll(cart, 0.02, 1, 0, 0, 90)); assert.ok(cart.s <= 90);
     }
     assert.ok(bump > 1);
 });
@@ -69,11 +70,11 @@ test("veins give their ore, worked-out ones little, gold is rare", () => {
 
 test("the cleared gallery survives a save and is no find", () => {
     const log = new RelicLog(), count = log.count();
-    assert.equal(log.add(RelicLog.FALL), true);
+    assert.equal(log.add("minefall"), true);
     assert.equal(log.count(), count);
     const next = new RelicLog();
     next.restore(log.serialize());
-    assert.equal(next.has(RelicLog.FALL), true);
+    assert.equal(next.has("minefall"), true);
 });
 
 test("the pickaxe is not in the starting kit", () => {

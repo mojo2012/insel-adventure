@@ -13,7 +13,7 @@ require("../assets/js/terrain-erosion.js");
 require("../assets/js/terrain-places.js");
 const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
 const { CaveField, SolidBoxes } = require("../assets/js/interiors.js");
-const { RelicLog } = require("../assets/js/relics.js"), { Relics } = globalThis.InselAdventure;
+const { Relics } = globalThis.InselAdventure;
 const { load, loadScenes } = require("../assets/js/model-store.js");
 const { read } = require("../assets/js/place-scenes.js");
 const { packed, read: files, names, SCENES, MODELS } = require("../tools/models/pack.js");
@@ -102,8 +102,8 @@ test("the great mine has its veins in the wall, facing open space, and the fall 
     }
     /* Posts, shaft, bench, barrels, crates, pump, lorries, crystals. */
     assert.equal(scene.obstacles.length, 20);
-    const fall = scene.until[RelicLog.FALL];
-    assert.deepEqual(Object.keys(scene.until), [RelicLog.FALL]);
+    const fall = scene.until.minefall;
+    assert.deepEqual(Object.keys(scene.until), ["minefall"]);
     assert.equal(fall.obstacles.length, 1);
     assert.ok(fall.group.children.length > 0 && !scene.obstacles.some((o) => Math.hypot(o[0] - fall.x, o[1] - fall.z) < 0.1));
     /* Too wide to squeeze by on either side of the gallery. */
@@ -242,11 +242,11 @@ test("finds of temples, village, ships and balloon are in their scene, once", as
 
 test("both gates shut the way until they are opened", async () => {
     const all = await scenes(), models = await store(), sun = read(THREE, all.temple, materials(), models), fire = read(THREE, all.firetemple, materials(), models);
-    const gate = sun.until[RelicLog.GATE], stone = fire.until[RelicLog.FIRE], Plan = require("../assets/js/temple-plan.js");
+    const gate = sun.until.sungate, stone = fire.until.firegate;
     assert.ok(gate.group.children.length && gate.solids.length === 1 && gate.solids[0].y1 - gate.y > 2);
     assert.ok(!sun.solids.some((b) => Math.abs(b.x - gate.x) < 0.9 && Math.abs(b.z - gate.z) < 0.2 && b.y0 < gate.y + 1 && b.y1 > gate.y + 1));
     assert.ok(stone.group.children.length);
-    assert.deepEqual(stone.obstacles.map((o) => o.map((v) => +v.toFixed(3))), [[Plan.GATE.x, Plan.GATE.z, Plan.GATE.r]]);
+    assert.deepEqual(stone.obstacles.map((o) => o.map((v) => +v.toFixed(3))), [[0, -60.2, 1.75]]);
 });
 
 test("the sun temple is a filled pyramid, not a hollow shell", async () => {

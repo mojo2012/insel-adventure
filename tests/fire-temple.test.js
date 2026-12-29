@@ -26,16 +26,8 @@ test("the temple of fire stands on the flank of the volcano, on dry level ground
     }
 });
 
-test("only the order of the picture opens the gate", () => {
-    let state = { burning: [] };
-    for (const [i, id] of ["snake", "bird", "jaguar"].entries()) {
-        state = Plan.light(state.burning, id);
-        assert.equal(state.result, i === 2 ? "open" : "lit");
-    }
-    assert.deepEqual(Plan.light([], "bird"), { burning: [], result: "wrong" });
-    assert.deepEqual(Plan.light(["snake"], "jaguar"), { burning: [], result: "wrong" });
-    assert.deepEqual(Plan.light(["snake"], "snake"), { burning: ["snake"], result: "same" });
-});
+/* The gate as it is in the scene file, see scenes.test.js. */
+const GATE = { z: -60.2, r: 1.75 };
 
 test("lava and spring lie open in the floor and leave a way between them", () => {
     const pools = Plan.PLAN.lava.concat([[...Plan.PLAN.pool.slice(0, 2), Plan.PLAN.pool[2] + 0.12, Plan.PLAN.pool[3]]]);
@@ -49,23 +41,23 @@ test("lava and spring lie open in the floor and leave a way between them", () =>
 });
 
 test("bowls stand in the hall and the gate closes the passage", () => {
-    for (const b of Plan.BOWLS) {
+    for (const b of Plan.PLAN.bowls) {
         assert.ok(field.wallLocal(b.x, field.floorLocal(b.x, b.z) + 1, b.z) < -0.8, b.id);
     }
     let half = 0;
-    while (field.wallLocal(half, field.floorLocal(0, Plan.GATE.z) + 1.1, Plan.GATE.z) < 0) {
+    while (field.wallLocal(half, field.floorLocal(0, GATE.z) + 1.1, GATE.z) < 0) {
         half += 0.05;
     }
-    assert.ok(half - Plan.GATE.r < 0.84, "gap beside the gate: " + (half - Plan.GATE.r));
+    assert.ok(half - GATE.r < 0.84, "gap beside the gate: " + (half - GATE.r));
 });
 
 test("the opened gate survives a save and is no find", () => {
     const log = new RelicLog();
-    assert.equal(log.add(RelicLog.FIRE), true);
+    assert.equal(log.add("firegate"), true);
     assert.equal(log.count(), 0);
     const next = new RelicLog();
     next.restore(log.serialize());
-    assert.equal(next.has(RelicLog.FIRE), true);
+    assert.equal(next.has("firegate"), true);
 });
 
 test("the hall of lava heats the way between the lakes, stepping in is touch", () => {

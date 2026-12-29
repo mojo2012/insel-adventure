@@ -136,8 +136,8 @@ test("collecting and interacting are separate: E never collects, F never interac
         { kind: "door", door: "door" }, { kind: "sleep", spot: "bed" },
         { kind: "shakeApples", tree: "apple" }, { kind: "harvest", hole: "hole" },
         { kind: "fishTrap", trap: "trap", trapTotal: 0 },
-        { kind: "find", find: { fire: "bowl", relic: { id: "fire" } } },
-        { kind: "find", find: { gate: true, relic: { id: "gate" } } },
+        { kind: "find", find: { thing: {}, relic: { id: "fire", stays: true } } },
+        { kind: "find", find: { thing: {}, relic: { id: "gate" } } },
         { kind: "find", find: { relic: { id: "statue", stays: true } } }]) {
         const f = fakeGame({ nearAction: act });
         f.actions.collect();

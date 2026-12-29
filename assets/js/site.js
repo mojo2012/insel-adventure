@@ -11,7 +11,7 @@
  *
  * Where such places lie and how many there are is a matter of the island: places in data/world.js.
  * What stands there is in assets/scenes/<id>.glb. What it says on the map is under ui.sights in lang/.
- * How a place shapes the ground and what it keeps free is in abilities/site-ground.js.
+ * How a place shapes the ground and what it keeps free is in abilities/site-ground.js, what moves there in fixture.js.
  *
  * The frame of a place: x to its left, z out of its front, y up from its ground.
  * No DOM and no Three.js in here.
@@ -100,12 +100,15 @@
             return this.settings.forms[this.entity.entry.form];
         }
     }
-    /** Has veins and a fall of rock for the pickaxe: marked in its scene file. */
-    class Diggings extends Ability {}
-    /** Has rails with a lorry that still runs, see mine-cart.js. */
-    class Railway extends Ability {}
-    /** Has bowls of fire that open a gate, see fire-temple.js. */
-    class FireBowls extends Ability {}
+    /** Has rails (rails in data/caves.js) with a lorry that still runs, see mine-cart.js. */
+    class Railway extends Ability {
+        static fields = {
+            lorry: f.text(),                                              // what rolls there, in fixtures/
+            starts: f.metres(-300, 300),                                  // where it stands at first: z in the frame of the place
+            from: f.metres(0, 300), end: f.metres(0, 300),                // the ends of the track, on which it does not roll
+            shut: f.optional(f.group({ by: f.text(), at: f.metres(-300, 300) }))   // what bars the track until it is open, in fixtures/, and the z where the lorry stops until then
+        };
+    }
     /** Lakes of lava in a hall; the lakes are in data/caves.js. */
     class LavaHall extends Ability {
         static fields = { wide: f.metres(1, 100), from: f.metres(-300, 0), to: f.metres(-300, 0), low: f.metres(-50, 50), high: f.metres(-50, 50) };   // the hall in the frame of the place: half its width, z, y
@@ -116,7 +119,14 @@
         }
     }
     /** Hangs in a tree and moves with the wind, see balloon.js. */
-    class HangsInTree extends Ability {}
+    class HangsInTree extends Ability {
+        static fields = { glade: f.each(f.metres(-100, 100), 3) };        // below it no tall grass: [x, z, radius] in its frame
+        /** The glade on the island. */
+        get glade() {
+            const own = this.settings.glade, at = this.entity.toWorld(own[0], own[1]);
+            return { x: at.x, z: at.z, r: own[2] };
+        }
+    }
 
     /* ---------- What it is in the sea ---------- */
     /** Lies so high in the water that no fish swims there. */
@@ -215,7 +225,7 @@
 
     InselAdventure.Site = Site;
     InselAdventure.Sites = Sites;
-    InselAdventure.SiteAbilities = { Stands: Stands, Hollow: Hollow, ManyForms: ManyForms, Diggings: Diggings, Railway: Railway, FireBowls: FireBowls, LavaHall: LavaHall,
+    InselAdventure.SiteAbilities = { Stands: Stands, Hollow: Hollow, ManyForms: ManyForms, Railway: Railway, LavaHall: LavaHall,
         HangsInTree: HangsInTree, FillsWater: FillsWater, BreaksWaves: BreaksWaves, Walled: Walled, OldRoads: OldRoads, OnMap: OnMap };
     if (typeof module !== "undefined" && module.exports) {
         module.exports = { Site: Site, Sites: Sites, SiteAbilities: InselAdventure.SiteAbilities };

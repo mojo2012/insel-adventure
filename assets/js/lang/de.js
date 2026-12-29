@@ -1117,6 +1117,38 @@
                 slideDesc: "Schnell am Seil hinuntergleiten. Langsam hinunterklettern geht mit S oder dem Joystick nach unten."
             }
         },
+        fixtures: {
+            sungate: {
+                name: "Das Tor der drei Sonnen",
+                missing: "Drei runde Vertiefungen, so groß wie Teller. Du hast {found} von {all} Sonnenscheiben.",
+                opens: "Die Scheiben rasten ein. Das Tor versinkt knirschend im Boden!"
+            },
+            firegate: {
+                name: "Das Tor des Feuers",
+                bowls: {
+                    snake: "Feuerschale der Schlange",
+                    bird: "Feuerschale des Vogels",
+                    jaguar: "Feuerschale des Jaguars"
+                },
+                shut: "Eine Sonne aus Flammen, darunter drei Tiere. Das Tor rührt sich nicht. Drei Feuerschalen stehen in der Halle, alle kalt.",
+                noFire: "Hier liegt noch alte Kohle. Zum Anzünden brauchst du Feuer in der Hand (Taste T).",
+                lit: "Das Feuer lodert auf und brennt ruhig weiter.",
+                wrong: "Ein kalter Luftzug, und alle Feuer gehen aus. Die Reihenfolge stimmt nicht. Vielleicht verrät oben im Schrein ein Bild mehr.",
+                wrongKnown: "Ein kalter Luftzug, und alle Feuer gehen aus. Die Reihenfolge stimmt nicht. Sieh dir die Bildtafel der drei Tiere noch einmal im Logbuch an.",
+                opens: "Alle drei Feuer brennen. Der Boden bebt, und das Tor versinkt. Dahinter glüht es rot!"
+            },
+            minefall: {
+                name: "Eingestürzter Stollen",
+                takePick: "Hier ist der Stollen eingestürzt. Nimm die Spitzhacke in die Hand (Taste Q oder Inventar) und räume den Weg frei.",
+                noPick: "Hier ist der Stollen eingestürzt. Mit einer Spitzhacke kämst du durch. Vielleicht liegt in der Schmiede der Siedlung noch eine.",
+                progress: "+1 Stein — noch {left} {left|Schlag|Schläge}, dann ist der Stollen frei.",
+                opens: "Der letzte Brocken rollt weg. Der Stollen ist frei, kalte Luft zieht heraus!"
+            },
+            lorry: {
+                enter: "<b>E</b> — in die Lore steigen",
+                sitting: "Du sitzt in der Lore. Vorwärts und rückwärts lassen sie rollen, E steigt aus."
+            }
+        },
         relics: {
             hook: {
                 title: "Angelhaken aus Muschel",
@@ -1765,17 +1797,7 @@
             },
             findsAndTorch: {
                 findCountTotal: "Fundstück {count}/{total}",
-                tunnelHasCollapsedTake: "Hier ist der Stollen eingestürzt. Nimm die Spitzhacke in die Hand (Taste Q oder Inventar) und räume den Weg frei.",
-                tunnelHasCollapsedPickaxe: "Hier ist der Stollen eingestürzt. Mit einer Spitzhacke kämst du durch. Vielleicht liegt in der Schmiede der Siedlung noch eine.",
-                threeRoundHollowsEach: "Drei runde Vertiefungen, so groß wie Teller. Du hast {discs} von {all} Sonnenscheiben.",
-                discsClickIntoPlace: "Die Scheiben rasten ein. Das Tor versinkt knirschend im Boden!",
                 titleFoundList: "{title}: {list} gefunden.",
-                sunMadeFlamesThree: "Eine Sonne aus Flammen, darunter drei Tiere. Das Tor rührt sich nicht. Drei Feuerschalen stehen in der Halle, alle kalt.",
-                stillSomeOldCoal: "Hier liegt noch alte Kohle. Zum Anzünden brauchst du Feuer in der Hand (Taste T).",
-                coldDraftAllFires: "Ein kalter Luftzug, und alle Feuer gehen aus. Die Reihenfolge stimmt nicht. Sieh dir die Bildtafel der drei Tiere noch einmal im Logbuch an.",
-                coldDraftAllFiresGo: "Ein kalter Luftzug, und alle Feuer gehen aus. Die Reihenfolge stimmt nicht. Vielleicht verrät oben im Schrein ein Bild mehr.",
-                allThreeFiresBurning: "Alle drei Feuer brennen. Der Boden bebt, und das Tor versinkt. Dahinter glüht es rot!",
-                fireBlazesUpBurns: "Das Feuer lodert auf und brennt ruhig weiter.",
                 findsCountTotal: "Fundstücke {count}/{total}",
                 nothingFoundYetOld: "Noch nichts gefunden. Alte Dinge liegen in Höhlen, Ruinen und verlassenen Orten.",
                 lampGoesOutWater: "Im Wasser geht die Lampe aus.",
@@ -1787,9 +1809,6 @@
                 pitchDarkPressLight: "Hier ist es stockdunkel. Mit T zündest du die Karbidlampe an.",
                 pitchDarkPressLightOne: "Hier ist es stockdunkel. Mit T zündest du eine deiner Fackeln an ({torch} dabei).",
                 pitchDarkHaveNo: "Hier ist es stockdunkel und du hast keine Fackel dabei. Fackeln machst du aus 1 Birkenkleber und 1 Holz (Taste B, Versorgung)."
-            },
-            fireTemple: {
-                gateFire: "Das Tor des Feuers"
             },
             fishing: {
                 justMissedAnimalDarted: "Knapp daneben — das Tier ist weggeflitzt. Noch einmal versuchen!",
@@ -1985,7 +2004,6 @@
                 letGo: "Loslassen",
                 climbSidewaysLetGo: "<b>W</b>/<b>S</b> — klettern, <b>A</b>/<b>D</b> — seitlich, <b>E</b> — loslassen",
                 get: "Einsteigen",
-                getIntoMineCart: "<b>E</b> — in die Lore steigen",
                 light: "Anzünden",
                 view: "Ansehen",
                 open: "Öffnen",
@@ -2138,9 +2156,6 @@
                 placesFoundLandmarksCount: "Orte: {foundLandmarks}/{count} · Fundstücke: {count2}/{total}. Eingetragen wird, was du entdeckst, findest, herstellst und erreichst.",
                 nothingRecordedYetDiscover: "Noch nichts eingetragen. Entdecke Orte, finde Fundstücke, stelle Rezepte her — alles landet hier mit Tag und Jahreszeit.",
                 countNoteLimitCharacters: "{count} / {NOTE_LIMIT} Zeichen"
-            },
-            mineCart: {
-                sittingMineCartForward: "Du sitzt in der Lore. Vorwärts und rückwärts lassen sie rollen, E steigt aus."
             },
             minimap: {
                 myHouse: "mein Haus",
@@ -2342,10 +2357,6 @@
                 harvestPluralBushWill: "+{harvest} {plural} von deinem Strauch! Morgen trägt er wieder.",
                 harvestPluralPalmWill: "+{harvest} {plural} von deiner Palme! In 2 Tagen trägt sie wieder."
             },
-            places: {
-                gateThreeSuns: "Das Tor der drei Sonnen",
-                collapsedTunnel: "Eingestürzter Stollen"
-            },
             playerClimbing: {
                 tree: "Baum",
                 wallSteepUnbrokenBut: "Die Wand ist steil und durchgehend — aber dafür bist du zu erschöpft. Ruhe dich erst aus.",
@@ -2409,8 +2420,6 @@
                 sitDownRestGet: "Du setzt dich hin und ruhst dich aus. Aufstehen mit Taste X."
             },
             rockWork: {
-                lastBoulderRollsAway: "Der letzte Brocken rollt weg. Der Stollen ist frei, kalte Luft zieht heraus!",
-                n1StoneLeftLeft: "+1 Stein — noch {left} {left|Schlag|Schläge}, dann ist der Stollen frei.",
                 veinNearlyEmptyFew: "Diese Ader ist fast leer. In ein paar Tagen legt der Berg wieder etwas frei.",
                 n1StoneJustBarren: "+1 Stein — nur taubes Gestein, schlag weiter.",
                 onlySplintersKeepStriking: "Nur Splitter, schlag weiter.",
@@ -2504,11 +2513,6 @@
                 takeOutAmountPlural: "Entnehmen: {amount} {plural}",
                 store: "Einlagern",
                 takeOut: "Entnehmen"
-            },
-            templePlan: {
-                fireBowlSnake: "Feuerschale der Schlange",
-                fireBowlBird: "Feuerschale des Vogels",
-                fireBowlJaguar: "Feuerschale des Jaguars"
             },
             treePlanting: {
                 giantSpruce: "Riesenfichte",

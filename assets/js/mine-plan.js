@@ -1,8 +1,8 @@
 /**
- * Insel Adventure - the great mine "Sankt Barbara": its rails and its work.
+ * Insel Adventure - the great mine "Sankt Barbara": its rails.
  *
- * How a lorry rolls along the line, for the ride (mine-cart.js). What a vein gives is in
- * wilds/stones.js. Galleries, rails and the fall of rock are in data/caves.js.
+ * The line a lorry follows, for the ride (mine-cart.js); how it rolls is in fixture.js. What a vein
+ * gives is in wilds/stones.js. Galleries and rails are in data/caves.js.
  * What stands there, the rails too, is in assets/scenes: colliery.glb inside the
  * mountain, settlement.glb before it. Metres in the frame of the mine: x to the
  * side, z out of the mountain, the mouth at z = 0.
@@ -13,12 +13,7 @@
 
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.caves)) {
-        require("./data/caves.js");
-    }
     const MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
-
-    const PLAN = InselAdventure.GameData.caves.colliery;
 
     /** A smooth line through points [z, x] with the way along it. */
     class Rails {
@@ -69,31 +64,8 @@
             return best;
         }
     }
-    const main = new Rails(PLAN.rails);
 
-    /**
-     * One step of a rolling lorry. cart: { s, v }; push -1..1 along growing s;
-     * slope: rise per metre along s; from, to: the free piece of the track.
-     * Returns the speed of a bump against its end, or 0.
-     */
-    function roll(cart, dt, push, slope, from, to) {
-        const drag = 0.16 + Math.abs(cart.v) * 0.05, pull = push * 2.6 - 9.8 * slope * 0.6;
-        let v = cart.v + pull * dt;
-        /* Rolling resistance slows down, but never pushes back. */
-        const slowed = drag * dt * (push ? 0.6 : 1);
-        v = Math.abs(v) <= slowed && !push ? 0 : v - Math.sign(v) * Math.min(Math.abs(v), slowed);
-        cart.v = clamp(v, -7.5, 7.5);
-        cart.s += cart.v * dt;
-        if (cart.s >= from && cart.s <= to) {
-            return 0;
-        }
-        const hit = Math.abs(cart.v);
-        cart.s = clamp(cart.s, from, to);
-        cart.v = hit > 1 ? -cart.v * 0.25 : 0;
-        return hit;
-    }
-
-    InselAdventure.MinePlan = { PLAN: PLAN, FALL: PLAN.fall, Rails: Rails, main: main, roll: roll, START: main.nearest(0, 17) };
+    InselAdventure.MinePlan = { Rails: Rails };
     if (typeof module !== "undefined" && module.exports) {
         module.exports = InselAdventure.MinePlan;
     }

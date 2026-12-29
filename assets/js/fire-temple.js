@@ -1,18 +1,12 @@
 /**
- * Insel Adventure - what lives in the temple of fire: lava, sparks, the three
- * fire bowls and the gate they open.
- *
- * The bowls have to be lit in the order the picture in the shrine shows, see
- * temple-plan.js. The gate stays open once it was opened; until then the
- * fires burn only as long as the game runs.
+ * Insel Adventure - what lives in the temple of fire: lava, sparks and the flames
+ * in the bowls of fire. What the bowls do is in fixture.js (OpenedByFires).
  */
 (function (global) {
     "use strict";
 
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
-    const Plan = InselAdventure.TemplePlan;
 
     const LAVA_VERTEX = "varying vec2 vAt;\nattribute vec2 aAt;\nvoid main() { vAt = aAt; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
     /* Dark crust drifting on the glow, brighter where it breaks. */
@@ -43,12 +37,11 @@
         return { x: x, z: z };
     }
     /**
-     * o: { cave: { place, field, root, inside, scene }, log: RelicLog, reducedMotion }.
+     * o: { cave: { place, field, inside }, fires: the OpenedByFires of its gate, if any, reducedMotion }.
      */
     function create(THREE, o) {
-        const field = o.cave.field, place = o.cave.place, inside = o.cave.inside, plan = field.plan, FIRE = InselAdventure.RelicLog.FIRE;
+        const field = o.cave.field, place = o.cave.place, inside = o.cave.inside, plan = field.plan, fires = o.fires;
         const clock = { value: 0 };
-        let burning = [], opened = 0;
         const Atmosphere = InselAdventure.Atmosphere;
         const lava = new THREE.ShaderMaterial({ uniforms: { uTime: clock }, vertexShader: LAVA_VERTEX, fragmentShader: LAVA_FRAGMENT, side: THREE.DoubleSide, fog: false });
 
@@ -95,78 +88,34 @@
         sparks.frustumCulled = false; sparks.renderOrder = 6;
         inside.add(sparks);
 
-        const bowls = Plan.BOWLS.map(function (b) {
-            const y = field.floorLocal(b.x, b.z) + 1.08, p = field.toWorld(b.x, b.z), flame = InselAdventure.TorchFlame.create(THREE, { reducedMotion: o.reducedMotion });
-            flame.mesh.position.set(b.x, y, b.z); flame.mesh.scale.setScalar(8); flame.mesh.visible = false;
+        /* The flames hang in the frame of the cave. */
+        const bowls = (fires ? fires.entity.bowls : []).map(function (/** @type {any} */ b) {
+            const at = field.toLocal(b.x, b.z), y = b.y - place.h, flame = InselAdventure.TorchFlame.create(THREE, { reducedMotion: o.reducedMotion });
+            flame.mesh.position.set(at.x, y, at.z); flame.mesh.scale.setScalar(8); flame.mesh.visible = false;
             inside.add(flame.mesh);
-            return { flame: flame, light: lightAt(b.x, y + 0.9, b.z, 2.4), find: { fire: b.id, relic: { id: "fire-" + b.id, stays: true, title: b.title }, x: p.x, y: place.h + y, z: p.z } };
+            return { id: b.id, flame: flame, light: lightAt(at.x, y + 0.9, at.z, 2.4) };
         });
-
-        /* The gate: one slab with the sun of fire. */
-        const gate = o.cave.scene.until[FIRE], low = gate.y;
-        inside.add(gate.group);
-        const block = gate.obstacles[0], door = field.toWorld(0, Plan.GATE.z + 0.8);
-        const gateFind = { fire: "gate", relic: { id: FIRE, stays: true, title: phrase("fireTemple.gateFire") }, x: door.x, y: place.h + low + 1.2, z: door.z };
-
-        function open() {
-            return o.log.has(FIRE);
-        }
-        function burns(i) {
-            return open() || burning.indexOf(Plan.BOWLS[i].id) >= 0;
-        }
-
-        return {
-            /** Bowl or gate within reach, like a find of the places; null when nothing is left to do. */
-            nearest: function (x, y, z) {
-                let best = null, bestD = 2.2;
-                if (open()) {
-                    return null;
-                }
-                bowls.forEach(function (b, i) {
-                    const d = Math.hypot(b.find.x - x, b.find.z - z); if (d < bestD && Math.abs(b.find.y - y - 1) < 2 && !burns(i)) {
-                        best = b.find; bestD = d;
-                    }
-                });
-                return best || (Math.hypot(door.x - x, door.z - z) < 2.8 && Math.abs(gateFind.y - y - 1.2) < 2 ? gateFind : null);
-            },
-            /** Holds fire to a bowl; see TemplePlan.light for the answer. */
-            light: function (id) {
-                const next = Plan.light(burning, id);
-                burning = next.burning;
-                bowls.forEach(function (b) {
-                    if (b.find.fire === id) {
+        if (fires) {
+            fires.entity.on("lit", function (/** @type {string} */ id) {
+                bowls.forEach(function (/** @type {any} */ b) {
+                    if (b.id === id) {
                         b.flame.reset();
                     }
                 });
-                if (next.result === "open") {
-                    o.log.add(FIRE);
-                }
-                return next.result;
-            },
-            /** The game starts anew: no bowl burns. */
-            reset: function () {
-                burning = [];
-            },
+            });
+        }
+
+        return {
             /** dt 0 or missing: nothing moves, but what is seen fits the state. */
             update: function (x, y, z, dt, within) {
-                const list = field.obstacles, there = list.indexOf(block), wide = open() ? 1 : 0, embers = Atmosphere.embers;
+                const embers = Atmosphere.embers;
                 let k;
-                if (opened !== wide) {
-                    opened = Math.max(0, Math.min(1, opened + (wide ? (dt || 0) / 5 : -1))); gate.group.position.y = -3.05 * opened;
-                }
-                if (opened > 0.75) {
-                    if (there >= 0) {
-                        list.splice(there, 1);
-                    }
-                } else if (there < 0) {
-                    list.push(block);
-                }
                 if (!within) {
                     embers.fill(0); return;
                 }
                 clock.value = (clock.value + (dt || 0) * (o.reducedMotion ? 0.3 : 1)) % 3600;
-                bowls.forEach(function (b, i) {
-                    b.light.on = b.flame.mesh.visible = burns(i);
+                bowls.forEach(function (/** @type {any} */ b) {
+                    b.light.on = b.flame.mesh.visible = fires.burns(b.id);
                     if (b.light.on) {
                         b.light.flicker = b.flame.update(dt || 0, { power: 1, night: 1 });
                     }

@@ -1117,6 +1117,38 @@
                 slideDesc: "Glide down the rope quickly. To climb down slowly, use S or push the joystick down."
             }
         },
+        fixtures: {
+            sungate: {
+                name: "The Gate of the Three Suns",
+                missing: "Three round hollows, each the size of a plate. You have {found} of {all} sun discs.",
+                opens: "The discs click into place. With a grinding sound, the gate sinks into the ground!"
+            },
+            firegate: {
+                name: "The Gate of Fire",
+                bowls: {
+                    snake: "Fire bowl of the snake",
+                    bird: "Fire bowl of the bird",
+                    jaguar: "Fire bowl of the jaguar"
+                },
+                shut: "A sun made of flames, three animals below it. The gate doesn't budge. Three fire bowls stand in the hall, all of them cold.",
+                noFire: "There is still some old coal here. To light it you need fire in your hand (key T).",
+                lit: "The fire blazes up and burns on steadily.",
+                wrong: "A cold draft, and all the fires go out. The order is wrong. Perhaps a picture up in the shrine tells you more.",
+                wrongKnown: "A cold draft, and all the fires go out. The order is wrong. Take another look at the picture tablet of the three animals in the logbook.",
+                opens: "All three fires are burning. The ground trembles, and the gate sinks. Behind it, a red glow!"
+            },
+            minefall: {
+                name: "Collapsed tunnel",
+                takePick: "The tunnel has collapsed here. Take the pickaxe in hand (key Q or inventory) and clear the way.",
+                noPick: "The tunnel has collapsed here. With a pickaxe you could get through. Maybe there is still one in the settlement's forge.",
+                progress: "+1 stone — {left} {left|blow|blows} to go, then the tunnel is clear.",
+                opens: "The last boulder rolls away. The tunnel is clear, and cold air drifts out!"
+            },
+            lorry: {
+                enter: "<b>E</b> — get into the mine cart",
+                sitting: "You are sitting in the mine cart. Forward and backward make it roll, E gets you out."
+            }
+        },
         relics: {
             hook: {
                 title: "Shell fishhook",
@@ -1765,17 +1797,7 @@
             },
             findsAndTorch: {
                 findCountTotal: "Find {count}/{total}",
-                tunnelHasCollapsedTake: "The tunnel has collapsed here. Take the pickaxe in hand (key Q or inventory) and clear the way.",
-                tunnelHasCollapsedPickaxe: "The tunnel has collapsed here. With a pickaxe you could get through. Maybe there is still one in the settlement's forge.",
-                threeRoundHollowsEach: "Three round hollows, each the size of a plate. You have {discs} of {all} sun discs.",
-                discsClickIntoPlace: "The discs click into place. With a grinding sound, the gate sinks into the ground!",
                 titleFoundList: "{title}: found {list}.",
-                sunMadeFlamesThree: "A sun made of flames, three animals below it. The gate doesn't budge. Three fire bowls stand in the hall, all of them cold.",
-                stillSomeOldCoal: "There is still some old coal here. To light it you need fire in your hand (key T).",
-                coldDraftAllFires: "A cold draft, and all the fires go out. The order is wrong. Take another look at the picture tablet of the three animals in the logbook.",
-                coldDraftAllFiresGo: "A cold draft, and all the fires go out. The order is wrong. Perhaps a picture up in the shrine tells you more.",
-                allThreeFiresBurning: "All three fires are burning. The ground trembles, and the gate sinks. Behind it, a red glow!",
-                fireBlazesUpBurns: "The fire blazes up and burns on steadily.",
                 findsCountTotal: "Finds {count}/{total}",
                 nothingFoundYetOld: "Nothing found yet. Old things lie in caves, ruins and abandoned places.",
                 lampGoesOutWater: "The lamp goes out in water.",
@@ -1787,9 +1809,6 @@
                 pitchDarkPressLight: "It is pitch-dark here. Press T to light the carbide lamp.",
                 pitchDarkPressLightOne: "It is pitch-dark here. Press T to light one of your torches (you have {torch}).",
                 pitchDarkHaveNo: "It is pitch-dark here and you have no torch with you. You make torches from 1 birch glue and 1 wood (key B, Supplies)."
-            },
-            fireTemple: {
-                gateFire: "The Gate of Fire"
             },
             fishing: {
                 justMissedAnimalDarted: "Just missed — the animal darted away. Try again!",
@@ -1985,7 +2004,6 @@
                 letGo: "Let go",
                 climbSidewaysLetGo: "<b>W</b>/<b>S</b> — climb, <b>A</b>/<b>D</b> — sideways, <b>E</b> — let go",
                 get: "Get in",
-                getIntoMineCart: "<b>E</b> — get into the mine cart",
                 light: "Light",
                 view: "View",
                 open: "Open",
@@ -2138,9 +2156,6 @@
                 placesFoundLandmarksCount: "Places: {foundLandmarks}/{count} · Finds: {count2}/{total}. Everything you discover, find, make and achieve is recorded here.",
                 nothingRecordedYetDiscover: "Nothing recorded yet. Discover places, turn up finds, make recipes — it all ends up here with day and season.",
                 countNoteLimitCharacters: "{count} / {NOTE_LIMIT} characters"
-            },
-            mineCart: {
-                sittingMineCartForward: "You are sitting in the mine cart. Forward and backward make it roll, E gets you out."
             },
             minimap: {
                 myHouse: "My house",
@@ -2342,10 +2357,6 @@
                 harvestPluralBushWill: "+{harvest} {plural} from your bush! It will bear again tomorrow.",
                 harvestPluralPalmWill: "+{harvest} {plural} from your palm! It will bear again in 2 days."
             },
-            places: {
-                gateThreeSuns: "The Gate of the Three Suns",
-                collapsedTunnel: "Collapsed tunnel"
-            },
             playerClimbing: {
                 tree: "Tree",
                 wallSteepUnbrokenBut: "The wall is steep and unbroken — but you are too exhausted for it. Rest first.",
@@ -2409,8 +2420,6 @@
                 sitDownRestGet: "You sit down and rest. Get up with key X."
             },
             rockWork: {
-                lastBoulderRollsAway: "The last boulder rolls away. The tunnel is clear, and cold air drifts out!",
-                n1StoneLeftLeft: "+1 stone — {left} {left|blow|blows} to go, then the tunnel is clear.",
                 veinNearlyEmptyFew: "This vein is nearly empty. In a few days the mountain will lay something bare again.",
                 n1StoneJustBarren: "+1 stone — just barren rock, keep striking.",
                 onlySplintersKeepStriking: "Only splinters, keep striking.",
@@ -2504,11 +2513,6 @@
                 takeOutAmountPlural: "Take out: {amount} {plural}",
                 store: "Store",
                 takeOut: "Take out"
-            },
-            templePlan: {
-                fireBowlSnake: "Fire bowl of the snake",
-                fireBowlBird: "Fire bowl of the bird",
-                fireBowlJaguar: "Fire bowl of the jaguar"
             },
             treePlanting: {
                 giantSpruce: "Giant spruce",

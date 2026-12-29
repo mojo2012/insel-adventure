@@ -39,17 +39,17 @@ test("every find has a unique id, a text and a place on the island", () => {
 test("the sun gate opens only with all three discs and stays open", () => {
     const log = new RelicLog(), discs = ids(A.OpensGate);
     /* The gate has three hollows. */
-    assert.deepEqual(log.keys(RelicLog.GATE), { all: 3, found: 0 });
-    assert.equal(log.add(RelicLog.GATE), false);
+    assert.deepEqual(log.keys("sungate"), { all: 3, found: 0 });
+    assert.equal(log.add("sungate"), false);
     discs.forEach((id) => log.add(id));
     const before = log.count();
-    assert.equal(log.add(RelicLog.GATE), true);
+    assert.equal(log.add("sungate"), true);
     assert.equal(log.count(), before);
     const next = new RelicLog();
-    next.restore([RelicLog.GATE].concat(discs));
-    assert.equal(next.has(RelicLog.GATE), true);
-    next.restore([RelicLog.GATE]);
-    assert.equal(next.has(RelicLog.GATE), false);
+    next.restore(["sungate"].concat(discs));
+    assert.equal(next.has("sungate"), true);
+    next.restore(["sungate"]);
+    assert.equal(next.has("sungate"), false);
 });
 
 test("whoever takes a find gets what it holds, its tool or its story", () => {

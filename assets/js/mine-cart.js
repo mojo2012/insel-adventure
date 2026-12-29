@@ -2,25 +2,26 @@
  * Insel Adventure - the lorry that still runs on the rails of the great mine.
  *
  * E gets in, forward and back make it roll, E, X or a jump gets out again. It
- * stays where it is left until the game is loaded again. How it rolls stands
- * in mine-plan.js.
+ * stays where it is left until the game is loaded again. How it rolls and where one
+ * sits in it is said by its class (fixture.js), where its track ends by its place (Railway).
  */
 (function (global) {
     "use strict";
 
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(THREE, game) {
         const {
             scene, places, groundH, S, noiseBurst, tone, toast, refreshHUD, wishedDirection, resting, input
         } = game;
-        const Plan = InselAdventure.MinePlan, line = Plan.main, SEAT = 0.52, WHEELS = 0.17, FIRST = 4.6;
+        const { Railway } = InselAdventure.SiteAbilities, { RollsOnRails, Ridden } = InselAdventure.FixtureAbilities;
         const mine = places.caves.filter(function (c) {
-                return c.place.has(InselAdventure.SiteAbilities.Railway);
-            })[0], cart = { s: Plan.START, v: 0 };
-        const toWorld = mine.field.toWorld.bind(mine.field), root = new THREE.Group(), body = places.model("props/lorry");
+                return c.place.has(Railway);
+            })[0], track = mine.place.get(Railway).settings, line = new InselAdventure.MinePlan.Rails(mine.field.plan.rails), START = line.nearest(0, track.starts), cart = { s: START, v: 0 };
+        const Lorry = InselAdventure.Fixtures.get(track.lorry), lorry = new Lorry({ x: mine.place.x, y: mine.place.h, z: mine.place.z, rot: mine.place.rot });
+        const rolls = lorry.get(RollsOnRails), wheels = rolls.settings.wheels, half = rolls.settings.half, ridden = lorry.get(Ridden), sit = ridden.settings;
+        const toWorld = mine.field.toWorld.bind(mine.field), root = new THREE.Group(), body = places.model(Lorry.model);
         let riding = false, joint = 0, lean = 0;
         root.add(body);
         scene.add(root);
@@ -31,7 +32,7 @@
                 places.boxes.remove(box); box = null;
             }
             if (on) {
-                box = places.boxes.add({ x: root.position.x, z: root.position.z, hx: 0.60, hz: 0.88, rot: root.rotation.y, y0: root.position.y - 0.2, y1: root.position.y + 1.05 });
+                box = places.boxes.add({ x: root.position.x, z: root.position.z, hx: half[0], hz: half[1], rot: root.rotation.y, y0: root.position.y - 0.2, y1: root.position.y + rolls.settings.high });
             }
         }
         function height(p) {
@@ -39,17 +40,17 @@
             return p.z < 1 ? mine.place.h + mine.field.floorLocal(p.x, p.z) + 0.03 : groundH(w.x, w.z);
         }
         function last() {
-            return places.log.has(InselAdventure.RelicLog.FALL) ? line.length - 1.4 : line.nearest(0, -63.6);
+            return !track.shut || places.log.has(track.shut.by) ? line.length - track.end : line.nearest(0, track.shut.at);
         }
         /** Puts the lorry on its place on the rails; returns the rise per metre there. */
         function put() {
             const p = line.at(cart.s), w = toWorld(p.x, p.z), back = height(line.at(cart.s - 0.7)), front = height(line.at(cart.s + 0.7));
-            root.position.set(w.x, (back + front) / 2 + WHEELS, w.z);
+            root.position.set(w.x, (back + front) / 2 + wheels, w.z);
             root.rotation.set(-Math.atan2(front - back, 1.4), mine.place.rot + Math.atan2(p.dx, p.dz), 0, "YXZ");
             return (front - back) / 1.4;
         }
         function near() {
-            return !riding && !S.swimming && Math.hypot(root.position.x - S.px, root.position.z - S.pz) < 2.3 && Math.abs(root.position.y - S.py) < 1.6;
+            return !riding && !S.swimming && Math.hypot(root.position.x - S.px, root.position.z - S.pz) < sit.reach && Math.abs(root.position.y - S.py) < 1.6;
         }
         function enter() {
             if (!near()) {
@@ -62,13 +63,13 @@
             resting.sitInCart();
             S.yaw = root.rotation.y + (cart.s > last() - 6 ? 0 : Math.PI);
             noiseBurst(0.16, 420, 0.16);
-            toast(phrase("mineCart.sittingMineCartForward"));
+            toast(ridden.says("sitting"));
             place();
         }
         function place() {
             const back = root.rotation.y + (facing < 0 ? Math.PI : 0);
-            S.px = root.position.x; S.pz = root.position.z; S.py = root.position.y + SEAT;
-            S.px -= Math.sin(back) * 0.34; S.pz -= Math.cos(back) * 0.34;
+            S.px = root.position.x; S.pz = root.position.z; S.py = root.position.y + sit.seat;
+            S.px -= Math.sin(back) * sit.back; S.pz -= Math.cos(back) * sit.back;
             S.face = back;
             S.vy = 0; S.grounded = true;
         }
@@ -79,7 +80,7 @@
             }
             riding = false;
             cart.v = 0;
-            const side = root.rotation.y + Math.PI / 2, y = root.position.y - WHEELS, x = root.position.x, z = root.position.z;
+            const side = root.rotation.y + Math.PI / 2, y = root.position.y - wheels, x = root.position.x, z = root.position.z;
             /** @type {any} */
             let best = null;
             [1, -1].forEach(function (d) {
@@ -105,7 +106,7 @@
             }
             input.stance.reset();
             for (let left = Math.min(dt, 0.1); left > 1e-5; left -= 0.02) {
-                const slope = put(), bump = Plan.roll(cart, Math.min(left, 0.02), wish.z * facing, slope, FIRST, last());
+                const slope = put(), bump = rolls.roll(cart, Math.min(left, 0.02), wish.z * facing, slope, track.from, last());
                 if (bump > 1) {
                     noiseBurst(0.22, 240, Math.min(0.4, bump * 0.07)); tone(120, 0.12, "square", 70, 0.05);
                 }
@@ -129,7 +130,7 @@
             if (riding) {
                 riding = false; resting.endResting();
             }
-            cart.s = Plan.START; cart.v = 0;
+            cart.s = START; cart.v = 0;
             put();
             solid(true);
         }
@@ -145,6 +146,10 @@
         return {
             get riding() {
                 return occupied();
+            },
+            /** What the button to get in says. */
+            get prompt() {
+                return ridden.says("enter");
             }, near, enter, leave, step, reset, cart
         };
     }

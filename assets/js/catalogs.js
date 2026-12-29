@@ -1,6 +1,6 @@
 /**
  * Insel Adventure - the things of the game: the data of data/ and the texts of
- * lang/ put together in Catalogs, with the classes of entities/, tools/, items/, animals/, wilds/, sites/ and relics/.
+ * lang/ put together in Catalogs, with the classes of entities/, tools/, items/, animals/, wilds/, sites/, fixtures/ and relics/.
  *
  * Whoever needs an item, tool, recipe or building asks here and gets one object
  * with its numbers and its names. A new item is a class in items/ and needs its texts in
@@ -108,6 +108,8 @@
         require("./sites/fire-mountain.js");
         require("./sites/albatros.js");
         require("./sites/aurora.js");
+        require("./fixtures/sun-people.js");
+        require("./fixtures/st-barbara.js");
         require("./relics/cliff.js");
         require("./relics/caves.js");
         require("./relics/mine.js");
@@ -309,8 +311,25 @@
                 }
             });
         });
+        /* What moves in the places, and what is written about it. */
+        const { Fixtures, FixtureAbilities: { Opened, GivesWay, TakesKeys, RollsOnRails, Ridden } } = InselAdventure, { Railway } = InselAdventure.SiteAbilities;
+        Fixtures.all().forEach(function (/** @type {any} */ Kind) {
+            worded(Fixtures, Kind, "fixtures", texts.fixtures[Kind.id]);
+            if (!Fixtures.ability(Kind.id, Opened) !== !Fixtures.ability(Kind.id, GivesWay)) {
+                throw new Error("Thing \"" + Kind.id + "\": what bars the way needs both, how it is opened (TakesKeys, ClearedWithPick, OpenedByFires) and what it does then (Sinks, Vanishes).");
+            }
+        });
+        Sites.all().forEach(function (/** @type {any} */ Kind) {
+            const rails = Sites.settings(Kind.id, Railway), who = "Thing \"" + Kind.id + "\": Railway.";
+            if (rails && !(Fixtures.ability(rails.lorry, RollsOnRails) && Fixtures.ability(rails.lorry, Ridden) && Fixtures.get(rails.lorry).model)) {
+                throw new Error(who + "lorry: \"" + rails.lorry + "\" is nothing with a model that RollsOnRails and is Ridden.");
+            }
+            if (rails && rails.shut && !Fixtures.ability(rails.shut.by, Opened)) {
+                throw new Error(who + "shut.by: there is nothing called \"" + rails.shut.by + "\" that can be opened.");
+            }
+        });
         /* What there is to find, and what is written about it. */
-        const { Relics, RelicAbilities: { Tells, Holds, IsTool } } = InselAdventure;
+        const { Relics, RelicAbilities: { Tells, Holds, IsTool, OpensGate } } = InselAdventure;
         Relics.all().forEach(function (/** @type {any} */ Kind) {
             const who = "Thing \"" + Kind.id + "\": ", holds = Relics.settings(Kind.id, Holds), tool = Relics.settings(Kind.id, IsTool);
             worded(Relics, Kind, "relics", texts.relics[Kind.id]);
@@ -325,6 +344,10 @@
                     throw new Error(who + "Holds.items: there is no item \"" + item + "\".");
                 }
             });
+            const opens = Relics.settings(Kind.id, OpensGate);
+            if (opens && !Fixtures.ability(opens.gate, TakesKeys)) {
+                throw new Error(who + "OpensGate.gate: there is nothing called \"" + opens.gate + "\" that TakesKeys.");
+            }
             if (tool && !(tool.tool in tools)) {
                 throw new Error(who + "IsTool.tool: there is no tool \"" + tool.tool + "\".");
             }
@@ -349,6 +372,7 @@
             gear: Object.freeze(texts.gear),
             animals: Object.freeze(texts.animals),
             wilds: Object.freeze(texts.wilds),
+            fixtures: Object.freeze(texts.fixtures),
             relics: Object.freeze(texts.relics),
             /* Sign and explanation of the places on the map. */
             sights: Object.freeze(looks),

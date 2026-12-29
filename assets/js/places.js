@@ -11,12 +11,12 @@
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
-    const MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
     const Parts = InselAdventure.PlaceParts;
     /* The drawn rock is coarser than the cave's formula: a camera closer than this looks through it. */
     const CLEAR = 0.32;
     const CaveField = InselAdventure.Interiors.CaveField, SolidBoxes = InselAdventure.Interiors.SolidBoxes, RelicLog = InselAdventure.RelicLog;
-    const { Hollow, Stands, OnMap, Diggings, FireBowls, LavaHall, HangsInTree } = InselAdventure.SiteAbilities;
+    const { Hollow, Stands, OnMap, LavaHall, HangsInTree } = InselAdventure.SiteAbilities;
+    const { Fixtures, FixtureAbilities: { Opened, ClearedWithPick, OpenedByFires, GivesWay } } = InselAdventure;
 
     /* ---------- The whole ---------- */
     /**
@@ -27,7 +27,7 @@
      */
     function create(THREE, o) {
         const terrain = o.terrain, group = new THREE.Group(), boxes = new SolidBoxes(), log = new RelicLog();
-        const mats = Parts.materials(THREE, o.nature, o.mossTop, o.sandMap), low = o.quality === "low", caves = [], finds = [], doors = [];
+        const mats = Parts.materials(THREE, o.nature, o.mossTop, o.sandMap), low = o.quality === "low", caves = [], finds = [], doors = [], /** @type {any[]} */ veins = [], /** @type {any[]} */ barriers = [];
         mats.leather = new THREE.MeshStandardMaterial({ color: 0x4a2a18, roughness: 0.8, vertexColors: true });
         mats.pages = new THREE.MeshStandardMaterial({ color: 0xcdbb90, roughness: 0.95, vertexColors: true });
         mats.clay2 = mats.clay;
@@ -78,9 +78,11 @@
             scene.paintings.forEach(function (p) {
                 inside.add(Parts.decal(THREE, geometry, p.at, p.rot, p.width, p.height, Parts.paintingMaterial(THREE, p.picture)));
             });
-            if (cave.place.has(Diggings)) {
-                works = worksOf(cave);
-            }
+            const field = cave.field, place = cave.place;
+            scene.veins.forEach(function (/** @type {any} */ v) {
+                const p = field.toWorld(v.x, v.z), q = field.toWorld(v.x + v.nx, v.z + v.nz);
+                veins.push({ x: p.x, y: place.h + v.y, z: p.z, nx: q.x - p.x, nz: q.z - p.z, ore: v.ore, kind: InselAdventure.WildAbilities.Vein.of(v.ore) });
+            });
             inside.traverse(function (m) {
                 m.castShadow = false;
             });
@@ -93,23 +95,49 @@
                 cave.pool = { x: cave.field.toWorld(pool[1], pool[0]).x, z: cave.field.toWorld(pool[1], pool[0]).z, r: pool[3] };
             }
             cave.root.add(inside);
-            if (cave.place.has(FireBowls)) {
-                fires = InselAdventure.FireTemple.create(THREE, { cave: cave, log: log, reducedMotion: o.reducedMotion });
+            /* What bars a gallery is a round obstacle of the cave as long. */
+            const mine = barriersOf(place, scene, place.h, inside, (field.plan.bowls || []).map(function (/** @type {any} */ b) {
+                const p = field.toWorld(b.x, b.z);
+                return { id: b.id, x: p.x, y: place.h + field.floorLocal(b.x, b.z) + 1.08, z: p.z };
+            }), function (/** @type {any} */ shown) {
+                const list = field.obstacles, stones = shown.obstacles;
+                return function (/** @type {boolean} */ on) {
+                    stones.forEach(function (/** @type {any} */ stone) {
+                        const there = list.indexOf(stone);
+                        if (on && there < 0) {
+                            list.push(stone);
+                        } else if (!on && there >= 0) {
+                            list.splice(there, 1);
+                        }
+                    });
+                };
+            });
+            if (place.has(LavaHall)) {
+                const lit = mine.filter(function (b) {
+                    return b.thing.has(OpenedByFires);
+                })[0];
+                fires = InselAdventure.FireTemple.create(THREE, { cave: cave, fires: lit && lit.thing.get(OpenedByFires), reducedMotion: o.reducedMotion });
             }
         }
 
-        /* Veins and the fall of rock in the great mine: both are work for the pickaxe. */
-        let works = null, fires = null;
-        function worksOf(cave) {
-            const field = cave.field, fall = cave.scene.until[RelicLog.FALL], at = field.toWorld(fall.x, fall.z);
-            cave.inside.add(fall.group);
-            return {
-                veins: cave.scene.veins.map(function (v) {
-                    const p = field.toWorld(v.x, v.z), q = field.toWorld(v.x + v.nx, v.z + v.nz);
-                    return { x: p.x, y: cave.place.h + v.y, z: p.z, nx: q.x - p.x, nz: q.z - p.z, ore: v.ore, kind: InselAdventure.WildAbilities.Vein.of(v.ore) };
-                }),
-                fall: { x: at.x, z: at.z, y: cave.place.h + fall.y + 1.2, mesh: fall.group, block: fall.obstacles[0], hits: 0, field: field }
-            };
+        let /** @type {any} */ fires = null;
+        /**
+         * The gates and the like of a place (until in its scene file), each with its class in fixtures/.
+         * base: height its file counts from; root: where they are drawn; block(shown): gives the function that bars the way or frees it.
+         * @param {any} place @param {any} scene @param {number} base @param {any} root @param {any[]} bowls @param {(shown: any) => (on: boolean) => void} block
+         */
+        function barriersOf(place, scene, base, root, bowls, block) {
+            return Object.keys(scene.until).map(function (id) {
+                const Kind = Fixtures.get(id), shown = scene.until[id], at = place.toWorld(shown.x, shown.z);
+                if (!Kind || !Fixtures.ability(id, Opened)) {
+                    throw new Error("assets/scenes/" + place.scene + ".glb: until says \"" + id + "\", but nothing in assets/js/fixtures/ with that id can be opened.");
+                }
+                const thing = new Kind({ x: at.x, y: base + shown.y, z: at.z, rot: place.rot, log: log, bowls: bowls });
+                const barrier = { thing: thing, opened: thing.get(Opened), way: thing.get(GivesWay), group: shown.group, block: block(shown) };
+                root.add(shown.group);
+                barriers.push(barrier);
+                return barrier;
+            });
         }
 
         /** Weathered letters on a board or a wall. */
@@ -168,8 +196,6 @@
         }
         /* What stands under the open sky. */
         const sites = [];
-        /** @type {any} */
-        let gate = null;
         terrain.places.able(Stands).forEach(function (place) {
             const base = place.get(Stands).base, root = new THREE.Group(), world = place.toWorld.bind(place);
             function groundAt(x, z) {
@@ -185,15 +211,17 @@
                 }
             };
             furnishSite(site);
-            const shut = site.scene.until[RelicLog.GATE];
-            if (shut) {
-                const before = world(shut.x, shut.z);
-                shut.group.traverse(function (m) {
+            barriersOf(place, site.scene, base, root, [], function (shown) {
+                shown.group.traverse(function (/** @type {any} */ m) {
                     m.castShadow = m.receiveShadow = true;
                 });
-                root.add(shut.group);
-                gate = { mesh: shut.group, x: before.x, z: before.z, at: base + shut.y, box: site.solid(shut.solids[0]), open: 0 };
-            }
+                const walls = shown.solids.map(site.solid);
+                return function (on) {
+                    walls.forEach(function (/** @type {any} */ wall) {
+                        wall.off = !on;
+                    });
+                };
+            });
             if (place.has(HangsInTree)) {
                 InselAdventure.Balloon.hang(site);
                 writeSigns(site.scene.parts.basket.signs, site.scene.parts.basket.group);
@@ -249,12 +277,6 @@
         const slots = o.doors.value;
         let current = null, checked = { x: 1e9, z: 1e9 };
         const Atmosphere = InselAdventure.Atmosphere;
-        /** The closed gate can be examined like a find. */
-        const gateFind = gate && { gate: true, relic: { id: RelicLog.GATE, stays: true, title: phrase("places.gateThreeSuns") }, x: gate.x, y: gate.at + 1, z: gate.z };
-        const fallFind = { gate: true, relic: { id: RelicLog.FALL, stays: true, title: phrase("places.collapsedTunnel") }, x: 0, y: 0, z: 0 };
-        function fallOpen() {
-            return log.has(RelicLog.FALL);
-        }
         function gone(find) {
             return !find.relic.stays && log.has(find.relic.id);
         }
@@ -280,52 +302,37 @@
             model: model,
             /**
              * Vein or fall of rock in front of somebody underground: { x, y, z, nx,
-             * nz, ore or fall }; null when there is nothing for a pickaxe.
+             * nz, ore or clears (ClearedWithPick) }; null when there is nothing for a pickaxe.
              */
             workHere: function (x, y, z, heading) {
                 let best = null, bestD = 2.6;
                 const fx = Math.sin(heading), fz = Math.cos(heading);
-                if (!works) {
-                    return null;
-                }
-                works.veins.forEach(function (v) {
+                veins.forEach(function (v) {
                     const d = Math.hypot(v.x - x, v.z - z);
                     if (d < bestD && Math.abs(v.y - y - 1.3) < 2 && (d < 0.8 || ((v.x - x) * fx + (v.z - z) * fz) / d > 0.35)) {
                         bestD = d; best = v;
                     }
                 });
-                const f = works.fall, d = Math.hypot(f.x - x, f.z - z);
-                if (!best && !fallOpen() && d < InselAdventure.MinePlan.FALL.reach && Math.abs(f.y - y - 1.2) < 2 && ((f.x - x) * fx + (f.z - z) * fz) / d > 0.35) {
-                    const k = (d - Math.min(1.5, d - 0.3)) / d;
-                    best = { x: f.x + (x - f.x) * k, z: f.z + (z - f.z) * k, y: f.y, nx: -fx, nz: -fz, fall: true, left: InselAdventure.MinePlan.FALL.hits - f.hits };
-                }
+                /* A vein comes first. */
+                barriers.forEach(function (b) {
+                    const f = b.thing, d = Math.hypot(f.x - x, f.z - z);
+                    if (!best && f.has(ClearedWithPick) && !b.opened.open && b.opened.reached(x, y, z) && ((f.x - x) * fx + (f.z - z) * fz) / d > 0.35) {
+                        const k = (d - Math.min(1.5, d - 0.3)) / d;
+                        best = { x: f.x + (x - f.x) * k, z: f.z + (z - f.z) * k, y: f.y + 1.2, nx: -fx, nz: -fz, clears: b.opened, left: b.opened.left };
+                    }
+                });
                 return best;
-            },
-            /** One blow at the fall of rock; true when the way is free. */
-            clearFall: function (blows) {
-                works.fall.hits += blows;
-                if (works.fall.hits < InselAdventure.MinePlan.FALL.hits) {
-                    return false;
-                }
-                log.add(RelicLog.FALL);
-                checked.x = 1e9;
-                return true;
-            },
-            /** Fire held to a bowl in the temple of fire: "lit", "open", "wrong" or "same". */
-            lightBowl: function (id) {
-                return fires.light(id);
             },
             /** A new game: what was only begun is undone. */
             reset: function () {
-                if (fires) {
-                    fires.reset();
-                } checked.x = 1e9;
+                barriers.forEach(function (b) {
+                    b.opened.reset();
+                });
+                checked.x = 1e9;
             },
             /** Circles { x, z, r } without undergrowth. */
-            glades: sites.filter(function (s) {
-                return s.glade;
-            }).map(function (s) {
-                const p = s.world(s.glade[0], s.glade[1]); return { x: p.x, z: p.z, r: s.glade[2] };
+            glades: terrain.places.able(HangsInTree).map(function (place) {
+                return place.get(HangsInTree).glade;
             }),
             group: group, log: log, boxes: boxes, caves: caves, finds: finds,
             /** Cave whose open space holds these feet, if any. */
@@ -449,14 +456,8 @@
                         }
                     }
                 });
-                if (!best && works && !fallOpen() && Math.hypot(works.fall.x - x, works.fall.z - z) < InselAdventure.MinePlan.FALL.reach && Math.abs(works.fall.y - y - 1.2) < 2) {
-                    fallFind.x = x; fallFind.z = z; fallFind.y = y; return fallFind;
-                }
-                if (!best && fires) {
-                    best = fires.nearest(x, y, z);
-                }
-                if (!best && gateFind && !log.has(RelicLog.GATE) && Math.hypot(gate.x - x, gate.z - z) < 2.6 && Math.abs(gate.at - y) < 1.5) {
-                    return gateFind;
+                for (let i = 0; i < barriers.length && !best; i++) {
+                    best = barriers[i].opened.near(x, y, z);
                 }
                 return best;
             },
@@ -478,25 +479,12 @@
                 return current && current.depth ? current.day : 1;
             },
             update: function (x, y, z, dt) {
-                if (gate) {
-                    const wide = log.has(RelicLog.GATE) ? 1 : 0;
-                    if (gate.open !== wide) {
-                        gate.open = clamp(gate.open + (wide ? (dt || 0) / 4 : -1), 0, 1);
-                        gate.mesh.position.y = -2.44 * gate.open;
-                        gate.box.off = gate.open > 0.7;
-                    }
-                }
-                if (works) {
-                    const f = works.fall, list = f.field.obstacles, there = list.indexOf(f.block), shut = !fallOpen();
-                    if (shut !== there >= 0) {
-                        if (shut) {
-                            list.push(f.block); f.hits = 0;
-                        } else {
-                            list.splice(there, 1);
-                        }
-                    }
-                    f.mesh.visible = shut;
-                }
+                barriers.forEach(function (b) {
+                    b.way.step(b.opened.open, dt || 0);
+                    b.group.position.y = b.way.lift;
+                    b.group.visible = b.way.seen;
+                    b.block(b.way.bars);
+                });
                 let best = null, bestD = 1e9, i;
                 for (i = 0; i < caves.length; i++) {
                     const d = Math.hypot(caves[i].place.x - x, caves[i].place.z - z) + Math.abs(caves[i].place.h - y) * 0.5; if (d < bestD) {
@@ -520,7 +508,7 @@
                     });
                 }
                 if (fires) {
-                    fires.update(x, y, z, dt, !!current && best.place.has(FireBowls) && (current.depth > 0 || bestD < 14));
+                    fires.update(x, y, z, dt, !!current && best.place.has(LavaHall) && (current.depth > 0 || bestD < 14));
                 }
                 if (Math.hypot(x - checked.x, z - checked.z) < 3) {
                     return;

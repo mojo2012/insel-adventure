@@ -14,7 +14,7 @@
         static abilities = [
             new Stands({ seen: [340, 900] }),
             new KeepsFree({ metres: 14 }),
-            new HangsInTree(),
+            new HangsInTree({ glade: [0.6, 6.8, 5.0] }),
             new OnMap({ sign: "balloon", tip: "balloon", reach: 24 })
         ];
     });

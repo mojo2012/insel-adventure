@@ -244,8 +244,8 @@
                     return b.settings.blows - a.settings.blows;
                 })[0], faceHere = breaks && rockFaceHere(breaks);
             if (faceHere) {
-                list.push({ icon: ICONS[breaks.tool], title: faceHere.fall ? phrase("actionMenu.clearRubble") : faceHere.ore ? phrase("actionMenu.mineOreVein") : phrase("actionMenu.mineRock"),
-                    desc: faceHere.fall ? phrase("actionMenu.openUpCollapsedTunnel") : faceHere.ore ? phrase("actionMenu.breakOreOutVein") : breaks.says("breakFace"),
+                list.push({ icon: ICONS[breaks.tool], title: faceHere.clears ? phrase("actionMenu.clearRubble") : faceHere.ore ? phrase("actionMenu.mineOreVein") : phrase("actionMenu.mineRock"),
+                    desc: faceHere.clears ? phrase("actionMenu.openUpCollapsedTunnel") : faceHere.ore ? phrase("actionMenu.breakOreOutVein") : breaks.says("breakFace"),
                     enabled: S.stamina >= 4,
                     run: function () {
                         equipTool(breaks.tool, false); mineRock(faceHere);

@@ -31,11 +31,10 @@
             return false;
         }
         if (act.kind === "find") {
-            /* Lighting a bowl, opening the gate, viewing what stays and the
-               collapsed tunnel are interacting, not taking along. */
+            /* What moves in a place (fixture.js) and what stays there is
+               interacting, not taking along. */
             const find = act.find || {}, relic = find.relic || {};
-            return !find.fire && !find.gate && !relic.stays &&
-        !(InselAdventure.RelicLog && relic.id === InselAdventure.RelicLog.FALL);
+            return !find.thing && !relic.stays;
         }
         if (act.kind === "fishTrap") {
             return (act.trapTotal || 0) > 0;

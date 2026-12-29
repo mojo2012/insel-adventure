@@ -1,8 +1,8 @@
 /**
- * Insel Adventure - the temple of fire on the volcano: its rules.
+ * Insel Adventure - the temple of fire on the volcano: its heat.
  *
- * How the three fire bowls are lit and where the lava burns, for the play
- * (fire-temple.js). Halls, lava and bowls are in data/caves.js. Metres
+ * Where the lava burns, for the play. Halls, lava and bowls are in
+ * data/caves.js, how the bowls open the gate is in fixture.js. Metres
  * in the frame of the place: x to the side, z out of the mountain, the mouth
  * at z = 0. No DOM, no Three.js.
  */
@@ -14,29 +14,8 @@
     if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.caves)) {
         require("./data/caves.js");
     }
-    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
-    const PLAN = InselAdventure.GameData.caves.firetemple, DEEP = 120;
-    const TITLES = { snake: phrase("templePlan.fireBowlSnake"), bird: phrase("templePlan.fireBowlBird"), jaguar: phrase("templePlan.fireBowlJaguar") };
-    const BOWLS = PLAN.bowls.map(function (bowl) {
-        return Object.assign({ title: TITLES[bowl.id] }, bowl);
-    });
-
-    /**
-     * Lights a bowl: burning is the list of ids that burn already. Returns the
-     * new list and what happened: "lit", "open" with the last one, "wrong" when
-     * it was not its turn and all fires go out, "same" when it burns already.
-     */
-    function light(burning, id) {
-        if (burning.indexOf(id) >= 0) {
-            return { burning: burning, result: "same" };
-        }
-        if (!BOWLS[burning.length] || BOWLS[burning.length].id !== id) {
-            return { burning: [], result: "wrong" };
-        }
-        const now = burning.concat([id]);
-        return { burning: now, result: now.length === BOWLS.length ? "open" : "lit" };
-    }
+    const PLAN = InselAdventure.GameData.caves.firetemple;
 
     /**
      * The heat on somebody in the hall of lava, in the frame of the
@@ -62,7 +41,7 @@
         return { heat: touch ? 1 : heat, touch: touch, distance: distance };
     }
 
-    InselAdventure.TemplePlan = { PLAN: PLAN, DEEP: DEEP, BOWLS: BOWLS, GATE: PLAN.gate, light: light, heatAt: heatAt };
+    InselAdventure.TemplePlan = { PLAN: PLAN, heatAt: heatAt };
     if (typeof module !== "undefined" && module.exports) {
         module.exports = InselAdventure.TemplePlan;
     }

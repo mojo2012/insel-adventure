@@ -1,8 +1,8 @@
 /**
  * Insel Adventure - which finds were taken and which gates are open.
  *
- * What there is to find is in assets/js/relics/, one class each (relic.js). Three sun
- * discs open the inner chamber of the temple. No DOM, no Three.js.
+ * What there is to find is in assets/js/relics/, one class each (relic.js), the gates
+ * and the fall of rock in assets/js/fixtures/ (fixture.js). No DOM, no Three.js.
  */
 (function (global) {
     "use strict";
@@ -12,14 +12,7 @@
     if (typeof require === "function" && !InselAdventure.Catalogs) {
         require("./catalogs.js");
     }
-    const { Relics, RelicAbilities: { Tells, OpensGate } } = InselAdventure;
-
-    /* The opened gate of the temple is kept along with the finds. */
-    const GATE = "sungate";
-    /* So is the fall of rock in the great mine, once it is cleared away. */
-    const FALL = "minefall";
-    /* And the gate of fire in the volcano, once all three bowls burned. */
-    const FIRE = "firegate";
+    const { Relics, RelicAbilities: { Tells, OpensGate }, Fixtures, FixtureAbilities: { Opened, TakesKeys } } = InselAdventure;
 
     class RelicLog {
         constructor() {
@@ -34,10 +27,10 @@
         can(Skill) {
             return Relics.able(Skill).some((/** @type {any} */ relic) => this.has(relic.id));
         }
-        /** Marks a find; false when it was found before or does not exist. @param {string} id */
+        /** Marks a find, or something of a place that is open now (fixture.js); false when it was there before, does not exist or lacks its keys. @param {string} id */
         add(id) {
-            const keys = this.keys(GATE);
-            if (this.found[id] || !(Relics.get(id) || id === FALL || id === FIRE || id === GATE && keys.found >= keys.all)) {
+            const keys = this.keys(id);
+            if (this.found[id] || !(Relics.get(id) || Fixtures.ability(id, Opened)) || Fixtures.ability(id, TakesKeys) && keys.found < keys.all) {
                 return false;
             }
             return (this.found[id] = true);
@@ -60,24 +53,21 @@
             return Object.keys(this.found);
         }
         restore(list) {
-            const self = this;
             this.found = {};
             if (!Array.isArray(list)) {
                 return;
             }
-            list.forEach(function (id) {
-                if (id !== GATE) {
-                    self.add(String(id));
-                }
+            /* What needs keys comes after them. */
+            const late = list.filter(function (id) {
+                return Fixtures.ability(String(id), TakesKeys);
             });
-            if (list.indexOf(GATE) >= 0) {
-                this.add(GATE);
-            }
+            list.filter(function (id) {
+                return late.indexOf(id) < 0;
+            }).concat(late).forEach((id) => {
+                this.add(String(id));
+            });
         }
     }
-    RelicLog.GATE = GATE;
-    RelicLog.FALL = FALL;
-    RelicLog.FIRE = FIRE;
 
     InselAdventure.RelicLog = RelicLog;
     if (typeof module !== "undefined" && module.exports) {

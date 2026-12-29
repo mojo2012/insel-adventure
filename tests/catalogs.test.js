@@ -191,7 +191,7 @@ test("every place and borrowed item can say what is missing", () => {
 
 test("texts ask only for what the game fills in", () => {
     const known = ["name", "count", "fuel", "cost", "hunger", "yield", "used", "slots", "label", "moved", "stored", "carried", "list", "fish", "crab", "durability",
-        "blows", "left", "arrows", "animal", "meters", "got", "told", "pruneN", "one", "need", "have", "decimal", "gained"];
+        "blows", "left", "arrows", "animal", "meters", "got", "told", "pruneN", "one", "need", "have", "decimal", "gained", "found", "all"];
     const things = Object.values(Languages).map((language) => ({ ...language, ui: null }));
     for (const [, name] of JSON.stringify(things).matchAll(/\{(\w+)\}/g)) {
         assert.ok(known.includes(name), name);
