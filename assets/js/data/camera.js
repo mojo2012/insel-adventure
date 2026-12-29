@@ -31,12 +31,14 @@
         eyes: {
             squeezed: 2.6, roomy: 3.4, roof: 4.5,
             wait: { in: 0.12, out: 0.5 }, change: 0.3,           // seconds before and during the change
+            inside: 0.4,                                         // share of the change from which the own head and back are left out
             pitch: 0.08, near: 0.08,
             /* ahead of the middle of the head: at least; as a rule, more when looking down past the chest. */
             ahead: { least: 0.19, level: 0.07, down: 0.17 },
-            sitting: 1.0, top: 0.10,                             // height; above the middle of the head
-            /* How quickly they follow the head: walking, freely when climbing and swimming; aside: slowly, by this share, from so far at most. */
-            follows: { walking: 9, freely: 14, aside: 1.5, share: 0.15, most: 0.9 },
+            sitting: 1.0,                                        // height
+            /* How quickly they follow the head up and down: walking, freely when climbing, lying and swimming. To the sides, where the
+               steps would else pump the picture: aside, only by this share; own: lying and in the water, wholly; from so far at most. */
+            follows: { walking: 9, freely: 14, aside: 1.5, own: 3, share: 0.15, most: 0.9 },
             stride: { rate: 9, high: 0.02 }                      // how they go up and down with the steps
         },
         menu: 0.12               // radians per second around the figure behind the menu

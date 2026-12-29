@@ -103,7 +103,9 @@ bones. Moving a joint is fine, the game takes its place from the file.
 
 A horse has its other coats as further colours of its corners, `_COLOR_BLACK` and so on;
 `COLOR_0` is the bay. The empties `hold-<tool>` and `stow-<tool>` of the figure say where
-a tool is held and where it hangs while it is not. The surfaces `fur` and `scales` get
+a tool is held and where it hangs while it is not. The empty `eyes` on its head is where one looks from
+through the eyes of the figure, in the water and lying. What has the property `ownHead` (skin of the head,
+hair, eyeballs) is not in that picture, but in its shadow. The surfaces `fur` and `scales` get
 their grain from the game, `bump` says how deep.
 
 ## Names the game knows

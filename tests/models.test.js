@@ -272,6 +272,25 @@ test("the figure has its joints, and a place in the hand and on the body for eve
     }
 });
 
+test("the own eyes sit in the head of the figure, and what they leave out is all of the head and nothing else", async () => {
+    const file = (await store()).file("figure/figure"), /** @type {any[]} */ left = [], head = file.getObjectByName("head"), eyes = file.getObjectByName("eyes");
+    file.updateMatrixWorld(true);
+    file.traverse((/** @type {any} */ o) => {
+        if (o.userData.ownHead) {
+            left.push(o);
+        }
+    });
+    assert.deepEqual(left.map((/** @type {any} */ o) => o.name).sort(), ["eye-left", "eye-right", "hair", "skin"]);
+    assert.equal(eyes.parent, head);
+    const at = eyes.getWorldPosition(new THREE.Vector3()), box = new THREE.Box3().setFromObject(file.getObjectByName("skin"));
+    assert.ok(box.containsPoint(at), "eyes at " + at.toArray());
+    file.traverse((/** @type {any} */ o) => {
+        if (o.isSkinnedMesh && !o.userData.ownHead) {
+            assert.ok(new THREE.Box3().setFromObject(o).max.y < at.y, o.name + " is below the eyes");
+        }
+    });
+});
+
 test("only the foot of a model on a slope reaches down, and each has its own", async () => {
     const models = await store(), flat = models.make("chest", 0), slope = models.make("chest", 0.5);
     const low = (o) => new THREE.Box3().setFromObject(o).min.y, high = (o) => new THREE.Box3().setFromObject(o).max.y;

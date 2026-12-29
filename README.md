@@ -1629,7 +1629,9 @@ Three.js dependency and can be tested in Node.
   losing balance, sliding, tumbling, grip and hardness of every ground
 - `assets/js/player-downhill.js` — `PlayerDownhill`: these rules applied to the
   player; `S.skid` says what the body does and nobody steers until it is null
-- `assets/js/player-view.js` — `PlayerView`: the animated figure and the camera
+- `assets/js/player-view.js` — `PlayerView`: the animated figure and the camera. Through its own eyes the
+  head lies on the layer `SunShadow.SHADOW_ONLY`: the picture leaves it out, the shadow does not. The camera of
+  a mirror has to switch that layer on (`camera.layers.enable`), then the figure has its head there as well
 - `assets/js/loading-screen.js` — `LoadingScreen`: the bar that moves with the real steps
 - `assets/js/rock-environment.js` — `RockEnvironment`: where rocks are damp, shaded or bare
 - `assets/js/ground-finish.js` — `GroundFinish`: last heights and colours of the ground after planting

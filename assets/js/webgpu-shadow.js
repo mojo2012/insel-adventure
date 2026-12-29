@@ -53,6 +53,9 @@
                 this.lights[name] = { position: new THREE.Vector3(), target: new THREE.Vector3() };
             });
             this.camera = sun.shadow.camera.clone(); this.closeCamera = sun.shadow.camera.clone();
+            [this.camera, this.closeCamera].forEach(function (camera) {
+                camera.layers.enable(InselAdventure.SunShadow.SHADOW_ONLY);
+            });
             this.root = new THREE.Scene();
             this.root.matrixWorldAutoUpdate = false;
             this.materials = new WeakMap();
