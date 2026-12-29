@@ -11,6 +11,7 @@
         var {
             clamp, smooth, mulberry, reducedMotion, groundH, camera, TREE_LOD, LARGEST, sharedGeometry, forestStreamer, treeGrid, scene
         } = game;
+        var { WildAbilities: { TreeShape, Broadleaf, Conifer, treeCan } } = InselAdventure;
 
 
         /* ================= Meadow: grass, flowers, plants =================
@@ -299,15 +300,12 @@
                 return tree.fadeSpec;
             }
             var s = tree.s;
-            var crownR = tree.type === "palm" ? 3.4 * s
-                : tree.type === "pine" ? 1.95 * s
-                    : tree.type === "fruit" || tree.type === "apple" ? tree.crownR : 2.7 * s;
+            var crown = treeCan(tree, TreeShape).constructor.crown, crownR = tree.crownR || crown.wide * s;   // of a fruit tree it is known
             tree.fadeSpec = {
                 x: tree.x, z: tree.z, baseY: groundH(tree.x, tree.z),
                 height: Math.max(tree.height, 2), crownR: crownR,
                 trunkR: 0.7 * s,
-                crownStart: tree.type === "palm" ? 0.78
-                    : tree.type === "pine" ? 0.16 : 0.48
+                crownStart: crown.from
             };
             return tree.fadeSpec;
         }
@@ -315,11 +313,12 @@
             if (entry.fadeSpec) {
                 return entry.fadeSpec;
             }
+            var group = entry.pine ? Conifer : Broadleaf;   // a charred pine is no pine any more, but as high
             entry.fadeSpec = {
                 x: entry.x, z: entry.z, baseY: entry.y, height: entry.height,
-                crownR: (entry.pine ? 0.26 : 0.47) * entry.height,
+                crownR: group.share * entry.height,
                 trunkR: 0.11 * entry.height,
-                crownStart: entry.pine ? 0.16 : 0.48
+                crownStart: group.crown.from
             };
             return entry.fadeSpec;
         }

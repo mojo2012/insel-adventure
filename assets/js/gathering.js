@@ -17,7 +17,7 @@
 
         var Tools = InselAdventure.Tools, { DigsLittle, Nets } = InselAdventure.ToolAbilities;
         var Items = InselAdventure.Items, { Counts, Food, Gathered, Poisonous } = InselAdventure.ItemAbilities;
-        var Wilds = InselAdventure.Wilds, { Shatters } = InselAdventure.WildAbilities;
+        var Wilds = InselAdventure.Wilds, { Shatters, Shaken, treeCan } = InselAdventure.WildAbilities;
         var Animals = InselAdventure.Animals, { Netted } = InselAdventure.AnimalAbilities;
 
         /* ---------- Digging a little ---------- */
@@ -64,7 +64,7 @@
         function collect(node) {
             /* Apples are never picked wholesale from the ground: shaking the
                trunk drops a few, climbing harvests the rest. */
-            if (node.type === "apple") {
+            if (treeCan(node.tree, Shaken)) {
                 game.apples.shakeAppleTree(node.tree); return;
             }
             game.work.beginAction("pick", { x: node.x, z: node.z, r: node.tree ? 0.3 : 0, height: groundH(node.x, node.z) - S.py + node.hand }, function () {
@@ -129,8 +129,17 @@
                 return e.part === "coconut" && e.color === RIPE_NUT;
             });
         }
+        /** @param {any} palm */
         function nutsLeft(palm) {
-            return palm.type === "palm" ? palmNuts.left(palm.id, ripeNutsOf(palm).length, absHours()) : 0;
+            return palmNuts.left(palm.id, ripeNutsOf(palm).length, absHours());
+        }
+        /** How many somebody up in the crown of a tree could pick (PickedInCrown). @param {any} tree @returns {number} */
+        function crownLeft(tree) {
+            return treeCan(tree, Shaken) ? game.apples.applesLeft(tree) : nutsLeft(tree);
+        }
+        /** Picks there: one nut, or all apples at once; false when there is none. @param {any} tree @returns {boolean} */
+        function pickInCrown(tree) {
+            return treeCan(tree, Shaken) ? game.apples.pickAllApples(tree) : pickNut(tree);
         }
         /** Shows only the nuts that have not been picked. */
         function showNuts(palm) {
@@ -352,7 +361,7 @@
         }
 
         return {
-            trowelDig, collect, smashStonePile, gainItem, palmNuts, nutsLeft, showNuts, pickNut, eat, collectSea, pickupSea, netAction,
+            trowelDig, collect, smashStonePile, gainItem, palmNuts, crownLeft, showNuts, pickInCrown, eat, collectSea, pickupSea, netAction,
             netAnimal, release, pickupForage
         };
     }

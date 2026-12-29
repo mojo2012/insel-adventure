@@ -15,9 +15,10 @@
         var {
             models, clamp, lerp, smooth, config, waterDepthAt, groundH, scene, tire, hungerBy, TRUNK_SHAPES, trunkBend, trunkRadius, forestStreamer, treeRegistry,
             player, vineRocks, raisedFloorAt, controlHeading, places, S, standingHeight, noiseBurst, sfx, ICONS, syncSwimTool, toast, refreshHUD, bumpChip,
-            nutsLeft, pickNut, isPlantedAppleHole, plantedAppleTree, appleKeyOf, applesLeft, pickAllApples, absHours, felledKey, treePartsOf,
+            crownLeft, pickInCrown, isPlantedAppleHole, plantedAppleTree, appleKeyOf, absHours, felledKey, treePartsOf,
             choiceMenuOpen, openChoiceMenu, menuChoiceButton, saveGame, movePlayer, wishedDirection, hunting, input
         } = game;
+        var { Wilds, WildAbilities: { BearsFruit, PickedInCrown, treeCan } } = InselAdventure;
         var Capsule = InselAdventure.Capsule || require("./capsule.js");
         var $ = function (id) {
             return document.getElementById(id);
@@ -553,46 +554,22 @@
             noiseBurst(0.06, 320, 0.10);
         }
         /**
-         * E on a palm: harvest in the crown, otherwise explain and stay put.
-         * Any slide started by the separate descend control is stopped, so E can
-         * never be the thing that sends the climber back down.
+         * E on a tree with fruit in its crown (PickedInCrown): picks it up there, otherwise explains and
+         * stays put. Any slide started by the separate descend control is stopped, so E can never be
+         * the thing that sends the climber back down; descending is deliberate (S, G or the touch button).
          */
-        function harvestPalmNuts() {
-            if (!climb || !climb.tree || climb.tree.type !== "palm" || climb.pick || climb.done) {
+        function harvestCrown() {
+            var picks = climb && treeCan(climb.tree, PickedInCrown);
+            if (!picks || climb.pick || climb.done) {
                 return false;
             }
             climb.slide = false;
-            var action = InselAdventure.Climbing.ClimbRules.treeAction(
-                true, climb.surface.atCrown, nutsLeft(climb.tree));
+            var action = InselAdventure.Climbing.ClimbRules.treeAction(true, climb.surface.atCrown, crownLeft(climb.tree));
             if (action === "harvest") {
-                climb.pick = { t: 0, done: false, kind: "palm", dur: 0.9 };
+                climb.pick = { t: 0, done: false, dur: picks.settings.seconds };
                 return true;
             }
-            toast(action === "none"
-                ? phrase("playerClimbing.noRipeCoconutsPalm")
-                : phrase("playerClimbing.climbUpCoconutsCrown"));
-            return false;
-        }
-        /**
-         * E on an apple tree: quite at the top it picks every apple that is
-         * still hanging, otherwise it explains and stays put. Like the palm,
-         * it never starts the slide down; descending is deliberate (S, G or
-         * the touch button).
-         */
-        function harvestTreeApples() {
-            if (!climb || !climb.tree || climb.tree.type !== "apple" || climb.pick || climb.done) {
-                return false;
-            }
-            climb.slide = false;
-            var action = InselAdventure.Climbing.ClimbRules.treeAction(
-                "apple", climb.surface.atCrown, applesLeft(climb.tree));
-            if (action === "harvest") {
-                climb.pick = { t: 0, done: false, kind: "apple", dur: 1.5 };
-                return true;
-            }
-            toast(action === "none"
-                ? phrase("playerClimbing.noApplesLeftTree")
-                : phrase("playerClimbing.climbAllWayUp"));
+            toast(Wilds.says(climb.tree.kind, action === "none" ? "toastNone" : "toastClimb"));
             return false;
         }
         /** Deliberately slide down a trunk; never bound to E on a palm. */
@@ -611,52 +588,22 @@
                 return;
             }
             climb.slide = false;
-            var tree = climb.tree, palm = tree && tree.type === "palm";
-            var apple = tree && tree.type === "apple";
-            var atCrown = climb.surface.atCrown, nuts = palm ? nutsLeft(tree) : 0;
-            var hanging = apple ? applesLeft(tree) : 0;
+            var tree = climb.tree, picks = treeCan(tree, PickedInCrown), atCrown = climb.surface.atCrown, left = picks ? crownLeft(tree) : 0;
+            /** What there is to say: ripe, none left, or not up there yet. @param {string} ripe @param {string} none @param {string} further */
+            function crownText(ripe, none, further) {
+                return Wilds.says(tree.kind, !atCrown ? further : left > 0 ? ripe : none, { left });
+            }
             openChoiceMenu(tree, function (wrap) {
-                $("pitTitle").textContent = palm ? phrase("playerClimbing.palm") : (tree.label || phrase("playerClimbing.tree"));
-                $("pitSub").textContent = palm
-                    ? (atCrown
-                        ? (nuts > 0
-                            ? phrase("playerClimbing.coconutsNutsRipeNuts", { nuts })
-                            : phrase("playerClimbing.crownButNoRipe"))
-                        : phrase("playerClimbing.climbUpCoconutsJoystick"))
-                    : apple
-                        ? (atCrown
-                            ? (hanging > 0
-                                ? phrase("playerClimbing.veryTopCrownHanging", { hanging })
-                                : phrase("playerClimbing.crownButNoApples"))
-                            : phrase("playerClimbing.climbAllWayUpInto"))
-                        : phrase("playerClimbing.whatWouldLikeDo");
-                if (apple) {
+                $("pitTitle").textContent = tree.label || phrase("playerClimbing.tree");
+                $("pitSub").textContent = picks ? crownText("menuRipe", "menuNone", "menuClimb") : phrase("playerClimbing.whatWouldLikeDo");
+                if (picks) {
                     wrap.appendChild(menuChoiceButton({
-                        icon: ICONS.apple,
-                        title: phrase("playerClimbing.pickApples"),
-                        desc: !atCrown
-                            ? phrase("playerClimbing.onlyVeryTopCrown")
-                            : hanging > 0
-                                ? phrase("playerClimbing.pickAllHangingRemaining", { hanging })
-                                : phrase("playerClimbing.noApplesLeftThey"),
-                        enabled: atCrown && hanging > 0,
+                        icon: ICONS[treeCan(tree, BearsFruit).settings.item],
+                        title: Wilds.says(tree.kind, "pick"),
+                        desc: crownText("chooseRipe", "chooseNone", "chooseClimb"),
+                        enabled: atCrown && left > 0,
                         run: function () {
-                            harvestTreeApples();
-                        }
-                    }));
-                }
-                if (palm) {
-                    wrap.appendChild(menuChoiceButton({
-                        icon: ICONS.coconut,
-                        title: phrase("playerClimbing.pickCoconuts"),
-                        desc: !atCrown
-                            ? phrase("playerClimbing.onlyUpCrownWhere")
-                            : nuts > 0
-                                ? phrase("playerClimbing.pickRipeCoconutNuts", { nuts })
-                                : phrase("playerClimbing.noRipeCoconutsThey"),
-                        enabled: atCrown && nuts > 0,
-                        run: function () {
-                            harvestPalmNuts();
+                            harvestCrown();
                         }
                     }));
                 }
@@ -869,12 +816,8 @@
                 c.pick.t += dt / (c.pick.dur || 0.9); up = side = 0;
                 if (c.pick.t >= 0.55 && !c.pick.done) {
                     c.pick.done = true;
-                    if (c.pick.kind === "apple") {
-                        if (!pickAllApples(c.tree)) {
-                            toast(phrase("playerClimbing.noApplesLeftTree"));
-                        }
-                    } else if (!pickNut(c.tree)) {
-                        toast(phrase("playerClimbing.noRipeCoconutsPalm"));
+                    if (!pickInCrown(c.tree)) {
+                        toast(Wilds.says(c.tree.kind, "toastNone"));
                     }
                 }
                 if (c.pick.t >= 1) {
@@ -889,8 +832,7 @@
             var perched = c.surface.perched && up >= 0 && !c.slide;
             /* At the fruit one can hold on and harvest without sagging away,
                even a little below the very top of the trunk. */
-            var crownRest = choosing || (c.tree &&
-        (c.tree.type === "palm" || c.tree.type === "apple") &&
+            var crownRest = choosing || (treeCan(c.tree, PickedInCrown) &&
         c.surface.atCrown && up === 0 && !c.slide);
             if (c.slide) {
                 up = -(kind.slide || rules.slide) * dt; side = 0;
@@ -1019,7 +961,7 @@
             }, set gearMine(value) {
                 gearMine = value;
             }, gearBook, checkTreeGear, leanHere, gearChoices,
-            climbTitle, rockChoices, treeClimbSpot, plantedClimbSpot, startClimb, startLedge, harvestPalmNuts, harvestTreeApples, descendTree,
+            climbTitle, rockChoices, treeClimbSpot, plantedClimbSpot, startClimb, startLedge, harvestCrown, descendTree,
             openClimbMenu, letGo, climbHurt, stepClimb
         };
     }

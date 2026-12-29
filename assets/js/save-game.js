@@ -22,6 +22,7 @@
             barkCuts, deadwood, setTreeVisible, restoreFelled, refreshBarkPatch, showReeds, farm, regrowCheck,
             updatePlanted, clearStreamBeds, leadRivers, forgetRivers, showTrenches, cleanupOverlappingPits, resetGame
         } = game;
+        var { WildAbilities: { Shaken, treeCan } } = InselAdventure;
         var Placement = InselAdventure.Abilities.Placement;
         /** Seconds until something gathered is there again. @param {string} type */
         function respawnOf(type) {
@@ -83,7 +84,7 @@
             var depleted = [];
             for (var i = 0; i < nodes.length; i++) {
                 /* Apple trees remember their apples in the crop state below. */
-                if (!nodes[i].available && nodes[i].type !== "apple") {
+                if (!nodes[i].available && !treeCan(nodes[i].tree, Shaken)) {
                     depleted.push([i, Math.ceil(nodes[i].timer)]);
                 }
             }
@@ -620,7 +621,7 @@
                     if (!n) {
                         return;
                     }
-                    if (n.type === "apple") {
+                    if (treeCan(n.tree, Shaken)) {
                         /* Old saves picked the tree bare: its apples ripen again one
                            by one from when the node would have respawned (the timer
                            counted real seconds, fifty to a game hour). */

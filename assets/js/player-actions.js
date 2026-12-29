@@ -48,6 +48,7 @@
             S, controlHeading, noiseBurst, toast, equipTool, crafting, buildMenu, building, placing, hunting, gathering, apples, finds, angling, mining,
             storage, felling, fields, treeWork, pits, menus, sleeping, work
         } = game;
+        var { WildAbilities: { PickedInCrown, treeCan } } = InselAdventure;
 
         /** kind: function (act, source); source: which button, for what is held and released. */
         var ACTIONS = {
@@ -254,10 +255,8 @@
                 return;
             }
             /* On a fruit tree E only ever means the fruit, never sliding down. */
-            if (game.climbing.climb.tree && game.climbing.climb.tree.type === "palm") {
-                game.climbing.harvestPalmNuts();
-            } else if (game.climbing.climb.tree && game.climbing.climb.tree.type === "apple") {
-                game.climbing.harvestTreeApples();
+            if (treeCan(game.climbing.climb.tree, PickedInCrown)) {
+                game.climbing.harvestCrown();
             } else if (game.climbing.climb.surface.tree || game.climbing.climb.surface.gearOnly) {
                 game.climbing.climb.slide = !game.climbing.climb.slide;
             } else if (!game.climbing.climb.fall) {

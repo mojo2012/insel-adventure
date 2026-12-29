@@ -12,6 +12,7 @@
         var {
             config, terrain, D, H, scene, phone, TREE_LOD, LARGEST, lodNeeded, largeness, qEuler, qDir, setTint, tinted, treeFormAt, rockWithin
         } = game;
+        var { Wilds, WildAbilities: { TreeShape, OwnLimbs, Timber, Broadleaf, Conifer, treeCan } } = InselAdventure;
 
 
         /**
@@ -103,8 +104,8 @@
                     return cols[Math.min(i, cols.length - 1)];
                 }
                 var form = entry.form, shade = InselAdventure.TreeSpecies.colourRoll(form, entry.x, entry.z);
-                var birch = form.id === "birch";
-                var trunkCol = birch ? pickCol([0xffffff, 0xf4efe4, 0xece6d8], 8)
+                var shape = treeCan(form, TreeShape).constructor.parts, own = Wilds.settings(form.kind, OwnLimbs);
+                var trunkCol = own ? pickCol(own.bark, 8)
                     : tinted(pickCol(this.trunkCols, 8), form.bark, shade);
                 /* Age-coherent proportions: saplings have slim stems and small
                    crowns, veterans massive trunks and broad crowns - not a
@@ -113,8 +114,7 @@
                 var widthF = InselAdventure.TreeAgeRules.trunkWidthFactor(age);
                 var crownF = InselAdventure.TreeAgeRules.crownFactor(age);
                 var trunkH = form.trunkFrac * H, trunkW = form.trunkWidth * H * widthF;
-                var trunkPart = birch ? "birchTrunk" : InselAdventure.TreeSpecies.PINE.indexOf(form) >= 0 ? "pineTrunk" : "trunk";
-                var limbPart = { birchTrunk: "birchBranch", pineTrunk: "pineBranch", trunk: "branch" }[trunkPart];
+                var { trunk: trunkPart, limb: limbPart, crown: plainCrown } = own || shape;
                 push(trunkPart, { x: entry.x, y: entry.y, z: entry.z },
                     qEuler(0, entry.yaw, 0), trunkW, trunkH, trunkW, trunkCol);
                 var byRock = !!game.cliffs && game.cliffs.crags.near(entry.x, entry.z, 3.2);
@@ -142,7 +142,7 @@
                 // Main crown centred exactly over the bent trunk end.
                 var top = place(0.06 * trunkW, trunkH, 0);
                 var mainRad = form.mainRad * H * crownF;
-                var sink = form.sink || 0.58, cy = top.y + mainRad * form.squash * sink, crownPart = birch ? "canopyBirch" : form.crown || "canopy";
+                var sink = form.sink || 0.58, cy = top.y + mainRad * form.squash * sink, crownPart = form.crown || plainCrown;
                 if (!form.bare) {
                     push(crownPart, { x: top.x, y: cy, z: top.z },
                         qEuler(form.tilt, entry.yaw + form.spin, -form.tilt * 0.7),
@@ -151,7 +151,7 @@
                 // Side crowns, each carried by a branch from inside the trunk into
                 // the underside of its foliage mass.
                 /* Young trees carry fewer side crowns; veterans the full set. */
-                var sideCount = birch ? form.sides.length : age < 0.42 ? 1 : age < 0.78 ? 2 : form.sides.length;
+                var sideCount = own ? form.sides.length : age < 0.42 ? 1 : age < 0.78 ? 2 : form.sides.length;
                 var sides = form.sides.slice(0, sideCount);
                 sides.forEach(function (side, i) {
                     var rad = side.rad * H * crownF;
@@ -250,6 +250,7 @@
                     return null;
                 }
                 var isPine = y > H(52) || (z < D(-650) && this.hash01(gx, gz, 4) < 0.55);
+                var group = isPine ? Conifer : Broadleaf;
                 /* Organic age distribution: per-tree roll mixed with grove
                    noise (age clusters) and a forest-edge bias (saplings near
                    clearings/edges where the forest mask is low). */
@@ -258,12 +259,12 @@
                     (z / this.config.scale) * 0.0038 + 7.1);
                 var ageRoll = this.hash01(gx, gz, 12) + grove * 0.22 - (mask < 0.45 ? 0.08 : 0);
                 var age = InselAdventure.TreeAgeRules.ageFor(ageRoll, this.hash01(gx, gz, 13));
-                var height = (isPine ? 14 : 11.5) * age.factor * (0.92 + this.hash01(gx, gz, 5) * 0.16);
+                var height = group.height * age.factor * (0.92 + this.hash01(gx, gz, 5) * 0.16);
                 /* An ancient giant's trunk is metres wide: never on a trail. */
                 if (age.factor > 2.3 && this.terrain.trailDistanceAt(x, z) < 14) {
                     return null;
                 }
-                var room = InselAdventure.TreeSpacingRules.radiusFor(height, isPine ? "pine" : "leafy");
+                var room = InselAdventure.TreeSpacingRules.radiusFor(height, group.room);
                 return {
                     gx: gx, gz: gz, x: x, y: y, z: z, pine: isPine, age: age, height: height, room: room,
                     grows: game.planting.treeRoomAt(x, z, room) && !rockWithin(x, z, 0.5 + height * 0.02) ? undefined : false
@@ -317,8 +318,8 @@
                             continue;
                         }
                         var ageFactor = spot.age.factor, ageClass = spot.age.ageClass;
-                        var hp = InselAdventure.TreeAgeRules.hitsFor(ageFactor, isPine ? 8 : 6);
-                        var form = treeFormAt(spot.x, spot.z, spot.y, isPine, this.hash01(gx, gz, 7));
+                        var form = treeFormAt(spot.x, spot.z, spot.y, isPine, this.hash01(gx, gz, 7)), timber = Wilds.settings(form.kind, Timber);
+                        var hp = InselAdventure.TreeAgeRules.hitsFor(ageFactor, timber.hits);
                         /* Beside the lava only a charred trunk is left, and it burns. */
                         var burnt = !!game.lava && game.lava.plan.edge(spot.x, spot.z) < InselAdventure.LavaContact.BURNS;
                         if (burnt) {
@@ -332,14 +333,14 @@
                             pine: isPine,
                             r: Math.max(0.10, form.trunkWidth * height * InselAdventure.TreeAgeRules.trunkWidthFactor(ageFactor) * 0.25),
                             hp: Math.max(1, hp - (this.hits.get(id) || 0)), maxHp: hp,
-                            wood: InselAdventure.TreeAgeRules.woodFor(ageFactor, isPine ? 12 : 10),
-                            label: burnt ? phrase("forestStreaming.burningTree") : InselAdventure.TreeSpecies.labelFor(form, isPine, ageClass),
+                            wood: InselAdventure.TreeAgeRules.woodFor(ageFactor, timber.wood),
+                            label: burnt ? phrase("forestStreaming.burningTree") : InselAdventure.TreeSpecies.labelFor(form, ageClass),
                             burnt: burnt,
                             streamed: true,
                             // Felled trees stay in the list: their stump and trunk lie here.
                             felled: this.felled.has(id),
                             yaw: this.hash01(gx, gz, 6) * Math.PI * 2,
-                            form: form,
+                            form: form, kind: form.kind,
                             tint: 0.82 + this.hash01(gx, gz, 11) * 0.36,
                             dry: this.terrain.moistureAt(spot.x, spot.z) < -0.3,
                             parts: []

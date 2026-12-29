@@ -128,7 +128,7 @@
             /* A planted apple tree carries 16 apples at their original size,
                one mesh each; which of them hang is the AppleCrop state. */
             growth.apples = [];
-            if (fruit && kind === "apple") {
+            if (fruit && InselAdventure.WildAbilities.treeCan(form, InselAdventure.WildAbilities.Shaken)) {
                 growth.apples = hangPlantedApples(g, blobs, rnd, form);
             } else if (fruit) {
                 hangFruit(g, blobs, rnd, kind, form.count, { size: 1, drop: form.drop, colours: form.colours });

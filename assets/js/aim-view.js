@@ -11,6 +11,7 @@
         var {
             waterLevelAt, groundH, groundNormal, scene
         } = game;
+        var { WildAbilities: { Peels, treeCan } } = InselAdventure;
         var $ = function (id) {
             return document.getElementById(id);
         };
@@ -172,7 +173,7 @@
                 } else {
                     ctx.tree = true;
                 }
-                if ((tree.form ? tree.form.id : tree.formId) === "birch") {
+                if (treeCan(tree, Peels)) {
                     ctx.birch = true;
                 }
             }

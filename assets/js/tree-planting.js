@@ -15,6 +15,9 @@
             tinted, treeFormAt, RIPE_NUT, GREEN_NUT, instanceBatcher, addInstance, collisionGrid, addCollider, rockWithin, partOf
         } = game;
 
+        var { Wilds, WildAbilities: { TreeShape, OrchardShape, OwnLimbs, OnBeach, Timber, Shaken, treeCan } } = InselAdventure;
+        /** The one palm of the island. */
+        var PALM = Wilds.able(OnBeach)[0].kind;
         /* ================= Vegetation ================= */
         /* Instance colours are bright tints over the textures. */
         var TRUNK_COLS = [0xc7a87f, 0xb08a64, 0xbd9a72, 0xa37f5c];
@@ -64,22 +67,18 @@
             get length() {
                 return this.trees.length;
             }
-            register(type, x, z, s, entries, collider, height) {
+            /** kind: id of its class. The caller names it. */
+            register(kind, x, z, s, entries, collider, height) {
                 /* Felling effort and wood yield follow the tree's size/age. */
-                var sizeRatio = s / (config.treeScale * 1.15);
+                var sizeRatio = s / (config.treeScale * 1.15), timber = Wilds.settings(kind, Timber);
                 var hp = InselAdventure.TreeAgeRules.hitsFor(sizeRatio,
-                    type === "palm" ? 5 : (type === "pine" ? 8 : 6));
-                var baseLabel = type === "palm" ? phrase("treePlanting.palm") : (type === "pine" ? phrase("treePlanting.spruce") :
-                    phrase("treePlanting.tree"));
+                    timber.hits);
                 var tree = {
-                    id: this.trees.length, type: type, x: x, z: z, s: s,
+                    id: this.trees.length, kind: kind, x: x, z: z, s: s,
                     entries: entries, collider: collider, height: height,
                     hp: hp, maxHp: hp, giant: false, felled: false, felledAt: 0,
-                    wood: InselAdventure.TreeAgeRules.woodFor(sizeRatio,
-                        type === "palm" ? 6 : (type === "pine" ? 12 : 10)),
-                    label: sizeRatio < 0.45 && type !== "fruit" && type !== "apple" ? phrase("treePlanting.youngBaseLabel", { baseLabel })
-                        : sizeRatio > 1.45 && type !== "fruit" && type !== "apple" ? phrase("treePlanting.oldBaseLabel", { baseLabel })
-                            : baseLabel
+                    wood: InselAdventure.TreeAgeRules.woodFor(sizeRatio, timber.wood),
+                    label: ""
                 };
                 this.trees.push(tree);
                 var key = Math.floor(x / 40) + "," + Math.floor(z / 40);
@@ -120,7 +119,7 @@
          */
         function pruneInlandPalms() {
             treeRegistry.forEach(function (tree) {
-                if (tree.type === "palm" && !tree.removed && !palmHabitatAt(tree.x, tree.z)) {
+                if (treeCan(tree, OnBeach) && !tree.removed && !palmHabitatAt(tree.x, tree.z)) {
                     tree.removed = true;
                     instanceBatcher.drop(tree.entries);
                     collisionGrid.remove(tree.collider);
@@ -135,12 +134,12 @@
                 return tree.plain || { height: tree.height, r: tree.collider.r };
             }
             function rank(tree) {
-                return (tree.giant ? 1000 : tree.type === "fruit" || tree.type === "apple" ? 500 : 0) + plain(tree).height;
+                return (tree.giant ? 1000 : treeCan(tree, OrchardShape) ? 500 : 0) + plain(tree).height;
             }
             treeRegistry.slice().sort(function (a, b) {
                 return rank(b) - rank(a) || a.id - b.id;
             }).forEach(function (tree) {
-                var room = InselAdventure.TreeSpacingRules.radiusFor(plain(tree).height, tree.type);
+                var room = InselAdventure.TreeSpacingRules.radiusFor(plain(tree).height, treeCan(tree, TreeShape).constructor.room);
                 if (siteTaken(tree.x, tree.z, 2) || !treeRoomAt(tree.x, tree.z, room) || rockWithin(tree.x, tree.z, plain(tree).r + 0.2) ||
             ((tree.ageFactor || 0) > 2.3 && game.stones.trailDist(tree.x, tree.z) < 14)) {
                     tree.removed = true;
@@ -157,15 +156,15 @@
                 });
             });
         }
-        function registerTree(type, x, z, s, entries, collider, height) {
-            var trunk = type !== "palm" && entries.find(function (e) {
+        function registerTree(kind, x, z, s, entries, collider, height) {
+            var trunk = !Wilds.ability(kind, OnBeach) && entries.find(function (e) {
                 return e && /trunk/i.test(e.part);
             });
             var mound = trunk && moundAt(groundH, trunk.x, trunk.z, trunk.sx);
             if (mound) {
                 entries.push(addInstance("treeSoil", mound.x, mound.y, mound.z, mound.q, mound.r, mound.r, mound.r, null));
             }
-            return treeRegistryObject.register(type, x, z, s, entries, collider, height);
+            return treeRegistryObject.register(kind, x, z, s, entries, collider, height);
         }
         /** part: crowns with hanging twigs have their own and stay upright. */
         function crownBlob(x, y, z, rad, squash, col, entries, part) {
@@ -279,11 +278,11 @@
                     dlen * 0.34, dlen, dlen, 0xe0b48c));
             }
             var col = addCollider(x, z, 0.17 * tsx);
-            return registerTree("palm", x, z, s, entries, col, hgt + 2.2 * s);
+            var palm = registerTree(PALM, x, z, s, entries, col, hgt + 2.2 * s);
+            palm.label = Wilds.says(PALM, "name");
+            return palm;
         }
-        var BROAD = InselAdventure.TreeSpecies.LEAFY[0], UMBRELLA = InselAdventure.TreeSpecies.LEAFY.find(function (form) {
-            return form.id === "umbrella";
-        });
+        var BROAD = InselAdventure.TreeSpecies.LEAFY[0], UMBRELLA = InselAdventure.TreeSpecies.SAVANNA;
         /** Measures of a form against the plain broadleaf tree that addLeafy draws. */
         function formRatio(form) {
             if (form === BROAD) {
@@ -323,9 +322,9 @@
             var th = (dry ? 2.5 + game.rng() * 1.1 : (2.9 + game.rng() * 1.5) * like.trunk) * s;
             var tq = qEuler((game.rng() - 0.5) * 0.10, game.rng() * 3, (game.rng() - 0.5) * 0.10);
             var tsx = (dry ? 1.0 : 1.18 * like.width) * s * widthF;
-            var birch = form.id === "birch" && !dry, crownPart = birch ? "canopyBirch" : form.crown;
-            var barkCol = birch ? pick([0xffffff, 0xf4efe4, 0xece6d8]) : tinted(pick(TRUNK_COLS), form.bark, roll * 5 % 1);
-            entries.push(addInstance(birch ? "birchTrunk" : "trunk", x, y, z, tq, tsx, th, tsx, barkCol));
+            var own = dry ? null : Wilds.settings(form.kind, OwnLimbs), crownPart = own ? own.crown : form.crown;
+            var barkCol = own ? pick(own.bark) : tinted(pick(TRUNK_COLS), form.bark, roll * 5 % 1);
+            entries.push(addInstance(own ? own.trunk : "trunk", x, y, z, tq, tsx, th, tsx, barkCol));
             var top = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06, 1, 0);
             var mainRad = (dry ? 2.5 + game.rng() * 0.8 : (1.75 + game.rng() * 0.65) * like.crown) * s * crownF;
             var squash = dry ? 0.34 : form.squash;
@@ -333,10 +332,10 @@
             crownBlob(top.x, cy, top.z, mainRad, squash, dry ? pick(DRY_COLS) : leaf(), entries, crownPart);
             var sides = dry ? 3 : ageF < 0.42 ? 1 : ageF < 0.78 ? 2
                 : ageF > 2.3 ? 5 + Math.floor(game.rng() * 3) : 2 + Math.floor(game.rng() * 3);
-            for (var i = 0; i < sides && !birch || birch && i < Math.max(sides, form.sides.length); i++) {
-                /* A birch has more limbs than the shared random numbers are drawn for. */
-                if (birch && i >= sides) {
-                    birchLimbAt(i); continue;
+            for (var i = 0; i < sides && !own || own && i < Math.max(sides, form.sides.length); i++) {
+                /* It has more limbs than the shared random numbers are drawn for. */
+                if (own && i >= sides) {
+                    ownLimbAt(i); continue;
                 }
                 var a = game.rng() * Math.PI * 2;
                 var dist = (dry ? 1.9 + game.rng() * 1.1 : (1.25 + game.rng() * 0.85) * like.spread) * s;
@@ -345,31 +344,30 @@
                 var by = cy + (dry ? (game.rng() - 0.5) * 0.35 : like.drop + (-0.25 + game.rng() * 0.75) * like.lift) * s;
                 var ly = 0.62 + game.rng() * 0.24;
                 var base = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06 * ly * ly, ly, 0);
-                if (birch) {
-                    leaf(); game.rng(); game.rng(); game.rng(); birchLimbAt(i); continue;
+                if (own) {
+                    leaf(); game.rng(); game.rng(); game.rng(); ownLimbAt(i); continue;
                 }
                 pick(TRUNK_COLS);   // the draw belongs to the world; limbs have the colour of their trunk
                 addBranchTo(base, bx, by - rad * squash * 0.25, bz, limbWidth("trunk", tsx, ly, (dry ? 1.15 : 1.35) * s * widthF), entries, barkCol);
                 crownBlob(bx, by, bz, rad, squash, dry ? pick(DRY_COLS) : leaf(), entries, crownPart);
             }
             /** Limb and side crown number i of the form; a tree is 7 s high. */
-            function birchLimbAt(i) {
+            function ownLimbAt(i) {
                 var at = form.sides[i % form.sides.length], turn = roll * 40 + at.angle + (i >= form.sides.length ? 0.6 : 0), size = 7 * s;
                 var from = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06 * at.baseFrac * at.baseFrac, at.baseFrac, 0), r = at.rad * size * crownF;
                 var bx = top.x + Math.cos(turn) * at.dist * size, bz = top.z + Math.sin(turn) * at.dist * size, by = cy + at.dy * size;
-                addBranchTo(from, bx, by - r * squash * 0.25, bz, limbWidth("birchTrunk", tsx, at.baseFrac, 1.5 * s * widthF, "birchBranch"), entries, barkCol, "birchBranch");
-                entries.push(addInstance("canopyBirch", bx, by, bz, qEuler(form.tilt * (i % 2 ? -1 : 1), turn + i * 1.7, form.tilt),
+                addBranchTo(from, bx, by - r * squash * 0.25, bz, limbWidth(own.trunk, tsx, at.baseFrac, 1.5 * s * widthF, own.limb), entries, barkCol, own.limb);
+                entries.push(addInstance(own.crown, bx, by, bz, qEuler(form.tilt * (i % 2 ? -1 : 1), turn + i * 1.7, form.tilt),
                     r, r * squash, r, tinted(LEAF_COLS[i % LEAF_COLS.length], form.leaf, roll * 7 % 1)));
             }
             var col = addCollider(x, z, Math.max(0.12, 0.25 * tsx));
-            var leafyTree = registerTree(dry ? "acacia" : "leafy", x, z, s / size, entries, col,
+            var leafyTree = registerTree(dry ? UMBRELLA.kind : form.kind, x, z, s / size, entries, col,
                 th + mainRad * squash * 1.6);
             leafyTree.ageFactor = ageF;
-            leafyTree.formId = dry ? "umbrella" : form.id;
             if (form !== BROAD && !dry) {
                 leafyTree.plain = { height: (th / like.trunk + mainRad / like.crown * BROAD.squash * 1.6) / size, r: Math.max(0.12, 0.25 * tsx / like.width / size) };
             }
-            leafyTree.label = InselAdventure.TreeSpecies.labelFor(dry ? UMBRELLA : form, false, ageF > 2.3 ? "ancient" : "");
+            leafyTree.label = InselAdventure.TreeSpecies.labelFor(dry ? UMBRELLA : form, ageF > 2.3 ? "ancient" : "");
             return leafyTree;
         }
         /** Age of a hand-placed tree and what it does to its measures. */
@@ -463,19 +461,19 @@
                 return leafBall(treeGeo[e.part], new THREE.Vector3(e.x, e.y, e.z), e.q, new THREE.Vector3(e.sx, e.sy, e.sz));
             });
             var fruit = InselAdventure.FruitTrees.hang(balls,
-                kind === "apple" ? count : Math.round(form.count * ageF), own).map(function (at) {
+                Wilds.ability(form.kind, Shaken) ? count : Math.round(form.count * ageF), own).map(function (at) {
                 var size = 1.05 + own() * 0.3;
                 return addInstance(kind, at[0], at[1] - form.drop * size, at[2], qEuler((own() - 0.5) * 0.3, own() * 6.283, (own() - 0.5) * 0.3),
                     size, size, size, form.colours[Math.floor(own() * form.colours.length)]);
             });
             var col = addCollider(x, z, 0.25 * tsx);
-            var tree = registerTree(kind === "apple" ? "apple" : "fruit", x, z, s, entries.concat(fruit), col, th + mainRad * form.squash * 1.6);
+            var tree = registerTree(form.kind, x, z, s, entries.concat(fruit), col, th + mainRad * form.squash * 1.6);
             tree.fruit = kind;
             tree.label = InselAdventure.PitRules.fruitInfo(kind).treeLabel;
             tree.crownR = reach;
             tree.plain = { height: plainTh + plainRad * 1.2, r: 0.25 * 1.25 * s };
             fruitTrees.push({ x: x, z: z, entries: fruit, tree: tree });
-            if (kind === "apple") {
+            if (treeCan(tree, Shaken)) {
                 appleTrees.push({ x: x, z: z, entries: fruit, tree: tree });
             }
             return tree;
@@ -511,13 +509,12 @@
                 return openPine(open, x, y, z, s, tq, th * 0.6 + ph, age, roll);
             }
             var col = addCollider(x, z, Math.max(0.12, 0.25 * 1.05 * s * widthF));
-            var pineTree = registerTree("pine", x, z, s, entries, col, th * 0.6 + ph);
+            var pineTree = registerTree(form.kind, x, z, s, entries, col, th * 0.6 + ph);
             pineTree.ageFactor = ageF;
-            pineTree.formId = form.id;
             if (form !== FIR) {
                 pineTree.plain = { height: th / trunkK * 0.6 + ph / crownK, r: col.r };
             }
-            pineTree.label = InselAdventure.TreeSpecies.labelFor(form, true, ageF > 2.3 ? "ancient" : "");
+            pineTree.label = InselAdventure.TreeSpecies.labelFor(form, ageF > 2.3 ? "ancient" : "");
             return pineTree;
         }
         /** A pine whose foliage sits on branches instead of around the trunk; full: height of a spruce here. */
@@ -536,11 +533,10 @@
                 addBranchTo(axisPoint(x, y, z, tq, wide, th, wide, 0.06 * at.baseFrac * at.baseFrac, at.baseFrac, 0), bx, by - rad * squash * 0.25, bz, limbWidth("pineTrunk", wide, at.baseFrac, 0.2 * h * age.width), entries, bark, "pineBranch");
                 crown(bx, by, bz, rad, i + 1);
             });
-            var tree = registerTree("pine", x, z, s, entries, addCollider(x, z, Math.max(0.12, 0.25 * wide)), cy + mainRad * squash - y);
+            var tree = registerTree(form.kind, x, z, s, entries, addCollider(x, z, Math.max(0.12, 0.25 * wide)), cy + mainRad * squash - y);
             tree.ageFactor = age.factor;
-            tree.formId = form.id;
             tree.plain = { height: full, r: Math.max(0.12, 0.25 * 1.05 * s * age.width) };
-            tree.label = InselAdventure.TreeSpecies.labelFor(form, true, age.factor > 2.3 ? "ancient" : "");
+            tree.label = InselAdventure.TreeSpecies.labelFor(form, age.factor > 2.3 ? "ancient" : "");
             return tree;
         }
         /* Giant trees: about five times the new normal tree, massive trunk and canopy. */
@@ -593,7 +589,7 @@
             }
         }
         /* Reeds, or what else grows in clumps where there are more kinds. */
-        var Wilds = InselAdventure.Wilds, { InClumps, kindAt } = InselAdventure.WildAbilities;
+        var { InClumps, kindAt } = InselAdventure.WildAbilities;
         var reedBeds = new InselAdventure.ReedBeds();
         /** What stands in clumps at a place. @param {number} x @param {number} z @returns {{ kind: string, part: string, colours: number[] }} */
         function reedAt(x, z) {

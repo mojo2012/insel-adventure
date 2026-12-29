@@ -13,10 +13,10 @@
 
     function create(game) {
         var {
-            waterLevelAt, isBirch, forestStreamer, treeGrid, reedBeds, seaLife, forage, ITEMS, nodes, controlHeading, markerGoal, hideActionSector,
+            waterLevelAt, forestStreamer, treeGrid, reedBeds, seaLife, forage, ITEMS, nodes, controlHeading, markerGoal, hideActionSector,
             updateActionSector, places, S, parts, craftContext, TOOLS,
             nearCampfire, partName, placingAction, sitingAction, rockFaceHere, pruneLeft, bowAim, nearestAnimal, nameOf, gameAround, huntAction, stuckArrowNear,
-            nutsLeft, isPlantedAppleHole, plantedAppleTree, applesLeft, appleReserve, nearestFallenApple, netAction, fishing, castSpot, nearestCabinet,
+            crownLeft, isPlantedAppleHole, plantedAppleTree, applesLeft, appleReserve, nearestFallenApple, netAction, fishing, castSpot, nearestCabinet,
             absHours, nearestWindfall, nearestBoulder, barkStripsLeft, tallGrassAhead, fieldAction, isGiantTree,
             digSpot, digBlockReason, trenchAction, choiceMenuOpen, actionsHere, nearestSleepSpot, freshWaterNear, drinkContext,
             boundCode, isCollect
@@ -28,7 +28,7 @@
 
         var Tools = InselAdventure.Tools, { Breaks, CutsGrass, CutsLogs, CutsReed, Digs, DigsLittle, Fells, Mines, Prunes, Shoots, TakesBark, Throws } = InselAdventure.ToolAbilities;
         var Items = InselAdventure.Items, { Bait, Poisonous } = InselAdventure.ItemAbilities;
-        var Wilds = InselAdventure.Wilds, { Shatters } = InselAdventure.WildAbilities;
+        var Wilds = InselAdventure.Wilds, { Shatters, Shaken, Peels, PickedInCrown, treeCan } = InselAdventure.WildAbilities;
 
         /** Write markup only when it changed: the browser lays out every write again. */
         function setHtml(el, html) {
@@ -69,7 +69,7 @@
                     continue;
                 }
                 /* A bare apple tree is just a tree again: climb or fell it. */
-                if (n.type === "apple" && applesLeft(n.tree) <= 0) {
+                if (treeCan(n.tree, Shaken) && applesLeft(n.tree) <= 0) {
                     continue;
                 }
                 d = Math.hypot(dx, dz);
@@ -147,33 +147,18 @@
                     prompt: phrase("prompt.standUpStaminaRecovers"),
                     x: S.px, z: S.pz, markerScale: 1.6 };
             } else if (game.climbing.climb) {
-                var palm = game.climbing.climb.tree && game.climbing.climb.tree.type === "palm";
-                var appleTree = game.climbing.climb.tree && game.climbing.climb.tree.type === "apple";
-                var nuts = palm ? nutsLeft(game.climbing.climb.tree) : 0;
-                var hanging = appleTree ? applesLeft(game.climbing.climb.tree) : 0;
-                var atCrown = (palm || appleTree) && game.climbing.climb.surface.atCrown;
-                act = palm ? { kind: "climbing",
-                    label: atCrown && nuts === 0 ? phrase("prompt.noRipeNuts") : phrase("prompt.pickCoconuts"),
+                var inTree = game.climbing.climb.tree, crown = treeCan(inTree, PickedInCrown), left = crown ? crownLeft(inTree) : 0;
+                var atCrown = crown && game.climbing.climb.surface.atCrown;
+                act = crown ? { kind: "climbing",
+                    label: Wilds.says(inTree.kind, atCrown && left === 0 ? "none" : "pick"),
                     x: S.px, z: S.pz, markerScale: 1,
-                    prompt: game.climbing.climb.done ? "" : atCrown
-                        ? (nuts > 0
-                            ? phrase("prompt.pickCoconutsNutsRipe", { nuts })
-                            : phrase("prompt.noRipeCoconutsClimb"))
-                        : phrase("prompt.climbCrownPickCoconuts") }
-                    : appleTree ? { kind: "climbing",
-                        label: atCrown && hanging === 0 ? phrase("prompt.noApplesLeft") : phrase("prompt.pickApples"),
-                        x: S.px, z: S.pz, markerScale: 1,
-                        prompt: game.climbing.climb.done ? "" : atCrown
-                            ? (hanging > 0
-                                ? phrase("prompt.pickApplesHangingStill", { hanging })
-                                : phrase("prompt.noApplesLeftTree"))
-                            : phrase("prompt.climbCrownPickApples") }
-                        : game.climbing.climb.surface.gearOnly ? { kind: "climbing", label: phrase("prompt.slide"), x: S.px, z: S.pz, markerScale: 1,
-                            prompt: game.climbing.climb.done ? "" : game.climbing.climb.surface.upper.get(Leans).says(game.climbing.climb.surface.perched ? "endPrompt" : "ridePrompt") }
-                            : game.climbing.climb.surface.tree ? { kind: "climbing", label: phrase("prompt.slide"), x: S.px, z: S.pz, markerScale: 1,
-                                prompt: game.climbing.climb.done ? "" : (game.climbing.climb.surface.perched ? phrase("prompt.canCatchBreathCrown") : phrase("prompt.climbAroundTrunkSlide")) }
-                                : { kind: "climbing", label: phrase("prompt.letGo"), x: S.px, z: S.pz, markerScale: 1,
-                                    prompt: game.climbing.climb.fall || game.climbing.climb.done ? "" : phrase("prompt.climbSidewaysLetGo") };
+                    prompt: game.climbing.climb.done ? "" : Wilds.says(inTree.kind, !atCrown ? "promptClimb" : left > 0 ? "promptRipe" : "promptNone", { left }) }
+                    : game.climbing.climb.surface.gearOnly ? { kind: "climbing", label: phrase("prompt.slide"), x: S.px, z: S.pz, markerScale: 1,
+                        prompt: game.climbing.climb.done ? "" : game.climbing.climb.surface.upper.get(Leans).says(game.climbing.climb.surface.perched ? "endPrompt" : "ridePrompt") }
+                        : game.climbing.climb.surface.tree ? { kind: "climbing", label: phrase("prompt.slide"), x: S.px, z: S.pz, markerScale: 1,
+                            prompt: game.climbing.climb.done ? "" : (game.climbing.climb.surface.perched ? phrase("prompt.canCatchBreathCrown") : phrase("prompt.climbAroundTrunkSlide")) }
+                            : { kind: "climbing", label: phrase("prompt.letGo"), x: S.px, z: S.pz, markerScale: 1,
+                                prompt: game.climbing.climb.fall || game.climbing.climb.done ? "" : phrase("prompt.climbSidewaysLetGo") };
             } else {
                 return undefined;
             }
@@ -380,7 +365,7 @@
         function treePrompt(here) {
             var { hole } = here;
             var act = null;
-            if (S.nearNode && S.nearNode.type === "apple") {
+            if (S.nearNode && treeCan(S.nearNode.tree, Shaken)) {
                 var appleTarget = S.nearNode.tree;
                 var hangingLeft = applesLeft(appleTarget);
                 var trunkSpot = game.climbing.treeClimbSpot(appleTarget);
@@ -421,7 +406,7 @@
                             prompt: phrase("prompt.labelHasBeenPruned", { label: t.label }),
                             info: phrase("prompt.treeHasBeenPruned"),
                             x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
-                } else if (isBirch(t) && Tools.held(S, TakesBark)) {
+                } else if (treeCan(t, Peels) && Tools.held(S, TakesBark)) {
                     var strips = barkStripsLeft(t);
                     act = strips >= 1
                         ? { kind: "cutBark", tree: t, label: phrase("prompt.cutBark"),

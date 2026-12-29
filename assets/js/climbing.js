@@ -102,15 +102,14 @@
             return height < 1.2 ? 0 : Math.min(95, 6 + 3.2 * height);
         },
         /**
-         * What the action key means on a trunk. On a fruit tree (palm or
-         * apple tree) it is reserved for the fruit: below the crown it only
+         * What the action key means on a trunk. On a tree with fruit in its
+         * crown it is reserved for the fruit: below the crown it only
          * says to climb on, in the crown it harvests or reports that none
          * are ripe. It never starts the slide down such a tree; descending
-         * is a separate, deliberate control. `kind` is "palm", "apple" or
-         * anything else (true still means a palm, as before).
+         * is a separate, deliberate control. fruitTree: PickedInCrown.
          */
-        treeAction: function (kind, atCrown, ripeFruit) {
-            if (kind !== true && kind !== "palm" && kind !== "apple") {
+        treeAction: function (fruitTree, atCrown, ripeFruit) {
+            if (!fruitTree) {
                 return "slide";
             }
             if (!atCrown) {

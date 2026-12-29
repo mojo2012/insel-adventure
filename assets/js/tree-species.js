@@ -1,7 +1,8 @@
 /**
  * Insel Adventure - the kinds of trees: which one grows at a place, its colour and name.
  *
- * Proportions, colours and what each kind likes are in data/trees.js.
+ * Proportions, colours and what each kind likes say the classes in wilds/trees-leafy.js and
+ * trees-conifers.js (Broadleaf and Conifer in abilities/trees.js).
  * No DOM, no Three.js.
  */
 (function (global) {
@@ -10,15 +11,22 @@
     /** @type {GameParts} */
     var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
-    if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.trees)) {
-        require("./data/trees.js");
+    if (typeof require === "function" && !InselAdventure.Catalogs) {
+        require("./catalogs.js");
     }
     var Habitat = InselAdventure.Habitat || require("./habitat.js");
 
-    /** The forms of the data with their name, weight(site) and side crowns { angle, dist, rad, dy, baseFrac }. */
-    function forms(list) {
-        return list.map(function (entry) {
-            var form = Object.assign({}, entry, { label: phrase("treeSpecies." + (entry.name || entry.id)), weight: Habitat.weigh(entry) });
+    var { Wilds, WildAbilities } = InselAdventure, { Broadleaf, Conifer, OnSavanna, treeCan } = WildAbilities;
+
+    /** All forms of a group: { id of their kind, kind the same, label, weight(site), side crowns { angle, dist, rad, dy, baseFrac } and the numbers of the class }. @param {any} Group @returns {any[]} */
+    function forms(Group) {
+        return Wilds.able(Group).flatMap(function (one) {
+            var about = one.ability.settings;
+            return about.forms.map(function (/** @type {any} */ entry) {
+                return Object.assign({ id: one.kind, kind: one.kind, ageless: about.ageless, bare: about.bare, together: about.together }, entry);
+            });
+        }).map(function (/** @type {any} */ entry) {
+            var form = Object.assign({}, entry, { label: Wilds.says(entry.kind, "name"), weight: Habitat.weigh(entry) });
             if (entry.sides) {
                 form.sides = entry.sides.map(function (s) {
                     return { angle: s[0], dist: s[1], rad: s[2], dy: s[3], baseFrac: s[4] };
@@ -27,7 +35,7 @@
             return form;
         });
     }
-    var LEAFY = forms(InselAdventure.GameData.trees.leafy), PINE = forms(InselAdventure.GameData.trees.pine);
+    var LEAFY = forms(Broadleaf), PINE = forms(Conifer);
 
     /** Repeatable number 0..1 for a place, so a tree keeps its kind after loading. */
     function rollAt(x, z) {
@@ -39,12 +47,12 @@
     /** Which of its colours a tree has: groves in flower mostly share one. */
     function colourRoll(form, x, z) {
         var own = rollAt(z, x);
-        return form.id === "blossom" && own < 0.8 ? rollAt(Math.floor(x / 110), Math.floor(z / 110)) : own * 13 % 1;
+        return form.together && own < 0.8 ? rollAt(Math.floor(x / 110), Math.floor(z / 110)) : own * 13 % 1;
     }
 
-    /** Name of a tree by kind and age. */
-    function labelFor(form, pine, ageClass) {
-        var name = form.label || (pine ? phrase("treeSpecies.pine") : phrase("treeSpecies.tree"));
+    /** Name of a tree by kind and age. @param {any} form @param {string} ageClass */
+    function labelFor(form, ageClass) {
+        var name = form.label;
         if (form.ageless) {
             return name;
         }
@@ -59,7 +67,11 @@
     InselAdventure.TreeSpecies = {
     /** Dead and without leaves. */
         BARE: LEAFY.find(function (form) {
-            return form.id === "bare";
+            return form.bare;
+        }),
+        /** The flat tree of the dry savanna. */
+        SAVANNA: LEAFY.find(function (form) {
+            return treeCan(form, OnSavanna);
         }),
         FOOT_PARTS: FOOT_PARTS,
         LEAFY: LEAFY, PINE: PINE, rollAt: rollAt, colourRoll: colourRoll, labelFor: labelFor,

@@ -11,13 +11,14 @@
 
     function create(game) {
         var {
-            palmHabitatAt, isBirch, tallGrass, ITEMS, S, parts, craftContext,
+            palmHabitatAt, tallGrass, ITEMS, S, parts, craftContext,
             initAudio, ICONS, closeOtherDialogs, dialogsChanged, costText,
             equipTool, nearCampfire, craftItem, fuelText, toast, openBuildTab, partName, toggleDoor, openPartMenu, rockFaceHere, mineRock, pruneLeft,
             pruneBranches, isPlantedAppleHole, plantedAppleTree, applesLeft, appleReserve, shakeAppleTree, fishing, actionBusy, absHours,
             barkStripsLeft, cutReed, tallGrassAhead, cutTallGrass, cutBark, isGiantTree, chopTree, digSpot,
             digBlockReason, digHole, pitSite, plantFruit, digForWater, fillInPit, openSleepMenu, drinkDirect, fillVessel
         } = game;
+        var { WildAbilities: { Peels, Shaken, treeCan } } = InselAdventure;
         var $ = function (id) {
             return document.getElementById(id);
         };
@@ -102,7 +103,7 @@
             if (game.climbing.climb || S.skid || S.resting || S.swimming || game.openCabinet || fishing.phase !== "idle" && fishing.phase) {
                 return list;
             }
-            if (node && node.type === "apple") {
+            if (node && treeCan(node.tree, Shaken)) {
                 list.push(shakeChoice(node.tree));
             }
             /* What lies there is collected with F, never from this menu. */
@@ -124,12 +125,12 @@
             if (tree) {
                 spot = game.climbing.treeClimbSpot(tree);
                 if (spot) {
-                    list.push({ icon: ICONS.hand, title: game.climbing.climbTitle(tree), desc: !spot.surface.gear && S.stamina < 12 ? phrase("actionMenu.tooExhausted") : tree.type === "apple" ? phrase("actionMenu.upTrunkIntoCrown") : phrase("actionMenu.upTrunkIntoCrownCosts"), enabled: S.stamina >= (spot.surface.gear ? 3 : 12), run: function () {
+                    list.push({ icon: ICONS.hand, title: game.climbing.climbTitle(tree), desc: !spot.surface.gear && S.stamina < 12 ? phrase("actionMenu.tooExhausted") : treeCan(tree, Shaken) ? phrase("actionMenu.upTrunkIntoCrown") : phrase("actionMenu.upTrunkIntoCrownCosts"), enabled: S.stamina >= (spot.surface.gear ? 3 : 12), run: function () {
                         game.climbing.startClimb(spot);
                     } });
                 }
                 list.push.apply(list, game.climbing.gearChoices(tree, spot));
-                if (isBirch(tree)) {
+                if (treeCan(tree, Peels)) {
                     var strips = barkStripsLeft(tree), peels = Tools.choose(S, TakesBark);
                     list.push({ icon: ICONS[Tools.needed(S, TakesBark).tool], title: phrase("actionMenu.cutBirchBark"),
                         desc: !peels ? phrase("actionMenu.needKnife1Wood")
@@ -402,7 +403,7 @@
                 var palmOk = palmHabitatAt(hole.x, hole.z);
                 InselAdventure.PitRules.fruitOptions(S.inv, palmOk).filter(function (option) {
                     /* Of the many kinds only those at hand; the first shows where to look. */
-                    return option.count > 0 || InselAdventure.PitRules.fruitInfo(option.type).grows !== "tree" || option.type === "apple";
+                    return option.count > 0 || InselAdventure.PitRules.fruitInfo(option.type).grows !== "tree" || option.type === InselAdventure.FruitTrees.NAMES[0];
                 }).forEach(function (option) {
                     var info = InselAdventure.PitRules.fruitInfo(option.type);
                     var desc = option.reason === "none"

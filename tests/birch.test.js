@@ -30,13 +30,13 @@ test("birches grow in moist groves near fresh water, not on dry or high ground",
     const birch = LEAFY.find((f) => f.id === "birch");
     assert.equal(birch.label, "Birke");
     assert.ok(birch.trunkWidth < 0.13, "slender trunk");
-    assert.equal(labelFor(birch, false, "sapling"), "Junge Birke");
-    assert.equal(labelFor(birch, false, "ancient"), "Uralte Birke");
+    assert.equal(labelFor(birch, "sapling"), "Junge Birke");
+    assert.equal(labelFor(birch, "ancient"), "Uralte Birke");
     // Both rendering paths draw the white birch trunk.
     const app = require("./app-source.js").appSource;
     assert.match(app, /birchTrunk/);
-    assert.match(app, /trunkPart = birch \? "birchTrunk"/);
-    assert.match(app, /addInstance\(birch \? "birchTrunk"/);
+    assert.match(app, /limb: limbPart, crown: plainCrown \} = own \|\| shape/);
+    assert.match(app, /addInstance\(own \? own\.trunk/);
     assert.match(read("assets/js/nature-models.js"), /birchBarkTextures/);
 });
 

@@ -650,7 +650,7 @@
             }
             treeRegistry.forEach(function (t) {
                 if (!t.removed) {
-                    add("tree:" + t.id, t.felled ? "felled tree" : "tree", t, { kind: t.type, height: round(t.height || 0, 10) });
+                    add("tree:" + t.id, t.felled ? "felled tree" : "tree", t, { kind: t.kind, height: round(t.height || 0, 10) });
                 }
             });
             Object.keys(forestStreamer.chunks).forEach(function (key) {

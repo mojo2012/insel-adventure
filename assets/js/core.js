@@ -591,8 +591,9 @@
      * giant, whose crown shades everything under it.
      */
     class TreeSpacingRules {
-        static radiusFor(height, kind) {
-            var room = FORESTRY.room, own = kind === "pine" ? room.pine : kind === "palm" ? room.palm : room.broadleaf;
+    /** group: "broadleaf", "pine" or "palm", see TreeShape.room in abilities/trees.js. */
+        static radiusFor(height, group) {
+            var room = FORESTRY.room, own = room[group];
             return own[0] + own[1] * Math.min(height, room.tallest);
         }
     }

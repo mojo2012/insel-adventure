@@ -91,6 +91,10 @@
         require("./wilds/shore.js");
         require("./wilds/piles.js");
         require("./wilds/stands.js");
+        require("./wilds/trees-leafy.js");
+        require("./wilds/trees-conifers.js");
+        require("./wilds/trees-palms.js");
+        require("./wilds/trees-fruit.js");
     }
 
     /** Every entry of a table with its texts. An unknown text is left out here and found by the test. */

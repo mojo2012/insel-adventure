@@ -10,16 +10,18 @@
 
     function create(THREE, game) {
         var {
-            clamp, groundH, palmHabitatAt, scene, tire, isBirch, forestStreamer, treeRegistry, reedBeds, nodes, setNodeScale, palmTrees, S, tone,
+            clamp, groundH, palmHabitatAt, scene, tire, forestStreamer, treeRegistry, reedBeds, nodes, setNodeScale, palmTrees, S, tone,
             noiseBurst, sfx, recordDiscovery, equipTool, toast, refreshHUD, bumpChip, showNuts, apples,
             beginAction, absHours, chipBurst, felling, showReeds, regrowTallGrass, models
         } = game;
+        var { WildAbilities: { OnBeach, Peels, treeCan } } = InselAdventure;
 
         var Tools = InselAdventure.Tools, { Fells, TakesBark } = InselAdventure.ToolAbilities;
 
         /** Cut one strip of bark from a living birch. */
         function cutBark(tree) {
-            if (!tree || tree.felled || !isBirch(tree)) {
+            var peelsOff = treeCan(tree, Peels);
+            if (!peelsOff || tree.felled) {
                 return;
             }
             var peels = Tools.choose(S, TakesBark);
@@ -48,15 +50,16 @@
                     angle: Math.atan2(S.px - tree.x, S.pz - tree.z)
                 });
                 var result = InselAdventure.BirchRules.cutBark({
-                    birch: isBirch(tree), felled: tree.felled,
+                    birch: true, felled: tree.felled,
                     ageFactor: tree.ageFactor || 1, cuts: state.cuts
                 }, { knife: !!Tools.choose(S, TakesBark), stamina: S.stamina, now: absHours() });
                 if (!result.ok) {
                     return;
                 }
                 tire(result.stamina);
-                S.inv.birchBark = (S.inv.birchBark || 0) + result.bark;
-                bumpChip("birchBark");
+                var { item } = peelsOff.settings;
+                S.inv[item] = (S.inv[item] || 0) + result.bark;
+                bumpChip(item);
                 noiseBurst(0.16, 2400, 0.16);
                 chipBurst(tree.x, groundH(tree.x, tree.z) + 1.3, tree.z, 0xf4efe2, 10, 1.4, 1.2);
                 felling.refreshBarkPatch(key);
@@ -234,7 +237,7 @@
                     tree.felled = false;
                     tree.windfall = 0;
                     /* A palm outside the beach band never regrows, whatever the save says. */
-                    if (tree.type === "palm" && !palmHabitatAt(tree.x, tree.z)) {
+                    if (treeCan(tree, OnBeach) && !palmHabitatAt(tree.x, tree.z)) {
                         tree.removed = true;
                         felling.removeFelledTree(tree);
                         return;

@@ -12,11 +12,12 @@
     function create(THREE, game) {
         var {
             cutWoodTexture, clamp, lerp, smooth, terrain, groundH, scene, camera, tire, photoScans, nature, siteTaken, treeTex, models, TRUNK_SHAPES, stumpPiece,
-            trunkBend, trunkPiece, trunkRadius, isBirch, hammerRockGrid, updateHammerRock, writeEntry, collisionGrid, rockWithin, forestStreamer,
+            trunkBend, trunkPiece, trunkRadius, hammerRockGrid, updateHammerRock, writeEntry, collisionGrid, rockWithin, forestStreamer,
             treeRegistry, treeGrid, isTreeFruit, boulders, updateBoulderVisual, FADE_PARTS, ITEMS, nodes, palmTrees, controlHeading, S, everyBuilding,
             noiseBurst, sfx, gainRare, toast, refreshHUD, bumpChip, appleCrop, appleKeyOf, appleCapacity, showApples, beginAction, absHours, chipBurst,
             chopSpot, grassClearings
         } = game;
+        var { WildAbilities: { BearsFruit, Peels, Shaken, treeCan } } = InselAdventure;
 
         /* ================= Felling trees (axe) =================
            A felled tree is split at stump height: the stump stays, and everything
@@ -578,13 +579,14 @@
             var finds = fruit ? [fruit] : [];
             /* A felled birch gives the bark that was still on it - never
                more, so stripping first and felling after pays only once. */
-            if (isBirch(tree)) {
+            var peels = treeCan(tree, Peels);
+            if (peels) {
                 var key = felledKey(tree), state = barkCuts[key];
                 var bark = InselAdventure.BirchRules.fellingBark(tree.ageFactor || 1,
                     state ? state.cuts : [], absHours());
                 if (bark > 0) {
-                    S.inv.birchBark = (S.inv.birchBark || 0) + bark;
-                    bumpChip("birchBark");
+                    S.inv[peels.settings.item] = (S.inv[peels.settings.item] || 0) + bark;
+                    bumpChip(peels.settings.item);
                     finds.push(phrase("felledTrees.barkBirchBark", { bark }));
                 }
                 delete barkCuts[key];
@@ -602,7 +604,7 @@
         }
         /** A felled apple tree loses its crop; the regrown tree starts over. */
         function dropAppleCrop(tree) {
-            if (tree.type !== "apple" || tree.streamed) {
+            if (!treeCan(tree, Shaken)) {
                 return;
             }
             appleCrop.takeAll(appleKeyOf(tree), appleCapacity(tree), absHours());
@@ -636,10 +638,11 @@
         }
         /** Fruit on a felled tree; returns what to add to the message. */
         function gainFelledFruit(tree) {
-            var type = tree.fruit || (tree.type === "palm" ? "coconut" : null), give = tree.fruit ? 2 : 1;
-            if (!type) {
+            var bears = treeCan(tree, BearsFruit);
+            if (!bears) {
                 return "";
             }
+            var type = bears.settings.item, give = bears.settings.felled;
             S.inv[type] += give;
             S.totals.food += give;
             bumpChip(type);

@@ -1,18 +1,18 @@
 "use strict";
-/* Caves, trees and ground plants are plain data: no code in them, and every word leads somewhere. */
+/* Caves and ground plants are plain data: no code in them, and every word leads somewhere. */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-["core", "data/world", "data/caves", "data/trees", "data/meadow", "data/planting", "data/finds", "data/animals", "data/hunting", "data/fishing", "data/forestry", "data/digging", "data/needs", "lang/de"].forEach((name) => require("../assets/js/" + name + ".js"));
+["core", "data/world", "data/caves", "data/meadow", "data/planting", "data/finds", "data/animals", "data/hunting", "data/fishing", "data/forestry", "data/digging", "data/needs", "lang/de"].forEach((name) => require("../assets/js/" + name + ".js"));
 const Habitat = require("../assets/js/habitat.js");
 const { SoftGround } = require("../assets/js/soft-ground.js");
 const { GameData, Languages } = globalThis.InselAdventure;
-const { caves, trees, meadow, planting, finds, animals, hunting, fishing, forestry, digging, needs } = GameData;
-const file = (name) => fs.existsSync(path.join(__dirname, "../assets", name));
+const { caves, meadow, planting, finds, animals, hunting, fishing, forestry, digging, needs } = GameData;
+const file = (/** @type {string} */ name) => fs.existsSync(path.join(__dirname, "../assets", name));
 
-test("caves, trees and plants are plain JSON, no code in them", () => {
-    for (const data of [caves, trees, meadow, planting, finds, animals, hunting, fishing, forestry, digging, needs]) {
+test("caves and plants are plain JSON, no code in them", () => {
+    for (const data of [caves, meadow, planting, finds, animals, hunting, fishing, forestry, digging, needs]) {
         assert.deepEqual(JSON.parse(JSON.stringify(data)), data);
     }
 });
@@ -28,24 +28,6 @@ test("the passages of a cave hang together", () => {
             const [z, x, floor] = passage[0];
             assert.ok(cave.paths.slice(0, i + 1).flat().some((n) => n[0] === z && n[1] === x && n[2] === floor), name + ": passage " + (i + 2) + " begins at a node of another");
         });
-    }
-});
-
-test("trees like what the island has, have a name and are made of files", () => {
-    const known = [...Habitat.TRAITS, "always"], names = Languages.de.ui.treeSpecies;
-    for (const [id, tree] of [...trees.leafy, ...trees.pine].map((t) => [t.id, t]).concat(Object.entries(trees.fruit))) {
-        for (const trait of Object.keys(tree.likes).flatMap((key) => key.split(" ")).concat(Object.keys(tree.shuns || {}))) {
-            assert.ok(known.includes(trait), id + " likes " + trait);
-        }
-        for (const share of Object.values(tree.shuns || {})) {
-            assert.ok(share > 0 && share <= 1, id);
-        }
-    }
-    for (const tree of [...trees.leafy, ...trees.pine]) {
-        assert.equal(typeof names[tree.name || tree.id], "string", tree.id);
-    }
-    for (const fruit of Object.keys(trees.fruit)) {
-        assert.ok(file("models/food/" + fruit + ".glb"), fruit);
     }
 });
 
@@ -108,7 +90,7 @@ test("woods, stones and grass: ranges run upwards, shares stay shares, every woo
     const { mountains, coast, rivers } = planting.stoneFields.search;
     assert.ok(mountains + coast + rivers <= 1);
     for (const [, , fruit] of planting.start.fruit) {
-        assert.ok(trees.fruit[fruit], fruit);
+        assert.ok(/** @type {any} */ (require("../assets/js/fruit-trees.js")).KINDS[fruit], fruit);
     }
 });
 

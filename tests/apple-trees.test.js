@@ -55,12 +55,10 @@ test("the lowest apples fall first when an order is given", () => {
 
 test("E at the top of the crown harvests every remaining apple", () => {
     const rules = Climbing.ClimbRules;
-    assert.equal(rules.treeAction("apple", false, 12), "climb");
-    assert.equal(rules.treeAction("apple", true, 12), "harvest");
-    assert.equal(rules.treeAction("apple", true, 0), "none");
-    assert.equal(rules.treeAction("palm", true, 2), "harvest");
+    assert.equal(rules.treeAction(true, false, 12), "climb");
+    assert.equal(rules.treeAction(true, true, 0), "none");
     assert.equal(rules.treeAction(true, true, 2), "harvest");
-    assert.equal(rules.treeAction("oak", true, 2), "slide");
+    assert.equal(rules.treeAction(false, true, 2), "slide");
 
     const crop = new AppleCrop();
     crop.shake(9, 16, 50, 0.5);
@@ -118,8 +116,8 @@ test("shaking, falling apples and crown harvest are wired into the game", () => 
     assert.ok(app.includes("IA.AppleCrop.PLANTED"));
     // Among the fruit trees, the apple kind keeps its own crop count and
     // tree type, so shaking and crown harvest apply to it alone.
-    assert.ok(app.includes('kind === "apple" ? count'));
-    assert.ok(app.includes('registerTree(kind === "apple" ? "apple" : "fruit"'));
+    assert.ok(app.includes('Wilds.ability(form.kind, Shaken) ? count'));
+    assert.match(app, /if \(treeCan\(tree, Shaken\)\) \{\s*appleTrees\.push/);
     assert.ok(require("node:fs").readFileSync(require("node:path").join(__dirname, "../assets/js/planted-models.js"), "utf8").includes("hangPlantedApples("));
     // Ground interact shakes, fallen apples bounce, roll and are picked up.
     assert.ok(app.includes("function shakeAppleTree("));
@@ -128,11 +126,10 @@ test("shaking, falling apples and crown harvest are wired into the game", () => 
     assert.ok(app.includes("updateFallenApples(dt);"));
     assert.ok(app.includes('"Apfel aufheben"'));
     // The apple branch in interact() comes before the generic slide.
-    const appleBranch = app.search(/climb\.tree\.type === "apple"\) \{\s*harvestTreeApples\(\)/);
+    const appleBranch = app.search(/treeCan\(climb\.tree, PickedInCrown\)\) \{\s*harvestCrown\(\)/);
     const slideToggle = app.indexOf("climb.slide = !climb.slide");
     assert.ok(appleBranch > 0 && slideToggle > appleBranch);
-    assert.ok(/treeAction\(\s*"apple", climb\.surface\.atCrown/.test(app));
-    assert.ok(app.includes("pickAllApples(c.tree)"));
+    assert.ok(app.includes("apples.pickAllApples(tree)") || app.includes("pickAllApples(tree)"));
     assert.ok(app.includes("function plantedClimbSpot("));
     // Per-tree crop and fallen apples persist in the save.
     assert.ok(app.includes("appleCrop: appleCrop.serialize()"));
