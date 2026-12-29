@@ -284,7 +284,7 @@ test("a stroke on the wall only shovels it away", () => {
 });
 
 test("earth thrown into a river is gone", () => {
-    const t = meadow((x) => x < 0 ? 4.7 : 5.5);
+    const t = meadow((/** @type {number} */ x) => x < 0 ? 4.7 : 5.5);
     t.dig(2, 3, { x: -1, z: 0 });
     for (let x = -4; x < -0.4; x += 0.4) {
         assert.equal(t.depthAt(x, 3), 0);
