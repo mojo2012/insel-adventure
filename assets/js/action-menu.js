@@ -113,7 +113,7 @@
       }
       if (S.nearReed) {
         var clump = S.nearReed, cuts = Tools.choose(S, CutsReed);
-        list.push({ icon: ICONS.reed, title: phrase("actionMenu.cutReeds"),
+        list.push({ icon: ICONS[InselAdventure.Wilds.settings(clump.kind, InselAdventure.WildAbilities.Gives).item], title: InselAdventure.Wilds.says(clump.kind, "cut"),
           desc: !cuts ? phrase("actionMenu.needKnife1Wood")
             : S.stamina < 2 ? phrase("actionMenu.tooExhausted") : cuts.says("reedDesc"),
           enabled: !!cuts && S.stamina >= 2, run: function () { cutReed(clump); } });

@@ -2,6 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { TallGrass } = require("../assets/js/tall-grass.js");
+const BACK = /** @type {any} */ (globalThis).InselAdventure.WildAbilities.CoversMeadows.here.backHours;
 /** Grass only where x > 0. */
 const half = () => new TallGrass((x) => (x > 0 ? 1 : 0));
 
@@ -22,8 +23,8 @@ test("cut grass grows back slowly", () => {
   assert.equal(grass.grown(12, 0, 0), 1);
   assert.equal(grass.stands(10, 0, 20), false);
   assert.equal(grass.stands(10, 0, 25), true);
-  grass.prune(TallGrass.REGROW_HOURS - 1); assert.equal(grass.cuts.length, 1);
-  grass.prune(TallGrass.REGROW_HOURS); assert.equal(grass.cuts.length, 0);
+  grass.prune(BACK - 1); assert.equal(grass.cuts.length, 1);
+  grass.prune(BACK); assert.equal(grass.cuts.length, 0);
   assert.equal(grass.grown(10, 0, 96), 1);
 });
 

@@ -17,7 +17,7 @@
       updateActionSector, places, S, parts, craftContext, TOOLS,
       nearCampfire, partName, placingAction, sitingAction, rockFaceHere, pruneLeft, bowAim, nearestAnimal, nameOf, gameAround, huntAction, stuckArrowNear,
       nutsLeft, isPlantedAppleHole, plantedAppleTree, applesLeft, appleReserve, nearestFallenApple, netAction, fishing, castSpot, nearestCabinet,
-      absHours, nearestWindfall, nearestBoulder, barkStripsLeft, REED_REACH, tallGrassAhead, fieldAction, isGiantTree,
+      absHours, nearestWindfall, nearestBoulder, barkStripsLeft, tallGrassAhead, fieldAction, isGiantTree,
       digSpot, digBlockReason, trenchAction, choiceMenuOpen, actionsHere, nearestSleepSpot, freshWaterNear, drinkContext,
       boundCode, isCollect
     } = game;
@@ -42,7 +42,7 @@
       if (S.nearCabinet && !forward(S.nearCabinet.x, S.nearCabinet.z)) S.nearCabinet = null;
       S.nearBoulder = nearestBoulder();
       S.nearSleep = nearestSleepSpot();
-      S.nearReed = S.swimming || game.climbing.climb ? null : reedBeds.nearest(S.px, S.pz, REED_REACH);
+      S.nearReed = S.swimming || game.climbing.climb ? null : reedBeds.nearest(S.px, S.pz);
       if (S.nearReed && !forward(S.nearReed.x, S.nearReed.z)) S.nearReed = null;
       S.nearHut = S.nearSleep && S.nearSleep.ref ? S.nearSleep.ref : null;
       S.nearAction = null;
@@ -308,7 +308,7 @@
           prompt: Items.trait(foragePickup.type, Poisonous) ? phrase("prompt.pickForageLabelPoisonous", { forageLabel }) : phrase("prompt.pickForageLabel", { forageLabel }),
           x: foragePickup.x, z: foragePickup.z, markerScale: 0.55 };
       } else if (S.nearReed && reeds) {
-        act = { kind: "cutReed", clump: S.nearReed, label: phrase("prompt.cutReeds"), prompt: reeds.says("reedPrompt"),
+        act = { kind: "cutReed", clump: S.nearReed, label: Wilds.says(S.nearReed.kind, "cut"), prompt: reeds.says("reedPrompt"),
           x: S.nearReed.x, z: S.nearReed.z, markerScale: 0.9 };
       } else if (S.diving) {
         act = { kind: "diveSearch", label: phrase("prompt.searchBottom"),
@@ -543,7 +543,7 @@
       });
       if (S.nearReed && (!act || act.kind === "fill" || act.kind === "drink")) {
         /* Reeds stand where one drinks: mention them, but leave the water first. */
-        var blade = Tools.choose(S, CutsReed), reedHint = blade ? blade.says("reedTake") : phrase("prompt.reedsCutThemNeed");
+        var blade = Tools.choose(S, CutsReed), reedHint = blade ? blade.says("reedTake") : Wilds.says(S.nearReed.kind, "needsToolHint");
         if (act) act.prompt += " · " + reedHint;
         else act = Object.assign({ prompt: reedHint, x: S.nearReed.x, z: S.nearReed.z, markerScale: 0.9 },
           blade ? { kind: "equip", tool: blade.tool, label: blade.says("take") } : { kind: "craft", label: phrase("prompt.makeKnife") });

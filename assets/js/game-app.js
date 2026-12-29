@@ -272,7 +272,7 @@ var planting = IA.TreePlanting.create(THREE, {
   TRUNK_SHAPES: shapes.TRUNK_SHAPES, limbWidth: shapes.limbWidth, moundAt: shapes.moundAt, treeGeo: shapes.treeGeo, qEuler: instancing.qEuler, qDir: instancing.qDir, tinted: instancing.tinted,
   treeFormAt: instancing.treeFormAt, RIPE_NUT: instancing.RIPE_NUT, GREEN_NUT: instancing.GREEN_NUT, instanceBatcher: instancing.instanceBatcher,
   addInstance: instancing.addInstance, collisionGrid: instancing.collisionGrid, addCollider: instancing.addCollider,
-  rockWithin: instancing.rockWithin, get stones() { return stones; }
+  rockWithin: instancing.rockWithin, partOf: instancing.partOf, get stones() { return stones; }
 });
 
 await loadStep(58, phrase("game.rocksStones"));
@@ -286,7 +286,7 @@ var stones = IA.StonePlanting.create(THREE, {
 });
 var fading = IA.TreeFading.create(THREE, {
   clamp, smooth, mulberry, reducedMotion, groundH, camera, TREE_LOD: instancing.TREE_LOD, LARGEST: instancing.LARGEST, get PARTS() { return instancing.PARTS; },
-  sharedGeometry: instancing.sharedGeometry, forestStreamer: forest.forestStreamer, treeGrid: planting.treeGrid, scene, get S() { return S; },
+  sharedGeometry: instancing.sharedGeometry, forestStreamer: forest.forestStreamer, treeGrid: planting.treeGrid, scene, get S() { return S; }, partOf: instancing.partOf,
   get climbing() { return climbing; }
 });
 await loadStep(66, phrase("game.meadowsFlowersTallGrass"));
@@ -463,7 +463,7 @@ var shore = IA.ShorePlanting.create({
   get softwareRenderer() { return softwareRenderer; }, siteTaken: ground.siteTaken, qEuler: instancing.qEuler,
   instanceBatcher: instancing.instanceBatcher, addInstance: instancing.addInstance, collisionGrid: instancing.collisionGrid,
   within: planting.within, countOf: planting.countOf, WET_STONE_COLS: planting.WET_STONE_COLS, ROCK_COLS: planting.ROCK_COLS, BASALT_COLS: planting.BASALT_COLS, pick: planting.pick,
-  treeRegistry: planting.treeRegistry, treeGrid: planting.treeGrid, addPine: planting.addPine, REED_COLS: planting.REED_COLS,
+  treeRegistry: planting.treeRegistry, treeGrid: planting.treeGrid, addPine: planting.addPine, reedAt: planting.reedAt,
   reedBeds: planting.reedBeds, addReedCluster: planting.addReedCluster, addRock: planting.addRock, boulders: stones.boulders,
   addBoulder: stones.addBoulder, trailDist: stones.trailDist, landmarkDist: stones.landmarkDist, nodes: resources.nodes, addNode: resources.addNode,
   nodeCovers: resources.nodeCovers, rockNear, bridgeNear: riverside.bridgeNear
@@ -1179,7 +1179,7 @@ var prompt = IA.InteractionPrompt.create({
   fishing: angling.fishing,
   castSpot: angling.castSpot, get openCabinet() { return storage.openCabinet; }, nearestCabinet: storage.nearestCabinet, absHours,
   nearestWindfall: felling.nearestWindfall, nearestBoulder: felling.nearestBoulder, barkStripsLeft: felling.barkStripsLeft,
-  REED_REACH: fields.REED_REACH, tallGrassAhead: fields.tallGrassAhead, fieldAction: fields.fieldAction, isGiantTree: treeWork.isGiantTree,
+  tallGrassAhead: fields.tallGrassAhead, fieldAction: fields.fieldAction, isGiantTree: treeWork.isGiantTree,
   digSpot: pits.digSpot,
   digBlockReason: pits.digBlockReason, trenchAction: pits.trenchAction, choiceMenuOpen: menus.choiceMenuOpen, actionsHere: menus.actionsHere,
   nearestSleepSpot: sleeping.nearestSleepSpot, freshWaterNear: drinking.freshWaterNear, drinkContext: drinking.drinkContext,

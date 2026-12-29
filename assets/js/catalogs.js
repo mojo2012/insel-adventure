@@ -90,6 +90,7 @@
     require("./wilds/flowers.js");
     require("./wilds/shore.js");
     require("./wilds/piles.js");
+    require("./wilds/stands.js");
   }
 
   /** Every entry of a table with its texts. An unknown text is left out here and found by the test. */
@@ -197,6 +198,17 @@
       worded(Animals, Kind, "animals", texts.animals[Kind.id]);
       if (!texts.animals[Kind.id].label) throw new Error("Thing \"" + Kind.id + "\": the text \"label\" is missing under animals." + Kind.id + " in the language file.");
     });
+    /* What the player reads about what grows and lies there, and what can be sown. */
+    var { Wilds, WildAbilities: { Gives, OnFields } } = InselAdventure, { Items, ItemAbilities: { Seed } } = InselAdventure;
+    Wilds.all().forEach(function (/** @type {any} */ Kind) {
+      var gives = Wilds.settings(Kind.id, Gives);
+      worded(Wilds, Kind, "wilds", texts.wilds[Kind.id]);
+      if (gives && !(gives.item in items)) throw new Error("Thing \"" + Kind.id + "\": Gives.item: there is no item \"" + gives.item + "\".");
+    });
+    Items.all().forEach(function (/** @type {any} */ Kind) {
+      var seed = Items.settings(Kind.id, Seed);
+      if (seed && !Wilds.settings(seed.grows, OnFields)) throw new Error("Thing \"" + Kind.id + "\": Seed.grows: nothing called \"" + seed.grows + "\" grows OnFields.");
+    });
     return Object.freeze({
       items: items,
       eatOrder: Object.freeze(things.eaten),
@@ -212,6 +224,7 @@
       pieces: Object.freeze(pieces),
       gear: Object.freeze(texts.gear),
       animals: Object.freeze(texts.animals),
+      wilds: Object.freeze(texts.wilds),
       /* Words about being at a fire or workshop, and those every recipe may use. */
       places: Object.freeze(texts.places),
       work: Object.freeze(texts.work),

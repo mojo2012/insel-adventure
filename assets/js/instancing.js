@@ -65,7 +65,7 @@
       return InselAdventure.NatureModels.foliage(material);
     }
     /* Files that are among the parts under a name of their own, with a surface or levels of detail of their own. */
-    var PART_OF = { "food/coconut": "coconut", "food/berry": "berry", "nature/shrub": "shrub", "nature/branch": "log", "nature/rock": "rock" };
+    var PART_OF = { "food/coconut": "coconut", "food/berry": "berry", "nature/shrub": "shrub", "nature/branch": "log", "nature/rock": "rock", "plants/reed": "reed" };
     /** The part that draws a file. @param {string} model @returns {string} */
     function partOf(model) { return PART_OF[/** @type {keyof typeof PART_OF} */ (model)] || model; }
     var /** @type {Record<string, any>} */ PARTS = {}, cragShapes = InselAdventure.Crags.read(THREE, models, InselAdventure.GameData.world.crags);
@@ -142,6 +142,11 @@
         InselAdventure.Wilds.get(one.kind).models.forEach(function (/** @type {string} */ model) {
           if (partOf(model) === model) PARTS[model] = { geo: models.shape(model), material: new THREE.MeshLambertMaterial({ vertexColors: true }), cast: true, receive: true };
         });
+      });
+      /* The same for what stands in clumps. */
+      InselAdventure.Wilds.able(InselAdventure.WildAbilities.InClumps).forEach(function (/** @type {any} */ one) {
+        var model = InselAdventure.Wilds.get(one.kind).models[0];
+        if (partOf(model) === model) PARTS[model] = { geo: models.shape(model), material: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), receive: true };
       });
       InselAdventure.FruitTrees.NAMES.forEach(function (kind) { PARTS[kind] = { geo: treeGeo[kind], material: fruitMat }; });
     })();

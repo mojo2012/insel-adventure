@@ -11,7 +11,7 @@
     var {
       clamp, smooth, mulberry, terrain, H, LAKES, VOLCANO, SPAWN, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, terrainHeights, coastRadius, vnoise,
       moisture, riverInfo, waterDepthAt, inLake, groundH, groundSlope, groundBaseY, siteTaken, qEuler, instanceBatcher, addInstance, collisionGrid,
-      within, countOf, WET_STONE_COLS, ROCK_COLS, BASALT_COLS, pick, treeRegistry, treeGrid, addPine, REED_COLS, reedBeds, addReedCluster, addRock, boulders,
+      within, countOf, WET_STONE_COLS, ROCK_COLS, BASALT_COLS, pick, treeRegistry, treeGrid, addPine, reedAt, reedBeds, addReedCluster, addRock, boulders,
       addBoulder, trailDist, landmarkDist, nodes, addNode, nodeCovers, rockNear, bridgeNear
     } = game;
 
@@ -23,10 +23,10 @@
         var y = groundH(x, z);
         if (y > level + 0.5 || y < level - 0.95 || y < 0.5) return;
         if (siteTaken(x, z, 1) || bridgeNear(x, z, 3.5) || trailDist(x, z) < 4 || nodeCovers(x, z) || rockNear(x, z, 0)) return;
-        var wide = 1.7 + rrng() * 1.0;
-        reedBeds.add(x, z, [addInstance("reed", x, y - 0.1, z,
+        var reed = reedAt(x, z), wide = 1.7 + rrng() * 1.0;
+        reedBeds.add(x, z, reed.kind, [addInstance(reed.part, x, y - 0.1, z,
           qEuler((rrng() - 0.5) * 0.18, rrng() * 6, (rrng() - 0.5) * 0.18),
-          wide, 1.15 + rrng() * 0.85, wide, REED_COLS[Math.floor(rrng() * REED_COLS.length)])]);
+          wide, 1.15 + rrng() * 0.85, wide, reed.colours[Math.floor(rrng() * reed.colours.length)])]);
       }
       /** Belts have gaps to drink, fish and swim. */
       function dense(x, z) { return smooth(-0.12, 0.25, vnoise(x * 0.03 + 71, z * 0.03 + 13)); }
@@ -254,7 +254,8 @@
         for (var k = 0; k < 2; k++) {
           var rx = x + (mrng() - 0.5) * 5, rz = z + (mrng() - 0.5) * 5, wide = 1.5 + mrng() * 0.9, tall = 0.95 + mrng() * 0.7, turn = mrng() * 6;
           if (softGround.at(rx, rz, soft).mire < 0.45 || nodeCovers(rx, rz) || groundSlope(rx, rz) > 0.4) continue;
-          reedBeds.add(rx, rz, [addInstance("reed", rx, groundH(rx, rz) - 0.1, rz, qEuler(0.06, turn, -0.05), wide, tall, wide, REED_COLS[i % REED_COLS.length])]);
+          var reed = reedAt(rx, rz);
+          reedBeds.add(rx, rz, reed.kind, [addInstance(reed.part, rx, groundH(rx, rz) - 0.1, rz, qEuler(0.06, turn, -0.05), wide, tall, wide, reed.colours[i % reed.colours.length])]);
         }
       }
     })();
@@ -276,12 +277,14 @@
         treeGrid[key] = treeGrid[key].filter(function (tree) { return !tree.removed; });
       });
       nodes.forEach(function (n) { if (n.tree && n.tree.removed) { n.gone = true; n.available = false; } });
+      var /** @type {Record<string, number>} */ reeds = {};   // parts of what stands in clumps
       reedBeds.clumps.forEach(function (clump) {
+        clump.entries.forEach(function (/** @type {any} */ e) { reeds[e.part] = 1; });
         if (waterDepthAt(clump.x, clump.z) > 1.15) { clump.gone = true; instanceBatcher.drop(clump.entries); }
       });
-      instanceBatcher.drop(instanceBatcher.pending({ shrub: 1, frond: 1, berry: 1, reed: 1 }).filter(function (e) {
+      instanceBatcher.drop(instanceBatcher.pending(Object.assign({ shrub: 1, frond: 1, berry: 1 }, reeds)).filter(function (e) {
         if (owned.has(e)) return false;
-        return e.part === "reed" ? waterDepthAt(e.x, e.z) > 1.15 : drowned(e.x, e.z);
+        return reeds[e.part] ? waterDepthAt(e.x, e.z) > 1.15 : drowned(e.x, e.z);
       }));
       collisionGrid.colliders.filter(function (c) { return c.entry && c.entry.dropped; }).forEach(function (c) { collisionGrid.remove(c); });
     })();

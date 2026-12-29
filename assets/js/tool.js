@@ -213,16 +213,16 @@
     get targets() { return ["grass"]; }
   }
 
-  /** Cuts reeds. */
+  /** Cuts reeds and whatever else grows InClumps. */
   class CutsReed extends Skill {
     static fields = { stamina: f.number(0, 50), move: f.oneOf(["cut", "swing"]) };
     static texts = ["take", "reedTake", "reedPrompt", "reedDesc"];
     /** @override */
     get targets() { return ["reed"]; }
-    /** What one clump gives. @param {number} reed */
-    yields(reed) { return { reed: reed, grassTuft: 0 }; }
-    /** What it says about that; "" for the usual words. @param {number} _reed */
-    praise(_reed) { return ""; }
+    /** What one clump gives: so many of its item, and grass. @param {number} much */
+    yields(much) { return { much: much, grassTuft: 0 }; }
+    /** What it says about that; "" for the usual words. @param {number} _much */
+    praise(_much) { return ""; }
   }
 
   /** Cuts reeds with something to spare. */
@@ -231,10 +231,10 @@
     static fields = Object.assign({}, CutsReed.fields, { more: f.whole(0, 20), tufts: f.whole(0, 20) });
     /** @override */
     static texts = CutsReed.texts.concat("reedMore");
-    /** @param {number} reed @override */
-    yields(reed) { return { reed: reed + this.settings.more, grassTuft: this.settings.tufts }; }
-    /** @param {number} reed @override */
-    praise(reed) { return this.says("reedMore", { got: reed }); }
+    /** @param {number} much @override */
+    yields(much) { return { much: much + this.settings.more, grassTuft: this.settings.tufts }; }
+    /** @param {number} much @override */
+    praise(much) { return this.says("reedMore", { got: much }); }
   }
 
   /* ----- Animals ----- */

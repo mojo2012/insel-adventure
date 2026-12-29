@@ -992,7 +992,7 @@ Three.js dependency and can be tested in Node.
   texts under `items.<id>` (and `recipes.<id>`) in every language and an icon in `inventory-panel.js`; a new
   file also a line in `index.html` and `catalogs.js`
 - `assets/js/wilds/` — what grows and lies on the island by itself and can be gathered: `mushrooms.js`, `flowers.js`,
-  `shore.js` (shells, starfish), `piles.js` (coconuts, berries, wood, stones). One class each: its models, how often it is
+  `shore.js` (shells, starfish), `piles.js` (coconuts, berries, wood, stones), `stands.js` (reeds, grain, grass). One class each: its models, how often it is
   met, how large it gets, which item it gives and when there is another. A new one is such a class at the end of its file; the item it gives is one of `items/`
 - `assets/js/wild.js` — `Wild`, an `Entity` of which there are too many to make one each, and what they can do:
   `GrowsInWoods`, `GrowsInMeadows` (both a `Patch`, strewn by `forage.js`), `LiesAtShore` (by `sea-life.js`), `Gives`.
@@ -1001,6 +1001,11 @@ Three.js dependency and can be tested in Node.
   `Strewn`), how one is laid (`FallenFruit`, `BerryBush`, `Branches`, `LooseStones`, each a `Pile`), `Shatters` under the
   hammer, `Burns` in the lava. Strewn by `resource-nodes.js`. Saves know a pile by its number, so a new kind or another
   number shifts what was gathered in old saves
+- `assets/js/abilities/stands.js` — what stands close together and is cut: `InClumps` (reeds; `reeds.js` remembers
+  what is cut), `OnFields` and `GrowsWild` (grain; `farming.js`), `CoversMeadows` (grass, one height for the whole
+  island; `tall-grass.js`). A class holds the rules of a kind, how much it gives and when it is back; no plant is ever
+  made one by one. More kinds share the places by `share`; an item with `Seed({ grows })` is what a crop is sown with.
+  What the game says about them is under `wilds.<id>` in `lang/`; the sentences of knife and sickle still speak of reeds
 - `assets/js/item.js` — `Item`, an `Entity` of which only the number is known, and what items can do:
   `Recipe` (cost, fuel, place, yield), `Food`, `Poisonous`, `Gathered`, `Rare`, `Secret`, `Counts`, `Bait`, `Seed`,
   `Lasting`, `InBook`, and one button in the inventory: `GivesLight`, `LaysOut`, `LaysInWater`, `LeansOn`, `FliesOff`.
@@ -1245,8 +1250,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/bow-aim.js` — `BowAim`: the bow draw (power curve, stamina,
   sway), the centre-marker direction and gravity drop
 - `assets/js/farming.js` — `Farm`: tilled cells, sowing, ripening, wild grain;
-  `Farming` draws furrows and stalks around the player. A new harvesting tool is
-  one line in `Farm.TOOLS`
+  `Farming` draws furrows and stalks around the player. A tool harvests with the
+  ability `Reaps`
 - `assets/js/terrain-tiles.js` — `TerrainTiles`: fewer triangles for distant
   ground, without gaps between the levels
 - `assets/js/frame-governor.js` — `FrameGovernor`: draws at most about three
@@ -1340,7 +1345,7 @@ Three.js dependency and can be tested in Node.
 - `assets/js/reeds.js` — `ReedBeds`: which reed clumps were cut and when they
   have grown back
 - `assets/js/tall-grass.js` — `TallGrass`: where tall grass was cut, how far it
-  has grown back and which tools cut it (domain, no DOM); `ground-cover.js`
+  has grown back (domain, no DOM); tools cut it with `CutsGrass`; `ground-cover.js`
   draws the blades
 - `assets/js/tracks.js` — `Tracks`: boot prints in snow and mud that fade after
   a few minutes, sooner in rain; for all players of a room, never saved

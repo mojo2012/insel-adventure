@@ -107,7 +107,9 @@
   /** Hangs on the hook of the fishing rod. */
   class Bait extends Trait {}
   /** Is sown on a field. */
-  class Seed extends Trait {}
+  class Seed extends Trait {
+    static fields = { grows: f.text() };   // what comes of it: a class of wilds/ that grows OnFields
+  }
   /** One is enough for good. */
   class Lasting extends Trait {}
   /** When there is none, its button in the inventory opens this page of the building book. */

@@ -12,7 +12,8 @@
  *
  * There are thousands of them. So no Wild is made for one; each is a plain entry of a list, and
  * whoever strews and draws them asks the class for its numbers: forage.js what is a Patch,
- * sea-life.js what LiesAtShore, resource-nodes.js every Pile (abilities/piles.js). How a place has to be and how many of all kinds
+ * sea-life.js what LiesAtShore, resource-nodes.js every Pile (abilities/piles.js), and what is cut
+ * is in abilities/stands.js. What the game says about a kind is under wilds.<id> in lang/. How a place has to be and how many of all kinds
  * together are there is a matter of the island: data/finds.js.
  *
  * share: how often one kind is met among those of the same place. Shares need not add up to 1,
@@ -29,7 +30,7 @@
   var { Ability, Entity, About, fields: f } = InselAdventure;
 
   class Wild extends Entity {}
-  /** Files in assets/models, without .glb. @type {string[]} */
+  /** Files in assets/models, without .glb; false when it is drawn without one. @type {string[] | false} */
   Wild.models = [];
 
   /** [from, to]. @param {any} one */
@@ -94,6 +95,7 @@
 
   /* ---------- All kinds ---------- */
   var kinds = InselAdventure.kindsOf(Wild, "Wilds", { id: About.id, models: { what: "a list of files", take: function (/** @type {any} */ value, /** @type {string} */ where) {
+    if (value === false) return [];
     return f.names().take(value, where).map(function (/** @type {string} */ name, /** @type {number} */ i) { return About.model.take(name, where + "[" + i + "]"); });
   } } });
   var Wilds = Object.assign(kinds, {
@@ -102,6 +104,8 @@
       return kinds.all().map(function (/** @type {any} */ Kind) { return { kind: Kind.id, ability: kinds.ability(Kind.id, Skill) }; })
         .filter(function (/** @type {any} */ one) { return one.ability; });
     },
+    /** What the game says about a kind, with everything in braces filled in. @param {string} id @param {string} key @param {Record<string, any>} [values] @returns {string} */
+    says: function (id, key, values) { return InselAdventure.fillText(InselAdventure.Catalogs.wilds[id][key], values || {}); },
     /** One of a list by their shares. @template T @param {T[]} list @param {(one: T) => number} share @param {number} roll 0 to 1 @returns {T} */
     pick: function (list, share, roll) {
       var left = roll * list.reduce(function (sum, one) { return sum + share(one); }, 0), last = list[list.length - 1];

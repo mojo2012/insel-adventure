@@ -875,6 +875,33 @@
         alsoHere: "<b>G</b> — cure fish and meat"
       }
     },
+    wilds: {
+      reed: {
+        cut: "Cut reeds",
+        needsTool: "To cut reeds you need a knife (1 wood, 1 stone — key B).",
+        needsToolHint: "Reeds: to cut them you need a knife (key <b>B</b>)",
+        short: "+{got} {got|reed|reeds} — you need {need} for {one} (you have {have}).",
+        enough: "+{got} {got|reed|reeds} ({have}) — enough for {one}, key B."
+      },
+      grain: {
+        name: "Grain",
+        sowPrompt: "<b>E</b> — sow grain (you have {have})",
+        sown: "Sown. You can harvest in about {decimal} days.",
+        growsDays: "The grain is growing — ripe in about {decimal} days.",
+        growsHours: "The grain is growing — ripe in {left} {left|hour|hours}.",
+        ripe: "Ripe grain",
+        reapPrompt: "<b>E</b> — harvest grain",
+        needsTool: "To harvest it you need a scythe (3 wood, 2 stone — key B).",
+        needsToolHint: "Ripe grain: to harvest it you need a scythe (key <b>B</b>)",
+        got: "+{got} grain",
+        gotWild: "+{got} grain — with the hoe (key Q or inventory) you can start a field of your own."
+      },
+      grass: {
+        got: "+{got} grass {got|tuft|tufts} — the way through the grass is clear. It grows back in a few days.",
+        gotBranch: "+{got} grass {got|tuft|tufts} and +1 branch — the way through the grass is clear. It grows back in a few days.",
+        noRunning: "You can't run in grass. Cut yourself a path with the sickle (9) or machete (Q)."
+      }
+    },
     animals: {
       iguana: { label: "Iguana", wounded: "Hit! The iguana flees, wounded." },
       boar: { label: "Wild boar", wounded: "Hit! The wild boar flees, wounded." },
@@ -1073,7 +1100,6 @@
         peelOffStripBark: "Peel off a strip of bark with the knife ({strips} {strips|strip|strips} left). Costs stamina.",
         needAxeKey: "For this you need an axe (key B).",
         ancientGiantTooThickAxe: "This ancient giant is too thick for axe, saw and machete. Make a band saw (3 wood, 2 branches, 2 iron ore).",
-        cutReeds: "Cut reeds",
         chooseHowLongNext: "Choose how long in the next step.",
         closeDoor: "Close the door",
         openDoor: "Open the door",
@@ -1370,24 +1396,11 @@
         gainedStoneRockBlows: "+{gained} stone (rock: {blows} {blows|blow|blows} to go)"
       },
       fieldWork: {
-        cutReedsNeedKnife: "To cut reeds you need a knife (1 wood, 1 stone — key B).",
         exhaustedRestSitDown: "You are exhausted. Rest or sit down (key X).",
-        gotGotNeedNeed: "+{got} {got|reed|reeds} — you need {need} for {one} (you have {reed}).",
-        gotGotReedEnough: "+{got} {got|reed|reeds} ({reed}) — enough for {one}, key B.",
-        gotGrassGot1: "+{got} grass {got|tuft|tufts} and +1 branch — the way through the grass is clear. It grows back in a few days.",
-        gotGrassGotWay: "+{got} grass {got|tuft|tufts} — the way through the grass is clear. It grows back in a few days.",
         harvest: "Harvest",
-        harvestGrain: "<b>E</b> — harvest grain",
         sow: "Sow",
-        sowGrainHaveGrain: "<b>E</b> — sow grain (you have {grain})",
         field: "Field",
         tilledSowNeedGrain: "Tilled. To sow you need grain — from wild grain or old clay jars.",
-        grain: "Grain",
-        grainGrowingRipeAbout: "The grain is growing — ripe in about {decimal} days.",
-        grainGrowingRipeLeft: "The grain is growing — ripe in {left} {left|hour|hours}.",
-        ripeGrain: "Ripe grain",
-        ripeGrainHarvestNeed: "Ripe grain: to harvest it you need a scythe (key <b>B</b>)",
-        harvestNeedScythe3: "To harvest it you need a scythe (3 wood, 2 stone — key B).",
         till: "Till",
         tillSoil: "<b>E</b> — till the soil",
         noSoil: "There is no soil here.",
@@ -1397,10 +1410,6 @@
         cantTendAnyMore: "You can't tend any more fields.",
         tilledPressNowSow: "Tilled. Press E now to sow a grain.",
         tilledFindGrainWild: "Tilled. You find grain in the wild grain on the meadow and in old clay jars.",
-        sownCanHarvestAbout: "Sown. You can harvest in about {decimal} days.",
-        gotGrain: "+{got} grain",
-        gotGrainHoeKey: "+{got} grain — with the hoe (key Q or inventory) you can start a field of your own.",
-        cantRunTallGrass: "You can't run in grass. Cut yourself a path with the sickle (9) or machete (Q).",
         mudSlowGoing: "Mud! It's slow going here, and jumps stay low.",
         mireSinkPastKnees: "Mire! You sink in past your knees. Stand still and you sink deeper — jumping hardly works here any more.",
         bogGroundGivingWay: "A bog! The ground is giving way and holds your feet fast — you can't jump here. Keep moving or find a way around it."
@@ -1702,7 +1711,6 @@
         pick: "Pick",
         pickForageLabelPoisonous: "<b>F</b> — pick {forageLabel} (poisonous — do not eat!)",
         pickForageLabel: "<b>F</b> — pick {forageLabel}",
-        cutReeds: "Cut reeds",
         searchBottom: "Search the bottom",
         searchBottomShellsStarfish: "<b>E</b> — search the bottom. Shells, starfish and crabs you can see are almost certain finds, otherwise you rarely find anything. <b>Space</b> — surface.",
         ownLabelGrowingWill: "{ownLabel} is growing and will bear its first {plural} in {days} {days|day|days}.",
@@ -1747,7 +1755,6 @@
         digLittle: "Dig a little",
         dig: "Dig",
         digHoleDigTrench: "<b>E</b> — dig a hole · <b>2</b> — dig a trench",
-        reedsCutThemNeed: "Reeds: to cut them you need a knife (key <b>B</b>)",
         makeKnife: "Make a knife",
         cutGrass: "Cut grass",
         otherAction: "<b>G</b> — other action",

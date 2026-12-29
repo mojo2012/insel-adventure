@@ -3,6 +3,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { Catalogs, StarterKit, SeaLifeRules, GameState, Tools, ToolAbilities } = require("../assets/js/core.js");
 const { Farm } = require("../assets/js/farming.js");
+const { Wild, Wilds, WildAbilities: { OnFields, GrowsWild, Gives } } = /** @type {any} */ (globalThis).InselAdventure;
+const GRAIN = Wilds.settings("grain", OnFields), WILD = Wilds.settings("grain", GrowsWild), wild = (/** @type {number} */ x) => ({ x, z: 0, kind: "grain" });
 
 test("a cell is tilled, sown, ripens and gives more than was sown", () => {
   const farm = new Farm();
@@ -10,46 +12,63 @@ test("a cell is tilled, sown, ripens and gives more than was sown", () => {
   assert.ok(!farm.till(10.2, 10.2, 0), "same cell twice");
   const cell = farm.spotAt(10, 10).cell;
   assert.equal(Farm.growth(cell, 5), null);
-  assert.ok(farm.sow(cell, 5));
-  assert.ok(!farm.sow(cell, 6));
-  assert.equal(farm.ripeNear(10, 10, 2, 5 + Farm.GROW_HOURS - 1), null);
-  const found = farm.ripeNear(10, 10, 2, 5 + Farm.GROW_HOURS);
-  assert.equal(farm.harvest(found, 70), Farm.YIELD);
-  assert.ok(Farm.YIELD > 1);
+  assert.ok(farm.sow(cell, 5, "grain"));
+  assert.ok(!farm.sow(cell, 6, "grain"));
+  assert.equal(farm.ripeNear(10, 10, 2, 5 + GRAIN.hours - 1), null);
+  const found = farm.ripeNear(10, 10, 2, 5 + GRAIN.hours);
+  assert.deepEqual(farm.harvest(found, 70), [{ kind: "grain", item: "grain", count: GRAIN.gives }]);
+  assert.ok(GRAIN.gives > 1);
   assert.equal(cell.sown, null);
-  assert.ok(farm.sow(cell, 71), "can be sown again without tilling");
+  assert.ok(farm.sow(cell, 71, "grain"), "can be sown again without tilling");
 });
 
 test("the scythe takes several cells with one stroke, the sickle fewer", () => {
   const farm = new Farm();
-  for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { farm.till((i + 0.5) * 1.5, (j + 0.5) * 1.5, 0); farm.sow(farm.cells.get(i + "," + j), 0); }
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { farm.till((i + 0.5) * 1.5, (j + 0.5) * 1.5, 0); farm.sow(farm.cells.get(i + "," + j), 0, "grain"); }
   const n = (tool) => farm.ripeNear(4, 4, Tools.skill(tool, ToolAbilities.Reaps).settings.radius, 500).cells.length;
   assert.ok(n("scythe") >= 3 && n("scythe") > n("sickle"));
 });
 
 test("wild grain grows back, fallow ground turns into meadow", () => {
-  const farm = new Farm([{ x: 0, z: 0 }, { x: 50, z: 0 }]);
+  const farm = new Farm([wild(0), wild(50)]);
   const found = farm.ripeNear(0.2, 0, 1, 3);
   assert.deepEqual(found.wild, [0]);
-  assert.equal(farm.harvest(found, 3), Farm.WILD_YIELD);
+  assert.deepEqual(farm.harvest(found, 3), [{ kind: "grain", item: "grain", count: WILD.gives }]);
   assert.equal(farm.ripeNear(0, 0, 1, 4), null);
-  assert.ok(farm.ripeNear(0, 0, 1, 3 + Farm.WILD_HOURS));
-  farm.till(5, 5, 0); farm.till(9, 9, 0); farm.sow(farm.spotAt(9, 9).cell, 0);
+  assert.ok(farm.ripeNear(0, 0, 1, 3 + WILD.backHours));
+  farm.till(5, 5, 0); farm.till(9, 9, 0); farm.sow(farm.spotAt(9, 9).cell, 0, "grain");
   farm.prune(Farm.FALLOW_HOURS + 1);
   assert.equal(farm.cells.size, 1);
 });
 
 test("saving and loading keeps the field, nonsense is dropped", () => {
-  const farm = new Farm([{ x: 0, z: 0 }]);
-  farm.till(-10, 3, 1); farm.sow(farm.spotAt(-10, 3).cell, 2); farm.till(4, 4, 3);
+  const farm = new Farm([wild(0)]);
+  farm.till(-10, 3, 1); farm.sow(farm.spotAt(-10, 3).cell, 2, "grain"); farm.till(4, 4, 3);
   farm.harvest(farm.ripeNear(0, 0, 1, 4), 4);
-  const copy = new Farm([{ x: 0, z: 0 }]);
+  const copy = new Farm([wild(0)]);
   copy.restore(JSON.parse(JSON.stringify(farm.serialize())), 10);
   assert.deepEqual(copy.serialize(), farm.serialize());
   copy.restore({ cells: [[1.5, 2, 0, 0], ["a"], null, [1, 2, 99, null], [3, 4, 1, null]], wild: [[7, 1], 3] }, 10);
   assert.equal(copy.cells.size, 1);
   copy.restore(undefined, 10);
   assert.equal(copy.cells.size, 0);
+});
+
+test("a second crop ripens and saves by its own numbers, and old saves mean grain", () => {
+  const farm = new Farm([wild(0)]);
+  farm.restore({ cells: [[3, 3, 0, 1], [4, 3, 0, 1, "nothing"]], wild: [] }, 2);
+  assert.deepEqual(farm.serialize().cells, [[3, 3, 0, 1], [4, 3, 0, null]], "what is not known any more leaves a tilled cell");
+  assert.equal(farm.cells.get("3,3").crop, "grain");
+  class Maize extends Wild {}
+  Object.assign(Maize, { id: "maize", models: ["plants/wheat"], abilities: [new OnFields({ hours: 100, gives: 5, young: 0, ripe: 0, chips: 0 }), new Gives({ item: "wood" })] });
+  Wilds.add(Maize);
+  farm.sow(farm.cells.get("4,3"), 1, "maize");
+  assert.deepEqual(farm.serialize().cells[1], [4, 3, 0, 1, "maize"]);
+  const copy = new Farm([wild(0)]);
+  copy.restore(JSON.parse(JSON.stringify(farm.serialize())), 2);
+  assert.deepEqual(copy.serialize(), farm.serialize());
+  assert.deepEqual(copy.ripeNear(6, 5, 3, 61).cells.map((/** @type {any} */ c) => c.crop), ["grain"]);
+  assert.deepEqual(copy.harvest(copy.ripeNear(6, 5, 3, 101), 101), [{ kind: "grain", item: "grain", count: 3 }, { kind: "maize", item: "wood", count: 5 }]);
 });
 
 test("a building takes its place on the field", () => {

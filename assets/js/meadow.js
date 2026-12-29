@@ -238,7 +238,7 @@
       return clamp(0.55 - moisture(x, z) * 0.7 + 0.35 * vnoise(x * 0.02 + 8, z * 0.02 + 61), 0.05, 1);
     }
     /* One grass: the field is the height everywhere. Tall patches stand
-       up to 1.3 m, ordinary meadow is the same grass at ankle height,
+       up to its full height, ordinary meadow is the same grass at ankle height,
        so the sickle works wherever grass grows. */
     function grassFieldAt(/** @type {number} */ x, /** @type {number} */ z) {
       var tall = tallGrassAt(x, z), /** @type {any} */ cover = {};
@@ -296,7 +296,7 @@
       quality: atmosphere.quality, software: game.softwareRenderer, clearings: grassClearings
     });
     var tallGrassView = new InselAdventure.GroundCover.Grass(THREE, scene, {
-      tallGrass: true, heightAt: bankedGroundH, wind: windTime, sway: reducedMotion ? 0.12 : 0.4,
+      tallGrass: true, height: InselAdventure.WildAbilities.CoversMeadows.here.height, heightAt: bankedGroundH, wind: windTime, sway: reducedMotion ? 0.12 : 0.4,
       quality: atmosphere.quality, software: game.softwareRenderer, clearings: grassClearings,
       sample: function (x, z, out) {
         out.meadow = out.forest = out.dune = out.tall = 0;
