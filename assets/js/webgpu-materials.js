@@ -220,6 +220,11 @@
             const program = new InselAdventure.GlslNodes.Program(THREE, treeOf(this.text.vertexShader, this.vertexDefines), { uniforms: this.uniforms, geometry: geometry, names: names, tag: "v", hold: object.isInstancedMesh ? { instanceMatrix: "mat4" } : {}, hooks: hooks, topDown: this.topDown });
             ["position", "normal", "uv", "color"].forEach(function (name) {
                 names[name] = function () {
+                    /* A geometry without normals (empty ghost, line, points) gets
+                       a plain up normal instead of a missing-attribute warning. */
+                    if (name === "normal" && !geometry.hasAttribute("normal")) {
+                        return T.vec3(0, 1, 0);
+                    }
                     return program.attribute(name, name === "uv" ? "vec2" : "vec3");
                 };
             });
@@ -261,7 +266,7 @@
             this.sunLit = T.property("float", "sunLit");   // webgpu-shadow.js sets it where shadows fall
             Object.assign(names, {
                 sunLit: this.sunLit, gl_FragCoord: T.screenCoordinate, gl_FrontFacing: T.frontFacing, gl_PointCoord: T.varyingProperty("vec2", "vPointCoord"),
-                vViewPosition: T.positionView.negate(), vNormal: this.defines.FLIP_SIDED ? T.normalViewGeometry.negate() : T.normalViewGeometry
+                vViewPosition: T.positionView.negate(), vNormal: this.builder.geometry.hasAttribute("normal") ? (this.defines.FLIP_SIDED ? T.normalViewGeometry.negate() : T.normalViewGeometry) : T.vec3(0, 1, 0)
             });
             this.color = names.gl_FragColor = T.property("vec4", "pixelColor");
             this.outgoing = names.outgoingLight = T.property("vec3", "outgoing");
@@ -354,7 +359,12 @@
             setupPosition(builder) {
                 const part = pieces(this.shader.vertex({}));
                 part.run(0);
-                T.positionLocal.assign(part.scope.localAt); T.normalLocal.assign(part.scope.localNormal);
+                T.positionLocal.assign(part.scope.localAt);
+                /* Even to be assigned, normalLocal asks the geometry for its normals: marks,
+                   lines and sparks have none, and Three.js would warn about each of them. */
+                if (builder.geometry.hasAttribute("normal")) {
+                    T.normalLocal.assign(part.scope.localNormal);
+                }
                 if (builder.object.isSkinnedMesh) {
                     super.setupPosition(builder);
                 }
