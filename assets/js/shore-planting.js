@@ -275,7 +275,7 @@
         /* Mud, morass, bog and gravel (soft-ground.js): only the surface changes, so
            everything planted so far keeps its place. */
         const softGround = InselAdventure.SoftGround.onIsland(terrain, function (x, z) {
-            return bridgeNear(x, z, 3) || rockNear(x, z, 1) ? 0 : 1;
+            return !bridgeNear(x, z, 3) && !rockNear(x, z, 1);
         });
         /* Reeds stand in the morass too; last again, see plantReedBelts. */
         function plantMireReeds() {

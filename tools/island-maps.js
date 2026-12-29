@@ -6,13 +6,17 @@
  *                   below the sea, the sea level is 10000. With 8 bit the ground would have steps, that is refused
  *   forest.png      how dense the forest is, 393 x 393 points, one every 12 m. 8 bit: black none, white as dense as it gets
  *   tall-grass.png  how dense the fields of tall grass are, 705 x 705 points. 8 bit
+ *   soil.png        what lies on top, 705 x 705 points in colours with 8 bit: red sand and stones, green grass,
+ *                   blue gravel, black bare earth; mixed colours are a bit of each
+ *   wet.png         the same for soft ground: red mud, green morass, blue bog, black none
+ *   snow.png        where snow lies, 705 x 705 points. 8 bit
  *
  *   node tools/island-maps.js                     packs them into maps.js, which the page loads;
  *                                                 needed after every change, .githooks/pre-commit does it too
  *   node tools/island-maps.js --calculate         draws all of them anew from the rules, what was painted is lost:
  *                                                 the ground and spots.js, where the places stand, from data/world.js,
- *                                                 forest and tall grass from data/planting.js
- *   node tools/island-maps.js --calculate forest  only this one, on the ground as it is painted. Also: ground, tall-grass
+ *                                                 everything else by the rules in assets/js/
+ *   node tools/island-maps.js --calculate forest  only this one, on the ground as it is painted. Also: ground, tall-grass, soil ...
  *
  * Any program can paint them; for the ground it has to keep 16 bit (GIMP, Krita, Blender).
  */
@@ -20,19 +24,22 @@ const fs = require("node:fs");
 const path = require("node:path");
 const zlib = require("node:zlib");
 
-["core", "data/world", "terrain-erosion", "terrain-places", "terrain-model"].forEach((name) => require("../assets/js/" + name + ".js"));
-const { IslandMaps, GameConfig, TerrainModel, GameData, PlantCover } = /** @type {any} */ (globalThis).InselAdventure;
+["core", "data/world", "terrain-erosion", "terrain-places", "terrain-model", "soil", "soft-ground"].forEach((name) => require("../assets/js/" + name + ".js"));
+const { IslandMaps, GameConfig, TerrainModel, GameData, PlantCover, Soil, SoftGround } = /** @type {any} */ (globalThis).InselAdventure;
 
 const HOME = path.join(__dirname, "..", "assets", "islands", "home"), PACKED = path.join(HOME, "maps.js"), SPOTS = path.join(HOME, "spots.js");
-/** Name for the page, and the file. @type {Record<string, string>} */
-const PICTURES = { ground: "ground.png", forest: "forest.png", tallGrass: "tall-grass.png" };
+/** File, how many bits, and the names for the page of what is in it: one grey, or red, green and blue. @type {[string, number, string[]][]} */
+const PICTURES = [
+    ["ground", 16, ["ground"]], ["forest", 8, ["forest"]], ["tall-grass", 8, ["tallGrass"]],
+    ["soil", 8, ["loose", "meadow", "gravel"]], ["wet", 8, ["mud", "mire", "bog"]], ["snow", 8, ["snow"]]
+];
 const SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 /** Values of a point for each colour type of a PNG; the first is grey or red. @type {Record<number, number>} */
 const VALUES = { 0: 1, 2: 3, 4: 2, 6: 4 };
 
 /** @param {string} name */
 function file(name) {
-    return path.join(HOME, PICTURES[name] || "");
+    return path.join(HOME, name + ".png");
 }
 
 /** @typedef {{ points: number, greys: Uint16Array }} Picture */
@@ -47,22 +54,20 @@ function chunk(type, data) {
     return out;
 }
 
-/** The file of a picture. @param {Picture} picture @param {number} [bits] 16, or 8 for greys up to 255 */
-function png({ points, greys }, bits = 16) {
-    const step = bits / 8, wide = points * step, head = Buffer.alloc(13), raw = Buffer.alloc(points * (wide + 1));
+/** The file of a picture. @param {Picture[]} colours one for grey, or red, green and blue @param {number} [bits] 16, or 8 for greys up to 255 */
+function png(colours, bits = 16) {
+    const points = colours[0]?.points || 0, size = bits / 8, step = size * colours.length, wide = points * step, head = Buffer.alloc(13), rows = Buffer.alloc(points * wide);
     head.writeUInt32BE(points, 0);
     head.writeUInt32BE(points, 4);
     head[8] = bits;
+    head[9] = colours.length === 3 ? 2 : 0;
+    colours.forEach(({ greys }, c) => greys.forEach((grey, i) => rows.writeUIntBE(grey, i * step + c * size, size)));
     /* Every row as the difference to the one above, that packs best. */
+    const raw = Buffer.alloc(points * (wide + 1));
     for (let y = 0; y < points; y++) {
-        const at = y * (wide + 1);
-        raw[at] = 2;
-        for (let x = 0; x < points; x++) {
-            const grey = greys[y * points + x] || 0, above = y ? greys[(y - 1) * points + x] || 0 : 0;
-            if (step === 2) {
-                raw[at + 1 + x * 2] = (grey >> 8) - (above >> 8);
-            }
-            raw[at + step + x * step] = (grey & 255) - (above & 255);
+        raw[y * (wide + 1)] = 2;
+        for (let i = 0; i < wide; i++) {
+            raw[y * (wide + 1) + 1 + i] = (rows[y * wide + i] || 0) - (y ? rows[(y - 1) * wide + i] || 0 : 0);
         }
     }
     return Buffer.concat([SIGNATURE, chunk("IHDR", head), chunk("IDAT", zlib.deflateSync(raw, { level: 9 })), chunk("IEND", Buffer.alloc(0))]);
@@ -75,11 +80,12 @@ function paeth(left, up, corner) {
 }
 
 /**
- * Reads the file of a picture; colours count by their red.
+ * Reads the file of a picture. If one grey is wanted, colours count by their red.
  * @param {Buffer} file @param {number} [bits] 16 or 8: how the greys are counted. A picture with 16 bit can be read as one with 8
- * @param {string} [name] @returns {Picture}
+ * @param {string} [name] @param {number} [wanted] 1 for grey, 3 for red, green and blue
+ * @returns {Picture[]}
  */
-function read(file, bits = 16, name = "the picture") {
+function read(file, bits = 16, name = "the picture", wanted = 1) {
     if (!file.subarray(0, 8).equals(SIGNATURE)) {
         throw new Error(name + " is no PNG");
     }
@@ -99,7 +105,11 @@ function read(file, bits = 16, name = "the picture") {
     if (points !== head.readUInt32BE(4) || has !== 16 && (has !== 8 || bits === 16) || !values || head[12]) {
         throw new Error(name + " has to be square, grey or coloured with " + (bits === 16 ? "16 bit" : "8 or 16 bit") + " for each colour, and not interlaced");
     }
-    const size = has / 8, step = values * size, wide = points * step, raw = zlib.inflateSync(Buffer.concat(parts)), greys = new Uint16Array(points * points);
+    if (values < wanted) {
+        throw new Error(name + " has to be in colours: red, green and blue");
+    }
+    const size = has / 8, step = values * size, wide = points * step, raw = zlib.inflateSync(Buffer.concat(parts));
+    const colours = Array.from({ length: wanted }, () => ({ points, greys: new Uint16Array(points * points) }));
     let above = Buffer.alloc(wide);
     for (let y = 0; y < points; y++) {
         const way = raw[y * (wide + 1)], row = raw.subarray(y * (wide + 1) + 1, (y + 1) * (wide + 1));
@@ -109,25 +119,29 @@ function read(file, bits = 16, name = "the picture") {
             row[i] = (row[i] || 0) + guess;
         }
         for (let x = 0; x < points; x++) {
-            const grey = size === 2 ? row.readUInt16BE(x * step) : row[x * step] || 0;
-            greys[y * points + x] = has > bits ? Math.round(grey / 257) : grey;
+            colours.forEach(({ greys }, c) => {
+                const at = x * step + c * size, grey = row.readUIntBE(at, size);
+                greys[y * points + x] = has > bits ? Math.round(grey / 257) : grey;
+            });
         }
         above = row;
     }
-    return { points, greys };
+    return colours;
 }
 
-/** The pictures as they are in their files. @returns {Record<string, Picture>} */
+/** The pictures as they are in their files, by the names for the page. @returns {Record<string, Picture>} */
 function pictures() {
-    const full = new GameConfig(GameConfig.ISLAND), ground = full.terrainSegments + 1;
-    const /** @type {Record<string, number>} */ needed = { ground, forest: PlantCover.forestPoints(full), tallGrass: ground };
-    return Object.fromEntries(Object.entries(PICTURES).map(([name, base]) => {
-        const picture = read(fs.readFileSync(file(name)), name === "ground" ? 16 : 8, base);
-        if (picture.points !== needed[name]) {
-            throw new Error(base + " has " + picture.points + " points a side, it needs " + needed[name]);
-        }
-        return [name, picture];
-    }));
+    const config = new GameConfig(GameConfig.ISLAND), /** @type {Record<string, Picture>} */ all = {};
+    for (const [name, bits, names] of PICTURES) {
+        const needed = name === "forest" ? PlantCover.forestPoints(config) : config.terrainSegments + 1;
+        read(fs.readFileSync(file(name)), bits, name + ".png", names.length).forEach((picture, i) => {
+            if (picture.points !== needed) {
+                throw new Error(name + ".png has " + picture.points + " points a side, it needs " + needed);
+            }
+            all[names[i] || ""] = picture;
+        });
+    }
+    return all;
 }
 
 /** The script the page loads. @param {Record<string, Picture>} all */
@@ -152,24 +166,34 @@ function calculated() {
     return land;
 }
 
-/** The picture of its ground. @param {any} land @returns {Picture} */
-function pictured(land) {
-    return { points: land.terrainSegments + 1, greys: IslandMaps.greys(land.heights, GameData.world.ground) };
+/** A picture of so many points a side, value from 0 to 1. @param {number} points @param {(i: number) => number} value @returns {Picture} */
+function shaded(points, value) {
+    return { points, greys: Uint16Array.from({ length: points * points }, (_none, i) => Math.round(255 * value(i))) };
 }
 
-/** Forest or tall grass by its rule, on this ground. @param {string} name @param {Picture} ground @returns {Picture} */
-function shaded(name, ground) {
-    const before = GameData.maps;
-    GameData.maps = { ground: IslandMaps.pack(ground) };
-    const land = new TerrainModel(new GameConfig(GameConfig.ISLAND)), { cover } = land, forest = name === "forest";
-    GameData.maps = before;
-    const points = forest ? PlantCover.forestPoints(land) : ground.points, step = forest ? PlantCover.FOREST_STEP : land.terrainStep, greys = new Uint16Array(points * points);
-    for (let i = 0; i < greys.length; i++) {
-        const x = (i % points - (points - 1) / 2) * step, z = (Math.floor(i / points) - (points - 1) / 2) * step;
-        greys[i] = Math.round(255 * (forest ? cover.forestByRule(x, z) : cover.tallGrassByRule(x, z)));
+/** One picture by its rule, on the land as it is painted so far. @type {Record<string, (land: any) => Picture[]>} */
+const RULES = {
+    "forest": (land) => {
+        const points = PlantCover.forestPoints(land), middle = (points - 1) / 2, step = PlantCover.FOREST_STEP;
+        return [shaded(points, (i) => land.cover.forestByRule((i % points - middle) * step, (Math.floor(i / points) - middle) * step))];
+    },
+    "tall-grass": (land) => {
+        const points = land.terrainSegments + 1, middle = land.terrainSegments / 2, step = land.terrainStep;
+        return [shaded(points, (i) => land.cover.tallGrassByRule((i % points - middle) * step, (Math.floor(i / points) - middle) * step))];
+    },
+    "soil": (land) => {
+        const points = land.terrainSegments + 1, soil = new Soil(land), { data } = SoftGround.byRule(land);
+        return [shaded(points, (i) => soil.byRule(soil.spot(i)).loose), shaded(points, (i) => soil.byRule(soil.spot(i)).meadow), shaded(points, (i) => 1 - data[i * 4 + 3] / 255)];
+    },
+    "wet": (land) => {
+        const { data } = SoftGround.byRule(land);
+        return [0, 1, 2].map((k) => shaded(land.terrainSegments + 1, (i) => data[i * 4 + k] / 255));
+    },
+    "snow": (land) => {
+        const soil = new Soil(land);
+        return [shaded(land.terrainSegments + 1, (i) => soil.byRule(soil.spot(i)).snow)];
     }
-    return { points, greys };
-}
+};
 
 /** Where its places stand, as the page loads it. @param {any} land */
 function spots(land) {
@@ -196,20 +220,28 @@ ${lines.join(",\n")}
 `;
 }
 
-/** Draws pictures anew. @param {string[]} files the names of the files without .png, none for all */
-function draw(files) {
-    const wanted = (/** @type {string} */ name) => !files.length || files.includes(path.basename(file(name), ".png"));
-    if (files.some((one) => !Object.values(PICTURES).includes(one + ".png"))) {
-        throw new Error("There are only these: " + Object.values(PICTURES).join(", "));
+/** Draws pictures anew. @param {string[]} wanted their names, none for all */
+function draw(wanted) {
+    const names = PICTURES.map(([name]) => name);
+    if (wanted.some((name) => !names.includes(name))) {
+        throw new Error("There are only these: " + names.join(", "));
     }
-    if (wanted("ground")) {
-        const land = calculated();
-        fs.writeFileSync(file("ground"), png(pictured(land)));
-        fs.writeFileSync(SPOTS, spots(land));
-    }
-    const ground = read(fs.readFileSync(file("ground")), 16, "ground.png");
-    for (const name of ["forest", "tallGrass"].filter(wanted)) {
-        fs.writeFileSync(file(name), png(shaded(name, ground), 8));
+    /* One after the other: what is soft depends on the forest, and all of it on the ground. */
+    const /** @type {Record<string, any>} */ maps = {};
+    for (const [name, bits, parts] of PICTURES) {
+        if (!wanted.length || wanted.includes(name)) {
+            GameData.maps = name === "ground" ? undefined : maps;
+            const land = name === "ground" ? calculated() : new TerrainModel(new GameConfig(GameConfig.ISLAND));
+            if (name === "ground") {
+                fs.writeFileSync(file(name), png([{ points: land.terrainSegments + 1, greys: IslandMaps.greys(land.heights, GameData.world.ground) }]));
+                fs.writeFileSync(SPOTS, spots(land));
+            } else {
+                fs.writeFileSync(file(name), png(RULES[name]?.(land) || [], bits));
+            }
+        }
+        read(fs.readFileSync(file(name)), bits, name + ".png", parts.length).forEach((picture, i) => {
+            maps[parts[i] || ""] = IslandMaps.pack(picture);
+        });
     }
 }
 
@@ -220,7 +252,7 @@ if (require.main === module) {
         draw(process.argv.slice(at + 1));
     }
     fs.writeFileSync(PACKED, packed(pictures()));
-    for (const base of [...Object.values(PICTURES), path.basename(PACKED)]) {
-        console.log(base, Math.round(fs.statSync(path.join(HOME, base)).size / 1024), "kB");
+    for (const name of [...PICTURES.map(([one]) => one + ".png"), path.basename(PACKED)]) {
+        console.log(name, Math.round(fs.statSync(path.join(HOME, name)).size / 1024), "kB");
     }
 }

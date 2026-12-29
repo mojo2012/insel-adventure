@@ -311,6 +311,10 @@ The island itself is painted, in grey pictures in `assets/islands/home/`, north 
   as it gets. The single trees of `planting.js` stand there besides.
 - `tall-grass.png`: how dense the fields of tall grass are, 8 bit, the same points as the ground.
   In the shade of a forest and on bare ground none grows all the same.
+- `soil.png`: what lies on the ground, in colours, 8 bit, the same points: red is sand and stones (sand by the sea,
+  gravel and earth further up), green grass, blue gravel, black bare earth. Mixed colours are a bit of each.
+- `wet.png`: soft ground one sinks into, in the same way: red mud, green morass, blue bog, black none.
+- `snow.png`: where snow lies, 8 bit. Steep ground is bare rock whatever is painted.
 
 After painting run `node tools/island-maps.js`; the commit hook does it too. Water, trails and
 single trees do not move along when the ground changes. `node tools/island-maps.js --calculate forest`
@@ -1407,6 +1411,7 @@ Three.js dependency and can be tested in Node.
   draws the blades
 - `assets/js/tracks.js` — `Tracks`: boot prints in snow and mud that fade after
   a few minutes, sooner in rain; for all players of a room, never saved
+- `assets/js/soil.js` — `Soil`: how much grass, sand, stones and snow there are, from the pictures or by rule
 - `assets/js/soft-ground.js` — `SoftGround`: where gravel, mud, morass and bog
   lie, kept per point of the terrain grid for shader, plants, map and walking;
   `Footing`: sinking in, pace and jump; what grows there is in `data/meadow.js` (domain, no DOM)

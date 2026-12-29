@@ -352,7 +352,9 @@ number in the grid, so the grid has to keep its size or old saves are carried ov
 - [x] 3b. How dense the forest and the fields of tall grass are as grey pictures with 8 bit: `forest.png`,
       `tall-grass.png` (`plant-cover.js`, `tools/island-maps.js`). Ordinary grass follows from what the ground is
       made of and comes with step 4. Still rules: stones in the river beds, sea rocks, mushrooms and flowers.
-- [ ] 4. What the ground is made of (grass, sand, rock, snow) as a picture, a colour each (splat map).
+- [x] 4. What the ground is made of as pictures: `soil.png` (red sand and stones, green grass, blue gravel),
+      `wet.png` (red mud, green morass, blue bog) and `snow.png` (`soil.js`, `soft-ground.js`). The tint of the ground
+      (lush, dry, moss, basalt) stays a rule and goes along with what is painted; bare rock follows from the slope.
 - [ ] 5. Rivers, lakes, coast, trails and the places of caves and sights as lines and points (JSON)
       that can be edited. They are calculated together with the ground now and have to fit it.
 - [ ] A tool that turns the height map into a mesh for Blender and back.

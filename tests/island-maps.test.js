@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const zlib = require("node:zlib");
 
 const tool = require("../tools/island-maps.js");
-const IA = /** @type {any} */ (globalThis).InselAdventure, { IslandMaps, GameConfig, TerrainModel, GameData, PlantCover } = IA;
+const IA = /** @type {any} */ (globalThis).InselAdventure, { IslandMaps, GameConfig, TerrainModel, GameData, PlantCover, Soil, SoftGround } = IA;
 const RANGE = GameData.world.ground;
 
 /** The island from its files, with other ground or other spots if wanted. @param {{ maps?: any, spots?: any }} [other] */
@@ -35,7 +35,7 @@ test("a grey is a centimetre, and what is out of range is cut off", () => {
 
 test("the picture is read whatever filter a program saved it with", () => {
     const greys = Uint16Array.from({ length: 25 }, (_none, i) => i * 7919 % 65536), picture = { points: 5, greys };
-    assert.deepEqual(tool.read(tool.png(picture)), picture);
+    assert.deepEqual(tool.read(tool.png([picture])), [picture]);
     /* Colours with 16 bit, one row for each of the five filters. */
     const wide = 5 * 6, rows = Buffer.alloc(5 * wide), raw = Buffer.alloc(5 * (wide + 1));
     greys.forEach((grey, i) => [0, 2, 4].forEach((c) => rows.writeUInt16BE(c ? 77 : grey, i * 6 + c)));
@@ -48,10 +48,10 @@ test("the picture is read whatever filter a program saved it with", () => {
             raw[y * (wide + 1) + 1 + i] = at(y, i) - ([0, a, b, a + b >> 1, near][y] || 0);
         }
     }
-    const grey = tool.png(picture), head = Buffer.from(grey.subarray(0, 33)), data = zlib.deflateSync(raw), length = Buffer.alloc(4);
+    const grey = tool.png([picture]), head = Buffer.from(grey.subarray(0, 33)), data = zlib.deflateSync(raw), length = Buffer.alloc(4);
     head[25] = 2;
     length.writeUInt32BE(data.length);
-    assert.deepEqual(tool.read(Buffer.concat([head, length, Buffer.from("IDAT"), data, Buffer.alloc(4)])), picture);
+    assert.deepEqual(tool.read(Buffer.concat([head, length, Buffer.from("IDAT"), data, Buffer.alloc(4)])), [picture]);
     head[24] = 8;
     assert.throws(() => tool.read(Buffer.concat([head, length, Buffer.from("IDAT"), data, Buffer.alloc(4)])), /16 bit/);
 });
@@ -62,9 +62,12 @@ test("the page gets the maps as they are in the pictures (node tools/island-maps
 
 test("a picture with 8 bit is good enough for how dense something is, one with 16 is read as well", () => {
     const greys = Uint16Array.from({ length: 25 }, (_none, i) => i * 10), picture = { points: 5, greys };
-    assert.deepEqual(tool.read(tool.png(picture, 8), 8), picture);
-    assert.deepEqual(tool.read(tool.png({ points: 5, greys: greys.map((grey) => grey * 257) }), 8), picture);
-    assert.throws(() => tool.read(tool.png(picture, 8)), /16 bit/);
+    assert.deepEqual(tool.read(tool.png([picture], 8), 8), [picture]);
+    assert.deepEqual(tool.read(tool.png([{ points: 5, greys: greys.map((grey) => grey * 257) }]), 8), [picture]);
+    assert.throws(() => tool.read(tool.png([picture], 8)), /16 bit/);
+    assert.throws(() => tool.read(tool.png([picture], 8), 8, "soil.png", 3), /soil.png has to be in colours/);
+    const colours = [picture, { points: 5, greys: greys.map((grey) => 255 - grey) }, picture];
+    assert.deepEqual(tool.read(tool.png(colours, 8), 8, "soil.png", 3), colours);
 });
 
 test("between the points of a picture it goes evenly from one to the other", () => {
@@ -112,3 +115,33 @@ test("forest grows where it is painted, but never on a place", () => {
     assert.equal(land.forestMaskAt(place.x, place.z), 0);
     assert.equal(land.cover.tallGrass, null, "without a picture the rule speaks");
 });
+
+test("the ground is made of what is painted, and by the rules without pictures", () => {
+    const land = painted(), at = 353 * 352, { points } = GameData.maps.snow;
+    const all = (/** @type {number} */ grey) => IslandMaps.pack({ points, greys: new Uint16Array(points * points).fill(grey) });
+    const { snow, meadow } = withMaps(() => new Soil(land).paintedAt(at), { snow: all(255), meadow: all(51) });
+    assert.deepEqual([snow, meadow], [1, 0.2]);
+    const small = new TerrainModel(new GameConfig("small")), soil = new Soil(small);
+    assert.equal(soil.paintedAt(0), null);
+    const sea = soil.byRule(soil.spot(0));
+    assert.deepEqual([sea.meadow, sea.loose, sea.snow], [0, 0.9, 0]);
+});
+
+test("mud lies where it is painted, but not where a place needs the ground", () => {
+    const land = painted(), { points } = GameData.maps.mud, all = { mud: IslandMaps.pack({ points, greys: new Uint16Array(points * points).fill(255) }) };
+    const place = land.places.find("village")[0], ground = withMaps(() => SoftGround.onIsland(land, (/** @type {number} */ x) => x < 500), all);
+    assert.equal(ground.at(-300, 300).mud, 1);
+    assert.equal(ground.at(place.x, place.z).mud, 0);
+    assert.equal(ground.at(520, 0).mud, 0, "kept free by the game");
+});
+
+/** Does something with other maps. @template T @param {() => T} work @param {any} other @returns {any} */
+function withMaps(work, other) {
+    const { maps } = GameData;
+    GameData.maps = { ...maps, ...other };
+    try {
+        return work();
+    } finally {
+        GameData.maps = maps;
+    }
+}

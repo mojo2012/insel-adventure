@@ -111,10 +111,36 @@
             return this;
         }
         /**
-         * The soft ground of an island. free(x, z): 0..1, what else keeps it firm;
-         * only asked where something would lie.
+         * The soft ground of an island, from its pictures or by the rules. free(x, z): is there nothing else that keeps
+         * it firm? Only asked where something would lie. Neither in deep water nor on places is any.
+         * @param {any} terrain @param {(x: number, z: number) => boolean} [free]
          */
         static onIsland(terrain, free) {
+            const { maps } = InselAdventure.GameData, ground = terrain.painted && maps && maps.mud && maps.mire && maps.bog && maps.gravel
+                ? new SoftGround({ size: terrain.terrainSize, segments: terrain.terrainSegments }).paint([maps.mud, maps.mire, maps.bog, maps.gravel])
+                : SoftGround.byRule(terrain);
+            const { data, row, size } = ground, step = size / ground.segments;
+            for (let i = 0; i < row * row; i++) {
+                if (data[i * 4] || data[i * 4 + 1] || data[i * 4 + 2] || data[i * 4 + 3] !== 255) {
+                    const x = -size / 2 + i % row * step, z = -size / 2 + Math.floor(i / row) * step;
+                    if (terrain.waterDepthAt(x, z) > 0.5 || terrain.places && terrain.places.reserved(x, z, 4) || free && !free(x, z)) {
+                        ground.set(i, [0, 0, 0, 0]);
+                    }
+                }
+            }
+            return ground;
+        }
+        /** Takes the shares from pictures, in the order of the channels. @param {any[]} maps */
+        paint(maps) {
+            maps.forEach((map, k) => {
+                /** @type {Uint16Array} */ (InselAdventure.IslandMaps.unpack(map).greys).forEach((grey, i) => {
+                    this.data[i * 4 + k] = k === 3 ? 255 - grey : grey;
+                });
+            });
+            return this;
+        }
+        /** What the shape of the land, its water and its woods make of the ground. @param {any} terrain */
+        static byRule(terrain) {
             const ground = new SoftGround({ size: terrain.terrainSize, segments: terrain.terrainSegments });
             const row = ground.row, last = ground.segments, heights = terrain.heights, scale = terrain.config.scale, step = ground.size / last;
             const reach = Math.max(2, Math.round(40 / step)), f = { patch: [0, 0, 0], lift: terrain.config.heightScale };
@@ -145,21 +171,12 @@
                         f.lake = { edge: Math.max(0, edge), over: h - lake.level };
                     }
                 });
-                if (terrain.waterDepthAt(x, z) > 0.5) {
-                    return null;
-                }
                 f.forest = terrain.forestMaskAt(x, z);
                 f.free = smooth(3, 9, terrain.trailDistanceAt(x, z)) * smooth(45, 90, Math.hypot(x - terrain.spawn.x, z - terrain.spawn.z)) *
           smooth(1.02, 1.2, Math.hypot(x - terrain.volcano.x, z - terrain.volcano.z) / terrain.volcano.r);
                 terrain.landmarks.forEach(function (mark) {
                     f.free *= smooth(32, 62, Math.hypot(x - mark.x, z - mark.z));
                 });
-                if (f.free > 0 && terrain.places && terrain.places.reserved(x, z, 4)) {
-                    f.free = 0;
-                }
-                if (f.free > 0 && free) {
-                    f.free *= free(x, z);
-                }
                 return f.free > 0 ? f : null;
             });
         }

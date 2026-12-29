@@ -3,7 +3,9 @@
  *
  * ground.png is the ground as heights, with 16 bit: one point for every corner of the grid it is made of, black the
  * deepest and white the highest (ground in data/world.js says how many metres that is). forest.png and
- * tall-grass.png say how densely both cover it, with 8 bit (plant-cover.js). tools/island-maps.js packs them into
+ * tall-grass.png say how densely both cover it, with 8 bit (plant-cover.js); soil.png, wet.png
+ * and snow.png, red, green and blue one map each, what the ground is made of (soil.js, soft-ground.js).
+ * tools/island-maps.js packs them into
  * maps.js, because the page may not read the points of a picture when it is opened from the disk.
  *
  * Packed is what is left when every point is guessed from its three neighbours above and to the left: mostly small

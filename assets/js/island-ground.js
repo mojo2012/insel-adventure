@@ -9,7 +9,7 @@
 
     function create(THREE, game) {
         const {
-            clamp, lerp, smooth, terrain, H, VOLCANO, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, terrainHeights, vnoise, moisture, riverInfo, scene,
+            clamp, lerp, smooth, terrain, H, VOLCANO, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, terrainHeights, vnoise, moisture, scene,
             photoScans, nature
         } = game;
 
@@ -89,6 +89,7 @@
             const cAlpine = new THREE.Color(0x8f9558);
             const c = new THREE.Color(), cForest = new THREE.Color(0x4d4a2c);
             const step = size / seg, row = seg + 1;
+            const soil = new InselAdventure.Soil(terrain);
             /* Forest cover on every fourth grid point, interpolated between. */
             const coverStep = 4, coverRow = Math.ceil(seg / coverStep) + 2, cover = new Float32Array(coverRow * coverRow);
             for (i = 0; i < cover.length; i++) {
@@ -103,16 +104,12 @@
                 return lerp(lerp(cover[o], cover[o + 1], fx), lerp(cover[o + coverRow], cover[o + coverRow + 1], fx), fz);
             }
             for (i = 0; i < p.count; i++) {
-                const gx = i % row, gz = Math.floor(i / row);
-                x = -size / 2 + gx * step; z = -size / 2 + gz * step; h = heights[i];
-                const hx = heights[i + (gx < seg ? 1 : -1)] - h;
-                const hz = heights[i + (gz < seg ? row : -row)] - h;
-                const slope = Math.hypot(hx, hz) / step;
+                const gx = i % row, gz = Math.floor(i / row), spot = soil.spot(i), { hx, hz, slope, river: ri, volcano: vdist } = spot;
+                ({ x, z, h } = spot);
+                const rule = soil.byRule(spot), kinds = soil.paintedAt(i) || rule, { snow } = kinds, { scree } = rule;
                 const moist = moisture(x, z);
                 const n = 0.5 + 0.5 * vnoise(x * 0.012, z * 0.012);
                 const patch = 0.5 + 0.5 * vnoise(x * 0.0035 + 61.0, z * 0.0035 + 17.0);
-                const ri = riverInfo(x, z);
-                const vdist = Math.hypot(x - VOLCANO.x, z - VOLCANO.z);
                 if (h < -0.3) {
                     c.copy(cSea);
                 } else if (h < 0.35) {
@@ -174,13 +171,7 @@
                 if (h > H(120) && vdist > VOLCANO.r) {
                     c.lerp(cRock, smooth(H(120), H(160), h) * 0.75);
                 }
-                let snow = 0;
-                if (h > H(150) && vdist > VOLCANO.r * 0.92 && slope < 0.85) {
-                    /* Snow lies in hollows and on gentle ground; ribs stay bare. */
-                    const drift = 26 * vnoise(x * 0.018 + 5.0, z * 0.018 + 29.0) + 14 * vnoise(x * 0.055, z * 0.055 + 12.0);
-                    snow = smooth(H(150), H(190), h + H(drift)) * (1 - smooth(0.42, 0.72, slope));
-                    c.lerp(cSnow, snow * 0.94);
-                }
+                c.lerp(cSnow, snow * 0.94);
                 /* Volcano: dark basalt, ash at the crater, no snow. */
                 if (vdist < VOLCANO.r * 1.04 && h > 2.3) {
                     const vf = smooth(VOLCANO.r * 1.04, VOLCANO.r * 0.62, vdist);
@@ -190,6 +181,13 @@
                     }
                     const ash = 0.5 + 0.5 * Math.sin(Math.atan2(z - VOLCANO.z, x - VOLCANO.x) * 23 + vdist * 0.02);
                     c.lerp(cRockDark, vf * ash * 0.30);
+                }
+                /* Where the picture wants something else than the rules the colour goes along. */
+                const loose = kinds.loose - rule.loose, green = kinds.meadow - rule.meadow;
+                if (Math.max(Math.abs(loose), Math.abs(green)) > 0.01) {
+                    c.lerp(h < 3 ? cSand : cGravel, clamp(loose, 0, 1));
+                    c.lerp(cGrass, clamp(green, 0, 1));
+                    c.lerp(cSoil, clamp(-green - Math.max(0, loose), 0, 1));
                 }
                 if (h > -0.28 && h < 0.38) {
                     c.lerp(cFoam, 0.5);
@@ -203,44 +201,11 @@
                     }
                     v *= 1 - 0.14 * shade;
                 }
-                /* Scree instead of meadow where the cliff wall meets the ledge. */
-                let scree = 0;
-                if (terrain.places.cliffFoot(x, z)) {
-                    let rise = 0;
-                    for (let nb = 0; nb < 9; nb++) {
-                        rise = Math.max(rise, heights[i + (nb % 3 - 1) + (Math.floor(nb / 3) - 1) * row] - h);
-                    }
-                    scree = smooth(2, 6, rise);
-                    c.lerp(cRock, scree * 0.35);
-                }
+                c.lerp(cRock, scree * 0.35);
                 colors[i * 3] = c.r * v; colors[i * 3 + 1] = c.g * v; colors[i * 3 + 2] = c.b * v;
-                /* Meadow detail only where grass really grows: high on the mountains, too,
-                   but not on beaches, truly steep faces, snow, bare volcano or river gravel. */
-                let meadowAmt = smooth(1.7, 3.4, h) * (1 - smooth(H(196), H(248), h)) *
-          (1 - smooth(2.6, 4.2, slope)) * (1 - snow);   // grass holds until nearly vertical
-                /* The volcano is bare further up; its foot is as green as the land around. */
-                if (vdist < VOLCANO.r) {
-                    const foot = InselAdventure.GameData.planting.volcano.grass;
-                    meadowAmt *= smooth(foot[0], foot[1], vdist / VOLCANO.r + 0.05 * vnoise(x * 0.021 + 9.0, z * 0.021 + 41.0));
-                }
-                if (ri && ri.dist < ri.valley * 0.62 && h < ri.bed + 1.6) {
-                    meadowAmt *= 0.12;
-                }
-                let gritAmt = h < 2.3 ? 0.9 : 0;
-                gritAmt = Math.max(gritAmt, smooth(0.36, 0.7, slope) * 0.85);
-                if (ri && ri.dist < ri.valley * 0.62 && h < ri.bed + 1.6 && h > -0.3) {
-                    gritAmt = Math.max(gritAmt, 0.9);
-                }
-                if (vdist < VOLCANO.r * 1.04 && h > 2.3) {
-                    gritAmt = Math.max(gritAmt, smooth(VOLCANO.r * 1.04, VOLCANO.r * 0.62, vdist) * 0.7);
-                }
-                meadowAmt *= 1 - scree * 0.35;
-                gritAmt = Math.max(gritAmt, scree * 0.9);
-                if (h > H(150)) {
-                    gritAmt *= 1 - smooth(H(150), H(178), h) * 0.85;
-                }
+                const meadowAmt = kinds.meadow * (1 - snow);
                 groundAttrs[i * 3] = meadowAmt;
-                groundAttrs[i * 3 + 1] = gritAmt * (1 - meadowAmt);
+                groundAttrs[i * 3 + 1] = kinds.loose * (1 - meadowAmt);
                 groundAttrs[i * 3 + 2] = shade * meadowAmt;
             }
             geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
