@@ -16,8 +16,8 @@
     var groundTex = InselAdventure.GroundCover.textures(THREE, photoScans);
     /* Nearest open pits: x, z and outline phases; unused slots lie far away. */
     var pitUniform = { value: /** @type {any[]} */ ([]) };
-    var pitSizes = { value: [1, 1, 1, 1, 1, 1] };   // below 1 while a pit is being dug
-    for (var pitSlot = 0; pitSlot < 6; pitSlot++) pitUniform.value.push(new THREE.Vector4(1e7, 1e7, 0, 0));
+    var pitMouths = { value: /** @type {any[]} */ ([]) };   // while a pit is being dug: moved by x, z, width up to 1
+    for (var pitSlot = 0; pitSlot < 6; pitSlot++) { pitUniform.value.push(new THREE.Vector4(1e7, 1e7, 0, 0)); pitMouths.value.push(new THREE.Vector4(0, 0, 1, 0)); }
     /* Cave mouths and windows: two entries each, see GroundCover.surface. */
     var doorUniform = { value: /** @type {any[]} */ ([]) };
     for (var doorSlot = 0; doorSlot < 16; doorSlot++) doorUniform.value.push(new THREE.Vector4(1e7, 1e7, 1e7 + 1, 1e7));
@@ -230,7 +230,7 @@
         var u = terrainMat.userData.groundTime;
         if (u) u.value = performance.now() / 1000;
       };
-      InselAdventure.GroundCover.surface(terrainMat, groundTex, pitUniform, doorUniform, treeShade, pitSizes, groundDetail);
+      InselAdventure.GroundCover.surface(terrainMat, groundTex, pitUniform, doorUniform, treeShade, pitMouths, groundDetail);
       /* Cliffs get the same rock surface as the boulders. */
       InselAdventure.NatureModels.rock(terrainMat, nature.rockTextures,
         "(1.0 - smoothstep(0.80, 0.94, worldN.y)) * (1.0 - smoothstep(0.5, 0.9, vSoft.x))", H(118), { object: false });
@@ -293,7 +293,7 @@
     }
 
     return {
-      groundTex, pitUniform, pitSizes, doorUniform, siteTaken, get groundColors() { return groundColors; },
+      groundTex, pitUniform, pitMouths, doorUniform, siteTaken, get groundColors() { return groundColors; },
       get groundAttrs() { return groundAttrs; }, get groundSoft() { return groundSoft; }, get groundGeo() { return groundGeo; },
       get groundMaterial() { return groundMaterial; }, get trenchView() { return trenchView; }, set trenchView(value) { trenchView = value; },
       cutGround, updateGroundTiles, terrainNormals, groundDetail

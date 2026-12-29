@@ -370,6 +370,7 @@
   /* ---------- Presentation ---------- */
 
   var TILE = 11, GROUND = 88;          // grid cells drawn together here, and in the ground mesh
+  var GIVES = 0.35;                    // seconds until the ground has given way to a stroke
   var EARTH = [0.098, 0.068, 0.041];   // freshly dug, linear
 
   /**
@@ -380,6 +381,8 @@
   function view(THREE, options) {
     var t = options.trenches, ground = options.ground, s = t.land.segments, row = s + 1, W = N + 1;
     var tiles = new Map(), shown = new Set(), waterMesh = null, wait = 0;
+    /** Ground that still moves: { mesh, time, points, from, to: values by attribute }. @type {Map<number, any>} */
+    var moving = new Map();
     var indices = [];
     for (var z = 0; z < N; z++) for (var x = 0; x < N; x++) {
       var a = z * W + x;
@@ -395,14 +398,17 @@
     }
     function drop(made) { options.scene.remove(made); made.geometry.dispose(); }
 
-    function buildTile(id) {
-      var old = tiles.get(id), keys = [];
+    /** gently: the ground sinks from where it is now, otherwise it is there at once. @param {number} id @param {boolean} [gently] */
+    function buildTile(id, gently) {
+      var old = tiles.get(id), keys = /** @type {number[]} */ ([]);
       if (old) { drop(old); tiles.delete(id); }
+      moving.delete(id);
       t.open.forEach(function (key) { if (tileOf(key) === id) keys.push(key); });
       if (!keys.length) return;
       var count = keys.length * W * W, v = 0, index = new Uint32Array(keys.length * indices.length);
       var position = new Float32Array(count * 3), normal = new Float32Array(count * 3), color = new Float32Array(count * 3);
       var cover = new Float32Array(count * 3), soft = new Uint8Array(count * 4);
+      var from = gently ? { position: new Float32Array(count * 3), normal: new Float32Array(count * 3), color: new Float32Array(count * 3), aGround: new Float32Array(count * 3), aSoft: new Uint8Array(count * 4) } : null;
       keys.forEach(function (key, n) {
         var cx = key % s, cz = Math.floor(key / s), a = cz * row + cx, corners = [a, a + 1, a + row, a + row + 1];
         for (var m = 0; m < indices.length; m++) index[n * indices.length + m] = indices[m] + v;
@@ -428,7 +434,19 @@
           for (k = 0; k < 4; k++) {
             var amount = mixed(ground.soft, 4, k), goal = k === 0 || k === 3 ? 255 : 0;
             soft[v * 4 + k] = Math.round(amount + (goal - amount) * dug);
+            if (from) from.aSoft[v * 4 + k] = Math.round(amount);
           }
+          if (!from) continue;
+          /* A cell that was plain ground so far. */
+          var flat = Math.hypot(mixed(ground.normals, 3, 0) / up, 1, mixed(ground.normals, 3, 2) / up);
+          from.position.set([t.x(gx), t.plain(gx, gz), t.x(gz)], v * 3);
+          from.normal.set([mixed(ground.normals, 3, 0) / up / flat, 1 / flat, mixed(ground.normals, 3, 2) / up / flat], v * 3);
+          for (k = 0; k < 3; k++) { from.color[v * 3 + k] = mixed(ground.colors, 3, k); from.aGround[v * 3 + k] = mixed(ground.cover, 3, k); }
+        }
+        var before = from && old ? old.userData.keys.indexOf(key) : -1;
+        if (from && old && before >= 0) for (var name in from) {
+          var size = name === "aSoft" ? 4 : 3, had = old.geometry.attributes[name].array, part = W * W * size;
+          /** @type {any} */ (from)[name].set(had.subarray(before * part, (before + 1) * part), n * part);
         }
       });
       var geometry = new THREE.BufferGeometry();
@@ -441,7 +459,29 @@
       geometry.computeBoundingSphere();
       var made = mesh(geometry, options.material, 2);
       made.receiveShadow = true;
+      made.userData.keys = keys;
       tiles.set(id, made);
+      if (!from) return;
+      var points = /** @type {number[]} */ ([]), to = /** @type {any} */ ({}), /** @type {any} */ was = from, /** @type {any} */ is = { position: position, normal: normal, color: color };
+      /** @param {string} name @param {number} at */
+      function differs(name, at) { return Math.abs(was[name][at] - is[name][at]) > 0.001; }
+      for (var i = 0; i < count; i++) {
+        if (differs("position", i * 3 + 1) || differs("normal", i * 3) || differs("normal", i * 3 + 2) || differs("color", i * 3)) points.push(i);
+      }
+      if (!points.length) return;
+      Object.keys(from).forEach(function (name) { to[name] = geometry.attributes[name].array.slice(); });
+      moving.set(id, { mesh: made, time: 0, points: points, from: from, to: to });
+      sink(id, 0);
+    }
+    /** Moves the ground of a tile on by some seconds. @param {number} id @param {number} dt */
+    function sink(id, dt) {
+      var m = moving.get(id), share = smooth(0, GIVES, m.time += dt);
+      Object.keys(m.to).forEach(function (name) {
+        var size = name === "aSoft" ? 4 : 3, attribute = m.mesh.geometry.attributes[name], out = attribute.array, a = m.from[name], b = m.to[name];
+        m.points.forEach(function (/** @type {number} */ p) { for (var k = p * size; k < (p + 1) * size; k++) out[k] = a[k] + (b[k] - a[k]) * share; });
+        attribute.needsUpdate = true;
+      });
+      if (share >= 1) moving.delete(id);
     }
 
     /**
@@ -491,8 +531,8 @@
     return {
       tiles: tiles,
       get water() { return waterMesh; },
-      /** Redraw changed grid cells, as dig(), fill() and restore() return them. */
-      refresh: function (keys) {
+      /** Redraw changed grid cells, as dig(), fill() and restore() return them; gently: the ground moves there. @param {any} keys @param {boolean} [gently] */
+      refresh: function (keys, gently) {
         var ids = new Set();
         keys.forEach(function (key) {
           var open = t.open.has(key);
@@ -501,11 +541,12 @@
           if (open) shown.add(key); else shown.delete(key);
           options.cut(key, open);
         });
-        ids.forEach(buildTile);
+        ids.forEach(function (id) { buildTile(id, gently); });
         buildWater();
       },
       /** Let the water run; returns whether it moved. */
       update: function (dt) {
+        Array.from(moving.keys()).forEach(function (id) { sink(id, dt); });
         wait += dt;
         if (!t.moving || wait < 0.08) return false;
         t.flow(Math.min(wait, 0.25));

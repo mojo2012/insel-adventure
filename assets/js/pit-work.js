@@ -12,7 +12,7 @@
   function create(THREE, game) {
     var {
       lava, config, terrain, LAKES, moisture, riverInfo, waterLevelAt, waterDepthAt, coastDist, groundH, groundSlope,
-      shoreDistance, palmHabitatAt, camera, tire, models, groundTex, pitUniform, pitSizes, siteTaken, updateGroundTiles, waterLook, 
+      shoreDistance, palmHabitatAt, camera, tire, models, groundTex, pitUniform, pitMouths, siteTaken, updateGroundTiles, waterLook,
       collisionGrid, addCollider, forestStreamer, treeRegistry,
       boulders, groundSkin, grass, tallGrassView, forage, ITEMS, nodeCovers, rockNear, trenches, riverCourses,
       bridgeNear, raisedFloorAt, softGround, controlHeading, places, S, parts, sfx, equipTool, toast, refreshHUD, bumpChip,
@@ -89,8 +89,14 @@
         var h = open[i];
         if (h) slot.set(h.x, h.z, h.get(Hollow).model.userData.outline[0], h.get(Hollow).model.userData.outline[1]);
         else slot.set(1e7, 1e7, 0, 0);
-        pitSizes.value[i] = h ? h.get(Hollow).size : 1;
+        var mouth = h ? h.get(Hollow).model.userData.mouth : [0, 0, 1];
+        pitMouths.value[i].set(mouth[0], mouth[1], mouth[2], 0);
       });
+    }
+    /** A stroke of the shovel throws earth out of a new hole. @param {any} hollow */
+    function thrown(hollow) {
+      var e = hollow.entity, mouth = hollow.model.userData.mouth;
+      chipBurst(e.x + mouth[0], groundH(e.x, e.z) + 0.2, e.z + mouth[1], 0x5d4226, 10, 2.2, 2.6);
     }
     /** Time has passed: water rises, plants grow. */
     function updatePlanted() {
@@ -286,10 +292,10 @@
       trenches.reset();
       game.fixtures.settle(keys);
     }
-    /** Everything that follows from changed trenches. */
-    function showTrenches(keys, everywhere) {
+    /** Everything that follows from changed trenches; gently: the ground sinks instead of being lower at once. @param {any} keys @param {boolean} [everywhere] @param {boolean} [gently] */
+    function showTrenches(keys, everywhere, gently) {
       if (!keys.size) return;
-      game.trenchView.refresh(keys);
+      game.trenchView.refresh(keys, gently);
       game.fixtures.settle(keys);
       updateGroundTiles(camera.position.x, camera.position.z);
       if (everywhere) { grass.refresh(); tallGrassView.refresh(); }
@@ -310,7 +316,7 @@
         tire(digs.settings.trench.stamina);
         chipBurst(spot.x, groundH(spot.x, spot.z) + 0.35, spot.z, 0x5d4226, 18, 2.6, 2.4);
         leadRivers(changed, true);
-        showTrenches(changed);
+        showTrenches(changed, false, true);
         if (!filling && !S.announced.trench) {
           S.announced.trench = true;
           toast(phrase("pitWork.keepDiggingBitBit"));
@@ -425,18 +431,16 @@
         sfx.denied();
         return;
       }
-      setTimeout(function () { if (game.playerAction && game.playerAction.type === "dig") sfx.dig(); }, 720);
-      beginAction("dig", { x: spot.x, z: spot.z, r: 0 }, function () {
+      beginAction("digHole", { x: spot.x, z: spot.z, r: 0, beat: sfx.dig }, function () {
         if (!digValid(spot)) return;   // blocked meanwhile: no pit, no clay
         tire(digs.settings.hole.stamina);
-        chipBurst(spot.x, groundH(spot.x, spot.z) + 0.35, spot.z, 0x5d4226, 18, 2.6, 2.4);
         /* Digging where a filled-in patch lies replaces the patch. */
         var patch = Hollow.patchNear(game.entities, spot.x, spot.z, 1.6);
         if (patch) game.entities.remove(patch);
         /* The shovel swings out to the right: there the heap grows, never under
            the feet. */
         var side = Math.atan2(Math.sin(S.face) + 0.35 * Math.cos(S.face), 0.35 * Math.sin(S.face) - Math.cos(S.face));
-        game.entities.place("hole", { x: spot.x, z: spot.z, saved: [null, { side: side }] }).get(Hollow).rise();
+        game.entities.place("hole", { x: spot.x, z: spot.z, saved: [null, { side: side }] }).get(Hollow).rise(InselAdventure.PlayerAnimation.ACTIONS.digHole.every);
         /* No message here: what happens with the hole is chosen later
            in the pit menu, when the player presses the action at it.
            Clay and worms are the exception: finding them is worth
@@ -597,7 +601,7 @@
     }
 
     return {
-      depthScale, reachesSea, hollow, dropModel, pool, shoot, plant, trunk, hanging, showFruit, forget, updatePitCutouts, updatePlanted, anyNear,
+      depthScale, reachesSea, hollow, dropModel, pool, shoot, plant, trunk, hanging, showFruit, forget, thrown, updatePitCutouts, updatePlanted, anyNear,
       digSpot, digBlockReason, clearStreamBeds, SHOVEL_MODES, get shovelMode() { return shovelMode; }, set shovelMode(value) { shovelMode = value; },
       leadRivers, forgetRivers, showTrenches, digTrench, trenchAction, runTrenches, cleanupOverlappingPits, findClay, findWorms, wormWords, digHole, pitSite, plantFruit,
       digForWater, fillInPit, harvestHole

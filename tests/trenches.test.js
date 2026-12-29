@@ -111,13 +111,15 @@ test("broken saves are ignored", () => {
   assert.equal(t.size, 0);
 });
 
+/** What the pictures need of Three.js. @type {any} */
+const THREE = {
+  BufferGeometry: class { /** @type {any} */ attributes = {}; /** @param {string} name @param {any} attribute */ setAttribute(name, attribute) { this.attributes[name] = attribute; } setIndex() {} computeBoundingSphere() {} dispose() {} },
+  BufferAttribute: class { /** @param {any} array */ constructor(array) { this.array = array; } },
+  Mesh: class { userData = {}; /** @param {any} geometry */ constructor(geometry) { this.geometry = geometry; } }
+};
+THREE.Float32BufferAttribute = THREE.BufferAttribute;
+
 test("the water of a trench goes on below the river and adds only the depth that was dug", () => {
-  const THREE = {
-    BufferGeometry: class { constructor() { this.attributes = {}; } setAttribute(n, a) { this.attributes[n] = a; } setIndex(i) { this.index = i; } computeBoundingSphere() {} dispose() {} },
-    BufferAttribute: class { constructor(a, size) { this.array = a; this.itemSize = size; } },
-    Mesh: class { constructor(geometry) { this.geometry = geometry; } }
-  };
-  THREE.Float32BufferAttribute = THREE.BufferAttribute;
   /* The river is 0.3 m deep at its shore x = 0. */
   const t = meadow((x) => x < 0 ? 4.7 : 5.5), plain = new Float32Array(33 * 33 * 4).fill(1);
   const view = Trenches.view(THREE, { trenches: t, scene: { add() {}, remove() {} }, cut() {}, ground: { normals: plain, colors: plain, cover: plain, soft: plain } });
@@ -134,4 +136,25 @@ test("the water of a trench goes on below the river and adds only the depth that
     assert.ok(Math.abs(aDepth.array[i * 2] - (5 - t.floor(gx, gz) - above)) < 1e-4);
   }
   assert.ok(inside > 3, "water under the river too");
+});
+
+test("the ground sinks after a stroke instead of being lower at once", () => {
+  const t = meadow(() => 5.5), plain = new Float32Array(33 * 33 * 4).fill(1);
+  const view = Trenches.view(THREE, { trenches: t, scene: { add() {}, remove() {} }, cut() {}, ground: { normals: plain, colors: plain, cover: plain, soft: plain } });
+  function lowest() {
+    let low = 1e9;
+    for (const { geometry } of view.tiles.values()) for (let i = 1; i < geometry.attributes.position.array.length; i += 3) low = Math.min(low, geometry.attributes.position.array[i]);
+    return low;
+  }
+  view.refresh(t.dig(8, 3), true);
+  assert.ok(Math.abs(lowest() - 5.5) < 1e-4, "still as before");
+  view.update(0.17);
+  const half = lowest();
+  assert.ok(half < 5.4 && half > 4.85);
+  view.refresh(t.dig(8, 3), true);
+  assert.ok(Math.abs(lowest() - half) < 1e-4, "goes on from where it is");
+  view.update(1);
+  assert.ok(Math.abs(lowest() - (5.5 - 1.5)) < 0.02);
+  view.refresh(t.fill(8, 3));
+  assert.ok(lowest() > 4.5, "at once when nobody watches");
 });

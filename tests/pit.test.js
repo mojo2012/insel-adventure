@@ -2,20 +2,23 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const { PitRules, Abilities, Entities, EntityWorld } = /** @type {any} */ (require("../assets/js/core.js"));
+["player-animation.js"].forEach((file) => require("../assets/js/" + file));
+const { PlayerAnimation } = /** @type {any} */ (globalThis).InselAdventure;
 const { Growth, Hollow, Seep, WaterSource } = Abilities, Hole = Entities.get("hole");
 
 /** Pits without pictures. */
 function ground() {
-  const clock = { now: 100 }, S = { px: 0, pz: 0 };
-  const group = () => ({ position: { x: 0, y: 5, z: 0 }, scale: { setScalar() {} }, userData: { heightAt: () => -0.5 }, add() {}, remove() {}, geometry: { dispose() {} }, material: { dispose() {} } });
+  const clock = { now: 100 }, S = { px: 0, pz: 0 }, /** @type {any} */ work = { thrown: 0, at: [], sink: [] };
+  const digging = { at: (/** @type {number} */ time) => { work.at.push(time); return time > 3.4; }, sink: (/** @type {number} */ from, /** @type {number} */ time) => { work.sink.push([from, time]); return time > 0.3; } };
+  const group = () => ({ position: { x: 0, y: 5, z: 0 }, scale: { setScalar() {} }, userData: { heightAt: () => -0.5, digging }, add() {}, remove() {}, geometry: { dispose() {} }, material: { dispose() {} } });
   const world = new EntityWorld({
     S, absHours: () => clock.now, collisionGrid: { remove() {} },
-    pits: { depthScale: () => 1, reachesSea: () => false, hollow: group, dropModel() {}, pool: group, shoot: group, plant: group, trunk: () => ({}), hanging: () => null, showFruit() {}, forget() {}, updatePitCutouts() {} },
+    pits: { depthScale: (/** @type {any} */ hollow) => hollow.depth, thrown() { work.thrown++; }, reachesSea: () => false, hollow: group, dropModel() {}, pool: group, shoot: group, plant: group, trunk: () => ({}), hanging: () => null, showFruit() {}, forget() {}, updatePitCutouts() {} },
     shape: (/** @type {any} */ e) => { e.group = group(); }, show() {}, hide() {}
   });
   /** @param {any[]} line of a save game */
   const read = (line) => world.place("hole", EntityWorld.read(Hole, line));
-  return { world, clock, S, read };
+  return { world, clock, S, read, work };
 }
 const spade = { shovel: true, stamina: 100 };
 
@@ -215,6 +218,29 @@ test("digging deeper stops at the last stage, and water that is struck stays", (
   e.get(Seep).strike();
   for (let i = 0; i < 4; i++) e.get(Hollow).deepen();
   assert.deepEqual([e.get(Hollow).depth, e.get(Seep).sips()], [3, 2]);
+});
+
+test("a new hole takes three strokes, each throws earth once, and it opens without the digger too", () => {
+  const { world, work } = ground(), { digHole } = PlayerAnimation.ACTIONS;
+  const hollow = world.place("hole", { x: 0, z: 0, saved: [null, { side: 0 }] }).get(Hollow);
+  hollow.rise(digHole.every);
+  assert.equal(work.thrown, 1, "the first one at once");
+  for (let i = 0; i < 80; i++) hollow.update(0.05);
+  assert.equal(work.thrown, 3);
+  assert.equal(digHole.beats.length, hollow.settings.strokes);
+  assert.equal(hollow.digging, null, "finished");
+  const calls = work.at.length;
+  hollow.update(0.05);
+  assert.equal(work.at.length, calls);
+});
+
+test("digging deeper lets the bottom sink from where it was", () => {
+  const { world, work } = ground(), hollow = world.place("hole", { x: 0, z: 0, saved: [null, { side: 0 }] }).get(Hollow);
+  hollow.deepen();
+  assert.deepEqual(work.sink[0], [0.5, 0]);
+  for (let i = 0; i < 10; i++) hollow.update(0.05);
+  assert.equal(hollow.digging, null);
+  assert.equal(work.thrown, 0);
 });
 
 test("planting covers the hole; it grows from a shoot to a plant that bears again and again", () => {

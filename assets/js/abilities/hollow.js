@@ -26,7 +26,7 @@
       grass: f.metres(0, 5),      // no grass around it, not even on the patch
       deepest: f.whole(1, 9),     // stages
       fill: f.group({ stamina: f.number(0, 50), perStage: f.number(0, 20) }),   // for filling in, and more per stage
-      rises: f.number(0.1, 5)     // seconds until a new one is open and its heap is there
+      strokes: f.whole(1, 9)      // of the shovel until a new one is open
     };
     static get fresh() { return {}; }
     depth = 1;
@@ -38,8 +38,8 @@
     covered = false;
     /** Its model. @type {any} */
     model = null;
-    /** 0 to 1 while a new one opens. @type {number | null} */
-    grown = null;
+    /** While it is being dug: seconds so far, and seconds between the strokes or the share of the depth it had before. @type {{ time: number, every: number, from: number, stroke: number } | null} */
+    digging = null;
     made = "";
     get open() { return !this.filled && !this.covered; }
     save() { return { depth: this.depth, side: this.side, filled: this.filled }; }
@@ -61,23 +61,26 @@
       this.model = null;
       this.game.pits.forget(this.entity);
     }
-    /** The new hollow opens and its heap rises while the shovel still moves. */
-    rise() { this.grown = 0; this.update(0); }
+    /** A new hollow opens stroke by stroke, also when whoever digs breaks off. @param {number} every seconds */
+    rise(every) { this.digging = { time: 0, every: every, from: 0, stroke: 0 }; this.update(0); }
     /** @param {number} dt */
     update(dt) {
-      if (this.grown === null) return;
-      this.grown = Math.min(1, this.grown + dt / this.settings.rises);
-      if (this.model) this.model.scale.setScalar(this.size);
+      var work = this.digging;
+      if (!work) return;
+      work.time += dt;
+      var moves = this.model.userData.digging, done = work.every ? moves.at(work.time, work.every) : moves.sink(work.from, work.time);
+      if (work.every && work.stroke < this.settings.strokes && work.time >= work.stroke * work.every) { work.stroke++; this.game.pits.thrown(this); }
+      if (done) this.digging = null;
       this.game.pits.updatePitCutouts(true);
-      if (this.grown >= 1) this.grown = null;
     }
-    /** Share of its full size. */
-    get size() { return this.grown === null ? 1 : 0.35 + 0.65 * InselAdventure.MathUtils.smooth(0, 1, this.grown); }
     /** How much lower one stands in it, or higher on its heap; dx, dz from its middle. @param {number} dx @param {number} dz */
     heightAt(dx, dz) { return this.model && dx * dx + dz * dz < 6 ? this.model.userData.heightAt(dx, dz) : 0; }
     deepen() {
+      var before = this.game.pits.depthScale(this);
       this.depth = Math.min(this.settings.deepest, this.depth + 1);
       this.look();
+      this.digging = { time: 0, every: 0, from: before / this.game.pits.depthScale(this), stroke: 0 };
+      this.update(0);
       this.entity.emit("deepened");
     }
     fillIn() {
@@ -98,6 +101,7 @@
       var now = (this.open ? "open" : this.filled ? "patch" : "covered") + this.depth, pits = this.game.pits;
       if (now === this.made) return;
       this.made = now;
+      this.digging = null;
       if (this.model) { this.entity.group.remove(this.model); pits.dropModel(this.model); }
       this.entity.group.add(this.model = pits.hollow(this));
       pits.updatePitCutouts(true);

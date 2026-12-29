@@ -889,7 +889,7 @@ var treeWork = IA.TreeWork.create(THREE, {
 
 var pits = IA.PitWork.create(THREE, {
   lava: sights.lava, clamp, smooth, mulberry, config, terrain, LAKES, moisture, riverInfo, waterLevelAt, waterDepthAt, coastDist, groundH, groundSlope, shoreDistance,
-  palmHabitatAt, scene, camera, tire, nature, models, groundTex: ground.groundTex, pitUniform: ground.pitUniform, pitSizes: ground.pitSizes,
+  palmHabitatAt, scene, camera, tire, nature, models, groundTex: ground.groundTex, pitUniform: ground.pitUniform, pitMouths: ground.pitMouths,
   siteTaken: ground.siteTaken, get groundMaterial() { return ground.groundMaterial; }, get trenchView() { return ground.trenchView; },
   updateGroundTiles: ground.updateGroundTiles, waterLook: waters.waterLook, treeTex: shapes.treeTex, TRUNK_SHAPES: shapes.TRUNK_SHAPES,
   treeGeo: shapes.treeGeo, get PARTS() { return instancing.PARTS; }, _up: instancing._up, qEuler: instancing.qEuler,

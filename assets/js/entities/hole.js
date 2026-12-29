@@ -21,7 +21,7 @@
     static saveAs = "holes";
     static abilities = [
       new Growth({ seedling: 0.14, trunk: { tree: 0.44, palm: 0.44, bush: 0.34 }, solid: 0.4 }),
-      new Hollow({ reach: 3.1, building: 1.6, base: 1.2, grass: 1.35, deepest: pit.deepest, fill: pit.fill, rises: 0.8 }),
+      new Hollow({ reach: 3.1, building: 1.6, base: 1.2, grass: 1.35, deepest: pit.deepest, fill: pit.fill, strokes: 3 }),
       new Seep({ reach: 3.4, holds: seep.holds, sipHours: seep.sipHours, first: 2 })
     ];
     /**

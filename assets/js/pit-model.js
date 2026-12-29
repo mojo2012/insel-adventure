@@ -24,7 +24,8 @@
     var data = new Uint8Array(scan[0].length), n = Math.sqrt(data.length / 4);
     for (var i = 0; i < data.length; i += 4) {
       for (var k = 0; k < 3; k++) data[i + k] = scan[0][i + k];
-      data[i + 3] = 255 * clamp01(0.55 + (scan[1][i] / 255 - 0.5) * 1.1);
+      /* Never quite 0: the vertex alpha of closed earth (8, see Soup) has to lift it over the alpha test. */
+      data[i + 3] = 255 * Math.max(0.08, clamp01(0.55 + (scan[1][i] / 255 - 0.5) * 1.1));
     }
     return { map: tools.dataTexture(THREE, data, n, n, true), bump: tools.dataTexture(THREE, scan[1], n, n, false) };
   }
@@ -93,7 +94,7 @@
       return top + 0.022 * (rough(x * 1.6, z * 1.6) + rough(z * 2.9, x * 2.9)) * smooth(1, 0.7, d);
     }
     return {
-      p1: p1, p2: p2, edge: edge, rough: rough, heap: heap,
+      p1: p1, p2: p2, side: heapAngle, edge: edge, rough: rough, heap: heap,
       open: function (x, z) {
         var d = Math.hypot(x, z) / edge(Math.atan2(z, x));
         var rim = 0.045 * smooth(0.92, 1.08, d) * smooth(1.6, 1.1, d);
@@ -205,7 +206,7 @@
    * height relative to the pit's origin. On sand and gravel also origin
    * { x, y, z } and loose { material (terrain), skin(x, z), textures }: then
    * the pit is made of the ground it lies in. shapes: the objects of parts/soil. The group's userData.heightAt gives the walkable height
-   * above the ground.
+   * above the ground, of an open pit userData.digging moves it while it is dug.
    */
   function create(THREE, options, filled) {
     var shape = shapeOf(options.seed, options.depthScale, options.side), r = tools.randomSource(options.seed + 9), ground = options.groundAt;
@@ -220,6 +221,8 @@
       humus = damp(0.80); clay = damp(0.60); dry = damp(0.92); brown = damp(0.70); paleBrown = damp(0.90);
     }
     var ring = function (f) { return function (a) { return shape.edge(a) * f; }; };
+    /** What moves while it is dug. @type {any} */
+    var parts = null;
     if (filled && options.patch) {
       /* The brown patch a filled-in pit leaves behind: clearly
          darker and browner than grass or sand around it, ragged
@@ -263,7 +266,8 @@
           if (options.loose) edge = 0;
           return humus.map(function (c, i) { return mix(y > 0.03 ? mix(c, dry[i], 0.6) : c, clay[i], layer) * light; }).concat(2 * smooth(1.02, 0.72, edge));
         }, scale);
-      if (options.loose) group.add(apron(THREE, shape, options));
+      var bowlPoints = soup.pos.length / 3, skirt = options.loose ? apron(THREE, shape, options) : null, lying = /** @type {any[]} */ ([]);
+      if (skirt) group.add(skirt);
       /* The dug-out heap, pale and dry on top. */
       var heap = new Soup(), n = 40, reach = 2.55, i, k;
       for (i = 0; i <= n; i++) {
@@ -286,11 +290,13 @@
       for (i = 0; i < (options.loose ? 34 : 70); i++) {
         var a = r() * 6.283, d = i < 7 ? r() * 0.4 : RADIUS * (1.02 + r() * 1.25); px = Math.cos(a) * d; pz = Math.sin(a) * d; size = 0.012 + r() * r() * r() * 0.055;
         shade = (i < 7 ? 0.4 : 0.75) + r() * 0.3; var pebble = r() < 0.18;
+        lying.push({ first: clods.pos.length / 3, x: px, z: pz, size: size });
         clod(clods, options.shapes, r, [px, ground(px, pz) + shape.open(px, pz) + size * 0.4 + 0.01, pz], size, (pebble ? [0.44, 0.42, 0.38] : clay).map(function (c) { return c * shade; }));
       }
       var crumbs = clods.mesh(THREE, surface);
       crumbs.castShadow = true;
       group.add(crumbs);
+      parts = { around: bowlPoints, scale: scale, apron: skirt, pile: pile, crumbs: crumbs, clods: lying };
       /* Torn roots sticking out of the wall below the turf. */
       for (i = 0; !options.loose && i < 6; i++) {
         /* Its length lies along +z, here towards the middle of the pit. */
@@ -298,12 +304,147 @@
         put(soup, options.shapes.root, [Math.cos(ra) * from, ground(0, 0) - 0.13 - i % 3 * 0.05, Math.sin(ra) * from], -ra - Math.PI / 2 + (r() - 0.5) * 0.5, [len * hand, 0.2, len], [1, 1, 1], 0);
       }
     }
-    group.add(soup.mesh(THREE, surface));
+    var bottom = soup.mesh(THREE, surface);
+    group.add(bottom);
     group.userData.heightAt = filled && options.patch ? shape.patch
       : filled ? shape.filled : shape.open;
     /* For the ground shader: outline phases of the hole (see edge()). */
     group.userData.outline = [shape.p1, shape.p2];
+    /* And where its mouth is while it is being dug: moved by x, z, and its width. */
+    group.userData.mouth = [0, 0, 1];
+    if (parts) group.userData.digging = digging(group, shape, options, Object.assign(parts, { bowl: bottom }));
     return group;
+  }
+
+  /* ---------- Digging ----------
+     A new hole opens stroke by stroke. After every one its mouth is as wide as here, moved
+     that far towards whoever digs (m), so deep (share of the depth), and so much of the heap is there. */
+  /** @type {any} */
+  var STROKES = [
+    { width: 0.16, off: 0.28, depth: 0, heap: 0 }, { width: 0.50, off: 0.20, depth: 0.36, heap: 0.42 },
+    { width: 0.78, off: 0.04, depth: 0.72, heap: 0.75 }, { width: 1, off: 0, depth: 1, heap: 1 }
+  ];
+  /** Seconds of one stroke: the ground gives way, the earth flies, the heap takes it in. */
+  var GIVES = 0.32, FLIES = 0.6, LANDS = { from: 0.38, to: 0.8 };
+  /** From the heap to whoever dug the hole: it is thrown to the right and a little ahead (pit-work.js). */
+  var TO_DIGGER = Math.PI / 2 + Math.atan(0.35);
+
+  /**
+   * Moves the meshes of an open pit while it is being dug. Nothing is scaled: the bowl sinks and
+   * widens, the heap grows from its middle as piles do, clods fly over and stay where they belong.
+   * at(seconds, every): a new hole, one stroke every so many seconds; sink(from, seconds): the
+   * bottom goes down from that share of its depth. Both return whether it is finished.
+   * @param {any} group @param {any} shape @param {any} options
+   * @param {{ bowl: any, around: number, scale: number, apron: any, pile: any, crumbs: any, clods: { first: number, x: number, z: number, size: number }[] }} parts
+   */
+  function digging(group, shape, options, parts) {
+    var ground = options.groundAt, toward = shape.side + TO_DIGGER, /** @type {any} */ away = [Math.cos(toward), Math.sin(toward)], o = options.origin || { x: 0, y: 0, z: 0 };
+    var whole = group.userData.heightAt, now = STROKES[3], /** @type {any} */ kept = null;
+    /** @param {any} mesh @param {string} name @returns {any} the numbers of an attribute */
+    function values(mesh, name) { return mesh.geometry.attributes[name].array; }
+    /** The shape when finished, to come back to. */
+    function keep() {
+      if (kept) return;
+      kept = { meshes: [parts.bowl, parts.apron, parts.pile, parts.crumbs].filter(Boolean).map(function (mesh) {
+        /* What is seen of it is judged by its full size. */
+        mesh.geometry.computeBoundingSphere();
+        return { mesh: mesh, position: values(mesh, "position").slice(), normal: values(mesh, "normal").slice() };
+      }), uv: values(parts.bowl, "uv").slice(), heap: /** @type {number[]} */ ([]) };
+      var pile = values(parts.pile, "position");
+      for (var i = 0; i < pile.length; i += 3) kept.heap.push(shape.heap(pile[i], pile[i + 2]));
+    }
+    /** @param {any} mesh */
+    function base(mesh) { return kept.meshes.find(function (/** @type {any} */ k) { return k.mesh === mesh; }).position; }
+    /** @param {any} mesh @param {string[]} names */
+    function changed(mesh, names) { names.forEach(function (name) { mesh.geometry.attributes[name].needsUpdate = true; }); }
+    /** The heap so far: with the same slope as later, so narrower at first. @param {number} full */
+    function piled(full) { return Math.max(0, full - 0.42 * (1 - now.heap)); }
+    /** @param {number} x @param {number} z */
+    function height(x, z) {
+      var fromX = (x - away[0] * now.off) / now.width, fromZ = (z - away[1] * now.off) / now.width;
+      return (shape.open(fromX, fromZ) - Math.max(0, shape.heap(fromX, fromZ))) * now.depth + piled(shape.heap(x, z));
+    }
+    /** Bowl and apron: every point goes with the mouth. @param {any} mesh @param {number} ox @param {number} oy @param {number} oz */
+    function mouth(mesh, ox, oy, oz) {
+      var from = base(mesh), to = values(mesh, "position");
+      for (var i = 0; i < from.length; i += 3) {
+        var x = from[i] - ox, z = from[i + 2] - oz, nx = away[0] * now.off + x * now.width, nz = away[1] * now.off + z * now.width;
+        to[i] = ox + nx; to[i + 2] = oz + nz;
+        to[i + 1] = oy + ground(nx, nz) + (from[i + 1] - oy - ground(x, z)) * (mesh === parts.bowl ? now.depth : 1);
+      }
+      changed(mesh, ["position"]);
+    }
+    function bowl() {
+      mouth(parts.bowl, 0, 0, 0);
+      /* The picture of the soil stays where it is while the walls move. */
+      var at = values(parts.bowl, "position"), uv = values(parts.bowl, "uv"), climb = parts.scale === 0.62 ? 0.35 : parts.scale;
+      for (var i = 0; i < parts.around; i++) {
+        var x = at[i * 3], z = at[i * 3 + 2], y = at[i * 3 + 1] - ground(x, z), a = Math.atan2(z - away[1] * now.off, x - away[0] * now.off);
+        uv[i * 2] = x * parts.scale + y * climb * Math.cos(a); uv[i * 2 + 1] = z * parts.scale + y * climb * Math.sin(a);
+      }
+      changed(parts.bowl, ["uv", "normal"]);
+      parts.bowl.geometry.computeVertexNormals();
+      if (parts.apron) mouth(parts.apron, o.x, o.y, o.z);
+      group.userData.mouth = [away[0] * now.off, away[1] * now.off, now.width];
+    }
+    function heap() {
+      var from = base(parts.pile), to = values(parts.pile, "position");
+      for (var i = 0; i < kept.heap.length; i++) {
+        var full = kept.heap[i], h = piled(full);
+        /* Where nothing lies yet, it hides below the ground. */
+        to[i * 3 + 1] = from[i * 3 + 1] - Math.max(0, full) + h - (now.heap < 1 ? 0.07 * (1 - smooth(0, 0.05, h)) : 0);
+      }
+      changed(parts.pile, ["position", "normal"]);
+      parts.pile.geometry.computeVertexNormals();
+    }
+    /** @param {(index: number) => number} flown share of its way that a clod has behind it, below 0: not dug yet */
+    function clods(flown) {
+      var from = base(parts.crumbs), to = values(parts.crumbs, "position"), sx = away[0] * 0.25, sz = away[1] * 0.25;
+      parts.clods.forEach(function (c, i, /** @type {any} */ all) {
+        var p = Math.min(1, flown(i)), last = i + 1 < all.length ? all[i + 1].first : from.length / 3;
+        /* In the air whole lumps, which burst when they land. */
+        var size = p > 0 ? mix(2.4, 1, p) : 0, x = mix(sx, c.x, p), z = mix(sz, c.z, p), rest = c.size * 0.4 + 0.01, there = ground(c.x, c.z) + shape.open(c.x, c.z) + rest;
+        var y = p <= 0 ? there - 1 : mix(ground(sx, sz) + 0.1, ground(c.x, c.z) + height(c.x, c.z) + rest, p) + 3 * p * (1 - p);
+        for (var k = c.first * 3; k < last * 3; k += 3) {
+          to[k] = x + (from[k] - c.x) * size; to[k + 1] = y + (from[k + 1] - there) * size; to[k + 2] = z + (from[k + 2] - c.z) * size;
+        }
+      });
+      changed(parts.crumbs, ["position"]);
+    }
+    function finish() {
+      now = STROKES[3];
+      kept.meshes.forEach(function (/** @type {any} */ k) {
+        values(k.mesh, "position").set(k.position); values(k.mesh, "normal").set(k.normal);
+        changed(k.mesh, ["position", "normal"]);
+      });
+      values(parts.bowl, "uv").set(kept.uv);
+      changed(parts.bowl, ["uv"]);
+      kept = null;
+      group.userData.mouth = [0, 0, 1];
+      group.userData.heightAt = whole;
+      return true;
+    }
+    return {
+      at: function (/** @type {number} */ seconds, /** @type {number} */ every) {
+        keep();
+        var last = STROKES.length - 2, stroke = Math.min(last, Math.floor(seconds / every)), since = seconds - stroke * every;
+        if (stroke === last && since > Math.max(FLIES, LANDS.to)) return finish();
+        var from = STROKES[stroke], to = STROKES[stroke + 1], gives = smooth(0, GIVES, since);
+        now = { width: mix(from.width, to.width, gives), off: mix(from.off, to.off, gives), depth: mix(from.depth, to.depth, gives), heap: mix(from.heap, to.heap, smooth(LANDS.from, LANDS.to, since)) };
+        group.userData.heightAt = height;
+        bowl(); heap();
+        clods(function (i) { return (seconds - i % (last + 1) * every) / (FLIES * (0.75 + 0.25 * (i * 0.618 % 1))); });
+        return false;
+      },
+      sink: function (/** @type {number} */ from, /** @type {number} */ seconds) {
+        keep();
+        if (seconds >= GIVES) return finish();
+        now = { width: 1, off: 0, depth: mix(from, 1, smooth(0, GIVES, seconds)), heap: 1 };
+        group.userData.heightAt = height;
+        bowl(); clods(function () { return 1; });
+        return false;
+      }
+    };
   }
 
   /** Young apple shoot. shape: plants/seedling. @param {any} THREE @param {any} shape */

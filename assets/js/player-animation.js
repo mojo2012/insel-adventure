@@ -25,6 +25,8 @@
     chop:   { duration: 1.50, impact: 0.86, free: 1.08 },
     smash:  { duration: 1.40, impact: 0.80, free: 1.00 },
     dig:    { duration: 2.50, impact: 1.62, free: 2.00 },
+    /* The same three times, quicker. like: whose poses it plays, every so many seconds; beats: when the blade goes in. */
+    digHole: { duration: 4.05, impact: 0.86, free: 3.70, like: "dig", every: 1.30, beats: [0.38, 1.68, 2.98] },
     build:  { duration: 1.80, impact: 0.42, free: 1.20 },
     pick:   { duration: 1.25, impact: 0.58, free: 0.80 },
     plant:  { duration: 2.20, impact: 1.25, free: 1.60 },
@@ -46,6 +48,14 @@
     eat:    { duration: 2.00, impact: 0.55, free: 0, upper: true }
   };
 
+  /** Which poses a movement plays at a time, and where in them it is. @param {string} type @param {number} t @returns {[string, number]} */
+  function playing(type, t) {
+    var a = /** @type {any} */ (ACTIONS)[type];
+    if (!a || !a.like) return [type, t];
+    var whole = /** @type {any} */ (ACTIONS)[a.like].duration;
+    return [a.like, t >= a.every * a.beats.length ? whole : t % a.every / a.every * whole];
+  }
+
   /**
    * Where to stand for a movement: distance from the middle of the target
    * and how far the figure turns to the right of it (radians). r: radius.
@@ -63,7 +73,7 @@
     if (type === "shoot" || type === "throw") return { distance: r + 0.4, turn: 0 };
     if (type === "trowel") return { distance: 0.8, turn: 0 };
     /* At the edge of the pit; the blade goes in on the near side. */
-    if (type === "dig") return { distance: 1.45, turn: 0, slack: 0.5 };
+    if (type === "dig" || type === "digHole") return { distance: 1.45, turn: 0, slack: 0.5 };
     if (type === "hoe") return { distance: 1.10, turn: 0 };
     /* Long handle: it reaches from the bank into the water. */
     if (type === "net") return { distance: 1.5, turn: 0, slack: 0.7 };
@@ -486,7 +496,7 @@
   };
 
   var timing = {
-    ACTIONS: ACTIONS, SIT_TIME: SIT_TIME, STAND_TIME: STAND_TIME, LIE_TIME: LIE_TIME, RESTS: RESTS,
+    ACTIONS: ACTIONS, playing: playing, SIT_TIME: SIT_TIME, STAND_TIME: STAND_TIME, LIE_TIME: LIE_TIME, RESTS: RESTS,
     reachFor: reachFor, gait: gait, footPath: footPath, footwork: footwork
   };
 
@@ -1052,7 +1062,7 @@
 
       followSkid(dt, input);
 
-      var full = spec && !spec.upper;
+      var full = spec && !spec.upper, played = full ? playing(action.type, action.t) : ["", 0];
       if (state !== "walk") feet.reset(input.face);
       var next = input.swimming ? "swim" : input.climb ? (input.climb.ledge ? "pull" : input.holds ? "hold" : "climb") : skidding ? "skid:" + skidding : input.rest ? "rest" : full ? "act:" + action.type : !input.grounded ? "air" : "walk";
       if (next !== state) {
@@ -1067,7 +1077,7 @@
       else if (skidding) p = skidding === "slide" ? sliding(t) : skidding === "tumble" ? tumbling(t) : along(RISE[risen], skidTime);
       else if (state === "rest") p = sitting(input.rest, t);
       else if (state === "air") p = airborne(input.vy);
-      else if (full) p = BODY[action.type] ? along(BODY[action.type], action.t) : action.type === "build" ? building(action) : handWork(action, action.t);
+      else if (full) p = BODY[played[0]] ? along(BODY[played[0]], played[1]) : action.type === "build" ? building(action) : handWork(action, action.t);
       else {
         p = idle(t, input);
         if (speed > 0.12) {
@@ -1093,11 +1103,11 @@
       apply(current, input, dt);
 
       /* Tools are placed by the path of the tool itself. */
-      var path = full && TOOL[action.type], want = 0, both = null, type = input.carrying;
+      var path = full && TOOL[played[0]], want = 0, both = null, type = input.carrying;
       if (path && type) {
-        toolAt(path, action.t, tool.p, tool.q);
+        toolAt(path, played[1], tool.p, tool.q);
         want = 1;
-        both = action.type === "chop" ? [0, -0.125, 0] : action.type === "dig" ? [0, 0.58, 0]
+        both = action.type === "chop" ? [0, -0.125, 0] : played[0] === "dig" ? [0, 0.58, 0]
           : action.type === "hoe" ? [0, -0.20, 0] : action.type === "mow" ? [0, 0.34, 0] : null;
       } else if (full && action.type === "build" && type) {
         toolAt(BUILD_TOOL, (action.t % 0.6), tool.p, tool.q);
