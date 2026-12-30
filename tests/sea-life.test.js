@@ -124,13 +124,11 @@ test("fish are only drawn in real water and schools turn off the bank", () => {
        above the surface over a rising bank. */
     assert.match(app, /ends: SWIM_EXIT_DEPTH[^;]*GameData\.movement\.swim\.depth;/);
     assert.match(app, /Never clamp above the surface/);
-    /* River ribbon is a channel, the lake has its own surface, falls are dressed. */
+    /* River ribbon is a channel, the lake has its own surface. */
     assert.match(app, /clamp\(sum \/ 2, 3\.2, 11\)/);
     assert.match(app, /lakeSurface\(lk\)/);
-    assert.match(app, /dressFalls/);
     assert.match(app, /WaterCourse\.create/);
-    /* Mountain slopes get dressing and shader detail. */
-    assert.match(app, /dressSlopes/);
+    /* Mountain slopes get shader detail. */
     const ground = fs.readFileSync(__dirname + "/../assets/js/ground-cover.js", "utf8");
     assert.match(ground, /Mountain detail: multi-scale moss/);
 });

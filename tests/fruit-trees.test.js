@@ -5,7 +5,6 @@ require("../assets/js/core.js");
 const IA = globalThis.InselAdventure;
 const FruitTrees = require("../assets/js/fruit-trees.js");
 const { meshTop, CollisionGrid } = require("../assets/js/collision.js");
-const { rollAt } = require("../assets/js/tree-species.js");
 
 test("every kind can be picked, eaten, stored, planted and saved", () => {
     const migrated = IA.SeaLifeRules.migrateInventory({}, {});
@@ -22,23 +21,6 @@ test("every kind can be picked, eaten, stored, planted and saved", () => {
 
 test("an apple tree carries 10 to 20 apples, not a bunch count", () => {
     assert.ok(FruitTrees.KINDS.apple.count >= 10 && FruitTrees.KINDS.apple.count <= 20);
-});
-
-test("all kinds grow on the island, neighbours mostly share one", () => {
-    const seen = new Set();
-    let same = 0, total = 0;
-    for (let x = -1800; x < 1800; x += 90) {
-        for (let z = -1800; z < 1800; z += 90) {
-            const site = { dry: x > 900 ? 1 : 0, wet: x < 0 ? 0.6 : 0, high: 0.2 };
-            const a = FruitTrees.kindAt(x + 10, z + 10, site, rollAt), b = FruitTrees.kindAt(x + 40, z + 25, site, rollAt);
-            assert.equal(a, FruitTrees.kindAt(x + 10, z + 10, site, rollAt));
-            seen.add(a); total++; if (a === b) {
-                same++;
-            }
-        }
-    }
-    assert.equal(seen.size, FruitTrees.NAMES.length);
-    assert.ok(same / total > 0.5 && same / total < 0.95, String(same / total));
 });
 
 test("fruit hangs only on twigs, each used once and none buried in a neighbour", () => {

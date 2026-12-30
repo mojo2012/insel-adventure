@@ -10,38 +10,6 @@ const from = (Skill) => Wilds.able(Skill).map((/** @type {any} */ one) => Wilds.
 const MUSHROOMS = from(A.GrowsInWoods), FLOWERS = from(A.GrowsInMeadows);
 const isFood = (/** @type {string} */ type) => !!IA.Items.trait(type, IA.ItemAbilities.Food);
 
-test("fallen coconuts lie only within the palm drip radius, loose wood beside trees", () => {
-    const under = Wilds.ability("coconut", A.UnderPalms), beside = Wilds.ability("wood", A.BesideTrees);
-    assert.deepEqual([under.drip(0.5), under.drip(2), under.drip(4)], [1.6, 3, 3]);
-    assert.ok(beside.fits(1.5, 0.6));
-    assert.ok(beside.fits(3.5, 0.4));
-    assert.equal(beside.fits(3.5, 0.02), false);
-    assert.equal(beside.fits(14, 0.9), false);
-});
-
-/** An island of one palm and one other tree. */
-const island = () => {
-    let n = 0;
-    const palm = { x: 100, z: 0, s: 2 }, tree = { x: -100, z: 0, s: 1 }, /** @type {any[]} */ lies = [], random = () => (n = (n * 7 + 3) % 101) / 101;
-    return { random, chance: random, palms: [palm], trees: [tree], nearest: (/** @type {any[]} */ list) => list[0], free: () => true, forest: () => 1, scaled: (/** @type {number} */ h) => h,
-        open: (/** @type {number} */ _volcano, /** @type {any} */ fits) => fits({ height: 60, coast: 0.5, moisture: 0 }) ? { x: 0, z: 0 } : null, put: (/** @type {any} */ at) => lies.push(at), lies };
-};
-
-test("every kind of pile is strewn where it belongs, as many as it says", () => {
-    const near = (/** @type {any} */ at, /** @type {number} */ x) => Math.hypot(at.x - x, at.z);
-    for (const [kind, x, most] of /** @type {[string, number, number][]} */ ([["coconut", 100, 3], ["wood", -100, 3.5], ["berry", 0, 0], ["stone", 0, 0]])) {
-        const land = island();
-        Wilds.ability(kind, A.Strewn).strew(land, 20);
-        assert.equal(land.lies.length, 20, kind);
-        for (const at of land.lies) {
-            assert.ok(near(at, x) <= most + 1e-9, kind);
-        }
-    }
-    assert.deepEqual(Wilds.able(A.Strewn).map((/** @type {any} */ one) => one.kind), ["coconut", "berry", "wood", "stone"], "old saves know the piles by their number in this order");
-    const open = Wilds.ability("berry", A.InTheOpen), at = (/** @type {any} */ other) => open.suits({ height: 20, coast: 0.5, moisture: 0, ...other }, island());
-    assert.deepEqual([at({}), at({ height: 1 }), at({ height: 200 }), at({ moisture: -0.8 })], [true, false, false, false]);
-});
-
 test("piles are laid of the files of their kind, and the bushes stay when the berries are picked", () => {
     for (const { kind, ability } of Wilds.able(A.Pile)) {
         const /** @type {any[]} */ laid = [], models = Wilds.get(kind).models;
@@ -55,7 +23,6 @@ test("piles are laid of the files of their kind, and the bushes stay when the be
             } }, 5, 5, models);
         assert.deepEqual([...new Set(laid.map((one) => one.model))], models, kind);
         assert.deepEqual([...new Set(laid.filter((one) => one.gone === false).map((one) => one.model))], kind === "berry" ? ["nature/shrub"] : [], kind);
-        assert.ok(Wilds.ability(kind, A.Strewn), kind);
         assert.ok(IA.Items.trait(Wilds.settings(kind, A.Gives).item, IA.ItemAbilities.Gathered), kind + " grows back");
     }
 });

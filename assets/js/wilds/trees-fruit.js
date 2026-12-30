@@ -22,8 +22,7 @@
         static models = LEAVES.concat("food/apple");
         static abilities = [
             new OrchardShape({
-                trunk: 1, width: 1, crown: 1, squash: 0.72, spread: 1, side: 1, leaf: [[1, 1, 1]], bark: [1, 1, 1],
-                likes: { always: 1.3, dry: -0.8 }
+                trunk: 1, width: 1, crown: 1, squash: 0.72, spread: 1, side: 1, leaf: [[1, 1, 1]], bark: [1, 1, 1]
             }),
             new BearsFruit({ item: "apple", felled: 2 }),
             new HangsFruit({ count: 16, drop: 0.088, colours: [0xd92323, 0xc21818, 0xe03428, 0xd8642c, 0xb8121e] }),
@@ -38,8 +37,7 @@
         static models = LEAVES.concat("food/pear");
         static abilities = [
             new OrchardShape({
-                trunk: 1.15, width: 0.85, crown: 0.74, squash: 1.30, spread: 0.62, side: 0.80, leaf: [[0.86, 0.96, 0.72], [0.94, 1.02, 0.76]], bark: [0.82, 0.78, 0.74],
-                likes: { always: 0.9, dry: -0.6 }
+                trunk: 1.15, width: 0.85, crown: 0.74, squash: 1.30, spread: 0.62, side: 0.80, leaf: [[0.86, 0.96, 0.72], [0.94, 1.02, 0.76]], bark: [0.82, 0.78, 0.74]
             }),
             new BearsFruit({ item: "pear", felled: 2 }),
             new HangsFruit({ count: 58, drop: 0.118, colours: [0xc9c23a, 0xb4bd3c, 0xd6b03e, 0xc99a3a] }),
@@ -53,8 +51,7 @@
         static models = LEAVES.concat("food/plum");
         static abilities = [
             new OrchardShape({
-                trunk: 0.90, width: 0.72, crown: 0.80, squash: 0.86, spread: 0.80, side: 0.84, leaf: [[0.72, 0.82, 0.66], [0.80, 0.90, 0.70]], bark: [0.66, 0.60, 0.58],
-                likes: { always: 0.8, wet: 0.3, dry: -0.6 }
+                trunk: 0.90, width: 0.72, crown: 0.80, squash: 0.86, spread: 0.80, side: 0.84, leaf: [[0.72, 0.82, 0.66], [0.80, 0.90, 0.70]], bark: [0.66, 0.60, 0.58]
             }),
             new BearsFruit({ item: "plum", felled: 2 }),
             new HangsFruit({ count: 90, drop: 0.074, colours: [0x4a2a6e, 0x3a2560, 0x5a2c62, 0x6a3a7c] }),
@@ -68,8 +65,7 @@
         static models = LEAVES.concat("food/cherry");
         static abilities = [
             new OrchardShape({
-                trunk: 1.28, width: 0.95, crown: 1.02, squash: 0.92, spread: 0.95, side: 1, leaf: [[0.88, 1, 0.78], [0.96, 1.04, 0.80]], bark: [0.86, 0.62, 0.58],
-                likes: { always: 0.8, high: 0.4, dry: -0.6 }
+                trunk: 1.28, width: 0.95, crown: 1.02, squash: 0.92, spread: 0.95, side: 1, leaf: [[0.88, 1, 0.78], [0.96, 1.04, 0.80]], bark: [0.86, 0.62, 0.58]
             }),
             new BearsFruit({ item: "cherry", felled: 2 }),
             new HangsFruit({ count: 110, drop: 0, colours: [0xffffff, 0xf0c8c8, 0xd8a0a8] }),
@@ -83,8 +79,7 @@
         static models = LEAVES.concat("food/orange");
         static abilities = [
             new OrchardShape({
-                trunk: 0.72, width: 0.72, crown: 0.86, squash: 0.94, spread: 0.58, side: 0.82, leaf: [[0.50, 0.70, 0.46], [0.58, 0.78, 0.48]], bark: [0.90, 0.84, 0.74],
-                likes: { always: 0.35, dry: 1.5 }, shuns: { high: 1 }
+                trunk: 0.72, width: 0.72, crown: 0.86, squash: 0.94, spread: 0.58, side: 0.82, leaf: [[0.50, 0.70, 0.46], [0.58, 0.78, 0.48]], bark: [0.90, 0.84, 0.74]
             }),
             new BearsFruit({ item: "orange", felled: 2 }),
             new HangsFruit({ count: 64, drop: 0.078, colours: [0xf08a1c, 0xe87a14, 0xf29a2c, 0xd8942c] }),
@@ -98,8 +93,7 @@
         static models = LEAVES.concat("food/walnut");
         static abilities = [
             new OrchardShape({
-                trunk: 1.32, width: 1.30, crown: 1.24, squash: 0.78, spread: 1.32, side: 1.24, leaf: [[1.02, 1.06, 0.74], [0.94, 1, 0.70]], bark: [1.12, 1.10, 1.04],
-                likes: { always: 0.55, wet: 0.4, dry: -0.4 }
+                trunk: 1.32, width: 1.30, crown: 1.24, squash: 0.78, spread: 1.32, side: 1.24, leaf: [[1.02, 1.06, 0.74], [0.94, 1, 0.70]], bark: [1.12, 1.10, 1.04]
             }),
             new BearsFruit({ item: "walnut", felled: 2 }),
             new HangsFruit({ count: 80, drop: 0.054, colours: [0xffffff, 0xe8f0d0, 0xdcd8b8] }),
@@ -113,8 +107,7 @@
         static models = LEAVES.concat("food/chestnut");
         static abilities = [
             new OrchardShape({
-                trunk: 1.36, width: 1.42, crown: 1.20, squash: 0.98, spread: 1.12, side: 1.20, leaf: [[0.80, 0.94, 0.64], [0.88, 1, 0.66]], bark: [0.84, 0.78, 0.70],
-                likes: { always: 0.45, high: 0.6, dry: -0.35 }
+                trunk: 1.36, width: 1.42, crown: 1.20, squash: 0.98, spread: 1.12, side: 1.20, leaf: [[0.80, 0.94, 0.64], [0.88, 1, 0.66]], bark: [0.84, 0.78, 0.70]
             }),
             new BearsFruit({ item: "chestnut", felled: 2 }),
             new HangsFruit({ count: 72, drop: 0.058, colours: [0xffffff, 0xf0ead0, 0xe4d8a8] }),
@@ -128,8 +121,7 @@
         static models = LEAVES.concat("food/hazelnut");
         static abilities = [
             new OrchardShape({
-                trunk: 0.55, width: 0.45, crown: 0.72, squash: 0.98, spread: 0.92, side: 0.86, stems: 6, leaf: [[0.94, 1.02, 0.80], [0.86, 0.96, 0.72]], bark: [0.94, 0.84, 0.72],
-                likes: { always: 0.6, wet: 0.5, dry: -0.4 }
+                trunk: 0.55, width: 0.45, crown: 0.72, squash: 0.98, spread: 0.92, side: 0.86, stems: 6, leaf: [[0.94, 1.02, 0.80], [0.86, 0.96, 0.72]], bark: [0.94, 0.84, 0.72]
             }),
             new BearsFruit({ item: "hazelnut", felled: 2 }),
             new HangsFruit({ count: 76, drop: 0.035, colours: [0xffffff, 0xece4c8, 0xd8c8a0] }),

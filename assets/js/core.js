@@ -1088,16 +1088,6 @@
         spot.height >= PALM_BEACH.height[0] && spot.height <= PALM_BEACH.height[1] &&
         spot.slope <= PALM_BEACH.slope && !spot.inLake && spot.riverDistance > PALM_BEACH.river;
         }
-        /**
-         * The low coastal strip where other trees keep out, so palm groves
-         * are not mixed into broadleaf/pine forest at the beach either.
-         * Slightly wider and taller than the palm band itself: the forest
-         * edge starts behind the palms. Cliff coasts above the height
-         * limit keep their forest.
-         */
-        static isCoastalBand(shoreDistance, height) {
-            return shoreDistance <= PALM_BEACH.belt.shore && height < PALM_BEACH.belt.height;
-        }
     }
 
     /**

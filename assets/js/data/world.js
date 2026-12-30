@@ -32,8 +32,8 @@
  *   island, on the ground in the middle of the way through; turn: direction of the span. Others
  *   go to the end, their number is in saved games.
  * crags: shapes of the rock that breaks through the mountain sides (crags.js); wide: metres
- *   along the slope; gentle, steep: slopes (rise per metre) it stands on; crest: also on ridges.
- *   Where they stand is drawn from their order and these numbers.
+ *   along the slope; crest: stands free on ridges, without an overhang. The list of the island
+ *   (assets/islands/home/planting.js) knows them by their number.
  * rocks: tall rocks overgrown with vines (vine-rocks.js), in the same way; r: metres from
  *   the middle to the wall, there the ground is measured; room: metres kept free around the
  *   middle; vine: direction in which the vines hang. The first of them count as discoveries (numbered).
@@ -150,13 +150,13 @@
             { "model": "nature/arch-6", "x": -933.10, "z": 351.85, "turn": 0.8783 }
         ],
         "crags": [
-            { "model": "nature/crag-low", "wide": 26, "gentle": 0.5, "steep": 0.85 },
-            { "model": "nature/crag-roof", "wide": 21, "gentle": 0.5, "steep": 0.95 },
-            { "model": "nature/crag-face", "wide": 28, "gentle": 0.8, "steep": 1.3 },
-            { "model": "nature/crag-face2", "wide": 20, "gentle": 0.8, "steep": 1.3 },
-            { "model": "nature/crag-wall", "wide": 27, "gentle": 1.2, "steep": 9 },
-            { "model": "nature/crag-pillars", "wide": 11, "gentle": 0.45, "steep": 1.5, "crest": true },
-            { "model": "nature/crag-slabs", "wide": 9, "gentle": 0, "steep": 0.9, "crest": true }
+            { "model": "nature/crag-low", "wide": 26 },
+            { "model": "nature/crag-roof", "wide": 21 },
+            { "model": "nature/crag-face", "wide": 28 },
+            { "model": "nature/crag-face2", "wide": 20 },
+            { "model": "nature/crag-wall", "wide": 27 },
+            { "model": "nature/crag-pillars", "wide": 11, "crest": true },
+            { "model": "nature/crag-slabs", "wide": 9, "crest": true }
         ],
         "rocks": [
             { "model": "nature/vine-rock-1", "x": 123.28, "z": 1526.47, "r": 6.01, "room": 6.39, "vine": 3.03 },

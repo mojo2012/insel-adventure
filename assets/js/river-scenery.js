@@ -9,9 +9,9 @@
 
     function create(THREE, game) {
         const {
-            models, smooth, mulberry, reducedMotion, terrain, H, LAKES, RIVERS, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, pathDirection, riverInfo, waterLevelAt,
-            waterDepthAt, groundH, groundSlope, scene, atmosphere, nature, siteTaken, waterLook, treeTex, qEuler, addInstance, collisionGrid, stepStones,
-            forestStreamer, WET_STONE_COLS, addReedCluster, addRock, trailDist, vineRocks, rockArches, rockNear, planter
+            models, smooth, mulberry, reducedMotion, terrain, H, LAKES, RIVERS, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, riverInfo, waterLevelAt,
+            waterDepthAt, groundH, groundSlope, scene, atmosphere, nature, siteTaken, waterLook, treeTex, qEuler, addInstance, collisionGrid,
+            stepStones, forestStreamer, WET_STONE_COLS, trailDist, vineRocks, rockArches, rockNear
         } = game;
 
         const filledPits = game.mendedBeds.concat(terrain.fillRiverPits());
@@ -133,59 +133,6 @@
         function stoneFloorAt(x, z, y) {
             const a = collisionGrid.floorAt(x, z, y), b = stepStones.floorAt(x, z, y);
             return a === null ? b : b === null ? a : Math.max(a, b);
-        }
-        /* Waterfall mouths: where a river drops into a lake, wet boulders along the
-           lip and reeds in the shallows. The falling water is below. */
-        function dressFalls() {
-            const frng = mulberry(20261224);
-            RIVERS.forEach(function (rv) {
-                if (rv.dry || !rv.path.length) {
-                    return;
-                }
-                const path = rv.path, end = path[path.length - 1];
-                let /** @type {any} */ lk = null;
-                LAKES.forEach(function (cand) {
-                    if (InselAdventure.MathUtils.inLake(cand, end.x, end.z)) {
-                        lk = cand;
-                    }
-                });
-                if (!lk) {
-                    return;
-                }
-                const lip = path[Math.max(0, Math.floor(path.length * 0.82))];
-                if (lip.bed - end.bed < 3.5) {
-                    return;
-                }
-                const dir = pathDirection(path, path.length - 1);
-                const half = end.half || 6;
-                /* The boulders below keep the places they had when spray was drawn here. */
-                for (let skip = 270; skip > 0; skip--) {
-                    frng();
-                }
-                /* Boulders along the lip and banks, reeds in the shallows. */
-                for (let k = 0; k < 16; k++) {
-                    const t = 0.78 + frng() * 0.22;
-                    const pt = path[Math.min(path.length - 1, Math.floor(path.length * t))];
-                    const pd = pathDirection(path, Math.min(path.length - 1, Math.floor(path.length * t)));
-                    const side = frng() < 0.5 ? -1 : 1;
-                    const off = (pt.half || 6) * (0.95 + frng() * 0.45);
-                    const bx = pt.x - pd.z * side * off, bz = pt.z + pd.x * side * off;
-                    if (waterDepthAt(bx, bz) < 0.55) {
-                        addRock(bx, bz, 0.8 + frng() * 1.5);
-                    }
-                    if (k % 3 === 0) {
-                        const rx = end.x - dir.z * side * half * (1.1 + frng() * 0.7) + dir.x * frng() * 8;
-                        const rz = end.z + dir.x * side * half * (1.1 + frng() * 0.7) + dir.z * frng() * 8;
-                        const rh = groundH(rx, rz);
-                        if (rh > lk.level - 0.7 && rh < lk.level + 1.6) {
-                            addReedCluster(rx, rz);
-                        }
-                    }
-                }
-            });
-        }
-        if (!planter.listed) {
-            dressFalls();
         }
 
         /* The rivers as they flow and fall (waterfall.js), with their stones. */

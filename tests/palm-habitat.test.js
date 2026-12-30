@@ -42,14 +42,6 @@ test("lake shores and inland river banks are not beach", () => {
     assert.ok(PalmHabitatRules.isHabitat(spot({ riverDistance: 18 })));
 });
 
-test("the coastal band keeps other trees out of the palm groves", () => {
-    assert.ok(PalmHabitatRules.isCoastalBand(40, 3));
-    assert.ok(PalmHabitatRules.isCoastalBand(82, 8));
-    assert.equal(PalmHabitatRules.isCoastalBand(120, 3), false);
-    // High cliff coast keeps its forest.
-    assert.equal(PalmHabitatRules.isCoastalBand(40, 20), false);
-});
-
 test("shore distance is metres from the nearest coast", () => {
     const terrain = theIsland();
     const angle = Math.PI / 2;

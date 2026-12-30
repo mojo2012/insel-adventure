@@ -153,12 +153,12 @@
 
     /** A fruit or nut tree; its numbers are times the measures of a plain apple tree. */
     class OrchardShape extends TreeShape {
-        static fields = Object.assign({
+        static fields = {
             trunk: f.number(0.1, 5), width: f.number(0.1, 5), crown: f.number(0.1, 5), squash: f.number(0.1, 5),
             spread: f.number(0.1, 5), side: f.number(0.1, 5),   // how far out the smaller balls of leaves are, and how big
             stems: f.optional(f.whole(1, 20)),                  // thin ones from the ground, like a bush
             leaf: some(factor), bark: factor
-        }, LIKES);
+        };
     }
 
     /** Trunk, limbs and crown of its own files; every limb is where its form says, whatever the age. */

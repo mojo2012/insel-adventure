@@ -14,32 +14,16 @@
     if (typeof require === "function" && !InselAdventure.Catalogs) {
         require("./catalogs.js");
     }
-    const Habitat = InselAdventure.Habitat || require("./habitat.js");
 
     const { Wilds, WildAbilities: { OrchardShape, BearsFruit, HangsFruit } } = InselAdventure;
 
-    /* By their fruit, as it is planted: the numbers of the class, its id as kind, and weight(site). */
+    /* By their fruit, as it is planted: the numbers of the class and its id as kind. */
     const KINDS = {};
     Wilds.able(OrchardShape).forEach(function (one) {
         const shape = one.ability.settings;
-        KINDS[Wilds.settings(one.kind, BearsFruit).item] = Object.assign({ kind: one.kind }, shape, Wilds.settings(one.kind, HangsFruit), { weight: Habitat.weigh(shape) });
+        KINDS[Wilds.settings(one.kind, BearsFruit).item] = Object.assign({ kind: one.kind }, shape, Wilds.settings(one.kind, HangsFruit));
     });
     const NAMES = Object.keys(KINDS);
-
-    function choose(roll, site) {
-        return NAMES[Habitat.choose(NAMES.map(function (name, i) {
-            return { weight: KINDS[name].weight, i: i };
-        }), roll, site).i];
-    }
-
-    /**
-     * The kind at a place, always the same for one place. roll(x, z) is a
-     * repeatable number 0..1. Trees of a grove are mostly of one kind.
-     */
-    function kindAt(x, z, site, roll) {
-        const own = roll(x, z);
-        return choose(own < 0.75 ? roll(Math.floor(x / 90), Math.floor(z / 90)) : own * 4 - 3, site);
-    }
 
     /**
      * Places where fruit hangs: on leaf sprays of the crown, evenly at random
@@ -77,7 +61,7 @@
         return out;
     }
 
-    InselAdventure.FruitTrees = { KINDS: KINDS, NAMES: NAMES, choose: choose, kindAt: kindAt, hang: hang };
+    InselAdventure.FruitTrees = { KINDS: KINDS, NAMES: NAMES, hang: hang };
     if (typeof module !== "undefined" && module.exports) {
         module.exports = InselAdventure.FruitTrees;
     }

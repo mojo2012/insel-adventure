@@ -1,11 +1,10 @@
 /**
  * Insel Adventure - data: what lies about to be gathered, and the trunks that fell long ago.
  *
- * Like data/planting.js: strewn at random, but always the same way. The piles lie where the list of the island says
- * (assets/islands/home/planting.js); a change of piles here or in wilds/piles.js shows after tools/plant-island.js wrote it anew.
- * One in woods, meadows or deadwood shows at once, and old saves then miss other plants and trunks.
+ * Strewn at random, but always the same way. A change in woods, meadows or deadwood shows at once, and old saves then
+ * miss other plants and trunks. The piles lie where the list of the island says (assets/islands/home/planting.js).
  *
- * number: how many on an island of the basic size. count, size, away: [from, to].
+ * size: [from, to].
  * height: metres above the sea; the upper end moves with the height of the mountains.
  */
 (function (global) {
@@ -16,29 +15,6 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.finds = {
-    /* What lies in piles and grows back. What they are, how many of each kind and where are the classes in wilds/piles.js;
-       here only what stands at certain places. */
-        piles: {
-            /* At the start, in this order: [what, x, z] from there. */
-            start: [
-                ["coconut", 1.5, -7], ["berry", -6, -14], ["wood", 7.5, -17], ["stone", -9.5, -4], ["coconut", -14, -24],
-                ["berry", 13, -31], ["wood", -19, -36], ["stone", 17, -44], ["coconut", 24, -12], ["berry", -27, -52]
-            ],
-            /* At every sight, metres from its middle, and at the lakes: [lake, what, x, z] in shares of its radius. */
-            sights: [["berry", 26, 14], ["wood", -30, 20], ["stone", 18, -28]],
-            lakes: [[0, "wood", 0.85, 0.33], [0, "berry", -0.91, -0.22], [1, "berry", 0.87, -0.37]],
-
-            /* More stones: in every field of stones, on the way inland from the start [x, z], and scattered. */
-            moreStone: {
-                what: "stone",
-                apart: 6.5, trail: 11, sights: 28, start: 40, river: 12,
-                field: [5, 10],
-                onTheWay: [[-25, -32], [27, -60], [-40, -78], [46, -100], [-16, -116], [62, -142], [-58, -150]],
-                /* chance at any spot, and more where it is steep (times the slope), high, at a steep coast, near a river or dry; less on moist meadows. */
-                number: 650, chance: { always: 0.14, steep: 0.60, mountain: 0.26, coast: 0.30, river: 0.30, dry: 0.16, meadow: -0.55 }
-            }
-        },
-
         /* What is picked, in every square of so many metres. The kinds are classes in wilds/; here is where they are and
            how many of all kinds together: at most most in a square; chance: at a fitting spot. */
         square: 30,

@@ -98,7 +98,7 @@ test("every ground plant has one kind of place it grows in", () => {
     }
 });
 
-test("woods, stones and grass: ranges run upwards, shares stay shares, every wood says where", () => {
+test("woods, finds and animals: ranges run upwards, shares stay shares", () => {
     const upwards = ["count", "size", "inland", "spread", "off", "around", "away", "aside", "long", "wide", "moist"];
     const walk = (node, name) => {
         for (const [key, value] of Object.entries(node)) {
@@ -121,27 +121,9 @@ test("woods, stones and grass: ranges run upwards, shares stay shares, every woo
     walk(finds, "finds");
     walk(animals, "animals");
     walk(fishing, "fishing");
-    const words = ["mountain", "height", "moist", "damp", "lake", "river", "start", "volcano", "thin", "beach", "north", "dryLand"];
-    for (const name of ["broadleaf", "pine", "savanna", "fruit"]) {
-        const wood = planting[name];
-        assert.ok(wood.count && wood.spread && wood.size && wood.middle.height && wood.each.height, name);
-        for (const word of Object.keys(wood.middle).concat(Object.keys(wood.each))) {
-            assert.ok(words.includes(word), name + ": " + word);
-        }
-    }
-    const { mountains, coast, rivers } = planting.stoneFields.search;
-    assert.ok(mountains + coast + rivers <= 1);
-    for (const [, , fruit] of planting.start.fruit) {
-        assert.ok(/** @type {any} */ (require("../assets/js/fruit-trees.js")).KINDS[fruit], fruit);
-    }
 });
 
-test("finds are things of the catalogue, and all kinds are made of files", () => {
-    const { piles } = finds;
-    for (const type of [...piles.start, ...piles.sights].map((o) => o[0]).concat(piles.lakes.map((o) => o[1]), piles.moreStone.what, planting.riverside.piles.what)) {
-        const { Wilds, WildAbilities } = /** @type {any} */ (globalThis).InselAdventure;
-        assert.ok(Wilds.ability(type, WildAbilities.Strewn) && Wilds.ability(type, WildAbilities.Pile), type);
-    }
+test("all kinds are made of files", () => {
     for (const Kind of /** @type {any} */ (globalThis).InselAdventure.Wilds.all()) {
         for (const model of Kind.models) {
             assert.ok(file("models/" + model + ".glb"), model);

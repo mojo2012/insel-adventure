@@ -17,10 +17,9 @@
 
     const colour = f.whole(0, 0xffffff);
 
-    /** Tufts in the shallows and on the banks; which kind stands where say the shares. */
+    /** Tufts in the shallows and on the banks, where the list of the island has them. */
     class InClumps extends Ability {
         static fields = {
-            share: f.number(0, 1000),
             reach: f.metres(0.5, 8),              // from the player
             gives: f.whole(1, 50),                // of its item for a clump, before what the tool adds
             backHours: f.number(1, 1000),

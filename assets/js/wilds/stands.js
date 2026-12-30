@@ -18,7 +18,7 @@
         static models = ["plants/reed"];
         static abilities = [
             new InClumps({
-                share: 1, reach: 2.4, gives: 2, backHours: 72, stubble: 0.15, chips: 0xa8b060,
+                reach: 2.4, gives: 2, backHours: 72, stubble: 0.15, chips: 0xa8b060,
                 colours: [{ colour: 0xffffff }, { colour: 0xe6f0d8 }, { colour: 0xffeec4 }, { colour: 0xd2dfc4 }]
             }),
             new Gives({ item: "reed" })

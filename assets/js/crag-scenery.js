@@ -9,10 +9,9 @@
 
     function create(THREE, game) {
         const {
-            lerp, smooth, mulberry, config, terrain, VOLCANO, SPAWN, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, vnoise, riverInfo, coastDist, inLake,
-            groundH, groundSlope, groundBaseY, siteTaken, waterLook, qEuler, qDir, limbWidth, instanceBatcher, writeEntry, collisionGrid, forestStreamer, LEAF_COLS,
-            PINE_COLS, pick, moundAt, rockWithin, treeRegistry, treeGrid, addLeafy, addPine, addRock, boulders, trailDist, landmarkDist, groundSkin, nodes, nodeCells, nodeCovers, vineRocks,
-            rockArches, cragShapes, filledPits, trenches, bridgeNear, lava
+            lerp, smooth, config, terrain, VOLCANO, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, groundH, groundBaseY, waterLook, qEuler, qDir,
+            limbWidth, instanceBatcher, writeEntry, collisionGrid, forestStreamer, LEAF_COLS, PINE_COLS, pick, moundAt, rockWithin, treeRegistry,
+            boulders, groundSkin, nodes, vineRocks, rockArches, cragShapes, filledPits, trenches, lava
         } = game;
         /** @type {import("./planter.js")} */ const planter = game.planter;
         const { WildAbilities: { OnBeach, treeCan } } = InselAdventure;
@@ -25,33 +24,6 @@
         const charred = [];   // charred: { x, y, z, height, r } of burnt trunks at the lava
         (function raiseCrags() {
             const shapes = cragShapes, lift = config.heightScale;
-            function blocked(x, z, reach) {
-                /* The way through a rock arch stays open. */
-                if (rockArches.arches.some(function (a) {
-                    return Math.hypot(a.x - x, a.z - z) < reach + 14;
-                })) {
-                    return true;
-                }
-                if (trailDist(x, z) < reach + 4 || landmarkDist(x, z) < reach + 24 || siteTaken(x, z, reach) || riverNear(x, z, reach + 5) || inLake(x, z, reach + 2) ||
-          Math.hypot(x - SPAWN.x, z - SPAWN.z) < 90 || vineRocks.near(x, z, reach) || bridgeNear(x, z, reach) || coastDist(x, z) > 0.97 ||
-          Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.crater * 1.5 + reach) {
-                    return true;
-                }
-                const far = reach * 0.8;
-                for (let i = Math.floor((x - far) / 4); i <= Math.floor((x + far) / 4); i++) {
-                    for (let j = Math.floor((z - far) / 4); j <= Math.floor((z + far) / 4); j++) {
-                        if (nodeCells[i + "," + j]) {
-                            return true;
-                        }
-                    }
-                }
-                return boulders.some(function (b) {
-                    return Math.hypot(b.x - x, b.z - z) < far + b.s;
-                }) || treesWithin(x, z, reach * 0.7).length > 3;
-            }
-            function riverNear(x, z, r) {
-                const river = riverInfo(x, z); return !!river && river.dist < r + terrain.riverChannelHalfWidth(river);
-            }
             function chance(x, z, salt) {
                 const n = Math.sin(x * 12.9898 + z * 78.233 + salt * 37.719) * 43758.5453; return n - Math.floor(n);
             }
@@ -124,20 +96,7 @@
             planter.teach("cushion", function ({ x, z, size }) {
                 cushion(x, groundH(x, z), z, size);
             });
-            function treesWithin(x, z, r) {
-                const out = [];
-                for (let i = Math.floor((x - r) / 40) - 1; i <= Math.floor((x + r) / 40) + 1; i++) {
-                    for (let j = Math.floor((z - r) / 40) - 1; j <= Math.floor((z + r) / 40) + 1; j++) {
-                        (treeGrid[i + "," + j] || []).forEach(function (tree) {
-                            if (!tree.removed && Math.hypot(tree.x - x, tree.z - z) < r) {
-                                out.push(tree);
-                            }
-                        });
-                    }
-                }
-                return out;
-            }
-            const grey = new THREE.Color(0x8f8a80), lost = new Set(), volcanic = InselAdventure.GameData.volcanoGround;
+            const grey = new THREE.Color(0x8f8a80), volcanic = InselAdventure.GameData.volcanoGround;
             let raised = 0;
             /** Raises the next crag of the list with what grows on its ledges. */
             planter.teach("crag", function () {
@@ -149,11 +108,6 @@
                         return lerp(skin[k], v, basalt ? 0.12 : 0.5) * light;
                     }), s = c.size;
                 c.entry = instanceBatcher.add(shape.kind.model, c.x, c.y, c.z, qEuler(0, c.face, 0), s, s, s, tint);
-                treesWithin(c.x, c.z, planter.listed ? 0 : c.reach + 1).forEach(function (tree) {
-                    if (crags.covers(tree.x, tree.z, groundH(tree.x, tree.z), 0.8)) {
-                        lost.add(tree);
-                    }
-                });
                 const alive = aliveOn(c);
                 host = c; c.grown = [];
                 shape.ledges.forEach(function (p) {
@@ -174,16 +128,8 @@
                 });
                 host = null;
             }, ["x", "z", "size", "turn", "look", "seed"]);
-            const list = planter.listed ? planter.spots("crag").map(function (/** @type {any} */ c) {
+            const /** @type {any[]} */ list = planter.spots("crag").map(function (/** @type {any} */ c) {
                 return { x: c.x, y: groundH(c.x, c.z), z: c.z, face: c.turn, size: c.size, shape: c.look };
-            }) : InselAdventure.Crags.plan({
-                shapes: shapes, size: TERRAIN_SIZE * 0.86, ground: groundH, low: 14 * lift, count: config.areaCount(2700), seed: 8181,
-                noise: function (x, z) {
-                    return 0.7 * vnoise(x * 0.006 + 3.7, z * 0.006 + 8.1) + 0.5 * vnoise(x * 0.021 + 1.3, z * 0.021 + 5.9);
-                },
-                free: function (x, z, reach) {
-                    return !blocked(x, z, reach);
-                }
             });
             crags = new InselAdventure.Crags.CragField(list, shapes);
             /* Bushes and ferns that grew here before the rock came. */
@@ -205,65 +151,7 @@
             function aliveOn(c) {
                 return smooth(168 * lift, 120 * lift, c.y) * (Math.hypot(c.x - VOLCANO.x, c.z - VOLCANO.z) < VOLCANO.r ? 0.25 : 1);
             }
-            /** All crags with what lies and grows around them, by the rules. */
-            function plantCrags() {
-                const random = game.rng;
-                list.forEach(function (c) {
-                    const shape = shapes[c.shape], s = c.size, alive = aliveOn(c);
-                    planter.plant("crag", { x: c.x, z: c.z, size: s, turn: c.face, look: c.shape });
-                    /* What broke off lies at the foot. */
-                    for (let n = 2 + Math.floor(random() * 6); n > 0; n--) {
-                        const foot = InselAdventure.Crags.CragField.outOf(c, (random() - 0.5) * shape.kind.wide, 5 + random() * 8);
-                        if (!crags.covers(foot.x, foot.z, groundH(foot.x, foot.z), 0.5) && !nodeCovers(foot.x, foot.z) && trailDist(foot.x, foot.z) > 4) {
-                            addRock(foot.x, foot.z, 0.35 + random() * random() * 1.3);
-                        }
-                    }
-                    /* Trees beside and above, where the rock holds water and wind breaks. */
-                    for (let n = Math.floor(random() * 3.4 * alive); n > 0; n--) {
-                        const side = random() * 6.283, d = shape.spread * s * (0.8 + random() * 0.8), tx = c.x + Math.cos(side) * d, tz = c.z + Math.sin(side) * d;
-                        if (blocked(tx, tz, 3) || treesWithin(tx, tz, 5).length || groundSlope(tx, tz) > 0.95 || crags.covers(tx, tz, groundH(tx, tz), 1.3)) {
-                            continue;
-                        }
-                        if (groundH(tx, tz) > 48 * lift || random() < 0.5) {
-                            addPine(tx, tz, 0.45 + random() * 0.6);
-                        } else {
-                            addLeafy(tx, tz, 0.5 + random() * 0.5);
-                        }
-                    }
-                });
-                /* Dwarf pines, shrubs and loose stones all over the slopes, in patches. */
-                for (let n = config.areaCount(7000); n > 0; n--) {
-                    const x = (random() - 0.5) * TERRAIN_SIZE * 0.86, z = (random() - 0.5) * TERRAIN_SIZE * 0.86;
-                    let roll = random();
-                    const much = random(), y = groundH(x, z);
-                    if (y < 20 * lift || y > 165 * lift) {
-                        continue;
-                    }
-                    const steep = groundSlope(x, z), low = smooth(165 * lift, 110 * lift, y);
-                    if (steep < 0.32 || steep > 1.25 || vnoise(x * 0.019 + 7.1, z * 0.019 + 2.3) < 0.05 - 0.25 * low || blocked(x, z, 1) || crags.covers(x, z, y, 0.6)) {
-                        continue;
-                    }
-                    if (Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.r * 0.8) {
-                        roll = 1;
-                    }
-                    if (roll < 0.40 * low) {
-                        planter.plant("dwarfPine", { x, z, size: 0.9 + much * 1.8 });
-                    } else if (roll < 0.74) {
-                        planter.plant("cushion", { x, z, size: 0.3 + much * 0.6 });
-                    } else if (roll < 0.82 && steep < 0.9) {
-                        if (!treesWithin(x, z, 5).length) {
-                            addPine(x, z, 0.4 + much * 0.6);
-                        }
-                    } else {
-                        addRock(x, z, 0.18 + much * much * 1.1);
-                    }
-                }
-            }
-            if (planter.listed) {
-                planter.sow();
-            } else {
-                planter.drawing(mulberry(77041), plantCrags);
-            }
+            planter.sow();
             /* Those inside a block would stick out of the stone. */
             undergrowth.forEach(function (e) {
                 const low = e.y - e.sy * 0.5, high = e.y + e.sy;
@@ -274,16 +162,7 @@
                 }
                 instanceBatcher.drop([e]);
             });
-            /* Nothing grows on the ash of the volcano or in the lava; trees at its edge are burnt black. */
-            treeRegistry.forEach(function (tree) {
-                if (planter.listed || !lava.plan.scorched(tree.x, tree.z)) {
-                    return;
-                }
-                if (!lost.has(tree) && !tree.removed && leavesTrunk(tree.x, tree.z)) {
-                    planter.plant("charred", { x: tree.x, z: tree.z, size: tree.height || 8 });
-                }
-                lost.add(tree);
-            });
+            /* Nothing small grows on the ash of the volcano or in the lava. */
             instanceBatcher.drop(instanceBatcher.pending({ shrub: 1, reed: 1, berry: 1, frond: 1 }).filter(function (e) {
                 return lava.plan.scorched(e.x, e.z);
             }));
@@ -302,24 +181,10 @@
             }).forEach(function (c) {
                 collisionGrid.remove(c);
             });
-            lost.forEach(function (tree) {
-                tree.removed = true;
-                instanceBatcher.drop(tree.entries);
-                collisionGrid.remove(tree.collider);
-                nodes.forEach(function (n) {
-                    if (n.tree === tree) {
-                        n.gone = true; n.available = false;
-                    }
-                });
-            });
-            Object.keys(treeGrid).forEach(function (key) {
-                treeGrid[key] = treeGrid[key].filter(function (tree) {
-                    return !tree.removed;
-                });
-            });
+            /* Trees that stand at a rock. */
             /* Every other tree that stands at a rock. */
             treeRegistry.forEach(function (tree) {
-                if (tree.removed || !tree.collider) {
+                if (!tree.collider) {
                     return;
                 }
                 const x = tree.x, z = tree.z, reach = tree.collider.r + 1.1;

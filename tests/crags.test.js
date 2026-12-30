@@ -21,13 +21,6 @@ test.before(async () => {
 });
 const nameOf = (/** @type {any} */ shape) => shape.kind.model;
 
-function hill(slope) {
-    return (_x, z) => 60 - z * slope;
-}
-function world(slope, more) {
-    return Object.assign({ shapes, size: 1200, ground: hill(slope), noise: () => 0.3, free: () => true, low: -1e9, count: 60, seed: 5 }, more);
-}
-
 test("every shape is made of blocks, some of them jutting out over others", () => {
     for (const shape of shapes) {
         assert.ok(shape.blocks.length >= 6, nameOf(shape));
@@ -62,22 +55,6 @@ test("a block is where Blender moved it, also with its size applied to its corne
         assert.ok(Math.abs(a[key] - b[key]) < 1e-6, key + ": " + a[key] + " / " + b[key]);
     }
     assert.ok(Math.abs(a.dip - 0.3) < 1e-6 && Math.abs(a.hx - 3) < 1e-6);
-});
-
-test("crags stand on slopes, look downhill and keep apart", () => {
-    const list = Crags.plan(world(0.9));
-    assert.ok(list.length > 20, "got " + list.length);
-    for (const c of list) {
-        assert.ok(Math.cos(c.face) > 0.9, "faces down the slope");
-    }
-    /* Nothing hangs in the air where the ground falls away behind. */
-    const ridge = (_x, z) => 60 - Math.abs(z) * 0.9;
-    for (const c of Crags.plan(world(0.9, { ground: ridge }))) {
-        assert.ok(Math.abs(c.z) > 1, "no wall astride a sharp ridge");
-    }
-    assert.deepEqual(Crags.plan(world(0.9)), list, "the same every time");
-    assert.equal(Crags.plan(world(0.05)).length, 0, "none on flat land");
-    assert.equal(Crags.plan(world(0.9, { free: () => false })).length, 0);
 });
 
 test("one is stopped by the face, stands on top and passes below an overhang", () => {

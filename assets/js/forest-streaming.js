@@ -79,7 +79,7 @@
              * Proportions come from the tree's form (tree-species.js).
              * The trunk geometry bends toward +X with its tip at local x = 0.06,
              * so the crown centre is placed on that bent trunk end, exactly as
-             * addLeafy()/addPine() anchor their crowns via axisPoint().
+             * the detailed trees (tree-planting.js) anchor their crowns via axisPoint().
              */
             buildEntryParts(entry, lists) {
                 const H = entry.height;

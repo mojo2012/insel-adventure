@@ -261,8 +261,8 @@ Still open, about 14,000 bare numbers as of 29 December 2026 (`tools/numbers.jso
       butterfly-meadows 123, instancing 90, core 84, places 79, player-climbing 78, ...). Mostly lengths of time,
       sizes on the screen and tolerances: a named constant where the file is worked on anyway.
 
-The numbers in shaders are not counted. Another 1,744 in 11 files belong to how the island is calculated and planted, see
-the next section: about half of them can go, the rest (colours of the ground, meadow, forest between the listed trees)
+The numbers in shaders are not counted. Another 1,240 or so belong to how the island is calculated, see
+the next section (1,744 before the planting by rules went): a good third of them can go, the rest (colours of the ground, meadow, forest between the listed trees)
 stays in use and gets names like everything else.
 
 ### Take out how the island was calculated
@@ -277,9 +277,10 @@ these 11 files do not run any more. A small part of them only runs later while p
       stays in the history of git.
 - [x] The tests stand on the real map (`theIsland()` in `tests/island.js`). What only tests the calculation is in
       `tests/calculated-island.test.js` and goes with it, as do two lines about other sizes in `tests/island-maps.test.js`.
-- [ ] Planting by rules: `plantIsland` (`tree-planting.js`), `plantBoulders` and `plantStoneFields` (`stone-planting.js`),
-      `plantReedBelts`, `plantRiverBanks`, `dressSlopes` and `plantMireReeds` (`shore-planting.js`), the branches for a
-      planter without a list, `tools/plant-island.js`, and what only they read in `data/planting.js`.
+- [x] Planting by rules: trees, stones, reeds, piles and crags only come from the list. Gone with it: `tools/plant-island.js`,
+      the abilities that said where piles lie, and what only they read in `data/planting.js`, `data/finds.js` and
+      `data/world.js`. The island is exactly the same as before. The rules for forest and tall grass in
+      `data/planting.js` go with `--calculate`.
 - [ ] Ground by rules: `SoftGround.amounts` and `byRule`. `Soil.byRule` still runs for the colours of the ground: see what of it is needed.
 - [ ] Terrain from the plan: relief, coast, river paths and heights in `terrain-model.js`, `terrain-erosion.js`, the shaping of
       the ground by places in `terrain-places.js`, `--calculate` in `tools/island-maps.js` (packing the pictures stays), and
@@ -414,7 +415,7 @@ number in the grid, so the grid has to keep its size or old saves are carried ov
       banks mended and places levelled; `spots.js` beside it says where the places stand.
 - [x] 3. The planting: every tree, stone, reed and pile in a list with place, size and seed
       (`assets/islands/home/planting.js`, `planter.js`), a script and not JSON because of `file://`. The rules that found the
-      places stay for planting anew (`tools/plant-island.js`).
+      places are gone.
 - [x] 3b. How dense the forest and the fields of tall grass are as grey pictures with 8 bit: `forest.png`,
       `tall-grass.png` (`plant-cover.js`, `tools/island-maps.js`). Ordinary grass follows from what the ground is
       made of and comes with step 4. Still rules: stones in the river beds, sea rocks, mushrooms and flowers.

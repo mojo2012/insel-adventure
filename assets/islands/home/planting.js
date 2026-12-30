@@ -9,7 +9,7 @@
  * Lines may be changed, added and taken away by hand. way: how it is planted (assets/js/planter.js);
  * kind: the id of its class in assets/js/wilds/; form: which of its forms, if it has several. Saved games know a tree by
  * its place: one that was moved stands there again unfelled. The dense forest between these trees is not in here, it
- * grows by itself where there is room. tools/plant-island.js writes this file anew and forgets what was changed by hand.
+ * grows by itself where there is room.
  */
 (function (global) {
 "use strict";

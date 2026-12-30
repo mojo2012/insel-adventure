@@ -1024,10 +1024,9 @@ Three.js dependency and can be tested in Node.
 - `assets/js/wild.js` — `Wild`, an `Entity` of which there are too many to make one each, and what they can do:
   `GrowsInWoods`, `GrowsInMeadows` (both a `Patch`, strewn by `forage.js`), `LiesAtShore` (by `sea-life.js`), `Gives`.
   How a wood, a meadow or a beach has to be and how many of all kinds are there is in `data/finds.js`
-- `assets/js/abilities/piles.js` — what piles can do: where they lie (`UnderPalms`, `BesideTrees`, `InTheOpen`, each a
-  `Strewn`), how one is laid (`FallenFruit`, `BerryBush`, `Branches`, `LooseStones`, each a `Pile`), `Shatters` under the
-  hammer, `Burns` in the lava. Strewn by `resource-nodes.js`. Saves know a pile by its number, so a new kind or another
-  number shifts what was gathered in old saves
+- `assets/js/abilities/piles.js` — what piles can do: how one is laid (`FallenFruit`, `BerryBush`, `Branches`,
+  `LooseStones`, each a `Pile`), `Shatters` under the hammer, `Burns` in the lava. Laid by `resource-nodes.js` where the
+  list of the island says
 - `assets/js/abilities/stands.js` — what stands close together and is cut: `InClumps` (reeds; `reeds.js` remembers
   what is cut), `OnFields` and `GrowsWild` (grain; `farming.js`), `CoversMeadows` (grass, one height for the whole
   island; `tall-grass.js`). A class holds the rules of a kind, how much it gives and when it is back; no plant is ever
@@ -1124,12 +1123,12 @@ Three.js dependency and can be tested in Node.
 - `assets/js/data/caves.js`, `meadow.js` — the same for the shape of caves, mines
   and halls, and
   for flowers, ferns and water plants. `tests/data.test.js` checks them
-- `assets/js/data/planting.js` — how dense the woods, tall grass, reeds and stones are and where
-  they stand, as rules. They only speak when the island is planted anew: `node tools/plant-island.js`
+- `assets/js/data/planting.js` — where a palm can grow, and the rules by which `tools/island-maps.js --calculate`
+  draws how dense forest and tall grass are
 - `assets/islands/home/planting.js` — the island itself: one line for every tree, bush, stone, reed, pile and
   crag, with place, size and a seed for all that is random about it. Lines may be changed, added
   and taken away by hand; its head explains them. The dense forest in between grows by itself
-- `assets/js/data/finds.js` — piles at certain places and more stones, mushrooms, flowers and
+- `assets/js/data/finds.js` — mushrooms, flowers and
   trunks that fell long ago, shells and starfish: how many, how large and where
 - `assets/js/data/animals.js` — the animals of the island: who is always there, how the map is
   divided among them, where flower meadows and water lilies are
@@ -1543,16 +1542,15 @@ Three.js dependency and can be tested in Node.
 - `assets/js/tree-shapes.js` — `TreeShapes`: textures and geometry of trunks,
   limbs, crowns, fruit and bushes
 - `assets/js/planter.js` — `Planter`: plants what is in the list of the island. Whoever builds a thing teaches
-  how (`teach`), `sow` plants the list, `plant` one thing by the rules, `written` gives the list back
+  how (`teach`), `sow` plants the list
 - `assets/js/instancing.js` — `Instancing`: everything drawn many times: parts
   with their levels of detail, the batcher that draws them in chunks, and the
   grid of colliders that belongs to them
 - `assets/js/forest-streaming.js` — `ForestStreaming`: the dense forest, grown
   and dropped chunk by chunk around the player
-- `assets/js/tree-planting.js` — `TreePlanting`: the detailed trees: one
-  function per kind, their registry and where they stand
-- `assets/js/stone-planting.js` — `StonePlanting`: large boulders and the stone
-  fields
+- `assets/js/tree-planting.js` — `TreePlanting`: the detailed trees and bushes: how
+  each is built, and their registry
+- `assets/js/stone-planting.js` — `StonePlanting`: large boulders
 - `assets/js/tree-ghosts.js` — `TreeGhosts`: draws boughs and leaves in front
   of the player truly see-through, after everything else
 - `assets/js/tree-fading.js` — `TreeFading`: wind in leaves and grass, and trees
@@ -1573,11 +1571,11 @@ Three.js dependency and can be tested in Node.
 - `assets/js/landmarks.js` — `Landmarks`: wrecks, lighthouse, stone circle and
   the volcano with its smoke
 - `assets/js/resource-nodes.js` — `ResourceNodes`: what lies about to be
-  gathered, and where it is strewn
+  gathered
 - `assets/js/river-scenery.js` — `RiverScenery`: river beds, courses, log
   bridges and falls, and the floors above the ground
-- `assets/js/shore-planting.js` — `ShorePlanting`: reeds, stones and plants on
-  banks, slopes and in the mire
+- `assets/js/shore-planting.js` — `ShorePlanting`: soft ground, and no bush or reed
+  in deep water
 - `assets/js/crag-scenery.js` — `CragScenery`: crags on the mountains, river
   shores mended after them, and what cannot be dug
 - `assets/js/aim-view.js` — `AimView`: where the player aims: control mode,

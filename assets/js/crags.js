@@ -5,11 +5,11 @@
  * of blocks parted by joints: every object of a file is a block. The blocks are
  * all there is: the detailed mesh, the ledges where something can grow, and what
  * one bumps into or stands on come from them. The object "far" is one skin over all
- * blocks for the distance (tools/models/crag-skin.js). On which slopes each may stand
- * is in data/world.js.
+ * blocks for the distance (tools/models/crag-skin.js). Where they stand is in the
+ * list of the island (assets/islands/home/planting.js).
  *
  * Blocks are boxes in the crag's own space: +z looks down the slope, y = 0 is
- * the ground in the middle. plan() and CragField need no Three.js.
+ * the ground in the middle. CragField needs no Three.js.
  */
 (function (global) {
     "use strict";
@@ -19,9 +19,6 @@
         require("./core.js");
     }
     const MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
-    function source(seed) {
-        return InselAdventure.SeededRandom.source(seed);
-    }
     if (typeof require === "function" && !InselAdventure.Capsule) {
         require("./capsule.js");
     }
@@ -322,112 +319,6 @@
     }
 
     /* ---------- Places ---------- */
-    /** Does every block stand in the ground or on one that does? */
-    function rooted(c, boxes, ground) {
-        const cos = Math.cos(c.face), sin = Math.sin(c.face), held = [];
-        let open = [];
-        const firm = new Set();
-        boxes.forEach(function (b) {
-            const x = (b.x0 + b.x1) / 2, z = b.z0 + 0.2 * (b.z1 - b.z0);
-            if (ground(c.x + (x * cos + z * sin) * c.size, c.z + (z * cos - x * sin) * c.size) > c.y + (b.y0 + 0.25) * c.size) {
-                firm.add(b.of);
-            }
-        });
-        boxes.forEach(function (b) {
-            (firm.has(b.of) ? held : open).push(b);
-        });
-        for (let i = 0; i < held.length && open.length; i++) {
-            const a = held[i], above = new Set();
-            open.forEach(function (b) {
-                if (Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 0.4 * (b.x1 - b.x0) && Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0) > 0.4 * (b.z1 - b.z0) && Math.abs(a.y1 - b.y0) < 0.6) {
-                    above.add(b.of);
-                }
-            });
-            if (above.size) {
-                open = open.filter(function (b) {
-                    if (above.has(b.of)) {
-                        held.push(b);
-                    } return !above.has(b.of);
-                });
-            }
-        }
-        return !open.length;
-    }
-    /**
-     * Where crags stand. world: { shapes (from read), size, ground(x, z), noise(x, z) about -1..1,
-     * free(x, z, radius), low (metres above the sea), count, seed }
-     * Returns [{ x, y, z, face (direction of +z), size, shape }].
-     */
-    function plan(world) {
-        const shapes = world.shapes, r = source(world.seed || 8181), list = [], grid = new Map(), cell = 40;
-        function crowded(x, y, z, reach) {
-            const gx = Math.floor(x / cell), gz = Math.floor(z / cell);
-            for (let i = gx - 1; i <= gx + 1; i++) {
-                for (let j = gz - 1; j <= gz + 1; j++) {
-                    if ((grid.get(i + "," + j) || []).some(function (c) {
-                        return Math.hypot(c.x - x, (c.y - y) * 0.9, c.z - z) < (shapes[c.shape].spread * c.size + reach) * 0.8;
-                    })) {
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }
-        /** A crag at a spot, or null where none belongs. */
-        function stand(x, z, eager) {
-            const pickKind = r(), size = 0.8 + r() * r() * 0.8, turn = (r() - 0.5) * 0.3, h = world.ground(x, z);
-            if (h < world.low) {
-                return null;
-            }
-            const e = 8, gx = (world.ground(x + e, z) - world.ground(x - e, z)) / (2 * e), gz = (world.ground(x, z + e) - world.ground(x, z - e)) / (2 * e), slope = Math.hypot(gx, gz);
-            /* Ridges: the ground falls away to both sides. */
-            const w = 20, crest = h - (world.ground(x + w, z) + world.ground(x - w, z) + world.ground(x, z + w) + world.ground(x, z - w)) / 4;
-            /* Bands of hard rock, with scree and grass between them. */
-            const hard = world.noise(x, z) + (slope - 0.7) * 0.9 + clamp(crest / 9, 0, 0.7) + eager;
-            if (hard < 0 || slope < 0.5 && crest < 2.5) {
-                return null;
-            }
-            /* The steeper, the more rock. */
-            if (!eager && r() > clamp((slope - 0.35) / 0.9, crest > 3 ? 0.35 : 0.12, 1)) {
-                return null;
-            }
-            const fits = [];
-            shapes.forEach(function (s, i) {
-                if (slope >= s.kind.gentle && slope <= s.kind.steep && (!s.kind.crest || crest > 1.5 && r() < 0.4)) {
-                    fits.push(i);
-                }
-            });
-            if (!fits.length) {
-                return null;
-            }
-            const shape = fits[Math.floor(pickKind * fits.length)], reach = shapes[shape].spread * size;
-            if (crowded(x, h, z, reach) || !world.free(x, z, reach)) {
-                return null;
-            }
-            const crag = { x: x, y: h, z: z, face: Math.atan2(-gx, -gz) + turn, size: size, shape: shape };
-            if (!rooted(crag, shapes[shape].solids, world.ground)) {
-                return null;
-            }
-            list.push(crag);
-            const key = Math.floor(x / cell) + "," + Math.floor(z / cell);
-            if (!grid.has(key)) {
-                grid.set(key, []);
-            }
-            grid.get(key).push(crag);
-            return crag;
-        }
-        for (let n = 0; n < world.count * 60 && list.length < world.count; n++) {
-            const first = stand((r() - 0.5) * world.size, (r() - 0.5) * world.size, 0);
-            /* The same layer goes on along the slope, up and down a little. */
-            for (let way = -1; first && way < 2; way += 2) {
-                for (let /** @type {any} */ at = first, m = Math.floor(r() * 5); at && m > 0; m--) {
-                    const step = shapes[at.shape].kind.wide * at.size * (0.62 + r() * 0.3) * way, fall = (r() - 0.5) * 7;
-                    at = stand(at.x + Math.cos(at.face) * step + Math.sin(at.face) * fall, at.z - Math.sin(at.face) * step + Math.cos(at.face) * fall, 0.4);
-                }
-            }
-        }
-        return list;
-    }
 
     /* ---------- Bodies ---------- */
     const CELL = 32;
@@ -452,7 +343,7 @@
     }
 
     class CragField {
-    /** @param {any[]} list from plan() @param {any[]} shapes from read() */
+    /** @param {any[]} list of the island, { x, y, z, face (direction of +z), size, shape } @param {any[]} shapes from read() */
         constructor(list, shapes) {
             const self = this;
             this.shapes = shapes;
@@ -659,7 +550,7 @@
         }
     }
 
-    const api = { read: read, plan: plan, CragField: CragField };
+    const api = { read: read, CragField: CragField };
     InselAdventure.Crags = api;
     if (typeof module !== "undefined" && module.exports) {
         module.exports = api;

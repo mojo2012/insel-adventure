@@ -7,10 +7,10 @@
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
-    const { Wilds } = InselAdventure, { Shatters, UnderPalms, BesideTrees } = InselAdventure.WildAbilities;
+    const { Wilds } = InselAdventure, { Shatters } = InselAdventure.WildAbilities;
 
     function collect({
-        config, terrain, planting, forest, fading, stones, resources, seaLife, forage, shoreDistance, groundH, palmHabitatAt,
+        config, terrain, planting, forest, fading, stones, resources, seaLife, forage,
         distantIslands, atmosphere, saveKey, fps
     }) {
         const estimatedForestTrees = Math.round(terrain.estimateForestTrees(36) * config.forestGrowthShare);
@@ -75,59 +75,6 @@
                 streamed.maxPine = Math.round(streamed.maxPine * 10) / 10;
                 return { detailed: detailed, byType: byType, ancientDetailed: ancient,
                     streamedVisible: streamed };
-            },
-            /* Placement proof: coconuts under palms, wood beside trees, and
-               the palm census - every palm in the coastal beach band. */
-            placement: function () {
-                let coconut = 0, coconutUnderPalm = 0, wood = 0, woodNearTree = 0;
-                let woodInMeadow = 0, woodForest = 0;
-                let palmMaxShore = 0, palmMaxHeight = 0, palmsInBand = 0;
-                resources.palmTrees.forEach(function (t) {
-                    const shore = shoreDistance(t.x, t.z), height = groundH(t.x, t.z);
-                    if (shore > palmMaxShore) {
-                        palmMaxShore = shore;
-                    }
-                    if (height > palmMaxHeight) {
-                        palmMaxHeight = height;
-                    }
-                    if (palmHabitatAt(t.x, t.z)) {
-                        palmsInBand++;
-                    }
-                });
-                resources.nodes.forEach(function (n) {
-                    const under = Wilds.ability(n.type, UnderPalms), beside = Wilds.ability(n.type, BesideTrees);
-                    if (under) {
-                        coconut++;
-                        const palm = resources.nearestTreeOf(resources.palmTrees, n.x, n.z);
-                        if (palm && Math.hypot(palm.x - n.x, palm.z - n.z) <= under.drip(palm.s)) {
-                            coconutUnderPalm++;
-                        }
-                    } else if (beside) {
-                        wood++;
-                        const tree = resources.nearestTreeOf(resources.looseWoodTrees, n.x, n.z);
-                        const dist = tree ? Math.hypot(tree.x - n.x, tree.z - n.z) : 999;
-                        const forest = terrain.forestMaskAt(n.x, n.z);
-                        if (dist <= 4.0) {
-                            woodNearTree++;
-                        }
-                        if (forest >= 0.3) {
-                            woodForest++;
-                        }
-                        if (forest < 0.15 && dist > 12) {
-                            woodInMeadow++;
-                        }
-                    }
-                });
-                return {
-                    coconutNodes: coconut, coconutUnderPalm: coconutUnderPalm,
-                    woodNodes: wood, woodNearTree: woodNearTree,
-                    woodInForest: woodForest, woodInMeadow: woodInMeadow,
-                    palms: resources.palmTrees.length,
-                    palmsInCoastalBand: palmsInBand,
-                    palmsInland: resources.palmTrees.length - palmsInBand,
-                    palmMaxShoreDistance: Math.round(palmMaxShore * 10) / 10,
-                    palmMaxHeight: Math.round(palmMaxHeight * 10) / 10
-                };
             },
             distantIslands: distantIslands.userData.islandCount,
             distantIslandTriangles: distantIslands.userData.triangles,
