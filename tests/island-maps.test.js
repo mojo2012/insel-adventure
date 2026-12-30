@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const zlib = require("node:zlib");
 
 const tool = require("../tools/island-maps.js");
+["soil", "soft-ground"].forEach((name) => require("../assets/js/" + name + ".js"));
 const IA = /** @type {any} */ (globalThis).InselAdventure, { IslandMaps, GameConfig, TerrainModel, GameData, PlantCover, Soil, SoftGround } = IA;
 const RANGE = GameData.world.ground;
 
@@ -113,18 +114,17 @@ test("forest grows where it is painted, but never on a place", () => {
     const land = painted({ maps: { ...GameData.maps, forest: white, tallGrass: undefined } }), place = land.places.find("village")[0];
     assert.equal(land.forestMaskAt(0, 0), 1);
     assert.equal(land.forestMaskAt(place.x, place.z), 0);
-    assert.equal(land.cover.tallGrass, null, "without a picture the rule speaks");
+    assert.equal(land.cover.tallGrassAt(0, 0), 0, "nothing grows without a picture");
 });
 
-test("the ground is made of what is painted, and by the rules without pictures", () => {
+test("the ground is made of what is painted, whatever such a place usually has", () => {
     const land = painted(), at = 353 * 352, { points } = GameData.maps.snow;
     const all = (/** @type {number} */ grey) => IslandMaps.pack({ points, greys: new Uint16Array(points * points).fill(grey) });
     const { snow, meadow } = withMaps(() => new Soil(land).paintedAt(at), { snow: all(255), meadow: all(51) });
     assert.deepEqual([snow, meadow], [1, 0.2]);
-    const small = new TerrainModel(new GameConfig("small")), soil = new Soil(small);
-    assert.equal(soil.paintedAt(0), null);
-    const sea = soil.byRule(soil.spot(0));
-    assert.deepEqual([sea.meadow, sea.loose, sea.snow], [0, 0.9, 0]);
+    const soil = withMaps(() => new Soil(land), { snow: undefined }), sea = soil.usual(soil.spot(0));
+    assert.equal(soil.paintedAt(at).snow, 0, "none without a picture");
+    assert.deepEqual([sea.meadow, sea.loose, sea.scree], [0, 0.9, 0]);
 });
 
 test("mud lies where it is painted, but not where a place needs the ground", () => {

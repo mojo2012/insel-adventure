@@ -26,9 +26,6 @@
     if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.world)) {
         require("./data/world.js");
     }
-    if (typeof require === "function" && !InselAdventure.GameData.planting) {
-        require("./data/planting.js");
-    }
     if (typeof require === "function" && !InselAdventure.IslandCoast) {
         require("./island-coast.js");
     }

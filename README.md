@@ -321,8 +321,7 @@ follow the ground: `island.js` only says how high the sea stands and where the s
 lowest way from there, fills hollows to lakes and ends in the sea (`water-ways.js`). To move a river, paint another
 trench; if it runs elsewhere, a bank is too low somewhere. Coast, bridges, fords, trails and sights do not move along,
 they are lines and points in metres in `island.js`, places in `spots.js`, trees and stones in `planting.js`. All three
-may be changed by hand. `node tools/island-maps.js --calculate forest`
-draws the forest anew by the rules of `data/planting.js`, on the ground as it is painted. The relief
+may be changed by hand. The relief
 below is how the ground was made from the plan, `--calculate ground` makes it anew and forgets what was
 painted; islands of other sizes are still calculated at the start.
 
@@ -1123,8 +1122,7 @@ Three.js dependency and can be tested in Node.
 - `assets/js/data/caves.js`, `meadow.js` — the same for the shape of caves, mines
   and halls, and
   for flowers, ferns and water plants. `tests/data.test.js` checks them
-- `assets/js/data/planting.js` — where a palm can grow, and the rules by which `tools/island-maps.js --calculate`
-  draws how dense forest and tall grass are
+- `assets/js/data/planting.js` — where a palm can grow, and how much grass and stones a place usually has
 - `assets/islands/home/planting.js` — the island itself: one line for every tree, bush, stone, reed, pile and
   crag, with place, size and a seed for all that is random about it. Lines may be changed, added
   and taken away by hand; its head explains them. The dense forest in between grows by itself
@@ -1175,7 +1173,7 @@ Three.js dependency and can be tested in Node.
 - `assets/js/island-maps.js` — `IslandMaps`: packs and unpacks the pictures, greys to metres or shares
 - `assets/js/island-coast.js` — `IslandCoast`: reads the coast from `assets/islands/home/island.js`
 - `assets/js/water-ways.js` — `WaterWays`: where the water of the springs runs over the ground, rivers and lakes
-- `assets/js/plant-cover.js` — `PlantCover`: how dense forest and tall grass are, from the pictures or by rule
+- `assets/js/plant-cover.js` — `PlantCover`: how dense forest and tall grass are, from the pictures
 - `assets/islands/home/*.png`, `maps.js` — ground, forest and tall grass of the island, and the same as the page loads it
 - `assets/islands/home/spots.js` — where the places of the island stand
 - `assets/js/tree-species.js` — `TreeSpecies`: the forms of all
@@ -1425,7 +1423,7 @@ Three.js dependency and can be tested in Node.
   draws the blades
 - `assets/js/tracks.js` — `Tracks`: boot prints in snow and mud that fade after
   a few minutes, sooner in rain; for all players of a room, never saved
-- `assets/js/soil.js` — `Soil`: how much grass, sand, stones and snow there are, from the pictures or by rule
+- `assets/js/soil.js` — `Soil`: how much grass, sand, stones and snow there are, from the pictures
 - `assets/js/soft-ground.js` — `SoftGround`: where gravel, mud, morass and bog
   lie, kept per point of the terrain grid for shader, plants, map and walking;
   `Footing`: sinking in, pace and jump; what grows there is in `data/meadow.js` (domain, no DOM)

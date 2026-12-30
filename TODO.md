@@ -261,8 +261,8 @@ Still open, about 14,000 bare numbers as of 29 December 2026 (`tools/numbers.jso
       butterfly-meadows 123, instancing 90, core 84, places 79, player-climbing 78, ...). Mostly lengths of time,
       sizes on the screen and tolerances: a named constant where the file is worked on anyway.
 
-The numbers in shaders are not counted. Another 1,240 or so belong to how the island is calculated, see
-the next section (1,744 before the planting by rules went): a good third of them can go, the rest (colours of the ground, meadow, forest between the listed trees)
+The numbers in shaders are not counted. Another 1,100 or so belong to how the island is calculated, see
+the next section (1,744 before the first two steps there): about a third of them can go, the rest (colours of the ground, meadow, forest between the listed trees)
 stays in use and gets names like everything else.
 
 ### Take out how the island was calculated
@@ -279,9 +279,10 @@ these 11 files do not run any more. A small part of them only runs later while p
       `tests/calculated-island.test.js` and goes with it, as do two lines about other sizes in `tests/island-maps.test.js`.
 - [x] Planting by rules: trees, stones, reeds, piles and crags only come from the list. Gone with it: `tools/plant-island.js`,
       the abilities that said where piles lie, and what only they read in `data/planting.js`, `data/finds.js` and
-      `data/world.js`. The island is exactly the same as before. The rules for forest and tall grass in
-      `data/planting.js` go with `--calculate`.
-- [ ] Ground by rules: `SoftGround.amounts` and `byRule`. `Soil.byRule` still runs for the colours of the ground: see what of it is needed.
+      `data/world.js`. The island is exactly the same as before.
+- [x] Ground by rules: forest, tall grass, mud, morass, bog, gravel and snow only come from the pictures. What stays is
+      `Soil.usual` with its numbers in `data/planting.js`: the colours of the ground go by height, slope and water, and where the
+      pictures want something else they need to know what such a colour stands for.
 - [ ] Terrain from the plan: relief, coast, river paths and heights in `terrain-model.js`, `terrain-erosion.js`, the shaping of
       the ground by places in `terrain-places.js`, `--calculate` in `tools/island-maps.js` (packing the pictures stays), and
       what only they read in `data/world.js`.

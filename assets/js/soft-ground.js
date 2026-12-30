@@ -1,9 +1,9 @@
 /**
  * Insel Adventure - gravel, mud, morass and bog.
  *
- * - SoftGround.amounts says how much of each ground belongs to a spot, from
- *   plain facts about it; SoftGround keeps that per point of the terrain grid,
- *   so what one sees, what grows there and what one sinks into agree.
+ * - SoftGround keeps how much of each ground there is per point of the terrain grid,
+ *   so what one sees, what grows there and what one sinks into agree. It comes from the
+ *   pictures wet.png and soil.png in assets/islands/home/ (island-maps.js).
  * - Footing is how deep the feet are in. Whoever stands still sinks further,
  *   but never beyond the hips: this is ground, not water, nobody swims in it.
  *   Jumping follows the same hold as walking: the slower the ground lets
@@ -44,80 +44,13 @@
         }
 
         /**
-         * Shares of [mud, mire, bog, gravel], together at most 1. facts:
-         *   h          metres above the sea         lift    height scale of the island
-         *   slope      rise per metre               hollow  metres below the surroundings
-         *   moist      -1 dry .. 1 wet              forest  0..1
-         *   shore      metres from the sea
-         *   river      null or { edge, over }: metres from the bank and above the water
-         *   lake       null or { edge, over }
-         *   patch      three noise values -1..1: wide, middle, small
-         *   free       0 where nothing soft may lie (trails, start, buildings) .. 1
-         */
-        static amounts(f) {
-            if (f.h < 0.4) {
-                return [0, 0, 0, 0];
-            }
-            const flat = smooth(0.24, 0.10, f.slope), inland = smooth(2.6, 4, f.h), low = smooth(62 * f.lift, 40 * f.lift, f.h);
-            let bank = 0, near = 0, stones = 0;
-            [f.river, f.lake].forEach(function (water) {
-                if (!water) {
-                    return;
-                }
-                /* Floodplain: close to the water and hardly above it. */
-                bank = Math.max(bank, smooth(34, 6, water.edge) * smooth(3.2, 1.2, water.over));
-                near = Math.max(near, smooth(26, 4, water.edge));
-                stones = Math.max(stones, smooth(16, 5, water.edge) * smooth(2.4, 1.2, water.over));
-            });
-            const wide = f.patch[0], middle = f.patch[1], small = f.patch[2];
-            const damp = f.moist * 0.55 + clamp(f.hollow, -1, 1.5) * 0.28;
-
-            /* Bog: wide, open, level and wet land away from running water. */
-            const bog = flat * inland * smooth(120 * f.lift, 95 * f.lift, f.h) * smooth(9 * f.lift, 13 * f.lift, f.h) *
-        smooth(0.42, 0.62, damp + wide * 0.75 + small * 0.10) * (1 - near) * smooth(0.75, 0.45, f.forest);
-            /* Morass: the still banks of rivers and lakes, and hollows in wet woods. */
-            const mire = flat * inland * low * Math.max(
-                bank * smooth(0.10, 0.34, damp * 0.5 + middle * 0.8 + small * 0.12),
-                smooth(0.52, 0.74, damp + middle * 0.62 + small * 0.10) * smooth(0.2, 0.5, f.forest));
-            /* Mud: around both, along banks and in damp hollows. */
-            const mud = smooth(0.32, 0.14, f.slope) * inland * low * Math.max(
-                bank * smooth(-0.12, 0.16, damp * 0.5 + middle * 0.8 + small * 0.2),
-                smooth(0.40, 0.60, damp + middle * 0.45 + small * 0.30));
-            /* Gravel: the other banks, and stretches of the beach. */
-            const gravel = Math.max(
-                stones * smooth(0.02, -0.22, damp * 0.4 + middle * 0.8 + small * 0.15) * smooth(0.5, 0.3, f.slope),
-                smooth(0.45, 0.9, f.h) * smooth(3.4, 2.4, f.h) * smooth(70, 45, f.shore) * smooth(0.18, 0.42, wide + small * 0.18));
-
-            const list = [mud, mire, bog, gravel];
-            let left = 1;
-            [2, 1, 0, 3].forEach(function (k) {
-                /* Gravel hinders nobody, so it may lie anywhere but under buildings. */
-                list[k] = Math.min(left, list[k] * f.free);
-                left -= list[k];
-            });
-            return list;
-        }
-
-        /** Works out all grid points; facts(x, z, i) as above, or null for none. */
-        fill(facts) {
-            const step = this.size / this.segments;
-            for (let i = 0; i < this.row * this.row; i++) {
-                const f = facts(-this.size / 2 + i % this.row * step, -this.size / 2 + Math.floor(i / this.row) * step, i);
-                if (f) {
-                    this.set(i, SoftGround.amounts(f));
-                }
-            }
-            return this;
-        }
-        /**
-         * The soft ground of an island, from its pictures or by the rules. free(x, z): is there nothing else that keeps
+         * The soft ground of an island, from its pictures. free(x, z): is there nothing else that keeps
          * it firm? Only asked where something would lie. Neither in deep water nor on places is any.
          * @param {any} terrain @param {(x: number, z: number) => boolean} [free]
          */
         static onIsland(terrain, free) {
-            const { maps } = InselAdventure.GameData, ground = terrain.painted && maps && maps.mud && maps.mire && maps.bog && maps.gravel
-                ? new SoftGround({ size: terrain.terrainSize, segments: terrain.terrainSegments }).paint([maps.mud, maps.mire, maps.bog, maps.gravel])
-                : SoftGround.byRule(terrain);
+            const maps = terrain.painted && InselAdventure.GameData.maps || {};
+            const ground = new SoftGround({ size: terrain.terrainSize, segments: terrain.terrainSegments }).paint([maps.mud, maps.mire, maps.bog, maps.gravel]);
             const { data, row, size } = ground, step = size / ground.segments;
             for (let i = 0; i < row * row; i++) {
                 if (data[i * 4] || data[i * 4 + 1] || data[i * 4 + 2] || data[i * 4 + 3] !== 255) {
@@ -129,55 +62,17 @@
             }
             return ground;
         }
-        /** Takes the shares from pictures, in the order of the channels. @param {any[]} maps */
+        /** Takes the shares from pictures, in the order of the channels; where there is none the ground is firm. @param {any[]} maps */
         paint(maps) {
             maps.forEach((map, k) => {
+                if (!map) {
+                    return;
+                }
                 /** @type {Uint16Array} */ (InselAdventure.IslandMaps.unpack(map).greys).forEach((grey, i) => {
                     this.data[i * 4 + k] = k === 3 ? 255 - grey : grey;
                 });
             });
             return this;
-        }
-        /** What the shape of the land, its water and its woods make of the ground. @param {any} terrain */
-        static byRule(terrain) {
-            const ground = new SoftGround({ size: terrain.terrainSize, segments: terrain.terrainSegments });
-            const row = ground.row, last = ground.segments, heights = terrain.heights, scale = terrain.config.scale, step = ground.size / last;
-            const reach = Math.max(2, Math.round(40 / step)), f = { patch: [0, 0, 0], lift: terrain.config.heightScale };
-            function noise(x, z, size, shift) {
-                return terrain.noise.value(x / size + shift, z / size + shift * 1.7);
-            }
-            return ground.fill(function (x, z, i) {
-                const h = heights[i], gx = i % row, gz = Math.floor(i / row);
-                if (h < 0.4 || h > 125 * f.lift || gx < reach || gz < reach || gx > last - reach || gz > last - reach) {
-                    return null;
-                }
-                f.slope = Math.hypot(heights[i + 1] - heights[i - 1], heights[i + row] - heights[i - row]) / (2 * step);
-                if (f.slope > 0.5) {
-                    return null;
-                }
-                f.h = h; f.moist = terrain.moistureAt(x, z);
-                f.hollow = (heights[i - reach] + heights[i + reach] + heights[i - reach * row] + heights[i + reach * row]) / 4 - h;
-                f.patch[0] = noise(x, z, 210 * Math.sqrt(scale), 14.3); f.patch[1] = noise(x, z, 62, 37.9); f.patch[2] = noise(x, z, 17, 71.1);
-                f.shore = h < 3.4 ? terrain.shoreDistance(x, z) : 999;
-                f.river = f.lake = null;
-                const river = terrain.riverInfo(x, z);
-                if (river && !river.dry) {
-                    f.river = { edge: river.dist - terrain.riverChannelHalfWidth(river), over: h - river.bed - 0.85 };
-                }
-                terrain.lakes.forEach(function (lake) {
-                    const edge = Math.hypot(x - lake.x, z - lake.z) - lake.r * 0.9;
-                    if (edge < 60) {
-                        f.lake = { edge: Math.max(0, edge), over: h - lake.level };
-                    }
-                });
-                f.forest = terrain.forestMaskAt(x, z);
-                f.free = smooth(3, 9, terrain.trailDistanceAt(x, z)) * smooth(45, 90, Math.hypot(x - terrain.spawn.x, z - terrain.spawn.z)) *
-          smooth(1.02, 1.2, Math.hypot(x - terrain.volcano.x, z - terrain.volcano.z) / terrain.volcano.r);
-                terrain.landmarks.forEach(function (mark) {
-                    f.free *= smooth(32, 62, Math.hypot(x - mark.x, z - mark.z));
-                });
-                return f.free > 0 ? f : null;
-            });
         }
         set(i, amounts) {
             for (let k = 0; k < 4; k++) {

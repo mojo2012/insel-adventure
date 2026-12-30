@@ -1,10 +1,12 @@
 /**
  * Insel Adventure - what the ground of the island is made of: grass, sand and stones, snow.
  *
- * One value from 0 to 1 for every corner of the grid the ground is made of. They come from the pictures soil.png
- * (red: sand and stones, green: grass, blue: gravel) and snow.png in assets/islands/home/ (island-maps.js), and those were
- * made by the rules in here; an island without pictures still follows the rules. Blue, and wet.png with mud, morass and
- * bog, belong to soft-ground.js. What colour the ground has is up to island-ground.js.
+ * One value from 0 to 1 for every corner of the grid the ground is made of, from the pictures soil.png
+ * (red: sand and stones, green: grass, blue: gravel) and snow.png in assets/islands/home/ (island-maps.js). Blue, and
+ * wet.png with mud, morass and bog, belong to soft-ground.js.
+ *
+ * What colour the ground has is up to island-ground.js: it goes by height, slope and water. usual() says how much grass
+ * and stones such a colour stands for, so that the colour goes along where the pictures want something else.
  *
  * No DOM and no Three.js in here.
  */
@@ -15,10 +17,15 @@
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     const { smooth } = InselAdventure.MathUtils;
 
+    /** 0 at the first end of a pair in the data, 1 at the second. @param {number[]} pair @param {number} value @param {number} [scale] of the pair */
+    function full([from = 0, to = 0], value, scale = 1) {
+        return smooth(from * scale, to * scale, value);
+    }
+
     /**
      * What there is at a corner of the grid.
      * loose: sand, scree, stones, as far as no grass covers them. scree: fallen from the great cliff, counted in loose already.
-     * @typedef {{ meadow: number, loose: number, snow: number, scree: number }} Kinds
+     * @typedef {{ meadow: number, loose: number, scree: number }} Kinds
      */
     /**
      * Where a corner lies. hx, hz: how much higher the next ones east and south are; river: what riverInfo says; volcano: metres from its middle.
@@ -29,9 +36,9 @@
         /** @param {any} land the TerrainModel */
         constructor(land) {
             this.land = land;
-            const maps = land.painted && InselAdventure.GameData.maps || {}, open = (/** @type {any} */ map) => map ? InselAdventure.IslandMaps.unpack(map).greys : null;
-            /** @type {{ meadow: Uint16Array, loose: Uint16Array, snow: Uint16Array } | null} */
-            this.painted = maps.meadow && maps.loose && maps.snow ? { meadow: open(maps.meadow), loose: open(maps.loose), snow: open(maps.snow) } : null;
+            const maps = land.painted && InselAdventure.GameData.maps || {}, open = (/** @type {any} */ map) => map ? InselAdventure.IslandMaps.unpack(map).greys : new Uint16Array(0);
+            /** @type {{ meadow: Uint16Array, loose: Uint16Array, snow: Uint16Array }} */
+            this.painted = { meadow: open(maps.meadow), loose: open(maps.loose), snow: open(maps.snow) };
         }
 
         /** @param {number} x @param {number} z */
@@ -48,22 +55,17 @@
             return { i, x, z, h, hx, hz, slope: Math.hypot(hx, hz) / step, river: land.riverInfo(x, z), volcano: Math.hypot(x - volcano.x, z - volcano.z) };
         }
 
-        /** What the pictures say, or null without them. @param {number} i @returns {{ meadow: number, loose: number, snow: number } | null} */
+        /** What the pictures say; without them there is nothing. @param {number} i @returns {{ meadow: number, loose: number, snow: number }} */
         paintedAt(i) {
             const { painted } = this;
-            return painted && { meadow: (painted.meadow[i] || 0) / 255, loose: (painted.loose[i] || 0) / 255, snow: (painted.snow[i] || 0) / 255 };
+            return { meadow: (painted.meadow[i] || 0) / 255, loose: (painted.loose[i] || 0) / 255, snow: (painted.snow[i] || 0) / 255 };
         }
 
-        /** What would be there by the rules. @param {Spot} spot @returns {Kinds} */
-        byRule({ i, x, z, h, slope, river, volcano: away }) {
-            const { land } = this, { volcano, heights } = land, row = land.terrainSegments + 1, high = (/** @type {number} */ metres) => metres * land.config.heightScale;
-            const bank = river && river.dist < river.valley * 0.62 && h < river.bed + 1.6;
-            let snow = 0;
-            if (h > high(150) && away > volcano.r * 0.92 && slope < 0.85) {
-                /* Snow lies in hollows and on gentle ground; ribs stay bare. */
-                const drift = 26 * this.noise(x * 0.018 + 5.0, z * 0.018 + 29.0) + 14 * this.noise(x * 0.055, z * 0.055 + 12.0);
-                snow = smooth(high(150), high(190), h + high(drift)) * (1 - smooth(0.42, 0.72, slope));
-            }
+        /** How much of each a place like this has by its height, slope and water (data/planting.js). @param {Spot} spot @returns {Kinds} */
+        usual({ i, x, z, h, slope, river, volcano: away }) {
+            const { land } = this, { volcano, heights } = land, row = land.terrainSegments + 1, tall = land.config.heightScale;
+            const { grass, beach, steep, bank, scree: fallen, top, volcano: ash } = InselAdventure.GameData.planting.soil;
+            const atBank = river && river.dist < river.valley * bank.valley && h < river.bed + bank.above;
             /* Scree instead of meadow where the cliff wall meets the ledge. */
             let scree = 0;
             if (land.places.cliffFoot(x, z)) {
@@ -71,32 +73,29 @@
                 for (let nb = 0; nb < 9; nb++) {
                     rise = Math.max(rise, heights[i + (nb % 3 - 1) + (Math.floor(nb / 3) - 1) * row] - h);
                 }
-                scree = smooth(2, 6, rise);
+                scree = full(fallen.rise, rise);
             }
-            /* Meadow only where grass really grows: high on the mountains, too,
-               but not on beaches, truly steep faces, bare volcano or river gravel. */
-            let meadow = smooth(1.7, 3.4, h) * (1 - smooth(high(196), high(248), h)) * (1 - smooth(2.6, 4.2, slope));   // grass holds until nearly vertical
-            /* The volcano is bare further up; its foot is as green as the land around. */
+            let meadow = full(grass.height, h) * (1 - full(grass.top, h, tall)) * (1 - full(grass.slope, slope));
             if (away < volcano.r) {
-                const foot = InselAdventure.GameData.planting.volcano.grass;
-                meadow *= smooth(foot[0], foot[1], away / volcano.r + 0.05 * this.noise(x * 0.021 + 9.0, z * 0.021 + 41.0));
+                const { scale, east, south, share } = ash.ragged;
+                meadow *= full(ash.grass, away / volcano.r + share * this.noise(x * scale + east, z * scale + south));
             }
-            if (bank) {
-                meadow *= 0.12;
+            if (atBank) {
+                meadow *= bank.grass;
             }
-            meadow *= 1 - scree * 0.35;
-            let loose = Math.max(h < 2.3 ? 0.9 : 0, smooth(0.36, 0.7, slope) * 0.85);
-            if (bank && h > -0.3) {
-                loose = Math.max(loose, 0.9);
+            meadow *= 1 - scree * fallen.lessGrass;
+            let loose = Math.max(h < beach.height ? beach.loose : 0, full(steep.slope, slope) * steep.loose);
+            if (atBank && h > bank.deepest) {
+                loose = Math.max(loose, bank.loose);
             }
-            if (away < volcano.r * 1.04 && h > 2.3) {
-                loose = Math.max(loose, smooth(volcano.r * 1.04, volcano.r * 0.62, away) * 0.7);
+            if (away < volcano.r * ash.stones[0] && h > beach.height) {
+                loose = Math.max(loose, full(ash.stones, away, volcano.r) * ash.loose);
             }
-            loose = Math.max(loose, scree * 0.9);
-            if (h > high(150)) {
-                loose *= 1 - smooth(high(150), high(178), h) * 0.85;
+            loose = Math.max(loose, scree * fallen.loose);
+            if (h > top.height[0] * tall) {
+                loose *= 1 - full(top.height, h, tall) * top.less;
             }
-            return { meadow, loose, snow, scree };
+            return { meadow, loose, scree };
         }
     }
 

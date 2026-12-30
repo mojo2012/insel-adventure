@@ -108,7 +108,7 @@
             for (i = 0; i < p.count; i++) {
                 const gx = i % row, gz = Math.floor(i / row), spot = soil.spot(i), { hx, hz, slope, river: ri, volcano: vdist } = spot;
                 ({ x, z, h } = spot);
-                const rule = soil.byRule(spot), kinds = soil.paintedAt(i) || rule, { snow } = kinds, { scree } = rule;
+                const usual = soil.usual(spot), kinds = soil.paintedAt(i), { snow } = kinds, { scree } = usual;
                 const moist = moisture(x, z);
                 const n = 0.5 + 0.5 * vnoise(x * 0.012, z * 0.012);
                 const patch = 0.5 + 0.5 * vnoise(x * 0.0035 + 61.0, z * 0.0035 + 17.0);
@@ -184,8 +184,8 @@
                     const ash = 0.5 + 0.5 * Math.sin(Math.atan2(z - VOLCANO.z, x - VOLCANO.x) * 23 + vdist * 0.02);
                     c.lerp(cRockDark, vf * ash * 0.30);
                 }
-                /* Where the picture wants something else than the rules the colour goes along. */
-                const loose = kinds.loose - rule.loose, green = kinds.meadow - rule.meadow;
+                /* Where the picture wants something else than such a place usually has, the colour goes along. */
+                const loose = kinds.loose - usual.loose, green = kinds.meadow - usual.meadow;
                 if (Math.max(Math.abs(loose), Math.abs(green)) > 0.01) {
                     c.lerp(h < 3 ? cSand : cGravel, clamp(loose, 0, 1));
                     c.lerp(cGrass, clamp(green, 0, 1));

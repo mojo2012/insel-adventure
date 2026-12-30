@@ -13,11 +13,8 @@
  *
  *   node tools/island-maps.js                     packs them into maps.js, which the page loads;
  *                                                 needed after every change, .githooks/pre-commit does it too
- *   node tools/island-maps.js --calculate         draws all of them anew from the rules, what was painted is lost:
- *                                                 the ground, spots.js (where the places stand) and island.js (coast,
- *                                                 springs, trails) from data/world.js,
- *                                                 everything else by the rules in assets/js/
- *   node tools/island-maps.js --calculate forest  only this one, on the ground as it is painted. Also: ground, tall-grass, soil ...
+ *   node tools/island-maps.js --calculate ground  makes the ground, spots.js (where the places stand) and island.js (coast,
+ *                                                 springs, trails) anew from data/world.js, what was painted there is lost
  *
  * Any program can paint them; for the ground it has to keep 16 bit (GIMP, Krita, Blender).
  */
@@ -25,8 +22,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const zlib = require("node:zlib");
 
-["core", "data/world", "terrain-erosion", "terrain-places", "terrain-model", "soil", "soft-ground"].forEach((name) => require("../assets/js/" + name + ".js"));
-const { IslandMaps, GameConfig, TerrainModel, GameData, PlantCover, Soil, SoftGround } = /** @type {any} */ (globalThis).InselAdventure;
+["core", "data/world", "terrain-erosion", "terrain-places", "terrain-model"].forEach((name) => require("../assets/js/" + name + ".js"));
+const { IslandMaps, GameConfig, TerrainModel, GameData, PlantCover } = /** @type {any} */ (globalThis).InselAdventure;
 
 const HOME = path.join(__dirname, "..", "assets", "islands", "home"), PACKED = path.join(HOME, "maps.js"), SPOTS = path.join(HOME, "spots.js"), ISLAND = path.join(HOME, "island.js");
 /** File, how many bits, and the names for the page of what is in it: one grey, or red, green and blue. @type {[string, number, string[]][]} */
@@ -167,35 +164,6 @@ function calculated() {
     return land;
 }
 
-/** A picture of so many points a side, value from 0 to 1. @param {number} points @param {(i: number) => number} value @returns {Picture} */
-function shaded(points, value) {
-    return { points, greys: Uint16Array.from({ length: points * points }, (_none, i) => Math.round(255 * value(i))) };
-}
-
-/** One picture by its rule, on the land as it is painted so far. @type {Record<string, (land: any) => Picture[]>} */
-const RULES = {
-    "forest": (land) => {
-        const points = PlantCover.forestPoints(land), middle = (points - 1) / 2, step = PlantCover.FOREST_STEP;
-        return [shaded(points, (i) => land.cover.forestByRule((i % points - middle) * step, (Math.floor(i / points) - middle) * step))];
-    },
-    "tall-grass": (land) => {
-        const points = land.terrainSegments + 1, middle = land.terrainSegments / 2, step = land.terrainStep;
-        return [shaded(points, (i) => land.cover.tallGrassByRule((i % points - middle) * step, (Math.floor(i / points) - middle) * step))];
-    },
-    "soil": (land) => {
-        const points = land.terrainSegments + 1, soil = new Soil(land), { data } = SoftGround.byRule(land);
-        return [shaded(points, (i) => soil.byRule(soil.spot(i)).loose), shaded(points, (i) => soil.byRule(soil.spot(i)).meadow), shaded(points, (i) => 1 - data[i * 4 + 3] / 255)];
-    },
-    "wet": (land) => {
-        const { data } = SoftGround.byRule(land);
-        return [0, 1, 2].map((k) => shaded(land.terrainSegments + 1, (i) => data[i * 4 + k] / 255));
-    },
-    "snow": (land) => {
-        const soil = new Soil(land);
-        return [shaded(land.terrainSegments + 1, (i) => soil.byRule(soil.spot(i)).snow)];
-    }
-};
-
 /** Where its places stand, as the page loads it. @param {any} land */
 function spots(land) {
     const lines = land.places.list.map((/** @type {any} */ { id, x, z, out, rot, h }) => {
@@ -316,37 +284,19 @@ ${trails.join(",\n")}
 `;
 }
 
-/** Draws pictures anew. @param {string[]} wanted their names, none for all */
-function draw(wanted) {
-    const names = PICTURES.map(([name]) => name);
-    if (wanted.some((name) => !names.includes(name))) {
-        throw new Error("There are only these: " + names.join(", "));
-    }
-    /* One after the other: what is soft depends on the forest, and all of it on the ground. */
-    const /** @type {Record<string, any>} */ maps = {};
-    for (const [name, bits, parts] of PICTURES) {
-        if (!wanted.length || wanted.includes(name)) {
-            GameData.maps = name === "ground" ? undefined : maps;
-            const land = name === "ground" ? calculated() : new TerrainModel(new GameConfig(GameConfig.ISLAND));
-            if (name === "ground") {
-                fs.writeFileSync(file(name), png([{ points: land.terrainSegments + 1, greys: IslandMaps.greys(land.heights, GameData.world.ground) }]));
-                fs.writeFileSync(SPOTS, spots(land));
-                fs.writeFileSync(ISLAND, island(land));
-            } else {
-                fs.writeFileSync(file(name), png(RULES[name]?.(land) || [], bits));
-            }
-        }
-        read(fs.readFileSync(file(name)), bits, name + ".png", parts.length).forEach((picture, i) => {
-            maps[parts[i] || ""] = IslandMaps.pack(picture);
-        });
-    }
+/** Makes the ground anew from the plan, and what belongs to it. */
+function draw() {
+    GameData.maps = undefined;
+    const land = calculated();
+    fs.writeFileSync(file("ground"), png([{ points: land.terrainSegments + 1, greys: IslandMaps.greys(land.heights, GameData.world.ground) }]));
+    fs.writeFileSync(SPOTS, spots(land));
+    fs.writeFileSync(ISLAND, island(land));
 }
 
 module.exports = { island, calculated, png, read, pictures, packed, PACKED };
 if (require.main === module) {
-    const at = process.argv.indexOf("--calculate");
-    if (at > 0) {
-        draw(process.argv.slice(at + 1));
+    if (process.argv.includes("--calculate")) {
+        draw();
     }
     fs.writeFileSync(PACKED, packed(pictures()));
     for (const name of [...PICTURES.map(([one]) => one + ".png"), path.basename(PACKED)]) {
