@@ -1,7 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { Stretches, reachOf } = require("../assets/js/webgpu-culling.js");
+const { Stretches, reachOf, canSift, versionOf } = require("../assets/js/webgpu-culling.js");
 
 test("stretches never overlap, and what is given back can be had again", () => {
     const pool = new Stretches(100), a = pool.take(40), b = pool.take(30), c = pool.take(30);
@@ -51,4 +51,14 @@ test("levels of detail meet where one becomes the other, and overlap where they 
     assert.deepEqual(reachOf({ role: "rest", near, far, follows: true }), [35, 1e9]);
     assert.deepEqual(reachOf({ role: "far", near, far }), [89, 1e9]);
     assert.deepEqual(reachOf(null), [0, 1e9]);
+});
+test("rocks and small plants are sifted like trees when they have a geometry of their own", () => {
+    const attribute = (/** @type {number} */ version) => ({ version });
+    const mesh = (/** @type {object} */ userData, /** @type {object} */ attributes) => ({ isInstancedMesh: true, userData, material: {},
+        instanceMatrix: attribute(3), instanceColor: null, geometry: { index: {}, attributes } });
+    assert.ok(canSift(mesh({}, { aFade: attribute(2) })), "a tree");
+    assert.ok(canSift(mesh({ sifted: true }, {})), "a rock");
+    assert.ok(!canSift(mesh({}, {})), "one that shares its geometry");
+    assert.equal(versionOf(mesh({}, { aFade: attribute(2) })), 5);
+    assert.equal(versionOf(mesh({ sifted: true }, {})), 3, "without fading and tint");
 });

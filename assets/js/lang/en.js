@@ -2010,11 +2010,11 @@
                 smoothedEdges: "Smoothing of edges",
                 thirdPixels: "a third of the pixels",
                 upscalingButAllPixels: "Upscaling, but with all pixels (comparison)",
-                skippingHiddenTreesComparison: "Skipping hidden trees (comparison)",
+                skippingHiddenTreesComparison: "Sorting out what is not seen (comparison)",
                 callsDrawCallsDecimal: "{calls} draw calls, {decimal} million triangles",
                 listPixelsUpscaledWidth: "{list} pixels, upscaled to {width} × {height}, quality: {quality}",
                 placePxPzText: "Place {px} / {pz} · height {py} m, {textContent}",
-                webGpuRoomTrees: "WebGPU, room for trees: {treeRoom}",
+                webGpuRoomTrees: "WebGPU, room for trees and rocks: {treeRoom}",
                 usedUsedWithoutGroups: "{used} % used, {without} groups without room",
                 preparingGraphics: "Preparing the graphics …",
                 ready: "Ready!"

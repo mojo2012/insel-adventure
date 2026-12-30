@@ -645,9 +645,10 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [x] Snow edges without blocky lines, lava without black dots from afar, no slivers of folded trees; WebGPU
   culls each level of detail to its own distance; a case for the smoothing of edges on the plate.
 - [x] Big crowns have flat stand-ins from afar like all others (540 -> 8 triangles).
-- [ ] Trees, plants and rocks still cost 4.9 of 26.3 ms at -148/-648 (4K, WebGPU, 2373 x 1264), though the trees there are only
-      about 100,000 triangles: look at the draw calls (641) next. The plate now lists the processor's share and trees alone.
-      Smoothing of edges costs 2.6 ms there.
+- [x] Measured at -148/-648 (4K, WebGPU): trees 1.5 ms, rocks and small plants 3.0 ms, 2.4 of it on the card. Those are now sifted one
+      by one like trees: about 750,000 triangles there, less than half of them in view. Smoothing of edges costs 2.4 ms.
+- [ ] Measure rocks and small plants again with that. Crag walls are drawn whole up to 170 m (5,488 triangles each); fewer
+      corners show at once, and hardly any lie hidden inside.
 - [ ] WebGPU: smoothing always takes 4 samples per pixel; try something cheaper on 4K and
       measure on the real card.
 - [x] Measured on 4K, WebGPU, high (two different places): 24 -> 52 pictures per second, a whole picture 64.7 -> 25.6 ms,
