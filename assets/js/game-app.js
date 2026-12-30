@@ -1639,9 +1639,9 @@
             minimap.toggleMap(false);
             document.body.classList.remove("menuOpen");
             $("endOverlay").classList.remove("open");
-            $("coldVin").style.opacity = 0;
-            $("heatVin").style.opacity = 0;
-            $("warn").classList.remove("show");
+            $("coldVin").style.opacity = "0";
+            $("heatVin").style.opacity = "0";
+            $("hurtVin").style.opacity = "0";
             forest.forestStreamer.update(S.px, S.pz, true);
             felling.deadwood.update(S.px, S.pz, true);
             instancing.updateChunkVisibility(S.px, S.pz);
@@ -2219,7 +2219,7 @@
             if (gameSettings.debug && S.health < 1) {
                 S.health = 1;
             }
-            needs.showWarning();
+            needs.showEdgeGlow();
             if (!S.sleeping && S.health <= 0) {
                 S.health = 0;
                 round.loseGame(downhill.takeFatal() || needs.deathReason(fatalFall));

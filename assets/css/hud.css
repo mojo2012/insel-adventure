@@ -7,17 +7,16 @@
  */
 
 /* ---------- slips of paper ---------- */
-#vitals, #toast, #warn, #prompt, #mpHud, #saveNote, #craftHome #craftPanel,
+#vitals, #toast, #prompt, #mpHud, #saveNote, #craftHome #craftPanel,
 #btnMultiplayer, #btnSettings, #updateNotice, .abtn {
   border: 1px solid transparent; border-image: url(../ui/slip.webp) 30 fill / 20px / 4px stretch; border-radius: 0;
   background: none; box-shadow: none; color: var(--ink); font-family: var(--serif); font-variant-numeric: lining-nums;
 }
 /* One line needs a picture of its own shape, or the paper looks squeezed. */
-#warn, #prompt, #saveNote, #btnMultiplayer, .abtn { border-image: url(../ui/label.webp) 24 33 fill / 16px 22px / 4px stretch; }
+#prompt, #saveNote, #btnMultiplayer, .abtn { border-image: url(../ui/label.webp) 24 33 fill / 16px 22px / 4px stretch; }
 #btnSettings { border-image: url(../ui/chip.webp) 27 fill / 18px / 4px stretch; }
-#warn, #prompt { padding: 8px 20px; }
+#prompt { padding: 8px 20px; }
 #toast { font-size: 19px; line-height: 1.25; font-weight: 700; }
-#warn { color: #1d3557; font-size: 17px; font-weight: 700; }
 #prompt { font-size: 16px; font-weight: 400; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 98px); }
 #prompt.show { opacity: 1; }
 #prompt b { color: var(--red); }
@@ -128,7 +127,7 @@
 @media (max-width: 700px) {
   #vitals { width: 162px; padding: 11px 12px 9px; }
   #mpHud { font-size: 14px; }
-  #toast, #warn, #prompt { font-size: 15.5px; padding: 8px 14px; }
+  #toast, #prompt { font-size: 15.5px; padding: 8px 14px; }
   #toast { max-height: 112px; }
   /* Below the map. */
   #craftHome { top: calc(max(12px, env(safe-area-inset-top)) + 184px); }
@@ -140,11 +139,10 @@
 @media (max-height: 520px) and (min-width: 560px) {
   #vitals { width: 172px; padding: 9px 12px 7px; }
   .vital { margin: 1px 0; }
-  #toast, #warn, #prompt { font-size: 15px; padding: 7px 14px; }
+  #toast, #prompt { font-size: 15px; padding: 7px 14px; }
   #toolbelt { padding: 9px; }
   /* Row three of the stack is not high enough: messages get a place of their own. */
-  body:not([data-dialog="storage"]) :is(#toast, #warn, #prompt) { position: fixed; left: 122px; top: calc(max(12px, env(safe-area-inset-top)) + 150px); max-width: calc(100vw - 380px); }
-  body:not([data-dialog="storage"]) #warn { top: calc(max(12px, env(safe-area-inset-top)) + 206px); }
+  body:not([data-dialog="storage"]) :is(#toast, #prompt) { position: fixed; left: 122px; top: calc(max(12px, env(safe-area-inset-top)) + 150px); max-width: calc(100vw - 380px); }
   body:not([data-dialog="storage"]) #prompt { top: auto; left: 150px; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 82px); }
 }
 @media (max-width: 900px) {

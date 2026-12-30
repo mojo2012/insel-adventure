@@ -16,7 +16,7 @@ function rule(selector) {
 test("persistent panels stack in the left column, in order", () => {
     const column = html.slice(html.indexOf('id="hudLeft"'), html.indexOf('id="hudBottomLeft"'));
     const order = ["vitals", "minimap", "mpHud",
-        "rail", "toast", "warn", "prompt", "saveNote", "craftHome"];
+        "rail", "toast", "prompt", "saveNote", "craftHome"];
     let last = -1;
     for (const id of order) {
         const at = column.indexOf('id="' + id + '"');
@@ -69,13 +69,13 @@ test("FPS and build info stack in the corner, clear of the tool belt", () => {
 });
 
 test("centre messages keep reserved slots between the side panels", () => {
-    const tops = ["#warn", "#toast", "#saveNote"].map((id) => {
+    const tops = ["#toast", "#saveNote"].map((id) => {
         const match = rule(id).match(/top: calc\(max\(12px, env\(safe-area-inset-top\)\) \+ (\d+)px\)/);
         assert.ok(match, id + " has a reserved centre slot");
         return Number(match[1]);
     });
     assert.deepEqual(tops, [...tops].sort((a, b) => a - b));
-    for (const id of ["#warn", "#toast", "#saveNote"]) {
+    for (const id of ["#toast", "#saveNote"]) {
         assert.match(rule(id), /max-width: min\(560px, calc\(100vw - 680px\)\)/, id);
     }
     /* The prompt stands right of the column, above the tool belt. */
@@ -86,11 +86,11 @@ test("centre messages keep reserved slots between the side panels", () => {
 test("build and storage panels keep clear of the left column", () => {
     assert.match(rule("#storagePanel"), /width: min\(470px, calc\(100vw - 356px\)\)/);
     /* Beside the chest, messages join the column, the map goes. */
-    assert.match(html, /body\[data-dialog="storage"\] :is\(#toast, #warn\)/);
+    assert.match(html, /body\[data-dialog="storage"\] #toast/);
     assert.match(html, /body\[data-dialog="storage"\] #minimap \{ display: none; \}/);
     /* The open book covers the HUD: only messages stay, on top of it. */
     const book = fs.readFileSync(require("node:path").join(__dirname, "../assets/css/fieldbook.css"), "utf8");
-    assert.match(book, /\[data-dialog="build"\][^{]*#hudLeft > :not\(#toast, #warn\) \{ display: none; \}/);
+    assert.match(book, /\[data-dialog="build"\][^{]*#hudLeft > :not\(#toast\) \{ display: none; \}/);
     assert.match(html, /body\.dialogOpen #mpHud, body\.dialogOpen #perfMeter \{ display: none; \}/);
     /* The expanded map is the only panel on screen. */
     assert.match(html, /body\[data-dialog="map"\] #hudLeft > :not\(#minimap\)/);
@@ -100,8 +100,8 @@ test("narrow and landscape screens keep every panel in its slot", () => {
     /* Under 900px the centre slots join the column. */
     const narrow = html.slice(html.indexOf("@media (max-width: 900px)"),
         html.indexOf("@media (max-width: 700px)"));
-    assert.match(narrow, /#toast, #warn, #prompt, #saveNote \{\s*position: static/);
-    assert.match(narrow, /#toast\.show, #warn\.show, #prompt\.show, #saveNote\.show \{ display: block/);
+    assert.match(narrow, /#toast, #prompt, #saveNote \{\s*position: static/);
+    assert.match(narrow, /#toast\.show, #prompt\.show, #saveNote\.show \{ display: block/);
     /* On phones room/chat and crafting take reserved right slots,
        below the top bar and below each other, beside the map. */
     const phone = html.slice(html.indexOf("@media (max-width: 700px)"),

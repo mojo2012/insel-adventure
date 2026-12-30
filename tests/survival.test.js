@@ -69,13 +69,24 @@ test("lava heat hurts by proximity, and touching lava is death", () => {
     assert.equal(touched.lavaTouch, true);
     assert.equal(death.lavaDeath, true);
 
-    // The frame glows like the cold one, and the warning names the lava.
+    // The left and right edges glow like the cold one, and a toast names the lava.
     const html = require("./page-source.js").html;
     const app = require("./app-source.js").appSource;
-    assert.match(html, /id="heatVin"/);
-    assert.match(html, /#heatVin \{[^}]*rgba\(255,92,20/);
-    assert.match(app, /\$\("heatVin"\)\.style\.opacity = S\.heat/);
-    assert.match(app, /S\.heat > NEEDS\.heat\.warns \?[^:]*"Die Lava glüht!/);
+    assert.match(html, /id="heatVin" class="edgeGlow"/);
+    assert.match(html, /#heatVin \{ --glow: 255 92 20;/);
+    assert.match(html, /\.edgeGlow \{[^}]*linear-gradient\(to right/);
+    assert.match(html, /\.edgeGlow \{[^}]*linear-gradient\(to left/);
+    assert.doesNotMatch(html, /\.edgeGlow \{[^}]*linear-gradient\(to (top|bottom)/);
+    assert.match(app, /glow\("heatVin", S\.heat/);
+    // The glow pulses like a heartbeat, driven in the game loop:
+    // a double beat with a pause, scaling the level, so an off
+    // glow stays off. No CSS animation: a variable inside
+    // keyframes did not pulse on every browser.
+    assert.doesNotMatch(html, /edgeHeartbeat/);
+    assert.match(app, /function heartbeat\(nowMs\)/);
+    assert.match(app, /pulseSeconds/);
+    assert.match(app, /style\.opacity = String\(shown\[id\] \* pulse\)/);
+    assert.match(app, /survivalFlags\.heat\) \{\s*toast\("Die Lava glüht!/);
     assert.match(app, /if \(S\.lavaTouch\) \{\s*return "Die Lava hat dich erwischt/);
 });
 

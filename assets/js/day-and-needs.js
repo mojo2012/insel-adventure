@@ -40,7 +40,7 @@
 
     function create(game) {
         const {
-            S, SIGHTS, parts, hud, logbook, pits, treeWork, round, sound, saving, places, sights, home, resting, prompt,
+            S, SIGHTS, parts, hud, logbook, pits, treeWork, round, sound, saving, places, sights, home, resting,
             camera, atmosphere, groundH
         } = game;
         const { Fire, Hearth } = InselAdventure.Abilities;
@@ -125,31 +125,54 @@
                 hud.toast(phrase("game.getUpAgainCant"));
             }
         }
-        /** The most urgent need as a line on the screen. */
+        /* Hurt, cold and heat glow at the left and right edge of the
+           screen: narrow and strong, one shared shape for all three,
+           fading out fast. The bars carry hunger, thirst and stamina,
+           the breath row the air. */
+        const EDGE = InselAdventure.GameData.display.edgeGlow;
+        document.documentElement.style.setProperty("--edge-glow-width", EDGE.widthVmin + "vmin");
+        document.documentElement.style.setProperty("--edge-glow-strength", String(EDGE.strength));
+        /* Lub-dub, then the pause: the heartbeat factor, 1 on the
+           first beat, dipping between beats, weaker on the second.
+           Driven here every frame, not by a CSS animation, because
+           a variable inside keyframes did not pulse everywhere. */
+        function heartbeat(nowMs) {
+            const phase = (nowMs / EDGE.millisPerSecond % EDGE.pulseSeconds) / EDGE.pulseSeconds;
+            function beat(centre) {
+                const away = Math.min(Math.abs(phase - centre), 1 - Math.abs(phase - centre));
+                return Math.exp(-((away / EDGE.beatWidth) ** 2));
+            }
+            const lift = Math.max(beat(EDGE.firstBeat), EDGE.pulseSecond * beat(EDGE.secondBeat));
+            return (1 - EDGE.pulseDepth) + EDGE.pulseDepth * lift;
+        }
+        /* The shown level of each glow, eased toward its target so
+           it fades in and out instead of switching. */
+        const shown = { hurtVin: 0, coldVin: 0, heatVin: 0 };
+        let lastGlowMs = null;
+        function glow(id, target, pulse, ease) {
+            shown[id] += (target - shown[id]) * ease;
+            if (target === 0 && shown[id] < EDGE.beatWidth * EDGE.beatWidth) {
+                shown[id] = 0;
+            }
+            $(id).style.opacity = String(shown[id] * pulse);
+        }
         let /** @type {number | null} */ lastHealth = null, hurtGlow = 0;
-        function showWarning() {
+        function showEdgeGlow() {
             /* Taking damage flashes the same frame as heat and cold, in red. */
             if (lastHealth !== null && S.health < lastHealth) {
                 hurtGlow = Math.min(1, 0.35 + (lastHealth - S.health) * 0.08);
             }
             lastHealth = S.health;
             hurtGlow = Math.max(0, hurtGlow - 0.03);
-            $("hurtVin").style.opacity = hurtGlow;
-            $("coldVin").style.opacity = S.cold ? 1 : 0;
+            const nowMs = performance.now();
+            const dt = lastGlowMs === null ? 0 : (nowMs - lastGlowMs) / EDGE.millisPerSecond;
+            lastGlowMs = nowMs;
+            const ease = 1 - Math.exp(-dt / EDGE.fadeSeconds), pulse = heartbeat(nowMs);
+            glow("hurtVin", hurtGlow, pulse, ease);
+            glow("coldVin", S.cold ? 1 : 0, pulse, ease);
             /* A gentle glow in the pleasant band, the warning glow only above it. */
-            $("heatVin").style.opacity = S.heat > NEEDS.heat.hurts ? Math.min(1, 0.25 + S.heat) :
-                S.heat >= NEEDS.heat.warms ? 0.12 : 0;
-            const warn = $("warn"), text =
-        S.diving && S.breath < NEEDS.low.breath ? phrase("game.airRunningLowSurface") :
-            S.heat > NEEDS.heat.warns ? phrase("game.lavaGlowingHotMove") :
-                S.cold ? phrase("game.coldBuildCampfireGet") :
-                    S.thirst < NEEDS.low.thirst ? phrase("game.veryThirstyDrinkRiver") :
-                        S.hunger < NEEDS.low.hunger ? phrase("game.ravenous") :
-                            S.stamina < NEEDS.low.stamina ? phrase("game.exhaustedRestSitDown") : "";
-            if (text) {
-                prompt.setHtml(warn, text);
-            }
-            warn.classList.toggle("show", !!text);
+            glow("heatVin", S.heat > NEEDS.heat.hurts ? Math.min(1, 0.25 + S.heat) :
+                S.heat >= NEEDS.heat.warms ? 0.12 : 0, pulse, ease);
         }
         function deathReason(fell) {
             if (S.lavaTouch) {
@@ -173,7 +196,7 @@
             return phrase("game.coldNightGotCampfire");
         }
         return {
-            advanceDay, discoverSights, survive, showWarning, deathReason
+            advanceDay, discoverSights, survive, showEdgeGlow, deathReason
         };
     }
 

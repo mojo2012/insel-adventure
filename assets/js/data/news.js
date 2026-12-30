@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Verbessert", title: "Weniger Text, klarer Rand",
+            text: "Die Warnzeile oben in der Mitte ist weg: Hunger, Durst und Erschöpfung zeigen die Balken links oben, die Luft ihre eigene Zeile. Kälte, Hitze und Schmerz glühen jetzt schmal und kräftig am linken und rechten Bildschirmrand statt nur in den Ecken, laufen schnell aus und pulsieren dabei wie ein Herzschlag.",
+            en: { title: "Less text, a clearer edge",
+                text: "The warning line at the top centre is gone: hunger, thirst and exhaustion show on the bars at the top left, air on its own row. Cold, heat and pain now glow narrow and strong along the left and right screen edges instead of only in the corners, fade out fast and pulse like a heartbeat while they last." } },
         { tag: "Verbessert", title: "Karte und Kompass in einem Ring",
             text: "Kompass, Wegpunktpfeil und kleine Karte sind jetzt eins: ein Lederring rechts oben mit den Himmelsrichtungen, in dem ein roter Pfeil zum Wegpunkt zeigt. Die Einstellungen öffnest du mit Esc, wenn sonst nichts offen ist; Zahnrad und Fragezeichen sind weg, am Handy bleibt das Zahnrad.",
             en: { title: "Map and compass in one ring",

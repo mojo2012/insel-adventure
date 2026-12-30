@@ -10,6 +10,21 @@
         phone: { narrower: 900, quarter: 90 },
         /* Standard mapping button numbers: start is the menu button,
            the pad walks like the left stick. */
-        pad: { start: 9, up: 12, down: 13, left: 14, right: 15 }
+        pad: { start: 9, up: 12, down: 13, left: 14, right: 15 },
+        /* Hurt, cold and heat at the left and right screen edges only:
+           widthVmin is how far the glow reaches in, in percent of the
+           smaller screen side; strength is its opacity at the very
+           edge, 0 to 1; fadeSeconds is how fast it fades out. The
+           glow pulses like a heartbeat while it is on: pulseSeconds
+           is one double beat with its pause, pulseDepth is the share
+           of the strength it dips by between beats, 0 to 1, and
+           pulseSecond is the second beat's strength as a share of
+           the first, firstBeat and secondBeat are where the beats
+           fall in the cycle, 0 to 1, and beatWidth is how wide one
+           beat is, in the same share of the cycle. */
+        edgeGlow: { widthVmin: 5.5, strength: 0.85, fadeSeconds: 0.35,
+            pulseSeconds: 1.1, pulseDepth: 0.45, pulseSecond: 0.75,
+            firstBeat: 0.1, secondBeat: 0.34, beatWidth: 0.07,
+            millisPerSecond: 1000 }
     };
 })(typeof window !== "undefined" ? window : globalThis);

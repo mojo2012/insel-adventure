@@ -137,9 +137,9 @@ body[data-dialog="build"] #dim, body[data-dialog="map"] #dim { display: block; }
 #buildPanel { position: fixed; left: 50%; top: 50%; z-index: 18; transform: translate(-50%, -50%); }
 /* The book lies on top of everything; only messages stay, on its lower edge. */
 body:is([data-dialog="build"], [data-dialog="inventory"]) :is(#topBar, #toolbelt, #hudBottomLeft),
-body:is([data-dialog="build"], [data-dialog="inventory"]) #hudLeft > :not(#toast, #warn) { display: none; }
+body:is([data-dialog="build"], [data-dialog="inventory"]) #hudLeft > :not(#toast) { display: none; }
 body:is([data-dialog="build"], [data-dialog="inventory"]) #hudLeft { z-index: 40; }
-body:is([data-dialog="build"], [data-dialog="inventory"]) :is(#toast, #warn) { position: fixed; left: 50%; right: auto; top: auto; bottom: 10px; width: max-content; max-width: min(620px, 92vw); transform: translateX(-50%); z-index: 41; }
+body:is([data-dialog="build"], [data-dialog="inventory"]) #toast { position: fixed; left: 50%; right: auto; top: auto; bottom: 10px; width: max-content; max-width: min(620px, 92vw); transform: translateX(-50%); z-index: 41; }
 #buildIntro { font-size: max(17px, calc(22 * var(--u))); color: var(--soft); margin: 0 0 6px; }
 #buildTiers { display: flex; gap: 8px; margin: 2px 0 8px; }
 #buildTiers[hidden] { display: none; }

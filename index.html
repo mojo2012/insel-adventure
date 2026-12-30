@@ -216,21 +216,21 @@
      join the left column, so none of them can slide under the panel. The room/chat
      panel and the debug meter step aside for every dialog. */
   body.dialogOpen #mpHud, body.dialogOpen #perfMeter { display: none; }
-  body[data-dialog="storage"] :is(#toast, #warn) {
+  body[data-dialog="storage"] #toast {
     position: static; transform: none; left: auto; right: auto; top: auto; bottom: auto;
     width: fit-content; max-width: min(320px, calc(100vw - 24px));
     flex: 0 1 auto; min-height: 0; overflow: hidden;
   }
   body[data-dialog="storage"] #minimap { display: none; }
-  body[data-dialog="storage"] :is(#toast, #warn) { display: none; text-align: left; }
-  body[data-dialog="storage"] :is(#toast.show, #warn.show) { display: block; opacity: 1; }
+  body[data-dialog="storage"] #toast { display: none; text-align: left; }
+  body[data-dialog="storage"] #toast.show { display: block; opacity: 1; }
   /* The expanded map is the only panel on screen. */
   body[data-dialog="map"] #hudLeft > :not(#minimap),
   body[data-dialog="map"] :is(#hudBottomLeft, #toolbelt, #actions, #joy) { display: none; }
   @media (max-width: 860px) {
     body[data-dialog="storage"] :is(#rail, #vitals) { display: none; }
-    /* Toast and warning share the strip above the panel. */
-    body[data-dialog="storage"] :is(#toast, #warn) {
+    /* The toast takes the strip above the panel. */
+    body[data-dialog="storage"] #toast {
       max-height: 34px; padding: 5px 12px; font-size: 13px; line-height: 1.25; border-radius: 14px;
     }
   }
@@ -355,15 +355,7 @@
     mask: radial-gradient(circle, transparent 62%, #000 64%);
   }
   /* Centre message slots with reserved heights, from the top edge down,
-     between the left column and the map: warning, then toast, then the save note. */
-  #warn {
-    position: fixed; left: 50%; transform: translateX(-50%);
-    top: calc(max(12px, env(safe-area-inset-top)) + 0px);
-    padding: 8px 18px; border-radius: 999px; font-size: 15px; font-weight: 800; color: #cfe4ff;
-    background: rgba(16,38,84,.7); border: 1px solid rgba(160,190,255,.5);
-    opacity: 0; transition: opacity .3s ease; pointer-events: none; text-align: center;
-    width: fit-content; max-width: min(560px, calc(100vw - 680px)); max-height: 54px; overflow: hidden;
-  }
+     between the left column and the map: toast, then the save note. */
   #toast {
     position: fixed; left: 50%;
     top: calc(max(12px, env(safe-area-inset-top)) + 62px); transform: translate(-50%, -8px);
@@ -372,19 +364,22 @@
     width: fit-content; max-width: min(560px, calc(100vw - 680px)); max-height: 88px; overflow: hidden;
   }
   #toast.show { opacity: 1; transform: translate(-50%, 0); }
-  #warn.show { opacity: 1; }
-  #coldVin {
-    position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity 1s ease;
-    background: radial-gradient(ellipse at center, transparent 76%, rgba(70,120,220,.45) 100%);
+  /* Hurt, cold and heat: one shared glow at the left and right edge
+     only, narrow and strong, fading out fast and pulsing like a
+     heartbeat while it is on; width, strength, fade and pulse come
+     from data/display.js. The game sets the opacity every frame,
+     level times heartbeat, so an off glow stays off; no CSS
+     animation, because a variable inside keyframes did not pulse
+     on every browser. */
+  .edgeGlow {
+    position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0;
+    background:
+      linear-gradient(to right, rgb(var(--glow) / var(--edge-glow-strength, .85)), transparent var(--edge-glow-width, 5.5vmin)),
+      linear-gradient(to left, rgb(var(--glow) / var(--edge-glow-strength, .85)), transparent var(--edge-glow-width, 5.5vmin));
   }
-  #heatVin {
-    position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity .6s ease;
-    background: radial-gradient(ellipse at center, transparent 73%, rgba(255,92,20,.55) 100%);
-  }
-  #hurtVin {
-    position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity .5s ease;
-    background: radial-gradient(ellipse at center, transparent 73%, rgba(220,30,20,.60) 100%);
-  }
+  #coldVin { --glow: 70 120 220; }
+  #heatVin { --glow: 255 92 20; }
+  #hurtVin { --glow: 220 30 20; }
   #fade { position: fixed; inset: 0; background: #04070f; z-index: 20; opacity: 0; pointer-events: none; transition: opacity .9s ease; }
   #fade.on { opacity: 1; }
 
@@ -545,15 +540,14 @@
   /* Narrow screens have no free corner: map and messages join the left column in flow. Short
      screens lay the icon rail out as a row to save height. */
   @media (max-width: 900px) {
-    #toast, #warn, #prompt, #saveNote {
+    #toast, #prompt, #saveNote {
       position: static; transform: none; left: auto; right: auto; top: auto; bottom: auto;
       width: fit-content; max-width: min(320px, calc(100vw - 24px));
       flex: 0 1 auto; min-height: 0; overflow: hidden;
     }
-    #toast, #warn, #prompt, #saveNote { display: none; text-align: left; }
-    #toast.show, #warn.show, #prompt.show, #saveNote.show { display: block; opacity: 1; }
+    #toast, #prompt, #saveNote { display: none; text-align: left; }
+    #toast.show, #prompt.show, #saveNote.show { display: block; opacity: 1; }
     #prompt.show { opacity: .86; }
-    #warn { white-space: normal; }
     #updateNotice { top: calc(max(12px, env(safe-area-inset-top)) + 54px); }
     #perfMeter { top: calc(max(12px, env(safe-area-inset-top)) + 118px); max-height: calc(100vh - 210px); }
   }
@@ -598,7 +592,6 @@
     /* What waits in the queue is listed in the build panel. */
     #craftHome .craftQueue { display: none; }
     #toast { font-size: 15px; border-radius: 18px; }
-    #warn { font-size: 13px; }
     #joy { width: 112px; height: 112px; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 84px); }
     #prompt { font-size: 14px; }
     #btnSettings { width: 44px; min-height: 44px; }
@@ -612,15 +605,14 @@
       bottom: auto; max-width: calc(100vw - 292px);
       max-height: calc(100dvh - 176px);
     }
-    #toast, #warn, #prompt, #saveNote {
+    #toast, #prompt, #saveNote {
       position: static; transform: none; left: auto; right: auto; top: auto; bottom: auto;
       width: fit-content; max-width: min(320px, calc(100vw - 292px));
       flex: 0 1 auto; min-height: 0; overflow: hidden;
     }
-    #toast, #warn, #prompt, #saveNote { display: none; text-align: left; }
-    #toast.show, #warn.show, #prompt.show, #saveNote.show { display: block; opacity: 1; }
+    #toast, #prompt, #saveNote { display: none; text-align: left; }
+    #toast.show, #prompt.show, #saveNote.show { display: block; opacity: 1; }
     #prompt.show { opacity: .86; }
-    #warn { white-space: normal; }
     #mpHud {
       position: fixed; left: auto; right: 12px; width: 260px;
       top: calc(max(12px, env(safe-area-inset-top)) + 52px); max-height: 84px;
@@ -647,7 +639,6 @@
     .toolSlot svg { width: 26px; height: 26px; }
     #craftHome .craftQueue { display: none; }
     #toast { font-size: 14px; border-radius: 16px; padding: 7px 14px; }
-    #warn { font-size: 13px; }
     #storagePanel { bottom: 10px; max-height: calc(100dvh - 20px); left: auto; right: 12px; width: min(430px, calc(100vw - 236px)); z-index: 9; }
     body[data-dialog="storage"] :is(#rail, #toolbelt) { display: none; }
     /* The panel takes the right side; the stack keeps the strip
@@ -670,9 +661,9 @@
 <nav id="topBar" data-text-label="page.menuBar">
   <button id="btnSettings" type="button" data-text-label="page.openSettings" aria-expanded="false" data-text-title="page.settings"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L14.9 3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4L6.4 11a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/></svg></button>
 </nav>
-<div id="coldVin"></div>
-<div id="heatVin"></div>
-<div id="hurtVin"></div>
+<div id="coldVin" class="edgeGlow"></div>
+<div id="heatVin" class="edgeGlow"></div>
+<div id="hurtVin" class="edgeGlow"></div>
 <div id="underwater"></div>
 
 <div id="dim"></div>
@@ -735,7 +726,6 @@
 </nav>
 
 <div id="toast" class="plate"></div>
-<div id="warn"></div>
 <div id="prompt" class="plate"></div>
 <div id="saveNote" aria-live="polite"></div>
 <div id="craftHome"><div id="craftPanel" class="plate" aria-live="polite"></div></div>

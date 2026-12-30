@@ -35,9 +35,6 @@
            Between warms and hurts lies the pleasant band: the lava keeps the
            night cold away and does not hurt yet. */
         heat: { health: 2.4, warms: 0.06, hurts: 0.405, warns: 0.45, again: 0.2 },
-        /* Below these a line on the screen warns. */
-        low: { breath: 38, thirst: 18, hunger: 18, stamina: 15 },
-
         sleep: {
             /* hour: until then; hours: so long. nap: so near to the hour it means the next day. Names are in lang/. */
             choices: [{ id: "evening", hour: 19 }, { id: "morning", hour: 7 }, { id: "noon", hour: 12 }, { id: "hours3", hours: 3 }, { id: "hours8", hours: 8 }, { id: "hours12", hours: 12 }],
