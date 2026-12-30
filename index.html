@@ -38,12 +38,12 @@
   .plate.dlg { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 
   /* ---------- HUD layout: reserved slots, panels never overlap ----------
-     The left column stacks vitals, clock, minimap, the
+     The left column stacks vitals, minimap, the
      multiplayer room/chat panel, the icon rail, messages and the
      crafting progress in flow. Whatever grows - the breath row, chat
      lines, a longer craft queue - pushes the panels below it or
      scrolls inside its own slot, it never covers a neighbour. On wide
-     screens map and clock stand at the top right and the messages in
+     screens the map stands at the top right and the messages in
      fixed centre slots with reserved heights; on narrow screens they
      join the column. The bottom of the column
      keeps clear of the tool belt, and of the joystick on touch
@@ -93,19 +93,6 @@
   .vital.low .bar { animation: pulse 1s ease-in-out infinite; }
   @keyframes pulse { 50% { box-shadow: 0 0 0 2px rgba(240,90,70,.75); } }
 
-  /* ---------- HUD: clock ---------- */
-  /* Day and weather under the round map. */
-  #clock {
-    position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 262px); height: 30px; box-sizing: border-box; right: 12px;
-    max-width: calc(100vw - 24px); white-space: nowrap;
-    padding: 3px 12px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; border-radius: 11px;
-    display: flex; gap: 7px; align-items: center;
-  }
-  #clock .dot { flex: 0 0 auto; }
-  #clockTxt { overflow: hidden; text-overflow: ellipsis; }
-  #clock .dot { width: 9px; height: 9px; border-radius: 50%; background: #ffd97a; box-shadow: 0 0 8px #ffd97a; }
-  #clock.night .dot { background: #b9c8ff; box-shadow: 0 0 8px #b9c8ff; }
-
   /* ---------- HUD: minimap (looks and large map: fieldbook.css) ---------- */
   #minimap { position: relative; width: 230px; height: 230px; cursor: pointer; }
   /* Wide screens: the map with its ring in the top right corner, the
@@ -125,9 +112,9 @@
     max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
 
-  /* Under the map and the clock, or under the gear on touch screens. */
+  /* Under the map, or under the gear on touch screens. */
   #updateNotice {
-    position: fixed; right: 12px; top: calc(max(12px, env(safe-area-inset-top)) + 302px); z-index: 19;
+    position: fixed; right: 12px; top: calc(max(12px, env(safe-area-inset-top)) + 262px); z-index: 19;
     max-width: calc(100vw - 24px);
     padding: 9px 14px; border-radius: 12px; border: 1px solid rgba(255,217,122,.6); cursor: pointer;
     background: rgba(10,32,38,.85); color: #f4f1e6; font: inherit; font-size: 13px;
@@ -225,11 +212,11 @@
   body.dialogOpen #craftHome { display: none; }
   @media (max-width: 860px) { body.dialogOpen #actions, body.dialogOpen #joy { display: none; } }
   @media (pointer: coarse) { body.dialogOpen #actions, body.dialogOpen #joy { display: none; } }
-  /* While the storage panel is open, the map goes, clock and messages
+  /* While the storage panel is open, the map goes and messages
      join the left column, so none of them can slide under the panel. The room/chat
      panel and the debug meter step aside for every dialog. */
   body.dialogOpen #mpHud, body.dialogOpen #perfMeter { display: none; }
-  body[data-dialog="storage"] :is(#clock, #toast, #warn) {
+  body[data-dialog="storage"] :is(#toast, #warn) {
     position: static; transform: none; left: auto; right: auto; top: auto; bottom: auto;
     width: fit-content; max-width: min(320px, calc(100vw - 24px));
     flex: 0 1 auto; min-height: 0; overflow: hidden;
@@ -241,7 +228,7 @@
   body[data-dialog="map"] #hudLeft > :not(#minimap),
   body[data-dialog="map"] :is(#hudBottomLeft, #toolbelt, #actions, #joy) { display: none; }
   @media (max-width: 860px) {
-    body[data-dialog="storage"] :is(#rail, #vitals, #clock) { display: none; }
+    body[data-dialog="storage"] :is(#rail, #vitals) { display: none; }
     /* Toast and warning share the strip above the panel. */
     body[data-dialog="storage"] :is(#toast, #warn) {
       max-height: 34px; padding: 5px 12px; font-size: 13px; line-height: 1.25; border-radius: 14px;
@@ -555,11 +542,10 @@
     font-family: ui-monospace, monospace; white-space: pre-wrap; word-break: break-word;
   }
 
-  /* Narrow screens have no free corner: map, clock
-     and messages join the left column in flow. Short
+  /* Narrow screens have no free corner: map and messages join the left column in flow. Short
      screens lay the icon rail out as a row to save height. */
   @media (max-width: 900px) {
-    #clock, #toast, #warn, #prompt, #saveNote {
+    #toast, #warn, #prompt, #saveNote {
       position: static; transform: none; left: auto; right: auto; top: auto; bottom: auto;
       width: fit-content; max-width: min(320px, calc(100vw - 24px));
       flex: 0 1 auto; min-height: 0; overflow: hidden;
@@ -588,12 +574,6 @@
     }
     #craftPanel { width: auto; max-width: none; max-height: 80px; padding: 8px 10px; }
     #vitals { width: 152px; padding: 8px 10px; }
-    #clock {
-      /* Narrow enough to stay left of the room/chat slot; the text
-         wraps to a second line instead of being cut off. */
-      max-width: min(164px, calc(100vw - 212px)); padding: 3px 9px; font-size: 12px; gap: 5px;
-      white-space: normal; line-height: 1.25;
-    }
     #minimap { width: 98px; height: 98px; }
     #minimap .maplbl { display: none; }
     #fpsCounter { display: none; } /* no free corner left */
@@ -632,7 +612,7 @@
       bottom: auto; max-width: calc(100vw - 292px);
       max-height: calc(100dvh - 176px);
     }
-    #clock, #toast, #warn, #prompt, #saveNote {
+    #toast, #warn, #prompt, #saveNote {
       position: static; transform: none; left: auto; right: auto; top: auto; bottom: auto;
       width: fit-content; max-width: min(320px, calc(100vw - 292px));
       flex: 0 1 auto; min-height: 0; overflow: hidden;
@@ -654,7 +634,6 @@
     #minimap:not(.expanded) .maplbl { display: none; }
     #updateNotice { top: calc(max(12px, env(safe-area-inset-top)) + 54px); }
     #perfMeter { top: calc(max(12px, env(safe-area-inset-top)) + 118px); max-height: calc(100vh - 210px); }
-    #clock { font-size: 12px; }
     #rail { flex-direction: row; gap: 6px; }
     .railBtn { width: 44px; height: 44px; border-radius: 12px; }
     .railBtn svg { width: 26px; height: 26px; }
@@ -672,10 +651,9 @@
     #storagePanel { bottom: 10px; max-height: calc(100dvh - 20px); left: auto; right: 12px; width: min(430px, calc(100vw - 236px)); z-index: 9; }
     body[data-dialog="storage"] :is(#rail, #toolbelt) { display: none; }
     /* The panel takes the right side; the stack keeps the strip
-       left of it, with vitals, clock and messages only. */
+       left of it, with vitals and messages only. */
     body[data-dialog="storage"] #hudLeft { max-width: calc(100vw - 454px); }
     body[data-dialog="storage"] #vitals { display: block; }
-    body[data-dialog="storage"] #clock { display: flex; }
     body[data-dialog="storage"] #toast { font-size: 12.5px; }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -721,8 +699,6 @@
     <div class="bar"><div class="fill" id="breathFill"></div></div><div class="num" id="breathNum">100</div>
   </div>
 </div>
-
-<div id="clock" class="plate"><span class="dot"></span><span id="clockTxt" data-text="page.day1Spring07"></span></div>
 
 <div id="minimap" role="button" data-text-label="page.enlargeIslandMap">
   <canvas id="mapCanvas" width="520" height="520"></canvas>

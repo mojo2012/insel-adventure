@@ -585,9 +585,9 @@
             e.preventDefault();
         });
 
-        /* Gamepad: left stick walks, right stick looks, A acts (E), LT
-           collects (F), B jumps, X opens the choice (G), Y eats, LB/RB
-           cycle the tools.
+        /* Gamepad: left stick and the pad walk, right stick looks, A acts
+           (E), LT collects (F), B jumps, X opens the choice (G), Y eats,
+           LB/RB cycle the tools, Start is Esc.
            Any gamepad activity switches to autofocus, like keys and touch. */
         const padVec = { x: 0, y: 0 };
         let padButtons = [];
@@ -618,15 +618,23 @@
             if (lx || ly || rx || ry || pressed.some(Boolean)) {
                 setInputMode("gamepad");
             }
+            const PAD = InselAdventure.GameData.display.pad;
+            function tapped(n) {
+                return pressed[n] && !padButtons[n];
+            }
+            /* Start goes through the very same key handling as Esc: it
+               closes what is open and otherwise opens the settings. */
+            if (tapped(PAD.start)) {
+                window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }));
+            }
             if (document.body.classList.contains("dialogOpen")) {
                 holdRelease("pad"); holdRelease("collectPad"); padButtons = pressed; return;
             }
-            padVec.x = lx; padVec.y = ly;
+            /* The pad feeds the same vector as the left stick. */
+            padVec.x = clamp(lx + (pressed[PAD.right] ? 1 : 0) - (pressed[PAD.left] ? 1 : 0), -1, 1);
+            padVec.y = clamp(ly + (pressed[PAD.down] ? 1 : 0) - (pressed[PAD.up] ? 1 : 0), -1, 1);
             if (rx || ry) {
                 look(rx * dt * 430, ry * dt * 300);
-            }
-            function tapped(n) {
-                return pressed[n] && !padButtons[n];
             }
             if (typeof bowAim !== "undefined" && pressed[7] && !bowDrawing() &&
           canAim(S.tools.equipped) &&

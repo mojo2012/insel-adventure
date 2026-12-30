@@ -160,8 +160,6 @@ test("dialog, world advance and season HUD are wired in the game", () => {
     assert.match(app, /advanceCraftingForSleep\(seconds\)/);
     assert.match(app, /updateWeather\(0\)/);
     assert.match(app, /saveGame\("action"\)/);
-    // Season beside the day in the HUD, compact on mobile.
-    assert.match(app, /IA\.TimeSystem\.seasonForDay\(S\.day\)/);
-    assert.match(html, /Tag 1 · Frühling · 07:30/);
-    assert.match(html, /#clock \{[^}]*max-width: calc\(100vw - 24px\)/s);
+    // No day panel in the HUD any more.
+    assert.ok(!html.includes('id="clock"'));
 });

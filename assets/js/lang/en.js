@@ -2031,8 +2031,7 @@
                 putOutTorch: "Put out the torch",
                 lightCarbideLampNever: "Light the carbide lamp (never burns down)",
                 lightTorchUses1: "Light a torch (uses 1, burns for five minutes)",
-                noTorchMakeSome: "No torch with you — make some from 1 birch glue and 1 wood (key B, Supplies)",
-                dayDaySeasonClock: "Day {day} · {season} · {clock} · {label}"
+                noTorchMakeSome: "No torch with you — make some from 1 birch glue and 1 wood (key B, Supplies)"
             },
             gathering: {
                 exhaustedRestSitDown: "You are exhausted. Rest or sit down (key X).",
@@ -2649,7 +2648,6 @@
                 openSettings: "Open settings",
                 settings: "Settings",
                 air: "Air",
-                day1Spring07: "Day 1 · Spring · 07:30",
                 enlargeIslandMap: "Enlarge island map",
                 legend: "Legend",
                 closeMap: "Close map",

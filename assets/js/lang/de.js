@@ -2031,8 +2031,7 @@
                 putOutTorch: "Fackel löschen",
                 lightCarbideLampNever: "Karbidlampe anzünden (brennt nicht ab)",
                 lightTorchUses1: "Fackel anzünden (verbraucht 1, brennt fünf Minuten)",
-                noTorchMakeSome: "Keine Fackel dabei — aus 1 Birkenkleber und 1 Holz herstellen (Taste B, Versorgung)",
-                dayDaySeasonClock: "Tag {day} · {season} · {clock} · {label}"
+                noTorchMakeSome: "Keine Fackel dabei — aus 1 Birkenkleber und 1 Holz herstellen (Taste B, Versorgung)"
             },
             gathering: {
                 exhaustedRestSitDown: "Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).",
@@ -2649,7 +2648,6 @@
                 openSettings: "Einstellungen öffnen",
                 settings: "Einstellungen",
                 air: "Luft",
-                day1Spring07: "Tag 1 · Frühling · 07:30",
                 enlargeIslandMap: "Inselkarte vergrößern",
                 legend: "Zeichen",
                 closeMap: "Karte schließen",
