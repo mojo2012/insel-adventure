@@ -215,7 +215,7 @@ Done with steps 1 and 3 of "The island as a file" below; the ground follows with
 ### So that others find their way
 
 - [ ] Types for every parameter and every look into a list, file by file, the small ones first:
-      `tools/types.js` counts what is left (12,500 places). Three.js itself is still `any`; with the
+      `tools/types.js` counts what is left (9,979 places). Three.js itself is still `any`; with the
       types of `@types/three` the check would see far more.
 - [ ] `RiverSystem.info` in `terrain-model.js` takes the length of the wrong stretch for the steepness of a
       river. Correcting it moves the river beds, so it needs a way to carry over old saves.
@@ -239,29 +239,29 @@ file get more. The game must not change on the way: compare old and new with the
 - [x] Felled trees and storms, trenches and dams, the balloon in the wind: `data/felling.js`, `data/trenches.js`,
       `data/balloon.js`.
 
-Still open, 12,294 bare numbers as of 30 December 2026 (`tools/numbers.json` has every file; the counts below are from the
-day before, when it was 14,000):
+Still open, 12,294 bare numbers as of 30 December 2026, counted afresh (`tools/numbers.json` has every file). Next in line are
+sounds, hunting and the forest between the listed trees.
 
-- [ ] Rules of the game as data, about 2,000 in 36 files: river courses, branches of felled trees, old trunks, sounds,
-      chopping, digging, hunting, fields, building, resting. Most: game-sound 153, forest-streaming 119,
-      hunting-actions 107.
-- [ ] Classes of things, animals and places, 775 in 31 files: `abilities/`, `animals/`, `entities/`, `wilds/`,
-      `pieces/`: amounts into their `settings`, above all how animals walk, swim, roam and swarm, piles and the ground
-      of places. Most: abilities/walks 95, abilities/swims 78, abilities/piles 73, abilities/roams 70,
-      abilities/swarms 69.
-- [ ] Looks, 2,577 in 26 files: waterfall, ground cover, crags, lava, light and sky (`atmosphere.js`), water, sea
-      rocks, old paths. Most: ground-cover 336, waterfall 330, sea-rocks 170, lava-contact 159,
-      old-paths 149.
-- [ ] Movements of the figure, 998 in 7 files: as animations in its model file, to be edited in Blender. A project of
+- [ ] Rules of the game as data, about 1,900 in 40 files: sounds (`game-sound` 153), forest (`forest-streaming` 119), hunting
+      (`hunting-actions` 107), digging (`pit-work` 104), fields (`field-work` 92), schools of fish (`sea-life` 91), river courses
+      (89), climbing gear (`tree-gear` 85), climbing, weather, branches of felled trees (`felling-litter` 73), fishing, fruit, old
+      trunks (`deadwood` 51), chopping, building, resting.
+- [ ] Planting that still runs, about 500: `tree-planting` 310, `stone-planting` 60, colours of the ground in `island-ground` 192.
+- [ ] Classes of things, animals and places, 639 in 30 files: `abilities/`, `animals/`, `entities/`, `wilds/`,
+      `pieces/`: amounts into their `settings`, above all how animals walk, swim, roam and swarm. Most: abilities/walks 80,
+      abilities/swims 78, abilities/swarms 69, abilities/roams 67, abilities/piles 50.
+- [ ] Looks, about 2,400: waterfall, ground cover, crags, lava, light and sky (`atmosphere.js`), water, sea rocks, old paths. Most:
+      ground-cover 336, waterfall 330, sea-rocks 170, lava-contact 159, old-paths 149, vine-rocks 142, atmosphere 138, meadow 124.
+- [ ] Movements of the figure, 982 in 6 files: as animations in its model file, to be edited in Blender. A project of
       its own. Most: player-animation 753, climb-holds 100, ledge-pull 41, aim-view 37, player-model 29, work-moves
       22.
-- [ ] Shapes still drawn in the code, 2,765 in 18 files: see which of them the game still builds itself; those become
+- [ ] Shapes still drawn in the code, 2,448 in 9 files: see which of them the game still builds itself; those become
       files, the rest goes to the tools. Most: nature-models 827, place-parts 568, pit-model 314, wreck-model 258,
-      interiors 193, building-models 86.
-- [ ] Map and logbook, 818 in 2 files: the drawn map: strokes, hatching, signs, as data or named constants. Most:
-      paper-map 748, minimap 70.
-- [ ] The rest, 1,870 in 86 files: panels, camera and figure, multiplayer, saves, drawing (game-app 141,
-      butterfly-meadows 123, instancing 90, core 84, places 79, player-climbing 78, ...). Mostly lengths of time,
+      interiors 193, building-models 86, campfire-model 86, planted-models 86.
+- [ ] Map and logbook, 817 in 2 files: the drawn map: strokes, hatching, signs, as data or named constants (paper-map 748,
+      minimap 69). The small map changes anyway, see "Tidy up the screen on the desktop".
+- [ ] The rest, about 2,600: panels, camera and figure, multiplayer, saves, drawing (game-app 134,
+      butterfly-meadows 123, instancing 88, places 79, core 76, ...). Mostly lengths of time,
       sizes on the screen and tolerances: a named constant where the file is worked on anyway.
 
 The numbers in shaders are not counted. What came with the calculated island is gone (next section); the colours of the
@@ -430,6 +430,16 @@ number in the grid, so the grid has to keep its size or old saves are carried ov
       fills hollows (`water-ways.js`).
 - [ ] The coast from the ground and the sea level, instead of a line of its own.
 - [ ] A tool that turns the height map into a mesh for Blender and back, with trails and coast as curves.
+
+## Tidy up the screen on the desktop (noted 2026-12-30)
+
+- [ ] Compass, way to the waypoint and small map become one round thing: the map inside, around it a ring of its own
+      with the four directions and a small arrow that points to the waypoint. Mock-ups first, then one is chosen.
+- [ ] Then the strip of the compass (`#compass`), the line of the waypoint (`#waypointHud`) and the square map (`#minimap`) go; the
+      distance and "arrived" need a place at the ring.
+- [ ] Find a place for everything else at the edge: bars, clock and weather, buttons for building, bag and logbook, belt,
+      messages, buttons at the top right.
+- [ ] Phones and narrow screens keep working: they hide the compass today.
 
 ## Option: one flow model for water and lava
 
