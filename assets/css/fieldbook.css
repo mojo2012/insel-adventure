@@ -9,7 +9,7 @@
  *
  * Each paper is a picture below the content (::before) and a second one above
  * it (::after) that rubs the ink off along folds and edges. Both come from
- * tools/bake-paper.py. Layout of the HUD and which dialog is open: index.html.
+ * tools/bake-paper.py. --W and --H are the size of the picture, also when a phone turns it. Layout of the HUD and which dialog is open: index.html.
  */
 :root {
   --ink: #1a110a; --soft: #2e2116; --line: rgba(36,26,18,.42); --red: #8c2218; --light: #f5e8c8;
@@ -47,7 +47,7 @@
 .note { padding: 62px 72px 62px 88px; }
 
 /* ---------- parts of every dialog ---------- */
-.dlg, .card { max-height: calc(100dvh - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) - 24px); }
+.dlg, .card { max-height: calc(var(--H) - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) - 24px); }
 .dlg { flex-direction: column; }
 .dlgHead { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; padding-bottom: 8px; }
 .dlgHead h2 { flex: 1; min-width: 0; font-size: 31px; line-height: 1.1; font-weight: 700; filter: url(#ink); }
@@ -61,7 +61,7 @@
 .dlgClose:hover, #btnMapClose:hover { transform: scale(1.12) rotate(4deg); }
 .card { display: flex; flex-direction: column; width: min(560px, 100%); }
 .cardBody { padding: 2px; }
-.card h1 { font-size: clamp(32px, 7vw, 48px); line-height: 1; filter: url(#ink); }
+.card h1 { font-size: clamp(32px, calc(var(--W) * .07), 48px); line-height: 1; filter: url(#ink); }
 .card h2 { font-size: 30px; line-height: 1.15; }
 .card .kicker { font-family: var(--typed); -webkit-text-stroke: .35px; font-size: 15px; margin-bottom: 4px; }
 .card p.story { margin: 14px 0 20px; font-size: 18px; line-height: 1.5; }
@@ -107,7 +107,7 @@
 
 /* ---------- open book: 1180 x 690 in its own unit --u ---------- */
 .book {
-  --u: min(1.35px, calc((100vw - 24px) / 1180), calc((100dvh - 22px) / 724));
+  --u: min(1.35px, calc((var(--W) - 24px) / 1180), calc((var(--H) - 22px) / 724));
   width: calc(1180 * var(--u)); height: calc(724 * var(--u)); max-height: none; position: relative;
 }
 .book.open, .open > .book {
@@ -139,7 +139,7 @@ body[data-dialog="build"] #dim, body[data-dialog="map"] #dim { display: block; }
 body:is([data-dialog="build"], [data-dialog="inventory"]) :is(#topBar, #toolbelt, #hudBottomLeft),
 body:is([data-dialog="build"], [data-dialog="inventory"]) #hudLeft > :not(#toast) { display: none; }
 body:is([data-dialog="build"], [data-dialog="inventory"]) #hudLeft { z-index: 40; }
-body:is([data-dialog="build"], [data-dialog="inventory"]) #toast { position: fixed; left: 50%; right: auto; top: auto; bottom: 10px; width: max-content; max-width: min(620px, 92vw); transform: translateX(-50%); z-index: 41; }
+body:is([data-dialog="build"], [data-dialog="inventory"]) #toast { position: fixed; left: 50%; right: auto; top: auto; bottom: 10px; width: max-content; max-width: min(620px, calc(var(--W) * .92)); transform: translateX(-50%); z-index: 41; }
 #buildIntro { font-size: max(17px, calc(22 * var(--u))); color: var(--soft); margin: 0 0 6px; }
 #buildTiers { display: flex; gap: 8px; margin: 2px 0 8px; }
 #buildTiers[hidden] { display: none; }
@@ -227,9 +227,9 @@ button.invSlot:hover { background: rgba(120,84,40,.16); }
 #findsList { display: flex; flex-direction: column; align-items: flex-start; font-family: var(--hand); -webkit-text-stroke: .4px; font-size: max(18px, calc(22 * var(--u))); line-height: 1.2; }
 .findItem { min-height: 34px; padding: 2px 0; border: 0; background: none; font: inherit; text-align: left; }
 .findItem:hover { color: var(--red) !important; }
-#findCard { width: min(480px, 94vw); }
+#findCard { width: min(480px, calc(var(--W) * .94)); }
 #findCard h2 { filter: url(#ink); }
-#findCard p { font-family: var(--hand); -webkit-text-stroke: .4px; font-size: 24px; line-height: 1.3; margin: 10px 0 16px; max-height: 50dvh; overflow-y: auto; }
+#findCard p { font-family: var(--hand); -webkit-text-stroke: .4px; font-size: 24px; line-height: 1.3; margin: 10px 0 16px; max-height: calc(var(--H) * .5); overflow-y: auto; }
 
 /* ---------- logbook ---------- */
 #logPanel { width: min(640px, 100%); height: min(790px, 100%); }
@@ -246,7 +246,7 @@ button.invSlot:hover { background: rgba(120,84,40,.16); }
 .logEntry .logKind { flex: 0 0 92px; font-family: var(--typed); -webkit-text-stroke: .35px; font-size: 14px; color: var(--soft); }
 .logEntry .logWhen { margin-left: auto; flex: 0 0 auto; font-family: var(--hand); -webkit-text-stroke: .4px; font-size: 18px; white-space: nowrap; }
 #logNotesText {
-  display: block; width: 100%; min-height: min(420px, 46dvh); resize: vertical; padding: 0 4px; border: 0; font-size: 25px; line-height: 34px;
+  display: block; width: 100%; min-height: min(420px, calc(var(--H) * .46)); resize: vertical; padding: 0 4px; border: 0; font-size: 25px; line-height: 34px;
   background: repeating-linear-gradient(180deg, transparent 0 32px, var(--line) 32px 33px, transparent 33px 34px) local;
 }
 .logNoteFoot { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 15px; color: var(--soft); }
@@ -284,7 +284,7 @@ button.invSlot:hover { background: rgba(120,84,40,.16); }
 /* ---------- help and settings ---------- */
 #helpPanel { width: min(860px, 100%); }
 /* Always the same size, whichever tab: what does not fit scrolls inside. */
-#settingsPanel { width: min(680px, 100%); height: min(720px, calc(100dvh - 120px)); display: flex; }
+#settingsPanel { width: min(680px, 100%); height: min(720px, calc(var(--H) - 120px)); display: flex; }
 .helpGroup, .setGroup { padding: 6px 0 16px; }
 .setGroup[hidden] { display: none; }
 /* Like the inventory slips: outside the page, tucked behind its top edge. */
@@ -312,11 +312,11 @@ button.invSlot:hover { background: rgba(120,84,40,.16); }
 
 /* ---------- start menu ---------- */
 body.menuOpen :is(#hudLeft) { visibility: hidden; }
-#menuOverlay { grid-template-columns: minmax(0, 1fr); justify-items: start; padding-left: clamp(12px, 3.6vw, 90px); background: none; }
+#menuOverlay { grid-template-columns: minmax(0, 1fr); justify-items: start; padding-left: clamp(12px, calc(var(--W) * .036), 90px); background: none; }
 #menuOverlay .card { width: min(540px, 100%); }
 .menuTitle { border-bottom: 5px double var(--ink); padding-bottom: 12px; margin-bottom: 6px; }
 .menuTitle .typed { font-size: 16px; }
-.menuTitle h1 { font-size: min(clamp(44px, 9.4dvh, 66px), 13.4vw); line-height: .92; margin-top: 4px; filter: none; }
+.menuTitle h1 { font-size: min(clamp(44px, calc(var(--H) * .094), 66px), calc(var(--W) * .134)); line-height: .92; margin-top: 4px; filter: none; }
 .menuList { display: flex; flex-direction: column; }
 .menuList button { min-height: 48px; padding: 4px 0; border: 0; border-bottom: 1.3px solid var(--line); background: none; font-size: 25px; line-height: 1.1; text-align: left; }
 .menuList .first { min-height: 56px; font-size: 34px; font-weight: 700; color: var(--red); }
@@ -347,7 +347,7 @@ body.menuOpen :is(#hudLeft) { visibility: hidden; }
 #mpCodeBox { display: none; margin: 12px 0; padding: 12px; border: 2px dashed var(--red); text-align: center; }
 #mpCodeBox.show { display: block; }
 #mpCodeBox .mpCodeLabel { font-size: 16px; }
-#mpCode { margin: 4px 0 8px; font-family: var(--typed); -webkit-text-stroke: .35px; font-size: clamp(26px, 7vw, 38px); color: var(--red); user-select: text; -webkit-user-select: text; }
+#mpCode { margin: 4px 0 8px; font-family: var(--typed); -webkit-text-stroke: .35px; font-size: clamp(26px, calc(var(--W) * .07), 38px); color: var(--red); user-select: text; -webkit-user-select: text; }
 #mpStatus { min-height: 22px; margin: 10px 0; font-family: var(--hand); -webkit-text-stroke: .4px; font-size: 21px; line-height: 1.2; }
 #mpStatus.error { color: var(--red); }
 #mpPlayers { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; }
@@ -362,7 +362,7 @@ body.menuOpen :is(#hudLeft) { visibility: hidden; }
 /* ---------- loading: a map on the planks of the deck ----------
    Everything on it is measured in em of the map's own width. */
 #loadingOverlay { padding: 0; background: #1a140e url(../ui/planks.webp) center / cover; }
-.loadMap { position: relative; container-type: inline-size; width: min(97vw, 172dvh); aspect-ratio: 1280 / 720; }
+.loadMap { position: relative; container-type: inline-size; width: min(calc(var(--W) * .97), calc(var(--H) * 1.72)); aspect-ratio: 1280 / 720; }
 .loadMap::before { background: url(../ui/map.webp) 0 0 / 100% 100% no-repeat; }
 .loadMap::after { background: url(../ui/map-wear.webp) 0 0 / 100% 100% no-repeat; }
 .loadPage { position: absolute; inset: 0; font-size: 1.5625cqw; }
@@ -425,8 +425,8 @@ body.menuOpen :is(#hudLeft) { visibility: hidden; }
 #mapLegend { list-style: none; margin: 0; padding: 0; font-size: 23px; }
 #mapLegend li { display: flex; align-items: center; gap: 8px; height: 31px; }
 #mapLegend canvas { width: 30px; height: 30px; }
-#mapRose { right: 5.6%; top: 11%; width: clamp(90px, 11.5vw, 180px); }
-#mapGoal { right: 3.6%; top: calc(11% + clamp(110px, 14vw, 220px)); width: 15%; min-width: 150px; font-size: clamp(20px, 2vw, 30px); color: var(--red); transform: rotate(-2deg); }
+#mapRose { right: 5.6%; top: 11%; width: clamp(90px, calc(var(--W) * .115), 180px); }
+#mapGoal { right: 3.6%; top: calc(11% + clamp(110px, calc(var(--W) * .14), 220px)); width: 15%; min-width: 150px; font-size: clamp(20px, calc(var(--W) * .02), 30px); color: var(--red); transform: rotate(-2deg); }
 #minimap.expanded .mapBtn:not(#btnMapClose) { display: grid; place-items: center; position: absolute; z-index: 2; min-width: 46px; min-height: 46px; padding: 2px 12px; border: 1.6px solid var(--ink); border-radius: var(--drawn); background: rgba(196,178,136,.86); color: var(--ink); font: 700 17px/1 var(--serif); cursor: pointer; }
 #minimap.expanded .mapBtn[hidden]:not(#btnMapClose) { display: none; }
 #minimap.expanded #btnMapClose { display: block; position: absolute; z-index: 2; top: 4.5%; right: 2.8%; cursor: pointer; }
@@ -447,7 +447,7 @@ body.menuOpen :is(#hudLeft) { visibility: hidden; }
 #minimap.expanded .maplbl { right: auto; left: 50%; bottom: 4.5%; transform: translateX(-50%); font-size: 14px; white-space: nowrap; }
 
 /* ---------- narrow screens: one page ---------- */
-@media (max-width: 860px) and (min-height: 521px), (max-aspect-ratio: 1/1) {
+@media (max-width: 860px) and (min-height: 521px) and (orientation: landscape), (min-width: 901px) and (max-aspect-ratio: 1/1) {
   .sheet { padding: 30px 32px 36px 32px; }
   .sheet::before { border-image-width: 40px; }
   .sheet::after { border-image-width: 40px; }
@@ -456,8 +456,8 @@ body.menuOpen :is(#hudLeft) { visibility: hidden; }
   .controls { grid-template-columns: 1fr; }
   .dlgHead h2 { font-size: 27px; }
   #logTabs { gap: 12px; justify-content: space-between; }
-  .logTab { font-size: clamp(14px, 4.3vw, 20px); }
-  .book { --u: .78px; width: min(560px, 100vw - 8px); height: min(860px, 100dvh - 12px); }
+  .logTab { font-size: clamp(14px, calc(var(--W) * .043), 20px); }
+  .book { --u: .78px; width: min(560px, var(--W) - 8px); height: min(860px, var(--H) - 12px); }
   .book.open, .open > .book { display: flex; padding: 0 42px 42px 52px; }
   .book::before { top: 34px; border: 64px solid transparent; border-image: url(../ui/note.webp) 137 fill / 64px stretch; background: none; }
   .book::after { top: 34px; border: 64px solid transparent; border-image: url(../ui/note-wear.webp) 110 fill / 64px stretch; background: none; }
@@ -478,7 +478,7 @@ body.menuOpen :is(#hudLeft) { visibility: hidden; }
   /* The action stands beside the name, in sight however long the text is. */
   #invDetail { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; margin: 0; }
   #invDetail .dText { display: contents; }
-  #invDetail .dText b { font-size: clamp(16px, 5vw, 22px); overflow-wrap: anywhere; hyphens: auto; }
+  #invDetail .dText b { font-size: clamp(16px, calc(var(--W) * .05), 22px); overflow-wrap: anywhere; hyphens: auto; }
   #invDetail .dText span { grid-area: 2 / 1 / 3 / -1; }
   #invDetail .dIcon { height: 52px; }
   #invDetail .dIcon svg { width: 46px; height: 46px; }
@@ -497,9 +497,9 @@ body.menuOpen :is(#hudLeft) { visibility: hidden; }
   .storageBtn { flex: 1; }
   #menuOverlay { justify-items: center; padding-left: 12px; }
   .overlay:not(#loadingOverlay) { padding-top: 66px; }
-  .overlay:not(#loadingOverlay) .card { max-height: calc(100dvh - 84px); }
+  .overlay:not(#loadingOverlay) .card { max-height: calc(var(--H) - 84px); }
   /* The map stands upright: title above, notes below. */
-  .loadMap { width: min(94vw, 62dvh); aspect-ratio: 9 / 14; max-height: 94dvh; }
+  .loadMap { width: min(calc(var(--W) * .94), calc(var(--H) * .62)); aspect-ratio: 9 / 14; max-height: calc(var(--H) * .94); }
   .loadMap::before { background: none; border: 50px solid transparent; border-image: url(../ui/sheet.webp) 75 fill / 50px stretch; }
   .loadMap::after { background: none; border: 50px solid transparent; border-image: url(../ui/sheet-wear.webp) 60 fill / 50px stretch; }
   .loadPage { font-size: 3.3cqw; }
@@ -521,12 +521,12 @@ body.menuOpen :is(#hudLeft) { visibility: hidden; }
   #btnWaypointClear { right: 84px; bottom: 30px; }
   #minimap.expanded .maplbl { display: none; }
 }
-@media (max-width: 700px) {
+@media (max-width: 700px) and (orientation: landscape) {
   #minimap:not(.expanded) { width: 104px; height: 104px; }
 }
-/* Phones held sideways: the open book fills the screen. */
-@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
-  .book { --u: .56px; width: min(940px, 100vw - 12px); height: calc(100dvh - 6px); }
+/* Phones, also held upright, when the picture is turned (landscape.js): the open book fills the screen. */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1), (max-width: 900px) and (orientation: portrait) {
+  .book { --u: .56px; width: min(940px, var(--W) - 12px); height: calc(var(--H) - 6px); }
   .book.open, .open > .book { padding: 0 6.4% 34px 6%; column-gap: 8.6%; }
   .book .slips { padding-left: 2%; }
   .book .slips button { width: 100px !important; }
@@ -553,7 +553,6 @@ body.menuOpen :is(#hudLeft) { visibility: hidden; }
   .menuTitle { padding-bottom: 6px; }
   #mapSigns, #btnMapIn { bottom: calc(9% + 50px); }
   #minimap.expanded .maplbl { display: none; }
-  #minimap:not(.expanded) { width: 96px; height: 96px; }
 }
 body.siting #btnTurn { display: none; }
 /* On a phone a dialog reaches up to the buttons on top, which would cover its cross. */

@@ -48,6 +48,18 @@ test("stacked panels are in flow and scroll inside their slot", () => {
     }
 });
 
+test("vitals are bare bars side by side, hunger and thirst round tokens below", () => {
+    const vitals = html.slice(html.indexOf('id="vitals"'), html.indexOf('id="minimap"'));
+    const at = ["vitalBars", "healthRow", "staminaRow", "breathRow", "vitalNeeds", "hungerRow", "thirstRow"].map((id) => vitals.indexOf(`id="${id}"`));
+    assert.ok(at[0] > 0);
+    assert.deepEqual(at, [...at].sort((a, b) => a - b));
+    assert.match(html, /#vitalBars, #vitalNeeds \{ display: flex;/);
+    /* No paper behind them, no numbers. */
+    assert.doesNotMatch(vitals, /class="(plate|num)"|Num"/);
+    assert.match(appSource, /\$\("hungerRow"\)\.style\.setProperty\("--level"/);
+    assert.match(appSource, /\$\("thirstRow"\)\.style\.setProperty\("--level"/);
+});
+
 test("on wide screens the round map holds the top right corner, no day panel", () => {
     assert.match(html, /@media \(min-width: 901px\) and \(min-height: 521px\) \{\s*#minimap:not\(\.expanded\) \{ position: fixed; top: [^;]+; right: 10px; width: 256px/);
     assert.ok(!html.includes('id="clock"'), "the day panel is gone");
@@ -109,12 +121,14 @@ test("narrow and landscape screens keep every panel in its slot", () => {
     assert.match(phone, /#mpHud \{\s*position: fixed; left: 188px; right: 12px;/);
     assert.match(phone, /#craftHome \{\s*position: fixed; left: 118px; right: 12px;/);
     assert.match(phone, /#rail \{ flex-direction: row/);
-    /* Sideways phones wrap the stack into rows on the left and keep
-       room/chat and crafting in right slots under the top bar. */
+    /* Phones, also turned ones, are laid out like the desktop. */
     const landscape = html.slice(html.indexOf("@media (max-height: 520px)"));
-    assert.match(landscape, /#hudLeft \{\s*flex-direction: row; flex-wrap: wrap/);
-    assert.match(landscape, /#mpHud \{\s*position: fixed; left: auto; right: 12px; width: 260px;/);
-    assert.match(landscape, /#craftHome \{\s*position: fixed; left: auto; right: 12px; width: 260px;/);
+    assert.match(landscape, /^@media \(max-height: 520px\) and \(min-width: 560px\), \(max-width: 900px\) and \(orientation: portrait\) \{/);
+    assert.match(landscape, /#minimap:not\(\.expanded\) \{ position: fixed; top: [^;]+; right: 10px;/);
+    assert.match(landscape, /#mpHud \{\s*position: fixed; left: auto; right: 128px;/);
+    assert.match(landscape, /#craftHome \{\s*position: fixed; left: auto; right: 12px;/);
+    /* The gear keeps clear of the map: bottom right. */
+    assert.match(html, /#topBar \{ top: auto; bottom: calc\(/);
 });
 
 test("the display is dressed after the layout and uses pictures that exist", () => {

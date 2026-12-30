@@ -43,15 +43,11 @@
 
         function refreshHUD() {
             $("healthFill").style.width = clamp(S.health, 0, 100) + "%";
-            $("hungerFill").style.width = clamp(S.hunger, 0, 100) + "%";
-            $("healthNum").textContent = Math.round(S.health);
-            $("hungerNum").textContent = Math.round(S.hunger);
+            $("hungerRow").style.setProperty("--level", String(clamp(S.hunger, 0, 100)));
             $("healthRow").classList.toggle("low", S.health < 30);
             $("hungerRow").classList.toggle("low", S.hunger < 22);
-            $("thirstFill").style.width = clamp(S.thirst, 0, 100) + "%";
+            $("thirstRow").style.setProperty("--level", String(clamp(S.thirst, 0, 100)));
             $("staminaFill").style.width = clamp(S.stamina, 0, 100) + "%";
-            $("thirstNum").textContent = Math.round(S.thirst);
-            $("staminaNum").textContent = Math.round(S.stamina);
             $("thirstRow").classList.toggle("low", S.thirst < 22);
             $("staminaRow").classList.toggle("low", S.stamina < 20);
             const torches = Items.count(S, InselAdventure.ItemAbilities.GivesLight);
@@ -66,7 +62,6 @@
             if (breathRow) {
                 breathRow.style.display = S.swimming || S.diving ? "flex" : "none";
                 $("breathFill").style.width = clamp(S.breath, 0, 100) + "%";
-                $("breathNum").textContent = Math.round(S.breath);
                 breathRow.classList.toggle("low", S.breath < 35);
             }
             ["btnDive", "btnRise"].forEach(function (id) {
