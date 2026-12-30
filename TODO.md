@@ -289,8 +289,8 @@ these 11 files do not run any more. A small part of them only runs later while p
 
 Found by the tests on the real map:
 
-- [ ] The Westbach (-1327 / 559) flows into the Westfluss 0.9 m below its water: let a stream rise to the river it joins (`water-ways.js`).
-- [ ] The ford of the Seeabfluss at -693 / 1545 lies 15 m beside the river since the rivers find their own way (`island.js`).
+- [x] The Westbach (-1327 / 559) flows into the Westfluss 0.9 m below its water: let a stream rise to the river it joins (`water-ways.js`).
+- [x] The ford of the Seeabfluss at -693 / 1545 lies 15 m beside the river since the rivers find their own way (`island.js`).
 
 ### Speed
 

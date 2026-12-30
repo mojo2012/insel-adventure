@@ -289,6 +289,9 @@
                 const met = pond || lake ? undefined : this.taken.get(cells[cells.length - 1] ?? -1);
                 if (met) {
                     [reach.main, reach.meets] = met;
+                    /* The river it meets may stand higher than the ground there: then its water backs up into this one. */
+                    const level = reach.main.spill[reach.meets] ?? 0;
+                    reach.spill = spill.map((height) => Math.max(height, level));
                 }
                 reach.cells.forEach((cell, i) => this.taken.has(cell) || this.taken.set(cell, [reach, i]));
                 if (reach.cells.length > 2) {

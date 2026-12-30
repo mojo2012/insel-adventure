@@ -91,8 +91,7 @@ test("river beds only fall downstream and tributaries join their river", () => {
             }
         });
         assert.ok(best < 6, `${river.name} mouth ${best.toFixed(1)} m from ${main.name}`);
-        /* The Westbach comes in 0.9 m too low, see TODO.md. */
-        assert.ok(mouth.bed >= nearest.bed - (river.name === "Westbach" ? 0.9 : 0.1) && mouth.bed <= nearest.bed + 1.5,
+        assert.ok(mouth.bed >= nearest.bed - 0.1 && mouth.bed <= nearest.bed + 1.5,
             `${river.name} mouth bed ${mouth.bed} vs ${main.name} bed ${nearest.bed}`);
     });
 });
@@ -100,8 +99,7 @@ test("river beds only fall downstream and tributaries join their river", () => {
 test("every ford lies in a river", () => {
     /** @type {any} */ (globalThis).InselAdventure.GameData.island.fords.forEach((/** @type {number[]} */ [x = 0, z = 0]) => {
         const away = Math.min(...terrain.rivers.flatMap((/** @type {any} */ river) => river.path.map((/** @type {any} */ p) => Math.hypot(p.x - x, p.z - z))));
-        /* That of the Seeabfluss at -693, 1545 is 14.7 m off, see TODO.md. */
-        assert.ok(away < 15, `ford at ${x},${z} is ${away.toFixed(1)} m from the channel`);
+        assert.ok(away < 12, `ford at ${x},${z} is ${away.toFixed(1)} m from the channel`);
     });
 });
 

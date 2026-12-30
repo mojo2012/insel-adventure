@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Behoben", title: "Der Westbach mündet ohne Stufe",
+            text: "Wo der Westbach in den Westfluss mündet, stand sein Wasser fast einen Meter tiefer als der Fluss. Jetzt staut es sich dort auf gleiche Höhe.",
+            en: { title: "The Westbach joins without a step",
+                text: "Where the Westbach flows into the Westfluss, its water stood almost a metre lower than the river. Now it backs up there to the same height." } },
         { tag: "Verbessert", title: "Tiere haben feste Körper",
             text: "Tiere laufen nicht mehr durch Bäume, durcheinander oder durch dich hindurch, sondern suchen sich einen Weg außen herum. Auch du stößt jetzt an sie an. Unter dem Bauch des Diplodocus kannst du durchgehen, nur seine Beine sind im Weg, und Hals und Schwanz biegen sich um die Stämme.",
             en: { title: "Animals have solid bodies",

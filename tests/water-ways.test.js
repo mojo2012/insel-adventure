@@ -47,6 +47,16 @@ test("rivers that meet carry the water of both", () => {
     assert.ok(main.path.some((/** @type {any} */ p) => Math.hypot(p.x - mouth.x, p.z - mouth.z) < 6), "the brook reaches the river");
 });
 
+test("where the river stands higher than its bed, a brook meets it at that height", () => {
+    /* A sill in the river just below the mouth, too low for a lake. */
+    const side = (/** @type {number} */ x, /** @type {number} */ z, /** @type {number} */ h) => Math.abs(x) < 7 && z < 0 ? h - 3 + (-z) * 0.02 : x > 8 && x < 20 && Math.abs(z) < 7 ? 17.5 : trench(x, z, h);
+    const { rivers: [main, brook], lakes } = water(side, { springs: [{ name: "Fluss", x: -200, z: 0, flow: 1 }, { name: "Bach", x: 0, z: -90, flow: 1 }] });
+    assert.equal(lakes.length, 0);
+    const mouth = brook.path[brook.path.length - 1], far = (/** @type {any} */ p) => Math.hypot(p.x - mouth.x, p.z - mouth.z);
+    const there = main.path.reduce((/** @type {any} */ a, /** @type {any} */ b) => far(b) < far(a) ? b : a);
+    assert.ok(there.bed > 17.4 && Math.abs(mouth.bed - there.bed) < 0.1, mouth.bed + " and " + there.bed);
+});
+
 test("a hollow fills up to a lake that runs over, or only as high as the ground lets it", () => {
     const bowl = (/** @type {number} */ x, /** @type {number} */ z, /** @type {number} */ h) => Math.hypot(x, z) < 50 ? 10 : trench(x, z, h);
     const springs = [{ name: "Zulauf", x: -200, z: 0, flow: 1 }, { name: "Ablauf", x: 0, z: 0, flow: 0.44 }];
