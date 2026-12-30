@@ -36,15 +36,14 @@
         /** @param {any} land the TerrainModel */
         constructor(land) {
             this.land = land;
-            const maps = land.painted && InselAdventure.GameData.maps || {}, open = (/** @type {any} */ map) => map ? InselAdventure.IslandMaps.unpack(map).greys : new Uint16Array(0);
+            const maps = InselAdventure.GameData.maps, open = (/** @type {any} */ map) => map ? InselAdventure.IslandMaps.unpack(map).greys : new Uint16Array(0);
             /** @type {{ meadow: Uint16Array, loose: Uint16Array, snow: Uint16Array }} */
             this.painted = { meadow: open(maps.meadow), loose: open(maps.loose), snow: open(maps.snow) };
         }
 
         /** @param {number} x @param {number} z */
         noise(x, z) {
-            const { noise, config } = this.land;
-            return noise.value(x / config.scale, z / config.scale);
+            return this.land.noise.value(x, z);
         }
 
         /** @param {number} i @returns {Spot} */
@@ -63,7 +62,7 @@
 
         /** How much of each a place like this has by its height, slope and water (data/planting.js). @param {Spot} spot @returns {Kinds} */
         usual({ i, x, z, h, slope, river, volcano: away }) {
-            const { land } = this, { volcano, heights } = land, row = land.terrainSegments + 1, tall = land.config.heightScale;
+            const { land } = this, { volcano, heights } = land, row = land.terrainSegments + 1;
             const { grass, beach, steep, bank, scree: fallen, top, volcano: ash } = InselAdventure.GameData.planting.soil;
             const atBank = river && river.dist < river.valley * bank.valley && h < river.bed + bank.above;
             /* Scree instead of meadow where the cliff wall meets the ledge. */
@@ -75,7 +74,7 @@
                 }
                 scree = full(fallen.rise, rise);
             }
-            let meadow = full(grass.height, h) * (1 - full(grass.top, h, tall)) * (1 - full(grass.slope, slope));
+            let meadow = full(grass.height, h) * (1 - full(grass.top, h)) * (1 - full(grass.slope, slope));
             if (away < volcano.r) {
                 const { scale, east, south, share } = ash.ragged;
                 meadow *= full(ash.grass, away / volcano.r + share * this.noise(x * scale + east, z * scale + south));
@@ -92,8 +91,8 @@
                 loose = Math.max(loose, full(ash.stones, away, volcano.r) * ash.loose);
             }
             loose = Math.max(loose, scree * fallen.loose);
-            if (h > top.height[0] * tall) {
-                loose *= 1 - full(top.height, h, tall) * top.less;
+            if (h > top.height[0]) {
+                loose *= 1 - full(top.height, h) * top.less;
             }
             return { meadow, loose, scree };
         }

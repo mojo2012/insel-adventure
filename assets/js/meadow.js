@@ -9,7 +9,7 @@
 
     function create(THREE, game) {
         const {
-            clamp, lerp, smooth, reducedMotion, D, H, VOLCANO, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, vnoise, moisture, riverInfo,
+            clamp, lerp, smooth, reducedMotion, VOLCANO, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, vnoise, moisture, riverInfo,
             terrain, waterLevelAt, waterDepthAt, groundH, scene, atmosphere, siteTaken, models, sheetMaterial, _dummy, _tmpColor,
             meadowRng, windTime, addWind, rockNear, everyBuilding, absHours, groundDetail
         } = game;
@@ -137,7 +137,7 @@
                             gy = h - 0.03;
                             _tmpColor.fromArray(t.tint);
                         }
-                    } else if (deep < 0.02 && h > cfg.height[0] && h < H(cfg.height[1])) {
+                    } else if (deep < 0.02 && h > cfg.height[0] && h < cfg.height[1]) {
                         const moist = moisture(wx, wz);
                         const ri = riverInfo(wx, wz);
                         const volc = Math.hypot(wx - VOLCANO.x, wz - VOLCANO.z);
@@ -159,7 +159,7 @@
                             sampleGround(wx, wz, cover); blocked = cover.forest < cfg.forest;
                         }
                         if (!blocked && moist > moistRange[0] && moist < moistRange[1] && patch > cfg.patch[1] &&
-                volc > D(380) && slopeOK && sandOK &&
+                volc > 380 && slopeOK && sandOK &&
                 !(ri && ri.dist < cfg.river)) {
                             s = t.s * clamp((1 - dist / (cfg.radius + 6)) * 3.2, 0.0001, 1);
                             if (h < 2.7) {

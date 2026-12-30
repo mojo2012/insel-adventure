@@ -13,7 +13,7 @@
     const clamp = InselAdventure.MathUtils.clamp, smooth = InselAdventure.MathUtils.smooth;
 
     function texture(THREE, terrain, size) {
-        const config = terrain.config, volcano = terrain.volcano;
+        const volcano = terrain.volcano;
         const data = new Uint8Array(size * size * 4);
         for (let y = 0; y < size; y++) {
             for (let x = 0; x < size; x++) {
@@ -25,9 +25,9 @@
                 const slope = terrain.slopeAt(wx, wz);
                 const volcanoDist = Math.hypot(wx - volcano.x, wz - volcano.z);
 
-                const forest = smooth(2.2, 6, h) * (1 - smooth(config.height(112), config.height(155), h)) *
+                const forest = smooth(2.2, 6, h) * (1 - smooth(112, 155, h)) *
           Math.max(smooth(-0.65, 0.30, moist),
-              clamp(smooth(config.height(48), config.height(82), h) + (wz < config.distance(-650) ? 0.35 : 0), 0, 1)) *
+              clamp(smooth(48, 82, h) + (wz < -650 ? 0.35 : 0), 0, 1)) *
           (1 - smooth(0.62, 1.12, slope)) *
           (1 - smooth(0.94, 0.995, d)) *
           smooth(volcano.r * 0.58, volcano.r * 1.02, volcanoDist);
@@ -35,19 +35,19 @@
                 let wet = 0;
                 const ri = terrain.riverInfo(wx, wz);
                 if (ri) {
-                    wet = Math.max(wet, Math.exp(-Math.max(0, ri.dist - config.distance(18)) / config.distance(58)) *
+                    wet = Math.max(wet, Math.exp(-Math.max(0, ri.dist - 18) / 58) *
             (ri.dry ? 0.45 : 1));
                 }
                 terrain.lakes.forEach(function (lake) {
                     const lakeDist = Math.hypot(wx - lake.x, wz - lake.z) - lake.r * 0.72;
-                    wet = Math.max(wet, Math.exp(-Math.max(0, lakeDist) / config.distance(70)));
+                    wet = Math.max(wet, Math.exp(-Math.max(0, lakeDist) / 70));
                 });
                 wet = Math.max(wet, smooth(0.90, 0.985, d) * (1 - smooth(2, 7, h)) * 0.8);
 
                 const exposure = clamp(
                     smooth(0.88, 0.99, d) * 0.55 +
           smooth(volcano.r * 1.02, volcano.r * 0.58, volcanoDist) * 0.9 +
-          smooth(config.height(82), config.height(135), h) * 0.55 +
+          smooth(82, 135, h) * 0.55 +
           smooth(-0.15, -0.75, moist) * 0.35, 0, 1);
 
                 const i = (y * size + x) * 4;

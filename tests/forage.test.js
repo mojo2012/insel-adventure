@@ -28,15 +28,14 @@ test("piles are laid of the files of their kind, and the bushes stay when the be
 });
 
 test("mushrooms need dense forest shade, flowers a meadow", () => {
-    const wood = { height: 20, coast: 0.5, lake: false, river: 50, forest: 0.8, moisture: 0.1, slope: 0.3, meadow: 0 }, same = (/** @type {number} */ h) => h;
-    const suits = (/** @type {any} */ other) => A.GrowsInWoods.suits({ ...wood, ...other }, same);
+    const wood = { height: 20, coast: 0.5, lake: false, river: 50, forest: 0.8, moisture: 0.1, slope: 0.3, meadow: 0 };
+    const suits = (/** @type {any} */ other) => A.GrowsInWoods.suits({ ...wood, ...other });
     assert.ok(suits({}));
     for (const other of [{ forest: 0.3 }, { forest: 0.05 }, { moisture: -0.7 }, { slope: 1.1 }, { height: 1 }, { height: 200 }, { lake: true }, { coast: 0.99 }, { river: 3 }]) {
         assert.equal(suits(other), false, JSON.stringify(other));
     }
-    assert.ok(A.GrowsInWoods.suits({ ...wood, height: 150 }, (/** @type {number} */ h) => h * 2), "heights grow with the mountains");
-    assert.equal(A.GrowsInMeadows.suits(wood, same), false);
-    assert.ok(A.GrowsInMeadows.suits({ ...wood, meadow: 0.6 }, same));
+    assert.equal(A.GrowsInMeadows.suits(wood), false);
+    assert.ok(A.GrowsInMeadows.suits({ ...wood, meadow: 0.6 }));
 });
 
 test("a new kind only has to say its share", () => {

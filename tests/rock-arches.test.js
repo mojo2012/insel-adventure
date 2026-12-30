@@ -6,7 +6,7 @@ const path = require("node:path");
 const asset = (file) => require(path.join(__dirname, "..", "assets", file));
 const loaded = asset("three.min.js"), THREE = loaded.Color ? loaded : globalThis.THREE;
 /** @type {any} */ (globalThis).self = globalThis;
-["gltf-loader.min.js", "js/core.js", "js/mesh-tools.js", "js/terrain-erosion.js", "js/terrain-places.js"].forEach(asset);
+["gltf-loader.min.js", "js/core.js", "js/mesh-tools.js", "js/terrain-places.js"].forEach(asset);
 const { theIsland } = require("./island.js"), { RockArch, RockArchField, CELL } = asset("js/rock-arches.js"), { MeshSolid } = asset("js/mesh-solid.js");
 const { load } = asset("js/model-store.js"), { read, MODELS } = require("../tools/models/pack.js");
 const PLACES = globalThis.InselAdventure.GameData.world.arches;
@@ -69,7 +69,6 @@ test("several arches stand in the mountains, far from each other", () => {
     const { arches, terrain } = island;
     assert.ok(arches.length >= 4, "found " + arches.length);
     arches.forEach((a, i) => {
-        assert.ok(terrain.peaks.some((p) => Math.hypot(p.x - a.x, p.z - a.z) < p.s));
         let rock = 0;
         for (let k = 0; k < 60; k++) {
             if (terrain.slopeAt(a.x + Math.cos(k) * (8 + k * 0.4), a.z + Math.sin(k) * (8 + k * 0.4)) > 0.9) {

@@ -9,12 +9,11 @@
 
     function create(THREE, game) {
         const {
-            models, smooth, mulberry, reducedMotion, terrain, H, LAKES, RIVERS, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, riverInfo, waterLevelAt,
+            models, smooth, mulberry, reducedMotion, terrain, LAKES, RIVERS, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, riverInfo, waterLevelAt,
             waterDepthAt, groundH, groundSlope, scene, atmosphere, nature, siteTaken, waterLook, treeTex, qEuler, addInstance, collisionGrid,
             stepStones, forestStreamer, WET_STONE_COLS, trailDist, vineRocks, rockArches, rockNear
         } = game;
 
-        const filledPits = game.mendedBeds.concat(terrain.fillRiverPits());
         /* The rivers as they really lie in the finished land (river-surface.js). The
            world was laid out with the planned levels; from here on these count. */
         terrain.riverSurface = new InselAdventure.RiverSurface(RIVERS.map(function (rv) {
@@ -151,7 +150,7 @@
                 water: waterLook, ground: groundH, quality: function () {
                     return game.softwareRenderer ? "low" : atmosphere.quality;
                 },
-                reducedMotion: reducedMotion, wind: { value: new THREE.Vector2(1, 0.4) }, rockMaterial: nature.rockMaterial(0x6f6b62, H(118), { mossScale: 0.45 })
+                reducedMotion: reducedMotion, wind: { value: new THREE.Vector2(1, 0.4) }, rockMaterial: nature.rockMaterial(0x6f6b62, 118, { mossScale: 0.45 })
             }, riverGroup = new THREE.Group();
         scene.add(riverGroup);
         riverView = InselAdventure.RiverCourses.view(THREE, {
@@ -175,7 +174,7 @@
         });
 
         return {
-            filledPits, trenches, riverCourses, get riverView() {
+            trenches, riverCourses, get riverView() {
                 return riverView;
             },
             get fixtures() {

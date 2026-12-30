@@ -440,7 +440,7 @@
         /** The paths of an island. free(x, z, r) is false at trunks and rocks, snow(x, z) says how white it is. */
         static onIsland(terrain, free, snow) {
             const { KeepsFree, Walled, OldRoads } = InselAdventure.SiteAbilities;
-            const places = terrain.places, walled = places.able(Walled), circle = terrain.landmarks.find((/** @type {any} */ sight) => sight.built === "stoneCircle"), scale = Math.min(1, terrain.config.scale);
+            const places = terrain.places, walled = places.able(Walled), circle = terrain.landmarks.find((/** @type {any} */ sight) => sight.built === "stoneCircle");
             function front(place, z) {
                 return [place.x + place.ux * z, place.z + place.uz * z];
             }
@@ -481,19 +481,19 @@
                         return trail[trail.length - 3];
                     },
                     circle: function (/** @type {any} */ place) {
-                        return towards(place, circle, 200 * scale + 60);
+                        return towards(place, circle, 260);
                     },
                     valley: function () {
-                        return 190 * scale + 20;
+                        return 210;
                     }
                 }, /** @type {any[]} */ roads = [], /** @type {any[]} */ back = [];
             places.able(OldRoads).forEach(function (place) {
                 place.get(OldRoads).settings.roads.forEach(function (/** @type {any} */ road) {
                     roads.push({ id: road.id, from: front(place, road.ahead), to: ends[/** @type {keyof typeof ends} */ (road.to)](place),
-                        length: road.length[0] * scale + road.length[1], half: road.half, whole: road.whole });
+                        length: road.length, half: road.half, whole: road.whole });
                     if (road.to === "circle") {
                         /* What is left of the same road at its other end. */
-                        back.push({ id: "stones", from: towards(circle, place, 13), to: towards(circle, place, 120 * scale + 40), length: 110 * scale + 20, half: 1.2, whole: 0.72 });
+                        back.push({ id: "stones", from: towards(circle, place, 13), to: towards(circle, place, 160), length: 130, half: 1.2, whole: 0.72 });
                     }
                 });
             });

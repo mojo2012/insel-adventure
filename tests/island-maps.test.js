@@ -5,18 +5,20 @@ const fs = require("node:fs");
 const zlib = require("node:zlib");
 
 const tool = require("../tools/island-maps.js");
+require("./island.js");
 ["soil", "soft-ground"].forEach((name) => require("../assets/js/" + name + ".js"));
 const IA = /** @type {any} */ (globalThis).InselAdventure, { IslandMaps, GameConfig, TerrainModel, GameData, PlantCover, Soil, SoftGround } = IA;
 const RANGE = GameData.world.ground;
 
 /** The island from its files, with other ground or other spots if wanted. @param {{ maps?: any, spots?: any }} [other] */
 function painted(other) {
-    ["maps", "spots"].forEach((name) => require("../assets/islands/home/" + name + ".js"));
     const { maps, spots } = GameData;
     Object.assign(GameData, other);
-    const land = new TerrainModel(new GameConfig(GameConfig.ISLAND));
-    Object.assign(GameData, { maps, spots });
-    return land;
+    try {
+        return new TerrainModel(new GameConfig());
+    } finally {
+        Object.assign(GameData, { maps, spots });
+    }
 }
 
 test("a map comes out of its pack as it went in, however steep it is", () => {
@@ -79,34 +81,20 @@ test("between the points of a picture it goes evenly from one to the other", () 
     assert.ok(Math.abs(shades.at(500, 500) - 0.2) < 1e-9, "beyond the edge it stays as at the edge");
 });
 
-test("the island stands on the painted ground, and nothing mends it any more", () => {
-    const land = painted(), before = Float32Array.from(land.heights);
-    assert.equal(land.painted, true);
-    land.finishGround();
-    assert.deepEqual(land.heights, before);
+test("the island stands on the painted ground, and every place has its spot", () => {
+    const land = painted();
     assert.ok(land.groundHeightAt(land.spawn.x, land.spawn.z) > 0.5, "one starts on dry land");
-    for (const place of land.places.list) {
-        assert.ok(place.inGround, place.id + " has its spot in spots.js");
-    }
-    assert.equal(new TerrainModel(new GameConfig("small")).painted, false, "other sizes are calculated");
+    const spots = { ...GameData.spots };
+    delete spots.colliery;
+    assert.throws(() => painted({ spots }), /spots\.js: the place "colliery"/);
+    assert.throws(() => painted({ maps: { ...GameData.maps, ground: { ...GameData.maps.ground, points: 9 } } }), /ground\.png: 705 points/);
 });
 
 test("what is painted is the ground one walks on", () => {
-    painted();
     const { points, greys } = IslandMaps.unpack(GameData.maps.ground), at = 300 * points + 400;
     greys[at] = 40000;
-    const land = painted({ maps: { ground: IslandMaps.pack({ points, greys }) } }), step = land.terrainStep, half = land.terrainSize / 2;
+    const land = painted({ maps: { ...GameData.maps, ground: IslandMaps.pack({ points, greys }) } }), step = land.terrainStep, half = land.terrainSize / 2;
     assert.ok(Math.abs(land.groundHeightAt(400 * step - half, 300 * step - half) - 300) < 0.01);
-});
-
-test("a place that is not in spots.js finds its spot and shapes the ground there", () => {
-    painted();
-    const spots = { ...GameData.spots };
-    delete spots.colliery;
-    const land = painted({ spots }), before = Float32Array.from(land.heights), changed = land.places.open(), place = land.places.find("colliery")[0];
-    assert.equal(place.inGround, false);
-    assert.ok(Math.hypot(place.x - GameData.spots.colliery.x, place.z - GameData.spots.colliery.z) < 250);
-    changed.forEach((/** @type {number} */ i) => assert.notEqual(land.heights[i], before[i]));
 });
 
 test("forest grows where it is painted, but never on a place", () => {

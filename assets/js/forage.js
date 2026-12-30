@@ -108,7 +108,7 @@
                 const x = cx * CELL + lrnd() * CELL, z = cz * CELL + lrnd() * CELL, spot = spotAt(x, z);
                 for (let k = 0; k < patches.length; k++) {
                     const Place = patches[k].Place;
-                    if (!room[k] || !Place.suits(spot, opts.H) || !(lrnd() < Place.place.chance)) {
+                    if (!room[k] || !Place.suits(spot) || !(lrnd() < Place.place.chance)) {
                         continue;
                     }
                     const one = Wilds.pick(patches[k].kinds, shareOf, lrnd()), looks = Wilds.get(one.kind).models;

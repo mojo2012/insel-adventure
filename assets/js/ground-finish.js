@@ -1,8 +1,7 @@
 /**
  * Insel Adventure - the last touches to the ground, once everything on it is planted.
  *
- * Planting draws its random numbers from the ground, so what flattens or colours it
- * afterwards must not come earlier.
+ * Soft ground, water and tall grass are only known then, and colour it.
  */
 (function (global) {
     "use strict";
@@ -11,41 +10,9 @@
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     const lerp = InselAdventure.MathUtils.lerp, smooth = InselAdventure.MathUtils.smooth;
 
-    function finish(THREE, { terrain, scene, ground, riverside, cliffs, shore, meadow, waters }) {
+    function finish(THREE, { terrain, scene, ground, riverside, shore, meadow, waters }) {
         const terrainHeights = terrain.heights;
         const position = ground.groundGeo.attributes.position;
-        riverside.filledPits.concat(terrain.settleCliffFoot()).forEach(function (i) {
-            position.array[i * 3 + 1] = terrainHeights[i];
-        });
-        ground.groundGeo.attributes.normal.array.set(ground.terrainNormals(terrain.terrainSegments + 1, terrain.terrainStep));
-        ground.layRelief();
-        position.needsUpdate = ground.groundGeo.attributes.normal.needsUpdate = true;
-        /* What was sea floor looks like the bank beside it, from the outside in. */
-        const row = terrain.terrainSegments + 1, left = new Set(cliffs.newShore);
-        for (let round = 0; round < 6 && left.size; round++) {
-            const done = [];
-            left.forEach(function (i) {
-                const near = [1, -1, row, -row, row + 1, -row - 1, row - 1, 1 - row].map(function (d) {
-                    return i + d;
-                }).filter(function (k) {
-                    return !left.has(k) && terrainHeights[k] > 0;
-                });
-                if (!near.length) {
-                    return;
-                }
-                [[ground.groundColors, 3], [ground.groundAttrs, 3], [shore.softGround.data, 4]].forEach(function (one) {
-                    for (let c = 0; c < one[1]; c++) {
-                        one[0][i * one[1] + c] = near.reduce(function (sum, k) {
-                            return sum + one[0][k * one[1] + c];
-                        }, 0) / near.length;
-                    }
-                });
-                done.push(i);
-            });
-            done.forEach(function (i) {
-                left.delete(i);
-            });
-        }
         /* Beds of lakes and river pools are mud, see GroundCover.surface. */
         for (let i = 0; i < terrainHeights.length; i++) {
             if (terrainHeights[i] < 0.5) {

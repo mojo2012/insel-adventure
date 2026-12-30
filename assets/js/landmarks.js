@@ -10,7 +10,7 @@
     function create(THREE, game) {
         const {
             VOLCANO, SPAWN, LIGHTHOUSE, NW_WRECK, LANDMARKS, groundH, groundBaseY, scene, models, nature, groundTex, glowTexture, treeTex,
-            treeGeo, collisionGrid, addCollider, LEAF_COLS, pick, H, boulderMaterials, addTreeFade, registerFadeUniformTree
+            treeGeo, collisionGrid, addCollider, LEAF_COLS, pick, boulderMaterials, addTreeFade, registerFadeUniformTree
         } = game;
 
         /* ================= Wrecks and landmarks ================= */
@@ -67,7 +67,7 @@
                 });
             }
             /* Stone circle in the east. */
-            const sc = spot("stoneCircle"), boulder = nature.rockMaterial(0xffffff, H(118), { object: false });
+            const sc = spot("stoneCircle"), boulder = nature.rockMaterial(0xffffff, 118, { object: false });
             boulder.vertexColors = true;
             const circle = InselAdventure.PlaceScenes.read(THREE, game.scenes.stonecircle, { boulder: boulder }, models, function (x, z) {
                 return groundH(sc.x + x, sc.z + z);

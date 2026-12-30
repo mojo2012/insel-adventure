@@ -1,5 +1,5 @@
 /**
- * Insel Adventure - crags on the mountains, river shores mended after them, and what cannot be dug.
+ * Insel Adventure - crags on the mountains, and what cannot be dug.
  */
 (function (global) {
     "use strict";
@@ -9,9 +9,9 @@
 
     function create(THREE, game) {
         const {
-            lerp, smooth, config, terrain, VOLCANO, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, groundH, groundBaseY, waterLook, qEuler, qDir,
-            limbWidth, instanceBatcher, writeEntry, collisionGrid, forestStreamer, LEAF_COLS, PINE_COLS, pick, moundAt, rockWithin, treeRegistry,
-            boulders, groundSkin, nodes, vineRocks, rockArches, cragShapes, filledPits, trenches, lava
+            lerp, smooth, VOLCANO, TERRAIN_SIZE, TERRAIN_SEG, groundH, groundBaseY, qEuler, qDir, limbWidth, instanceBatcher, writeEntry,
+            collisionGrid, forestStreamer, LEAF_COLS, PINE_COLS, pick, moundAt, rockWithin, treeRegistry, boulders, groundSkin, nodes, vineRocks,
+            rockArches, cragShapes, trenches, lava
         } = game;
         /** @type {import("./planter.js")} */ const planter = game.planter;
         const { WildAbilities: { OnBeach, treeCan } } = InselAdventure;
@@ -23,7 +23,7 @@
         let crags = null;
         const charred = [];   // charred: { x, y, z, height, r } of burnt trunks at the lava
         (function raiseCrags() {
-            const shapes = cragShapes, lift = config.heightScale;
+            const shapes = cragShapes;
             function chance(x, z, salt) {
                 const n = Math.sin(x * 12.9898 + z * 78.233 + salt * 37.719) * 43758.5453; return n - Math.floor(n);
             }
@@ -149,7 +149,7 @@
             });
             /** How much grows on a crag, 0 to 1: less high up and on the volcano. @param {any} c */
             function aliveOn(c) {
-                return smooth(168 * lift, 120 * lift, c.y) * (Math.hypot(c.x - VOLCANO.x, c.z - VOLCANO.z) < VOLCANO.r ? 0.25 : 1);
+                return smooth(168, 120, c.y) * (Math.hypot(c.x - VOLCANO.x, c.z - VOLCANO.z) < VOLCANO.r ? 0.25 : 1);
             }
             planter.sow();
             /* Those inside a block would stick out of the stone. */
@@ -209,47 +209,6 @@
             });
         })();
         forestStreamer.natural = forestStreamer.exclusions.length;
-        const newShore = [];   // grid points that were sea floor
-        /* The banks of the river mouths are mended last of all, so that whatever grows
-           there keeps its number in saved games; it only rises with the ground. */
-        (function mendRiverShores() {
-            const before = Float32Array.from(terrainHeights), all = {};
-            terrain.mendRiverShores().forEach(function (i) {
-                filledPits.push(i); if (before[i] < 0.3) {
-                    newShore.push(i);
-                }
-            });
-            waterLook.landChanged();
-            Object.keys(game.PARTS).forEach(function (part) {
-                all[part] = 1;
-            });
-            function lift(x, z) {
-                const now = terrain.naturalHeightAt(x, z);
-                if (now > 4 || now < -12) {
-                    return 0;
-                }
-                terrain.heights = before;
-                const by = now - terrain.naturalHeightAt(x, z);
-                terrain.heights = terrainHeights;
-                return by < 0.01 ? 0 : by;
-            }
-            instanceBatcher.pending(all).forEach(function (entry) {
-                const by = lift(entry.x, entry.z);
-                if (!by) {
-                    return;
-                }
-                entry.y += by; entry.lifted = by;
-                if (entry.collider) {
-                    entry.collider.sunk = -by;
-                }
-                if (entry.hammerRock) {
-                    entry.hammerRock.y0 += by;
-                }
-            });
-            boulders.forEach(function (b) {
-                b.group.position.y += lift(b.x, b.z);
-            });
-        })();
         /* What stands and lies on the ground from the beginning. Rivers on a new course
            run around the trees and big rocks; smaller things sink with the river bed. */
         game.fixtures = (function () {
@@ -306,7 +265,7 @@
                             entry.sunk = sunk;
                             entry.y -= by;
                             if (entry.collider) {
-                                entry.collider.sunk = sunk - (entry.lifted || 0);
+                                entry.collider.sunk = sunk;
                             }
                             const rock = entry.hammerRock;
                             if (rock) {
@@ -324,7 +283,7 @@
         return {
             get crags() {
                 return crags;
-            }, charred, newShore
+            }, charred
         };
     }
 

@@ -9,7 +9,7 @@
 
     function create(THREE, game) {
         const {
-            clamp, lerp, smooth, terrain, H, VOLCANO, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, terrainHeights, vnoise, moisture, scene,
+            clamp, lerp, smooth, terrain, VOLCANO, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, terrainHeights, vnoise, moisture, scene,
             photoScans, nature
         } = game;
 
@@ -134,14 +134,14 @@
                         c.lerp(cLush, smooth(ri.valley + 40, ri.valley * 0.35, ri.dist) * 0.65);
                     }
                     /* Tree line: higher ground becomes alpine and sparse. */
-                    if (h > H(105)) {
-                        c.lerp(cDry, smooth(H(105), H(150), h) * 0.45);
+                    if (h > 105) {
+                        c.lerp(cDry, smooth(105, 150, h) * 0.45);
                     }
                     /* Mountain slopes: aspect, moisture, gullies and altitude break
                        the slope into moss, lichen, scree tongues, soil and dry
                        alpine grass instead of one flat tan wash. */
-                    if (h > H(34)) {
-                        const alpine = smooth(H(34), H(72), h);
+                    if (h > 34) {
+                        const alpine = smooth(34, 72, h);
                         const aspect = slope > 0.02 ? -(hx * 0.55 + hz * 0.83) / (slope * step) : 0;
                         const gully = 0.5 + 0.5 * vnoise(x * 0.017 + 31.0, z * 0.017 + 7.0);
                         const streak = 0.5 + 0.5 * vnoise(x * 0.045 + 13.0, z * 0.008 + 3.0);
@@ -170,14 +170,14 @@
                     const strata = 0.5 + 0.5 * vnoise(x * 0.031 + 17.0, z * 0.031 + 5.0);
                     c.lerp(cRockDark, strata * smooth(0.95, 1.6, slope) * 0.55);
                 }
-                if (h > H(120) && vdist > VOLCANO.r) {
-                    c.lerp(cRock, smooth(H(120), H(160), h) * 0.75);
+                if (h > 120 && vdist > VOLCANO.r) {
+                    c.lerp(cRock, smooth(120, 160, h) * 0.75);
                 }
                 c.lerp(cSnow, snow * 0.94);
                 /* Volcano: dark basalt, ash at the crater, no snow. */
                 if (vdist < VOLCANO.r * 1.04 && h > 2.3) {
                     const vf = smooth(VOLCANO.r * 1.04, VOLCANO.r * 0.62, vdist);
-                    c.lerp(cBasalt, vf * (0.45 + smooth(H(70), H(160), h) * 0.5));
+                    c.lerp(cBasalt, vf * (0.45 + smooth(70, 160, h) * 0.5));
                     if (vdist < VOLCANO.crater * 1.7) {
                         c.lerp(cAsh, smooth(VOLCANO.crater * 1.7, VOLCANO.crater * 0.5, vdist) * 0.55);
                     }
@@ -234,7 +234,7 @@
             InselAdventure.GroundCover.surface(terrainMat, groundTex, pitUniform, doorUniform, treeShade, pitMouths, groundDetail);
             /* Cliffs get the same rock surface as the boulders. */
             InselAdventure.NatureModels.rock(terrainMat, nature.rockTextures,
-                "(1.0 - smoothstep(0.80, 0.94, worldN.y)) * (1.0 - smoothstep(0.5, 0.9, vSoft.x))", H(118), { object: false });
+                "(1.0 - smoothstep(0.80, 0.94, worldN.y)) * (1.0 - smoothstep(0.5, 0.9, vSoft.x))", 118, { object: false });
             InselAdventure.VolcanoGround.dress(THREE, terrainMat, VOLCANO);
             /* Tiles share all vertices; only those in view are drawn. */
             tiles.forEach(function (tile) {
@@ -340,7 +340,7 @@
             }, set trenchView(value) {
                 trenchView = value;
             },
-            cutGround, updateGroundTiles, terrainNormals, layRelief, reliefAt, groundRelief, groundDetail
+            cutGround, updateGroundTiles, reliefAt, groundRelief, groundDetail
         };
     }
 

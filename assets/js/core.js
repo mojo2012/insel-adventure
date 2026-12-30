@@ -23,7 +23,7 @@
             return value < 0 ? 0 : value > 1 ? 1 : value;
         }
 
-        /** Does a place belong to a lake? One from the plan is round, others know their shape (water-ways.js). @param {any} lake @param {number} x @param {number} z @returns {boolean} */
+        /** Does a place belong to a lake? Its shape is known (water-ways.js), a simple one is round. @param {any} lake @param {number} x @param {number} z @returns {boolean} */
         static inLake(lake, x, z) {
             return lake.covers ? lake.covers(x, z) : Math.hypot(x - lake.x, z - lake.z) < lake.r;
         }
@@ -91,50 +91,28 @@
     /**
      * Central, documented game configuration.
      *
-     * The island size is a first-class parameter. Authored world features are
-     * stored once at the normal scale in terrain-model.js and scaled from
-     * `scale`; object sizes such as the player and buildings stay physical.
+     * The measures of the island, which its pictures are made for (assets/islands/home/).
      * Tree and forest parameters are also centralized here so balance changes
      * do not require hunting through rendering code.
      */
     class GameConfig {
-        constructor(islandSizeId, overrides) {
-            const preset = GameConfig.PRESETS[GameConfig.normalizeIslandSize(islandSizeId)];
-            const options = overrides || {};
+        constructor() {
+            this.islandSize = GameConfig.ISLAND;
 
-            this.islandSize = preset.id;
-            this.islandLabel = preset.label;
-            this.scale = preset.scale;
-            this.areaScale = this.scale * this.scale;
-            this.heightScale = Math.pow(this.scale, 0.5);
-
-            // World dimensions. Normal preserves the previous island: coast radius
-            // 1980 units and a minimum coast-to-coast walk of more than 10 minutes
+            // Coast radius 1980 metres: more than 10 minutes from coast to coast
             // at the walking speed of data/movement.js.
-            this.baseCoastRadius = 1980;
-            this.coastRadius = this.baseCoastRadius * this.scale;
-            this.terrainSize = 4700 * this.scale;
-            this.terrainSegments = MathUtils.clamp(
-                Math.round(704 * Math.sqrt(this.scale)), 440, 880);
+            this.coastRadius = 1980;
+            this.terrainSize = 4700;
+            this.terrainSegments = 704;
             this.walkSpeed = InselAdventure.GameData.movement.speed.walk;
             this.sprintSpeed = InselAdventure.GameData.movement.speed.sprint;
             this.seed = 20261212;
-
-            // Gothic-like relief: high plateaus, cliff bands and deep river
-            // gorges. `cliffStrength` is how much of a band becomes a wall.
-            this.cliffStrength = options.cliffStrength == null ? 0.72 : options.cliffStrength;
-            this.cliffStep = 27 * this.heightScale;
-            this.coastalCliffHeight = 24 * this.heightScale;
-            this.peakHeightMultiplier = 1.82;
-            this.ridgeHeightMultiplier = 1.95;
-            this.plateauHeightMultiplier = 1.55;
 
             // Forest balance. targetForestDensity is the density of spots where a
             // tree could grow (about one per 3 m grid cell). TreeSpacingRules then
             // keeps only those with enough room, about a fifth of them. Changing
             // this value changes the ids of felled trees in old save games.
-            this.forestDensityMultiplier =
-        options.forestDensityMultiplier == null ? 50 : options.forestDensityMultiplier;
+            this.forestDensityMultiplier = 50;
             this.baselineForestDensity = 0.0022;
             this.targetForestDensity =
         this.baselineForestDensity * this.forestDensityMultiplier;
@@ -143,8 +121,8 @@
             // Normal trees are twice their previous size. Giant trees are twice
             // their previous size again, i.e. roughly ten times an old normal tree
             // and five times a new normal tree.
-            this.treeScale = options.treeScale == null ? 2 : options.treeScale;
-            this.giantTreeScale = options.giantTreeScale == null ? 2 : options.giantTreeScale;
+            this.treeScale = 2;
+            this.giantTreeScale = 2;
 
             Object.freeze(this);
         }
@@ -152,21 +130,6 @@
         /** Minimum straight-line coast-to-coast walking time in seconds. */
         get crossingSeconds() {
             return (2 * this.coastRadius * 0.945) / this.walkSpeed;
-        }
-
-        /** Scale an authored geographic distance into this island size. */
-        distance(value) {
-            return value * this.scale;
-        }
-
-        /** Scale an authored height threshold into this island size. */
-        height(value) {
-            return value * this.heightScale;
-        }
-
-        /** Scale a placement count so density per area stays constant. */
-        areaCount(value) {
-            return Math.max(1, Math.round(value * this.areaScale));
         }
 
         static normalizeIslandSize(value) {
@@ -182,15 +145,8 @@
 
     }
 
-    /** The one island of the game. The other sizes only prove in tests that the world scales. */
+    /** The one island of the game, by the name saved games know it by; others once came in several sizes. */
     GameConfig.ISLAND = "normal";
-    GameConfig.PRESETS = Object.freeze({
-        small: Object.freeze({ id: "small", label: phrase("core.small"), scale: 0.55 }),
-        normal: Object.freeze({ id: "normal", label: phrase("core.normal"), scale: 1 }),
-        large: Object.freeze({ id: "large", label: phrase("core.large"), scale: 1.35 }),
-        huge: Object.freeze({ id: "huge", label: phrase("core.huge"), scale: 1.7 })
-    });
-
     /* The things of the game: data/ and the texts of lang/, put together. */
     if (typeof require === "function" && !InselAdventure.Catalogs) {
         require("./catalogs.js");

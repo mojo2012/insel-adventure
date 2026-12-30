@@ -9,8 +9,8 @@ test("a crag that makes room for a late site takes along what grows on its ledge
     const crag = (/** @type {number} */ x) => ({ x, z: 0, reach: 10, gone: false, entry: entry(x), grown: [entry(x + 30), entry(x + 31)] });
     const near = crag(0), far = crag(500);
     SiteClearing.clear({
-        places: { late: (/** @type {number} */ x, /** @type {number} */ _z, /** @type {number} */ margin) => Math.abs(x) < 5 + margin, nearLate: () => false, open: () => [] },
-        treeRegistry: [], treeGrid: {}, nodes: [], boulders: [], colliders: [], parts: {}, ground: () => 0, crags: { crags: [near, far] },
+        places: { late: (/** @type {number} */ x, /** @type {number} */ _z, /** @type {number} */ margin) => Math.abs(x) < 5 + margin, open() {} },
+        treeRegistry: [], treeGrid: {}, nodes: [], boulders: [], colliders: [], parts: {}, crags: { crags: [near, far] },
         batcher: { drop: (/** @type {any[]} */ list) => list.forEach((e) => {
             e.dropped = true;
         }), pending: () => [] }

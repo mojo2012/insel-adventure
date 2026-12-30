@@ -31,11 +31,10 @@ test("a well-fed living player regenerates", () => {
     assert.ok(s.health > 50);
 });
 
-test("there is one island, the normal one, whatever the address says", () => {
-    const island = new GameConfig(GameConfig.ISLAND);
+test("there is one island, whatever the address says", () => {
+    const island = new GameConfig();
     assert.equal(island.islandSize, "normal");
-    assert.equal(island.scale, 1);
     const fs = require("node:fs"), path = require("node:path"), root = path.join(__dirname, "..");
-    assert.match(require("./app-source.js").appSource, /new IA\.GameConfig\(IA\.GameConfig\.ISLAND\)/);
+    assert.match(require("./app-source.js").appSource, /new IA\.GameConfig\(\)/);
     assert.doesNotMatch(fs.readFileSync(path.join(root, "index.html"), "utf8"), /islandSize/i);
 });

@@ -180,7 +180,7 @@ entries that refer to it, or the game gets too slow:
 Places and story:
 
 - [x] Relics and what one reads (`relic.js`, `relics/`: 48 finds and 27 supplies, their texts under `relics` in `lang/`)
-- [x] Kinds of places: 15 classes in `sites/` (`site.js`, `abilities/site-ground.js`): cave, mine, temple, village, ship and
+- [x] Kinds of places: 15 classes in `sites/` (`site.js`, `abilities/site-room.js`): cave, mine, temple, village, ship and
       others. Where each lies stays in `data/world.js`; `tests/sites.test.js` watches that no other file asks for one by name
 - [x] What moves there (`fixture.js`, `fixtures/`): both gates, the fall of rock, the lorry. Doors are pieces of a base already
       (`Swings`). The balloon is there once and its cloth is shaped to its scene file: it stays in `balloon.js`, the place says
@@ -237,7 +237,8 @@ file get more. The game must not change on the way: compare old and new with the
 - [x] Mud and bog, camera, butterflies and frogs: `data/soft-ground.js`, `data/camera.js`, `data/small-animals.js`
       (tall grass and songbirds already had theirs in their classes).
 
-Still open, about 14,000 bare numbers as of 29 December 2026 (`tools/numbers.json` has every file):
+Still open, 12,749 bare numbers as of 30 December 2026 (`tools/numbers.json` has every file; the counts below are from the
+day before, when it was 14,000):
 
 - [ ] Rules of the game as data, 2,458 in 39 files: felled trees and their branches, trenches and river courses,
       balloon and wind, sounds, chopping, digging, hunting, fields, building, resting. Most: felled-trees 155,
@@ -245,10 +246,10 @@ Still open, about 14,000 bare numbers as of 29 December 2026 (`tools/numbers.jso
 - [ ] Classes of things, animals and places, 775 in 31 files: `abilities/`, `animals/`, `entities/`, `wilds/`,
       `pieces/`: amounts into their `settings`, above all how animals walk, swim, roam and swarm, piles and the ground
       of places. Most: abilities/walks 95, abilities/swims 78, abilities/piles 73, abilities/roams 70,
-      abilities/swarms 69, abilities/site-ground 61.
+      abilities/swarms 69.
 - [ ] Looks, 2,577 in 26 files: waterfall, ground cover, crags, lava, light and sky (`atmosphere.js`), water, sea
-      rocks, old paths. Most: ground-cover 336, waterfall 330, sea-rocks 172, crag-scenery 160, lava-contact 159,
-      old-paths 154.
+      rocks, old paths. Most: ground-cover 336, waterfall 330, sea-rocks 170, lava-contact 159,
+      old-paths 149.
 - [ ] Movements of the figure, 998 in 7 files: as animations in its model file, to be edited in Blender. A project of
       its own. Most: player-animation 753, climb-holds 100, ledge-pull 41, aim-view 37, player-model 29, work-moves
       22.
@@ -261,16 +262,14 @@ Still open, about 14,000 bare numbers as of 29 December 2026 (`tools/numbers.jso
       butterfly-meadows 123, instancing 90, core 84, places 79, player-climbing 78, ...). Mostly lengths of time,
       sizes on the screen and tolerances: a named constant where the file is worked on anyway.
 
-The numbers in shaders are not counted. Another 1,100 or so belong to how the island is calculated, see
-the next section (1,744 before the first two steps there): about a third of them can go, the rest (colours of the ground, meadow, forest between the listed trees)
-stays in use and gets names like everything else.
+The numbers in shaders are not counted. What came with the calculated island is gone (next section); the colours of the
+ground, the meadow and the forest between the listed trees stay in use and get names like everything else.
 
 ### Take out how the island was calculated
 
 The island is what its pictures and lists say (`assets/islands/home/`). The code that once calculated it from a plan is
-still there. Measured on 29 December 2026 while the game loads: about 950 of the 1,744 bare numbers and 2,250 lines in
-these 11 files do not run any more. A small part of them only runs later while playing (sinking into mud in `Footing`,
-`cutGround` for trenches, `findSafePosition`) and has to stay: check each function before it goes.
+gone since 30 December 2026. Measured the day before while the game loads: about 950 of the 1,744 bare numbers and 2,250 lines in
+these 11 files did not run any more.
 
 - [x] Decided: it goes. The island can then only be changed by its pictures and lists; `tools/island-maps.js --calculate` and
       `tools/plant-island.js` go too, and a second island would have to be painted and planted from nothing. The old code
@@ -283,11 +282,11 @@ these 11 files do not run any more. A small part of them only runs later while p
 - [x] Ground by rules: forest, tall grass, mud, morass, bog, gravel and snow only come from the pictures. What stays is
       `Soil.usual` with its numbers in `data/planting.js`: the colours of the ground go by height, slope and water, and where the
       pictures want something else they need to know what such a colour stands for.
-- [ ] Terrain from the plan: relief, coast, river paths and heights in `terrain-model.js`, `terrain-erosion.js`, the shaping of
-      the ground by places in `terrain-places.js`, `--calculate` in `tools/island-maps.js` (packing the pictures stays), and
-      what only they read in `data/world.js`.
-- [ ] After every step the island has to be exactly the same: compare heights, colours and everything planted with before.
-- [ ] README, `CLAUDE.md` and the heads of the files: no word of calculating the island any more.
+- [x] Terrain from the plan: relief, coast, river paths and heights in `terrain-model.js`, `terrain-erosion.js`, the shaping of
+      the ground by places, `--calculate` in `tools/island-maps.js`, what only they read in `data/world.js`, and the other
+      sizes of the island (`GameConfig`). A place without a spot in `spots.js` is an error now.
+- [x] After every step the island has to be exactly the same: compare heights, colours and everything planted with before.
+- [x] README, `CLAUDE.md` and the heads of the files: no word of calculating the island any more.
 
 Found by the tests on the real map:
 
@@ -555,7 +554,7 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [x] Pixel budget of 3 million, cheaper smoothing on dense screens, ground and sky
       drawn last, and a governor that also copes with screens locked to 30 or 60.
 - [x] Eroded terrain with bays, sea stacks, arches, reefs and shallow-water
-      colors (`terrain-erosion.js`, `sea-rocks.js`).
+      colors (`sea-rocks.js`).
 - [ ] Measure the finer terrain mesh and the sea rocks on a real GPU.
 - [x] Birches with layered white bark, thin limbs and airy foliage of their own.
 - [x] Reeds can be cut with the knife; a woven mat that can be carried along.
@@ -781,7 +780,7 @@ animals, respawn timing, TURN relay for strict NAT, host migration.
 
 ### Why this is feasible here
 
-- The island is deterministic: seed plus island size fully describe terrain,
+- The island is the same for everybody, with its terrain,
   forests, places and wildlife habitats, so the world itself never has to be
   transferred, only what players change in it.
 - Weather and day/night already derive from game time, so a shared clock
@@ -807,8 +806,8 @@ animals, respawn timing, TURN relay for strict NAT, host migration.
       more than one player. Clients render and predict their own movement,
       but never decide shared outcomes.
 - [ ] Rooms are created on demand and joined via a short room code and an
-      invite link carrying that code. The creator picks island size and
-      seed (or continues a saved room); joiners never choose world
+      invite link carrying that code. The creator starts a new game
+      (or continues a saved room); joiners never choose world
       parameters.
 - [ ] Protocol/version handshake on connect: client sends protocol version
       and game build; the server rejects or warns on mismatch instead of

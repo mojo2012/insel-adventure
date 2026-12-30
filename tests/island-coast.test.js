@@ -2,7 +2,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 
-["core", "terrain-erosion", "terrain-places", "terrain-model"].forEach((name) => require("../assets/js/" + name + ".js"));
+["core", "terrain-places", "terrain-model"].forEach((name) => require("../assets/js/" + name + ".js"));
 ["maps", "spots", "island"].forEach((name) => require("../assets/islands/home/" + name + ".js"));
 const IA = /** @type {any} */ (globalThis).InselAdventure, { IslandCoast, GameConfig, TerrainModel, GameData } = IA, ISLAND = GameData.island;
 
@@ -10,7 +10,7 @@ const IA = /** @type {any} */ (globalThis).InselAdventure, { IslandCoast, GameCo
 function island(other) {
     GameData.island = { ...ISLAND, ...other };
     try {
-        return new TerrainModel(new GameConfig(GameConfig.ISLAND));
+        return new TerrainModel(new GameConfig());
     } finally {
         GameData.island = ISLAND;
     }

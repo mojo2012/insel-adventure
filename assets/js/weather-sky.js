@@ -36,7 +36,7 @@
                peak; the bare volcano keeps its rain. */
             const volcano = terrain.volcano;
             weatherNow.snow = InselAdventure.PrecipitationRules.snowShare(
-                groundH(S.px, S.pz), terrain.config.heightScale,
+                groundH(S.px, S.pz),
                 { distance: Math.hypot(S.px - volcano.x, S.pz - volcano.z), radius: volcano.r });
             weatherNow.label = InselAdventure.PrecipitationRules.label(weatherNow);
             if (S.mode === "playing") {

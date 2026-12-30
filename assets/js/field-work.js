@@ -10,7 +10,7 @@
 
     function create(THREE, game) {
         const {
-            lava, mulberry, H, SPAWN, TERRAIN_SIZE, waterDepthAt, groundH, groundSlope, scene, models, tire, photoScans, groundTex, siteTaken, writeEntry, collisionGrid,
+            lava, mulberry, SPAWN, TERRAIN_SIZE, waterDepthAt, groundH, groundSlope, scene, models, tire, photoScans, groundTex, siteTaken, writeEntry, collisionGrid,
             reedBeds, addWind, sampleGround, tallGrassAt, tallGrass, grassClearings, tallGrassView, grass, raisedFloorAt, softGround, controlHeading, places,
             oldPaths, S, BUILDINGS, tone, noiseBurst, sfx, equipTool, toast, refreshHUD, bumpChip, beginAction, absHours, chipBurst
         } = game;
@@ -153,7 +153,7 @@
                 }
             }
             function open(x, z) {
-                if (groundH(x, z) < 3 || groundH(x, z) > H(60) || groundSlope(x, z) > 0.3 || siteTaken(x, z, 4) || tallGrassAt(x, z) > 0.1) {
+                if (groundH(x, z) < 3 || groundH(x, z) > 60 || groundSlope(x, z) > 0.3 || siteTaken(x, z, 4) || tallGrassAt(x, z) > 0.1) {
                     return false;
                 }
                 sampleGround(x, z, cover);
@@ -242,7 +242,7 @@
             if (lava.plan.scorched(spot.x, spot.z)) {
                 return phrase("fieldWork.nothingGrowsGroundJust");
             }
-            if (groundH(spot.x, spot.z) < 2.4 || groundH(spot.x, spot.z) > H(100)) {
+            if (groundH(spot.x, spot.z) < 2.4 || groundH(spot.x, spot.z) > 100) {
                 return phrase("fieldWork.noGrainGrowsLook");
             }
             if (farm.cells.size >= InselAdventure.Farm.MOST) {

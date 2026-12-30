@@ -84,20 +84,17 @@ test("seasons steer the weather: fine days rule, autumn fogs, winter rains", () 
 test("snow falls only up where snow already lies, never in the lowland", () => {
     const snow = PrecipitationRules.snowShare;
     // Lowland and hills: rain, in every season (the share knows no season).
-    assert.equal(snow(2, 1, null), 0);
-    assert.equal(snow(80, 1, null), 0);
-    assert.equal(snow(150, 1, null), 0);
+    assert.equal(snow(2, null), 0);
+    assert.equal(snow(80, null), 0);
+    assert.equal(snow(150, null), 0);
     // The peak, where the ground is already white: snow.
-    assert.equal(snow(190, 1, null), 1);
-    assert.equal(snow(230, 1, null), 1);
-    assert.ok(Math.abs(snow(170, 1, null) - 0.5) < 1e-9, "halfway up it mixes");
+    assert.equal(snow(190, null), 1);
+    assert.equal(snow(230, null), 1);
+    assert.ok(Math.abs(snow(170, null) - 0.5) < 1e-9, "halfway up it mixes");
     // The bare volcano summit is as high as the peak but keeps its rain.
     const volcano = { distance: 0, radius: 560 };
-    assert.equal(snow(230, 1, volcano), 0);
-    assert.equal(snow(230, 1, { distance: 900, radius: 560 }), 1);
-    // The snow line scales with the island's height scale.
-    assert.ok(Math.abs(snow(340, 2, null) - 0.5) < 1e-9);
-    assert.equal(snow(300, 2, null), 0);
+    assert.equal(snow(230, volcano), 0);
+    assert.equal(snow(230, { distance: 900, radius: 560 }), 1);
     // And the HUD says so.
     assert.equal(PrecipitationRules.label({ rain: 0.7, snow: 1, storm: 0, label: "Regen" }), "Schneefall");
     assert.equal(PrecipitationRules.label({ rain: 1, snow: 1, storm: 1, label: "Gewitter" }), "Schneesturm");

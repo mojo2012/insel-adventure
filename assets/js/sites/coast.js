@@ -5,15 +5,14 @@
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !(InselAdventure.SiteAbilities && InselAdventure.SiteAbilities.KeepsFree)) {
-        require("../abilities/site-ground.js");
+        require("../abilities/site-room.js");
     }
-    const { Site, Sites } = InselAdventure, { Stands, LowShore, KeepsFree, OpenSea, OnMap, LevelGround, FillsWater } = InselAdventure.SiteAbilities;
+    const { Site, Sites } = InselAdventure, { Stands, KeepsFree, OpenSea, OnMap, FillsWater } = InselAdventure.SiteAbilities;
 
     Sites.add(class Village extends Site {
         static id = "village";
         static abilities = [
             new Stands({ seen: [420, 1300], fromSea: true }),
-            new LowShore(),
             new KeepsFree({ metres: 62 }),
             new OpenSea({ metres: 62, ahead: 45 }),
             new OnMap({ sign: "village", tip: "village", reach: 60 })
@@ -23,7 +22,6 @@
         static id = "ship";
         static abilities = [
             new Stands({ seen: [420, 1300], fromSea: true }),
-            new LevelGround({ flat: 14, fade: 34 }),
             new OpenSea({ metres: 30 }),
             new FillsWater({ reach: 15 }),
             new OnMap({ sign: "wreck", tip: "wreck", reach: 60 })

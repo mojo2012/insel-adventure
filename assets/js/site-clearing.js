@@ -15,9 +15,8 @@
 
     /**
      * game: { places, treeRegistry, treeGrid, nodes, boulders, crags,
-     * batcher, parts, colliders: [grids], ground(x, z) }.
-     * Returns how much was taken away and the grid points of the ground that
-     * have a new height.
+     * batcher, parts, colliders: [grids] }.
+     * Returns how much was taken away.
      */
     function clear(game) {
         const places = game.places, count = { trees: 0, nodes: 0, things: 0, crags: 0, boulders: 0 };
@@ -90,27 +89,7 @@
                 grid.remove(c);
             });
         });
-        /* What still stands around the sites moves with the ground. */
-        const kept = game.batcher.pending(game.parts).filter(function (entry) {
-            return !entry.dropped && places.nearLate(entry.x, entry.z);
-        });
-        const before = kept.map(function (entry) {
-            return game.ground(entry.x, entry.z);
-        });
-        count.points = places.open();
-        kept.forEach(function (entry, i) {
-            const by = game.ground(entry.x, entry.z) - before[i];
-            if (Math.abs(by) < 0.01) {
-                return;
-            }
-            entry.y += by;
-            if (entry.collider) {
-                entry.collider.sunk = (entry.collider.sunk || 0) - by;
-            }
-            if (entry.hammerRock) {
-                entry.hammerRock.y0 += by;
-            }
-        });
+        places.open();
         return count;
     }
 

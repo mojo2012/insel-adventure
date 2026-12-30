@@ -9,17 +9,9 @@ const { RelicLog } = require("../assets/js/relics.js");
 const rails = new Rails(IA.GameData.caves.colliery.rails), lorry = IA.Fixtures.ability("lorry", IA.FixtureAbilities.RollsOnRails);
 
 function mine() {
-    const terrain = theIsland(), before = Float32Array.from(terrain.heights), changed = terrain.places.open();
-    const place = terrain.places.find("colliery")[0];
-    return { terrain, before, changed, place, field: new CaveField(place, "colliery", (x, z) => terrain.groundHeightAt(x, z), terrain.noise) };
+    const terrain = theIsland(), place = terrain.places.find("colliery")[0];
+    return { terrain, place, field: new CaveField(place, "colliery", (x, z) => terrain.groundHeightAt(x, z), terrain.noise) };
 }
-
-test("the ground of the island is already as the late places need it", () => {
-    const { terrain, before, changed } = mine();
-    assert.ok(terrain.places.list.some((/** @type {any} */ place) => place.late));
-    assert.equal(changed.length, 0);
-    assert.deepEqual(terrain.heights, before);
-});
 
 test("rails run through open galleries", () => {
     const { field } = mine();

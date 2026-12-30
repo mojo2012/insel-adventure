@@ -23,7 +23,7 @@
         /** @param {any} land the TerrainModel */
         constructor(land) {
             this.land = land;
-            const maps = land.painted && InselAdventure.GameData.maps || {}, { Shades } = InselAdventure.IslandMaps;
+            const maps = InselAdventure.GameData.maps, { Shades } = InselAdventure.IslandMaps;
             /** @type {{ at(x: number, z: number): number } | null} */
             this.forest = maps.forest ? new Shades(maps.forest, FOREST_STEP) : null;
             /** @type {{ at(x: number, z: number): number } | null} */

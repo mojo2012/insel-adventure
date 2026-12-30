@@ -1761,10 +1761,6 @@
                 mirrorSmoothRock: "mirror-smooth rock"
             },
             core: {
-                small: "Small",
-                normal: "Normal",
-                large: "Large",
-                huge: "Huge",
                 spring: "Spring",
                 summer: "Summer",
                 fall: "Fall",

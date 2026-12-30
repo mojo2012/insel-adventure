@@ -52,10 +52,10 @@ test("places keep free what they need", () => {
 test("a place with a mistake is not taken, and the error says where it is", () => {
     const add = (/** @type {any} */ make, about = {}) => () => Sites.add(Object.assign(class Tower extends Site {}, { id: "tower", abilities: [make()] }, about));
     assert.throws(add(() => new A.Stands({ seen: [400] })), /"tower": Stands\.seen/);
-    assert.throws(add(() => new A.LevelGround({ flat: "wide", fade: 30 })), /"tower": LevelGround\.flat/);
+    assert.throws(add(() => new A.BareFace({ wide: "far" })), /"tower": BareFace\.wide/);
     assert.throws(add(() => new A.OnMap({ sign: "fort", tip: "fortress" })), /"tower": OnMap\.reach/);
     assert.throws(add(() => new A.ManyForms({ forms: { round: { clear: 400 } } })), /ManyForms\.forms\.round\.clear/);
-    assert.throws(add(() => new A.OldRoads({ roads: [{ id: "a", ahead: 1, to: "moon", length: [1, 1], half: 1, whole: 1 }] })), /roads\[0\]\.to/);
+    assert.throws(add(() => new A.OldRoads({ roads: [{ id: "a", ahead: 1, to: "moon", length: 1, half: 1, whole: 1 }] })), /roads\[0\]\.to/);
     assert.throws(add(() => new A.Railway(), { id: "ship" }), /there twice/);
     assert.throws(add(() => new A.Railway(), { height: 3 }), /no field "height"/);
     assert.equal(Sites.get("tower"), null);

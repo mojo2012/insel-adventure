@@ -11,7 +11,7 @@
  *
  * Where such places lie and how many there are is a matter of the island: places in data/world.js.
  * What stands there is in assets/scenes/<id>.glb. What it says on the map is under ui.sights in lang/.
- * How a place shapes the ground and what it keeps free is in abilities/site-ground.js, what moves there in fixture.js.
+ * What a place keeps free around it is in abilities/site-room.js, what moves there in fixture.js.
  *
  * The frame of a place: x to its left, z out of its front, y up from its ground.
  * No DOM and no Three.js in here.
@@ -27,8 +27,8 @@
     const { Ability, Entity, About, fields: f } = InselAdventure;
 
     /**
-     * What data/world.js says about one place, see there; the rest of an entry only helps to find its spot.
-     * @typedef {{ kind: string, room?: string, form?: string, spots?: number[][], late?: boolean, onMap?: boolean, sign?: string | null, tip?: string, direction?: number }} Entry
+     * What data/world.js says about one place, see there.
+     * @typedef {{ kind: string, room?: string, form?: string, spots?: number[][], late?: boolean, onMap?: boolean, sign?: string | null, tip?: string }} Entry
      */
 
     class Site extends Entity {
@@ -84,10 +84,9 @@
     }
     /** Is there in a few forms, each a file scenes/<kind>-<form>.glb that many places share. */
     class ManyForms extends Ability {
-        static fields = { forms: { what: "{ name: { clear: metres, points: true or left out } }", take: function (/** @type {any} */ value, /** @type {string} */ where) {
+        static fields = { forms: { what: "{ name: { clear: metres } }", take: function (/** @type {any} */ value, /** @type {string} */ where) {
             const one = f.group({
-                clear: f.metres(0, 50),                       // around it stays free
-                points: f.optional(f.flag(), false)           // does it face the nearest temple?
+                clear: f.metres(0, 50)                        // around it stays free
             });
             return Object.freeze(Object.fromEntries(Object.keys(value || {}).map(function (name) {
                 return [name, one.take(value[name], where + "." + name)];
@@ -157,7 +156,7 @@
         static fields = { roads: f.list({
             id: f.text(), ahead: f.metres(0, 100),                // where it begins, before the place
             to: f.oneOf(["trail", "circle", "valley"]),           // the trail nearby, the stone circle, or down from the ridge
-            length: f.each(f.metres(0, 1000), 2),                 // metres on the full island, and those that are always there
+            length: f.metres(0, 1000),
             half: f.metres(0.3, 5), whole: f.number(0, 1)         // half its width; how much of it is left at its beginning
         }) };
     }

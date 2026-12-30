@@ -10,7 +10,7 @@
 
     function create(THREE, game) {
         const {
-            clamp, smooth, D, H, LAKES, vnoise, moisture, riverInfo, groundH, groundSlope, scene, phone, atmosphere, photoScans, nature, models, updateGroundTiles,
+            clamp, smooth, LAKES, vnoise, moisture, riverInfo, groundH, groundSlope, scene, phone, atmosphere, photoScans, nature, models, updateGroundTiles,
             treeTex, treeGeo
         } = game;
 
@@ -104,7 +104,7 @@
             }
             const crownMidMat = nature.leafMaterial();
             const crownFarMat = nature.farMaterial("canopyFar");
-            const rockMat = nature.rockMaterial(0xffffff, H(118));
+            const rockMat = nature.rockMaterial(0xffffff, 118);
             /* lods: simpler twins of tree parts that every tree blends into with
                distance (see TREE_LOD). far: twin for whole distant chunks. */
             PARTS = {
@@ -141,7 +141,7 @@
             const fruitMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0 });
             /* The same surface as the slopes, so the crags belong to the mountain. */
             function cragMaterial(side) {
-                return InselAdventure.NatureModels.rock(new THREE.MeshStandardMaterial({ roughness: 0.96, metalness: 0, envMapIntensity: 0.10, side: side }), nature.rockTextures, "1.0", H(118), { object: false });
+                return InselAdventure.NatureModels.rock(new THREE.MeshStandardMaterial({ roughness: 0.96, metalness: 0, envMapIntensity: 0.10, side: side }), nature.rockTextures, "1.0", 118, { object: false });
             }
             /* The skin for the distance is open behind; where a crag tops a ridge one looks at it from there. */
             const cragMat = cragMaterial(THREE.FrontSide), cragFarMat = cragMaterial(THREE.DoubleSide);
@@ -564,10 +564,10 @@
                 wet: Math.max(smooth(-0.1, 0.5, moist), fresh * 0.92),
                 bloom: smooth(0.62, 0.80, 0.5 + 0.5 * vnoise(x * 0.0062 + 41.3, z * 0.0062 - 17.9)),
                 grove: smooth(0.58, 0.82, 0.5 + 0.5 * vnoise(x * 0.0048 - 23.1, z * 0.0048 + 31.7)),
-                high: smooth(H(60), H(120), y),
-                upland: smooth(H(16), H(44), y),
+                high: smooth(60, 120, y),
+                upland: smooth(16, 44, y),
                 steep: smooth(0.45, 0.85, groundSlope(x, z)),
-                warm: smooth(D(-100), D(320), z),
+                warm: smooth(-100, 320, z),
                 fresh: fresh,
                 /* From the edge of the water: a river is some 6 m wide to either side. */
                 bank: 1 - smooth(6, 40, ri && !ri.dry ? Math.min(freshDist, Math.max(0, ri.dist - 6 * ri.width)) : freshDist)

@@ -63,7 +63,7 @@
      * Returns [{ kind, x, y, z, r, h, turn, tilt }].
      */
     function plan(world) {
-        const terrain = world.terrain, scale = terrain.config.scale, r = tools.randomSource(9173), rocks = [];
+        const terrain = world.terrain, r = tools.randomSource(9173), rocks = [];
         const spawnAngle = Math.atan2(terrain.spawn.z, terrain.spawn.x);
         function at(angle, out) {
             const d = terrain.coastRadius(angle) + out;
@@ -97,7 +97,7 @@
             }
             reef(angle, out - size, 5 + Math.floor(r() * 6), size * 4, size * 0.4);
         }
-        const around_ = Math.round(26 * Math.sqrt(scale));
+        const around_ = 26;
         let i, angle;
         for (i = 0; i < around_; i++) {
             angle = (i + r() * 0.8) / around_ * 6.283;
@@ -118,8 +118,8 @@
             }
         }
         /* Far out: large lonely rocks on the way to the horizon. */
-        for (i = 0; i < Math.round(15 * Math.sqrt(scale)); i++) {
-            group(r() * 6.283, (260 + Math.pow(r(), 1.3) * 900) * Math.max(0.7, scale), 1 + Math.floor(r() * 4), 12 + r() * 20, 26 + r() * 44);
+        for (i = 0; i < 15; i++) {
+            group(r() * 6.283, (260 + Math.pow(r(), 1.3) * 900), 1 + Math.floor(r() * 4), 12 + r() * 20, 26 + r() * 44);
         }
         /* A landmark for the first look at the sea from the starting beach. */
         const first = at(spawnAngle + 0.115, 150);

@@ -1761,10 +1761,6 @@
                 mirrorSmoothRock: "spiegelglatter Fels"
             },
             core: {
-                small: "Klein",
-                normal: "Normal",
-                large: "Groß",
-                huge: "Riesig",
                 spring: "Frühling",
                 summer: "Sommer",
                 fall: "Herbst",

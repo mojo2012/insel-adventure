@@ -18,8 +18,6 @@
  * trails: ways kept open through the woods, from bend to bend.
  * coast: once around, seen from the middle it must not turn back. The sea is where the ground lies below its level; beach,
  *   palms and rocks by the sea keep to this line.
- *
- * tools/island-maps.js --calculate ground writes this file anew from data/world.js.
  */
 (function (global) {
 "use strict";

@@ -5,7 +5,7 @@
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     if (typeof require === "function" && !(InselAdventure.SiteAbilities && InselAdventure.SiteAbilities.KeepsFree)) {
-        require("../abilities/site-ground.js");
+        require("../abilities/site-room.js");
     }
     const { Site, Sites } = InselAdventure, { Stands, KeepsFree, HangsInTree, OnMap } = InselAdventure.SiteAbilities;
 

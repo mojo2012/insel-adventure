@@ -61,8 +61,8 @@
         static get place() {
             return null;
         }
-        /** @param {Spot} _spot @param {(height: number) => number} _scaled heights grow with the mountains @returns {boolean} */
-        static suits(_spot, _scaled) {
+        /** @param {Spot} _spot @returns {boolean} */
+        static suits(_spot) {
             return false;
         }
     }
@@ -74,10 +74,10 @@
         static get place() {
             return InselAdventure.GameData.finds.woods;
         }
-        /** @param {Spot} spot @param {(height: number) => number} scaled @override */
-        static suits(spot, scaled) {
+        /** @param {Spot} spot @override */
+        static suits(spot) {
             const like = this.place;
-            return spot.height >= like.height[0] && spot.height <= scaled(like.height[1]) && !spot.lake && spot.coast <= like.coast && spot.river >= like.river &&
+            return spot.height >= like.height[0] && spot.height <= like.height[1] && !spot.lake && spot.coast <= like.coast && spot.river >= like.river &&
         spot.forest >= like.forest && spot.moisture > like.moist && spot.slope < like.slope;
         }
     }

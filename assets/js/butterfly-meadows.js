@@ -13,7 +13,7 @@
 
     function create(THREE, game) {
         const {
-            clamp, mulberry, reducedMotion, terrain, D, H, VOLCANO, vnoise, moisture, riverInfo, inLake, groundH, groundSlope, scene, models, meadowRng,
+            clamp, mulberry, reducedMotion, terrain, VOLCANO, vnoise, moisture, riverInfo, inLake, groundH, groundSlope, scene, models, meadowRng,
             plantCanvas, finishPlantTex, isNight
         } = game;
 
@@ -86,13 +86,13 @@
         });
         function flowerHabitatAt(x, z) {
             const h = groundH(x, z);
-            if (h < RULE.height[0] || h > H(RULE.height[1]) || inLake(x, z)) {
+            if (h < RULE.height[0] || h > RULE.height[1] || inLake(x, z)) {
                 return 0;
             }
             if (groundSlope(x, z) > RULE.slope) {
                 return 0;
             }
-            if (Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < D(RULE.volcano)) {
+            if (Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < RULE.volcano) {
                 return 0;
             }
             const ri = riverInfo(x, z);
@@ -107,7 +107,7 @@
             let score = 0;
             FLOWERS.forEach(function (plant) {
                 const p = plant.patch;
-                if (h > H(plant.height[1]) || moist < plant.moist[0] || moist > plant.moist[1]) {
+                if (h > plant.height[1] || moist < plant.moist[0] || moist > plant.moist[1]) {
                     return;
                 }
                 const patch = vnoise(x * p[0] + p[2], z * p[0] + p[2] * 1.7);

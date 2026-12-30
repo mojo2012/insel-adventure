@@ -49,7 +49,7 @@
          * @param {any} terrain @param {(x: number, z: number) => boolean} [free]
          */
         static onIsland(terrain, free) {
-            const maps = terrain.painted && InselAdventure.GameData.maps || {};
+            const maps = InselAdventure.GameData.maps;
             const ground = new SoftGround({ size: terrain.terrainSize, segments: terrain.terrainSegments }).paint([maps.mud, maps.mire, maps.bog, maps.gravel]);
             const { data, row, size } = ground, step = size / ground.segments;
             for (let i = 0; i < row * row; i++) {

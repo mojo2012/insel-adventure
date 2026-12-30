@@ -116,13 +116,12 @@
     class PrecipitationRules {
     /**
      * Share of the precipitation that is snow, 0..1. height is the
-     * ground height under the player, heightScale the island's height
-     * scale; volcano is { distance, radius } from the volcano centre
+     * ground height under the player; volcano is { distance, radius } from the volcano centre
      * or null.
      */
-        static snowShare(height, heightScale, volcano) {
-            const scale = heightScale || 1, { height: [from, to], ash } = WEATHER.snow;
-            let share = smooth(from * scale, to * scale, height);
+        static snowShare(height, volcano) {
+            const { height: [from, to], ash } = WEATHER.snow;
+            let share = smooth(from, to, height);
             if (share && volcano) {
                 share *= smooth(volcano.radius * ash[0], volcano.radius * ash[1], volcano.distance);
             }

@@ -119,9 +119,7 @@ grows back like a felled one.
 ## The island
 
 There is one island, the same for everybody: coast radius 1980, about 10
-minutes on foot from coast to coast (`GameConfig.ISLAND` in `core.js`). The
-other sizes in `GameConfig.PRESETS` only serve the tests, which check that the
-world scales.
+minutes on foot from coast to coast. Its files are in `assets/islands/home/`.
 
 ## Dialogs
 
@@ -298,12 +296,7 @@ that `Stays` (`assets/js/relics/`) are looked at, all others are taken along.
 
 ## Terrain, forest and trees
 
-The outline of the island is drawn by hand (`OUTLINE` in
-`terrain-model.js`): peninsulas, deep bays and headlands, with ever smaller
-irregularities on top. The authored plan of mountains, lakes, rivers and
-trails is moved along with it (`TerrainModel.place`).
-
-The island itself is painted, in grey pictures in `assets/islands/home/`, north is up:
+The island is painted, in grey pictures in `assets/islands/home/`, north is up:
 
 - `ground.png`: the ground, 16 bit, one point every 6.68 m. Every grey is a centimetre, the sea level
   is 10000. The program has to keep 16 bit (GIMP, Krita, Blender).
@@ -321,26 +314,14 @@ follow the ground: `island.js` only says how high the sea stands and where the s
 lowest way from there, fills hollows to lakes and ends in the sea (`water-ways.js`). To move a river, paint another
 trench; if it runs elsewhere, a bank is too low somewhere. Coast, bridges, fords, trails and sights do not move along,
 they are lines and points in metres in `island.js`, places in `spots.js`, trees and stones in `planting.js`. All three
-may be changed by hand. The relief
-below is how the ground was made from the plan, `--calculate ground` makes it anew and forgets what was
-painted; islands of other sizes are still calculated at the start.
+may be changed by hand. A new place is an entry in `places` of `data/world.js` with a spot in `spots.js`; the ground
+it stands on has to be painted.
 
-- **Relief:** peaks, ridges, plateaus and the volcano are "uplifted"
-  with noise-bent outlines, then rivers erode them on a coarse grid
-  (`terrain-erosion.js`), which leaves branching valleys, spurs and
-  ridges. Cliff bands appear only in some regions, the coast has bays,
-  headlands and cliffs, and river valleys widen and narrow. Rivers
-  meander: the authored points only stake out a valley, and the course
-  bends inside it with wide lowland swings and tighter mountain bends
-  (confined by the bed gradient), fading out at springs, mouths, fords
-  and tributary joins so bridges and trails keep meeting the water.
-  Four narrower tributaries feed the Südfluss, Westfluss, Seeabfluss
-  and Vulkanfluss; channels are narrow at the source and widen
-  downstream, and beds never rise. Rock strata colouring marks steep
+- **Relief and water:** mountains with branching valleys, cliff bands, plateaus and the volcano, a coast with bays,
+  headlands and cliffs. Rock strata colouring marks steep
   faces, and the island map shows relief and cliff shading with the
   rivers as flat blue ribbons of downstream-growing width - no shadow
-  or offset edge. Authored trails are grade-limited ramps through the
-  cliff country, and fords/bridges keep rivers crossable. One water
+  or offset edge. Fords and bridges keep rivers crossable. One water
   model serves terrain, rendering, fish and swimming: a lake or river
   only holds water where the ground lies below its surface, so dry
   bank inside a lake disc is dry land (depth zero), fish stay in real
@@ -530,7 +511,7 @@ among the broadleaf and pine forest, never on meadows, mountains,
 the volcano, or lake and river shores deep inland (only a river
 mouth inside the coastal band counts). The band is measured in
 metres from the eroded coastline with its bays and headlands, so it
-is the same width on every island size, and the broadleaf/pine
+is the same width everywhere, and the broadleaf/pine
 forest (detailed and streamed alike) starts behind it, so the
 groves are not mixed into the forest at the beach either; high
 cliff coasts keep their forest. Where an older island had a palm
@@ -589,7 +570,7 @@ in the autosave as before. On the normal island this adds 52 stone
 fields with about 345 extra smashable boulders, roughly 1,030 extra
 gatherable stone piles and about 3,850 scree/medium rocks on top of
 the original stone — around three times as many boulders and stone
-piles in total (counts scale with island area).
+piles in total.
 Both banks of every river and tributary are dressed along their whole
 meandering course as well: extra reed clumps in the shallows and on the
 wet bank edge where the water is calm (cuttable, regrowing like the
@@ -1114,9 +1095,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/catalogs.js` — `Catalogs`: data and texts put together, which is
   what the rest of the game asks. `tests/catalogs.test.js` finds typing errors,
   such as a recipe with a material that does not exist or a missing text
-- `assets/js/data/world.js` — the island as plain JSON: coast, mountains, lakes,
-  rivers, trails, sights and every place with the way its spot is found. Its head
-  explains the fields; `tests/world.test.js` finds names that lead nowhere
+- `assets/js/data/world.js` — what there is on the island, as plain JSON: sights, places, rock arches, crags and
+  the islands on the horizon. Its head explains the fields
 - `assets/js/data/news.js` — the "Neuigkeiten" of the start screen in both languages, newest
   first; add one at the top for every change worth telling the player about
 - `assets/js/data/caves.js`, `meadow.js` — the same for the shape of caves, mines
@@ -1157,19 +1137,16 @@ Three.js dependency and can be tested in Node.
 - `assets/js/model-store.js` — `ModelStore`: these files as Three.js objects, with
   collider and moving parts. `assets/gltf-loader.min.js` is the loader of Three.js,
   bundled from `tools/models/loader-entry.js`
-- `assets/js/core.js` — domain core: `GameConfig` (island-size presets
-  and all balance parameters: cliff strength, forest density, tree and
-  giant-tree scale), `Inventory`, `ToolBelt`, `TimeSystem`,
+- `assets/js/core.js` — domain core: `GameConfig` (the measures of
+  the island, forest density, tree and giant-tree scale), `Inventory`, `ToolBelt`, `TimeSystem`,
   `SurvivalSystem`, `GameState`, `SeededRandom`, `MathUtils`
 - `assets/js/mesh-tools.js` — `MeshTools`: what the model modules share.
   Vertex arrays to `BufferGeometry`, merging coloured parts,
   turning a distance field into a surface
 - `assets/js/terrain-model.js` — `TerrainModel` and `RiverSystem`:
-  the plan of `data/world.js` scaled by `GameConfig`, cliff/plateau/gorge
-  height field, trail ramps, height grid with triangle-exact grounding
-  queries, forest-density mask and safe-position lookup for old saves;
-  `mendRiverShores` piles up even banks where a river runs just above the sea.
-  If the island has a painted ground (`painted`), all of that rests and the picture counts
+  the island from its files: height grid with triangle-exact grounding
+  queries, rivers and lakes, distances to coast and trails, forest
+  density and safe-position lookup for old saves
 - `assets/js/island-maps.js` — `IslandMaps`: packs and unpacks the pictures, greys to metres or shares
 - `assets/js/island-coast.js` — `IslandCoast`: reads the coast from `assets/islands/home/island.js`
 - `assets/js/water-ways.js` — `WaterWays`: where the water of the springs runs over the ground, rivers and lakes
@@ -1184,14 +1161,11 @@ Three.js dependency and can be tested in Node.
 - `assets/js/fruit-trees.js` — `FruitTrees`: apple, pear, plum, cherry, orange,
   walnut, chestnut and hazelnut (`wilds/trees-fruit.js`): which one grows at a place and
   on which twigs of the crown the fruit hangs
-- `assets/js/terrain-erosion.js` — `TerrainErosion`: river erosion on a
-  height grid, free of DOM and Three.js
-- `assets/js/terrain-places.js` — `TerrainPlaces`: finds the spots for the
-  places of `data/world.js` on every island size,
-  shapes the great cliff with its ledge and levels the building ground
+- `assets/js/terrain-places.js` — `TerrainPlaces`: the places of `data/world.js` on their
+  spots from `spots.js`, and what has to stay free for them and for the ledge of the great cliff
 - `assets/js/site-clearing.js` — `SiteClearing`: takes trees, stones and
   gatherables off places that came to the island late, after planting, so
-  saved games keep their numbers
+  that all others keep their numbers
 - `assets/js/mine-plan.js` — `MinePlan.Rails`: the line a lorry follows
 - `assets/js/mine-cart.js` — `MineCart`: riding the lorry
 - `assets/js/balloon.js` — `Balloon`: the hot-air balloon "Aurora" caught in an
@@ -1207,8 +1181,8 @@ Three.js dependency and can be tested in Node.
   (sign, explanation, and how near one finds it), `Walled`, `OldRoads`, `FillsWater`, `BreaksWaves`, `Railway`,
   `LavaHall`, `HangsInTree`. Where a place lies is an entry of `places` in `data/world.js`, what stands there is
   `assets/scenes/<id>.glb`, its names are under `ui.sights` in `lang/`
-- `assets/js/abilities/site-ground.js` — how a place shapes the ground (`LevelGround`, `RockFace`, `Yard`, `Doorstep`,
-  `LowShore`) and what it keeps free (`KeepsFree`, `FreeByForm`, `OpenSea`)
+- `assets/js/abilities/site-room.js` — what a place keeps free around it: `BareFace`, `Yard`,
+  `KeepsFree`, `FreeByForm`, `OpenSea`
 - `assets/js/fixture.js` — `Fixture`: what moves in the places (the gates, the fall of rock in the mine, the lorry), one class
   each in `assets/js/fixtures/`. What bars the way has two abilities: how it is opened (`TakesKeys`, `ClearedWithPick`,
   `OpenedByFires`) and what it does then (`Sinks`, `Vanishes`); it is marked in the scene file of its place (custom property
@@ -1574,8 +1548,8 @@ Three.js dependency and can be tested in Node.
   bridges and falls, and the floors above the ground
 - `assets/js/shore-planting.js` — `ShorePlanting`: soft ground, and no bush or reed
   in deep water
-- `assets/js/crag-scenery.js` — `CragScenery`: crags on the mountains, river
-  shores mended after them, and what cannot be dug
+- `assets/js/crag-scenery.js` — `CragScenery`: crags on the mountains, and
+  what cannot be dug
 - `assets/js/aim-view.js` — `AimView`: where the player aims: control mode,
   centre dot, marker and action sector
 - `assets/js/game-sound.js` — `GameSound`: all sounds, made in the browser
@@ -1631,7 +1605,7 @@ Three.js dependency and can be tested in Node.
   a mirror has to switch that layer on (`camera.layers.enable`), then the figure has its head there as well
 - `assets/js/loading-screen.js` — `LoadingScreen`: the bar that moves with the real steps
 - `assets/js/rock-environment.js` — `RockEnvironment`: where rocks are damp, shaded or bare
-- `assets/js/ground-finish.js` — `GroundFinish`: last heights and colours of the ground after planting
+- `assets/js/ground-finish.js` — `GroundFinish`: last colours of the ground after planting
 - `assets/js/island-animals.js` — `IslandAnimals`: homes, voices and ways of the animals here
 - `assets/js/particle-bursts.js` — `ParticleBursts`: puffs of chips, earth and leaves
 - `assets/js/day-and-needs.js` — `DayAndNeeds`: time, discoveries, hunger, thirst, cold and heat
@@ -1714,7 +1688,7 @@ through everything Claude can do in the game (`docs/claude-link.md`). They need
 
 All scripts are classic scripts (no modules, no build step). A runtime
 summary is available in the browser console and as
-`window.InselAdventure.diagnostics` (island size, crossing time,
+`window.InselAdventure.diagnostics` (crossing time,
 registered/estimated/visible tree counts, density, stone-field,
 boulder and stone-node counts, sea-life and forage counts, a
 placement proof (coconuts under palms, wood beside trees / in

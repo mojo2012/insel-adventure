@@ -9,7 +9,7 @@
 
     function create(THREE, game) {
         const {
-            clamp, smooth, D, LAKES, RIVERS, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, pathDirection, groundH, scene
+            clamp, smooth, LAKES, RIVERS, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, pathDirection, groundH, scene
         } = game;
 
         /* ================= Water ================= */
@@ -24,7 +24,7 @@
             return new THREE.CanvasTexture(cv);
         }
         const waterLook = InselAdventure.WaterMaterial.create(THREE, { heights: terrainHeights, segments: TERRAIN_SEG, size: TERRAIN_SIZE });
-        const water = new THREE.Mesh(new THREE.CircleGeometry(Math.max(7200, D(7200)), 64), waterLook.sea);
+        const water = new THREE.Mesh(new THREE.CircleGeometry(7200, 64), waterLook.sea);
         water.rotation.x = -Math.PI / 2; water.position.y = 0;
         water.renderOrder = 2;
         scene.add(water);

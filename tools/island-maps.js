@@ -11,10 +11,8 @@
  *   wet.png         the same for soft ground: red mud, green morass, blue bog, black none
  *   snow.png        where snow lies, 705 x 705 points. 8 bit
  *
- *   node tools/island-maps.js                     packs them into maps.js, which the page loads;
- *                                                 needed after every change, .githooks/pre-commit does it too
- *   node tools/island-maps.js --calculate ground  makes the ground, spots.js (where the places stand) and island.js (coast,
- *                                                 springs, trails) anew from data/world.js, what was painted there is lost
+ *   node tools/island-maps.js   packs them into maps.js, which the page loads; needed after every change,
+ *                               .githooks/pre-commit does it too
  *
  * Any program can paint them; for the ground it has to keep 16 bit (GIMP, Krita, Blender).
  */
@@ -22,10 +20,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 const zlib = require("node:zlib");
 
-["core", "data/world", "terrain-erosion", "terrain-places", "terrain-model"].forEach((name) => require("../assets/js/" + name + ".js"));
-const { IslandMaps, GameConfig, TerrainModel, GameData, PlantCover } = /** @type {any} */ (globalThis).InselAdventure;
+["core", "plant-cover"].forEach((name) => require("../assets/js/" + name + ".js"));
+const { IslandMaps, GameConfig, PlantCover } = /** @type {any} */ (globalThis).InselAdventure;
 
-const HOME = path.join(__dirname, "..", "assets", "islands", "home"), PACKED = path.join(HOME, "maps.js"), SPOTS = path.join(HOME, "spots.js"), ISLAND = path.join(HOME, "island.js");
+const HOME = path.join(__dirname, "..", "assets", "islands", "home"), PACKED = path.join(HOME, "maps.js");
 /** File, how many bits, and the names for the page of what is in it: one grey, or red, green and blue. @type {[string, number, string[]][]} */
 const PICTURES = [
     ["ground", 16, ["ground"]], ["forest", 8, ["forest"]], ["tall-grass", 8, ["tallGrass"]],
@@ -129,7 +127,7 @@ function read(file, bits = 16, name = "the picture", wanted = 1) {
 
 /** The pictures as they are in their files, by the names for the page. @returns {Record<string, Picture>} */
 function pictures() {
-    const config = new GameConfig(GameConfig.ISLAND), /** @type {Record<string, Picture>} */ all = {};
+    const config = new GameConfig(), /** @type {Record<string, Picture>} */ all = {};
     for (const [name, bits, names] of PICTURES) {
         const needed = name === "forest" ? PlantCover.forestPoints(config) : config.terrainSegments + 1;
         read(fs.readFileSync(file(name)), bits, name + ".png", names.length).forEach((picture, i) => {
@@ -157,147 +155,8 @@ ${lines.join(",\n")}
 `;
 }
 
-/** The island as the plan in data/world.js makes it, finished. */
-function calculated() {
-    const land = new TerrainModel(new GameConfig(GameConfig.ISLAND));
-    land.finishGround();
-    return land;
-}
-
-/** Where its places stand, as the page loads it. @param {any} land */
-function spots(land) {
-    const lines = land.places.list.map((/** @type {any} */ { id, x, z, out, rot, h }) => {
-        const at = Object.entries({ x, z, out: rot === undefined ? out : rot, h }).map(([name, value]) => `"${name}": ${Number(value.toFixed(4))}`);
-        return `    ${JSON.stringify(id)}: { ${at.join(", ")} }`;
-    });
-    return `/**
- * Insel Adventure - the island: where its places stand.
- *
- * x and z are metres from the middle of the island (x east, z south), out is the direction a place faces in radians,
- * h the height of its ground. May be changed by hand, but the ground around it is painted in ground.png and does
- * not move along. A place of data/world.js that is missing here looks for its spot by itself and shapes the
- * ground there. tools/island-maps.js --calculate writes this file anew.
- */
-(function (global) {
-"use strict";
-const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-const data = InselAdventure.GameData || (InselAdventure.GameData = {});
-data.spots = {
-${lines.join(",\n")}
-};
-})(typeof window !== "undefined" ? window : globalThis);
-`;
-}
-
-/**
- * Leaves out points of a line that lie less than so many metres beside it without them.
- * @param {number[][]} line @param {number} off @returns {number[][]}
- */
-function thinned(line, off) {
-    const [ax = 0, az = 0] = line[0] || [], [bx = 0, bz = 0] = line[line.length - 1] || [], long = Math.hypot(bx - ax, bz - az) || 1;
-    let far = off, at = 0;
-    line.slice(1, -1).forEach(([x = 0, z = 0], i) => {
-        const beside = Math.abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) / long;
-        if (beside > far) {
-            far = beside; at = i + 1;
-        }
-    });
-    return at ? [...thinned(line.slice(0, at + 1), off), ...thinned(line.slice(at), off).slice(1)] : [line[0] || [], line[line.length - 1] || []];
-}
-
-/** Coast, water, trails and sights as they lie in the end, as the page loads them. @param {any} land */
-function island(land) {
-    const short = (/** @type {number} */ value, digits = 2) => Number(value.toFixed(digits));
-    const rows = (/** @type {number[][]} */ points, /** @type {number} */ wide) => points.map((point, i) => (i % wide ? " " : "\n        ") + JSON.stringify(point)).join(",");
-    const at = (/** @type {{ x: number, z: number }} */ { x, z }) => JSON.stringify([short(x), short(z)]);
-    const table = land.coastTable, steps = table.length - 1, quarter = steps / 4, /** @type {number[][]} */ coast = [];
-    /* In quarters, so that a line has two different ends. */
-    for (let q = 0; q < 4; q++) {
-        const part = Array.from({ length: quarter + 1 }, (_none, i) => {
-            const angle = (q * quarter + i) / steps * 2 * Math.PI - Math.PI;
-            return [short(Math.cos(angle) * table[q * quarter + i]), short(Math.sin(angle) * table[q * quarter + i])];
-        });
-        coast.push(...thinned(part, 0.1).slice(0, -1));
-    }
-    const { x, z, r, h, crater } = land.volcano;
-    /* The plan has rivers with their widths; a spring has the water that is missing for that. */
-    const inside = (/** @type {any} */ lake, /** @type {any} */ p) => Math.hypot(p.x - lake.x, p.z - lake.z) < lake.r;
-    const wet = land.rivers.filter((/** @type {any} */ river) => !river.dry), /** @type {any[]} */ lakes = land.lakes;
-    const springs = land.rivers.map((/** @type {any} */ river) => {
-        const from = river.path[0], lake = lakes.find((one) => inside(one, from)), here = lake || from;
-        const fed = wet.filter((/** @type {any} */ other) => lake ? other !== river && inside(lake, other.path[other.path.length - 1]) : other.joins === river.name);
-        const flow = fed.reduce((/** @type {number} */ sum, /** @type {any} */ other) => sum - other.width ** 2, river.width ** 2);
-        return { name: river.name, x: short(here.x), z: short(here.z), flow: river.dry ? 0 : short(Math.max(0.1, flow)) };
-    });
-    const drains = lakes.filter((lake) => !wet.some((/** @type {any} */ river) => inside(lake, river.path[0]))).map(({ x, z, level }) => ({ x: short(x), z: short(z), level: short(level) }));
-    /* A ford where two rivers meet belongs to both. */
-    const fords = [...new Set(land.rivers.flatMap((/** @type {any} */ river) => river.fords.map((/** @type {number[]} */ ford) => JSON.stringify(ford.map((value) => short(value))))))];
-    const trails = land.trails.map((/** @type {number[][]} */ trail) => "    " + JSON.stringify(trail.map((point) => point.map((value) => short(value)))));
-    const sights = land.landmarks.map((/** @type {any} */ sight) => `${JSON.stringify(sight.id)}: ${at(sight)}`);
-    return `/**
- * Insel Adventure - the island: its coast, springs, trails and sights.
- *
- * Metres from the middle of the island, [x, z]: x runs east, z south. May be changed by hand. Rivers and lakes are not in here:
- * to move one, paint its trench or its hollow in ground.png.
- *
- * start: where a new game begins. lighthouse, wreck: where they stand. sights: what counts as discovered, the rest
- *   about them is in data/world.js.
- * volcano: r radius, crater its radius, h height above the land around it.
- * seaLevel: how high the sea stands, in metres of the ground in ground.png. The coast below does not move along.
- * springs: where water comes out of the ground. It takes the lowest way to the sea and fills hollows on the way: rivers
- *   and lakes come from the ground alone (assets/js/water-ways.js). flow: how much water, a river of 1 is 23 m wide at
- *   its mouth, one of 4 twice as wide; rivers that meet add up; 0 ran dry and leaves a gorge without water. In a bed that
- *   two share, the first in the list gives the name. A spring in a lake feeds it and names the river that leaves it.
- * drains: here the ground swallows the water that stands higher than level, so this hollow never runs over.
- * fords: shallow places of the rivers.
- * bridges: of logs, near [x, z], leading roughly in the direction of the last two numbers. The game looks for the best bank.
- * trails: ways kept open through the woods, from bend to bend.
- * coast: once around, seen from the middle it must not turn back. The sea is where the ground lies below its level; beach,
- *   palms and rocks by the sea keep to this line.
- *
- * tools/island-maps.js --calculate ground writes this file anew from data/world.js.
- */
-(function (global) {
-"use strict";
-const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-const data = InselAdventure.GameData || (InselAdventure.GameData = {});
-data.island = {
-"start": ${at(land.spawn)},
-"lighthouse": ${at(land.lighthouse)},
-"wreck": ${at(land.northWestWreck)},
-"sights": { ${sights.join(", ")} },
-"volcano": ${JSON.stringify({ x: short(x), z: short(z), r: short(r), h: short(h), crater: short(crater) })},
-"seaLevel": 0,
-"springs": [
-${springs.map((/** @type {any} */ spring) => "    " + JSON.stringify(spring)).join(",\n")}
-],
-"drains": ${JSON.stringify(drains)},
-"fords": [${fords.join(", ")}],
-"bridges": ${JSON.stringify(land.bridges.map((/** @type {number[]} */ bridge) => bridge.map((value) => short(value))))},
-"trails": [
-${trails.join(",\n")}
-],
-"coast": [${rows(coast, 8)}
-]
-};
-})(typeof window !== "undefined" ? window : globalThis);
-`;
-}
-
-/** Makes the ground anew from the plan, and what belongs to it. */
-function draw() {
-    GameData.maps = undefined;
-    const land = calculated();
-    fs.writeFileSync(file("ground"), png([{ points: land.terrainSegments + 1, greys: IslandMaps.greys(land.heights, GameData.world.ground) }]));
-    fs.writeFileSync(SPOTS, spots(land));
-    fs.writeFileSync(ISLAND, island(land));
-}
-
-module.exports = { island, calculated, png, read, pictures, packed, PACKED };
+module.exports = { png, read, pictures, packed, PACKED };
 if (require.main === module) {
-    if (process.argv.includes("--calculate")) {
-        draw();
-    }
     fs.writeFileSync(PACKED, packed(pictures()));
     for (const name of [...PICTURES.map(([one]) => one + ".png"), path.basename(PACKED)]) {
         console.log(name, Math.round(fs.statSync(path.join(HOME, name)).size / 1024), "kB");

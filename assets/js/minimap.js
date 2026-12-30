@@ -39,7 +39,7 @@
 
     function create(game) {
         const {
-            clamp, D, LAKES, RIVERS, SPAWN, treeRegistry, groundH, riverCourses, softGround, SIGHTS, S, parts,
+            clamp, LAKES, RIVERS, SPAWN, treeRegistry, groundH, riverCourses, softGround, SIGHTS, S, parts,
             closeOtherDialogs, dialogsChanged, toast, gameSettings
         } = game;
         const $ = function (id) {
@@ -56,7 +56,7 @@
            of the player, the large one (M) the whole island, with mouse wheel, two
            fingers or the buttons also closer. Each has a painted sheet that is made
            anew in the background; player and waypoint are drawn on top every time. */
-        const MAP_RANGE = D(2320);
+        const MAP_RANGE = 2320;
         const paperMap = new InselAdventure.PaperMap((function () {
             const ground = {};
             return {

@@ -10,7 +10,7 @@
 
     function create(THREE, game) {
         const {
-            config, terrain, D, H, scene, phone, TREE_LOD, LARGEST, lodNeeded, largeness, qEuler, qDir, setTint, tinted, treeFormAt, rockWithin
+            config, terrain, scene, phone, TREE_LOD, LARGEST, lodNeeded, largeness, qEuler, qDir, setTint, tinted, treeFormAt, rockWithin
         } = game;
         const { Wilds, WildAbilities: { TreeShape, OwnLimbs, Timber, Broadleaf, Conifer, treeCan } } = InselAdventure;
 
@@ -249,14 +249,12 @@
                 if (y < 2.2 || this.terrain.slopeAt(x, z) > 1.05) {
                     return null;
                 }
-                const isPine = y > H(52) || (z < D(-650) && this.hash01(gx, gz, 4) < 0.55);
+                const isPine = y > 52 || (z < -650 && this.hash01(gx, gz, 4) < 0.55);
                 const group = isPine ? Conifer : Broadleaf;
                 /* Organic age distribution: per-tree roll mixed with grove
                    noise (age clusters) and a forest-edge bias (saplings near
                    clearings/edges where the forest mask is low). */
-                const grove = this.terrain.noise.value(
-                    (x / this.config.scale) * 0.0038 + 13.7,
-                    (z / this.config.scale) * 0.0038 + 7.1);
+                const grove = this.terrain.noise.value(x * 0.0038 + 13.7, z * 0.0038 + 7.1);
                 const ageRoll = this.hash01(gx, gz, 12) + grove * 0.22 - (mask < 0.45 ? 0.08 : 0);
                 const age = InselAdventure.TreeAgeRules.ageFor(ageRoll, this.hash01(gx, gz, 13));
                 const height = group.height * age.factor * (0.92 + this.hash01(gx, gz, 5) * 0.16);

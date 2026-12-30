@@ -25,7 +25,7 @@
     "use strict";
     // Building the island takes a moment. The loading screen is up from the
     // first paint; boot yields at real generation steps so its progress bar
-    // moves, and the menu (name, island size, start) only appears once the
+    // moves, and the menu (name, start) only appears once the
     // island is fully built and the first picture is drawn.
     async function boot() {
         const errBox = document.getElementById("errBox");
@@ -58,15 +58,9 @@
            There is one island, the same for everybody (GameConfig.ISLAND). */
         const saveRepository = new IA.SaveGameRepository();
         let existingSave = saveRepository.load();
-        const config = new IA.GameConfig(IA.GameConfig.ISLAND);
+        const config = new IA.GameConfig();
         await loadStep(6, phrase("game.shapingLand"));
         const terrain = new IA.TerrainModel(config);
-        function D(value) {
-            return config.distance(value);
-        }  // authored distance
-        function H(value) {
-            return config.height(value);
-        }    // authored height
         const WALK_SPEED = config.walkSpeed;
         const SPRINT_SPEED = config.sprintSpeed;
         const LAKES = terrain.lakes;
@@ -84,7 +78,7 @@
             return terrain.coastRadius(theta);
         }
         function vnoise(x, z) {
-            return terrain.noise.value(x / config.scale, z / config.scale);
+            return terrain.noise.value(x, z);
         }
         function moisture(x, z) {
             return terrain.moistureAt(x, z);
@@ -149,7 +143,7 @@
         IA.ViewCulling.install(THREE);
         IA.Atmosphere.install(THREE);   // before any material exists
         const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(58, IA.Landscape.size().w / IA.Landscape.size().h, 0.5, Math.max(9000, D(6200)));
+        const camera = new THREE.PerspectiveCamera(58, IA.Landscape.size().w / IA.Landscape.size().h, 0.5, 9000);
         /* From medium quality on the scene is smoothed in its own target (atmosphere.js). */
         /* A canvas without alpha: soft leaf edges must not let the page shine through.
            Three.js always asks for one with alpha, so the context is made here. */
@@ -220,7 +214,7 @@
         const atmosphere = new IA.Atmosphere(THREE, renderer, scene, {
             quality: pinnedQuality || (softwareRenderer ? "low" : phone ? "medium" : "high"),
             phone: phone, fixedQuality: !!pinnedQuality, softDistance: gameSettings.softDistance,
-            radius: Math.max(4300, D(4300))
+            radius: 4300
         });
         if (!softwareRenderer) {
             atmosphere.applyScale();
@@ -245,7 +239,7 @@
             const n = 900, pos = new Float32Array(n * 3);
             for (let i = 0; i < n; i++) {
                 const th = rng() * Math.PI * 2, ph = Math.acos(rng() * 0.95);
-                const r = Math.max(4100, D(4100));
+                const r = 4100;
                 pos[i * 3] = r * Math.sin(ph) * Math.cos(th);
                 pos[i * 3 + 1] = r * Math.cos(ph) + 40;
                 pos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
@@ -295,7 +289,7 @@
 
         await loadStep(20, phrase("game.coastMountainsRivers"));
         const ground = IA.IslandGround.create(THREE, {
-            clamp, lerp, smooth, terrain, H, VOLCANO, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, terrainHeights, vnoise, moisture, riverInfo, scene,
+            clamp, lerp, smooth, terrain, VOLCANO, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, terrainHeights, vnoise, moisture, scene,
             get softwareRenderer() {
                 return softwareRenderer;
             }, photoScans, nature, groundDetail: gameSettings.groundDetail
@@ -303,7 +297,7 @@
 
         await loadStep(32, phrase("game.seaLakesWaterfalls"));
         const waters = IA.IslandWater.create(THREE, {
-            clamp, smooth, D, LAKES, RIVERS, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, pathDirection, groundH, scene
+            clamp, smooth, LAKES, RIVERS, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, pathDirection, groundH, scene
         });
 
         await loadStep(38, phrase("game.treesGrowing"));
@@ -341,8 +335,7 @@
             }
         }, IA.GameData.planted);
         const instancing = IA.Instancing.create(THREE, {
-            planter,
-            clamp, smooth, D, H, LAKES, vnoise, moisture, riverInfo, groundH, groundSlope, scene, phone, get softwareRenderer() {
+            clamp, smooth, LAKES, vnoise, moisture, riverInfo, groundH, groundSlope, scene, phone, get softwareRenderer() {
                 return softwareRenderer;
             },
             atmosphere, photoScans, nature, models, updateGroundTiles: ground.updateGroundTiles, treeTex: shapes.treeTex, treeGeo: shapes.treeGeo,
@@ -353,7 +346,7 @@
             }
         });
         forest = IA.ForestStreaming.create(THREE, {
-            limbWidth: shapes.limbWidth, moundAt: shapes.moundAt, config, terrain, D, H, scene, phone, get softwareRenderer() {
+            limbWidth: shapes.limbWidth, moundAt: shapes.moundAt, config, terrain, scene, phone, get softwareRenderer() {
                 return softwareRenderer;
             }, TREE_LOD: instancing.TREE_LOD, LARGEST: instancing.LARGEST,
             lodNeeded: instancing.lodNeeded, largeness: instancing.largeness, get PARTS() {
@@ -379,8 +372,6 @@
         });
 
         await loadStep(46, phrase("game.plantingForest"));
-        /* Everything stands on the finished ground. */
-        const mendedBeds = terrain.fillRiverPits();
         const planting = IA.TreePlanting.create(THREE, {
             planter, mulberry, get rng() {
                 return rng;
@@ -395,7 +386,7 @@
                 return rng;
             }, set rng(value) {
                 rng = value;
-            }, terrain, H, VOLCANO, groundBaseY, scene, phone, models,
+            }, terrain, VOLCANO, groundBaseY, scene, phone, models,
             get softwareRenderer() {
                 return softwareRenderer;
             }, nature, qEuler: instancing.qEuler,
@@ -424,8 +415,8 @@
         await loadStep(66, phrase("game.meadowsFlowersTallGrass"));
         atmosphere.groundDetail = ground.groundDetail;   // AO and grade follow the ground-detail slider
         const meadow = IA.Meadow.create(THREE, {
-            terrain, clamp, lerp, smooth, reducedMotion, D, H, LAKES, VOLCANO, SPAWN, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, vnoise, moisture, riverInfo,
-            waterLevelAt, waterDepthAt, groundH, groundSlope, scene, get softwareRenderer() {
+            terrain, clamp, lerp, smooth, reducedMotion, VOLCANO, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, vnoise, moisture, riverInfo,
+            waterLevelAt, waterDepthAt, groundH, scene, get softwareRenderer() {
                 return softwareRenderer;
             }, atmosphere,
             siteTaken: ground.siteTaken, get groundColors() {
@@ -433,8 +424,7 @@
             }, get groundAttrs() {
                 return ground.groundAttrs;
             },
-            models, sheetMaterial: instancing.sheetMaterial, _dummy: instancing._dummy, _tmpColor: instancing._tmpColor,
-            trailDist: stones.trailDist, meadowRng: fading.meadowRng, windTime: fading.windTime, addWind: fading.addWind, get sights() {
+            models, sheetMaterial: instancing.sheetMaterial, _dummy: instancing._dummy, _tmpColor: instancing._tmpColor, meadowRng: fading.meadowRng, windTime: fading.windTime, addWind: fading.addWind, get sights() {
                 return sights;
             },
             get forage() {
@@ -460,15 +450,13 @@
             },
             everyBuilding, get parts() {
                 return parts;
-            }, get home() {
-                return home;
             }, absHours, groundDetail: ground.groundDetail,
             get fields() {
                 return fields;
             }
         });
         const butterflyLife = IA.ButterflyMeadows.create(THREE, {
-            clamp, mulberry, reducedMotion, terrain, D, H, VOLCANO, vnoise, moisture, riverInfo, inLake, groundH, groundSlope, scene, models,
+            clamp, mulberry, reducedMotion, terrain, VOLCANO, vnoise, moisture, riverInfo, inLake, groundH, groundSlope, scene, models,
             meadowRng: fading.meadowRng, plantCanvas: meadow.plantCanvas, finishPlantTex: meadow.finishPlantTex, get S() {
                 return S;
             }, isNight
@@ -483,7 +471,7 @@
             }, VOLCANO, SPAWN, LIGHTHOUSE, NW_WRECK, LANDMARKS, groundH, groundBaseY, scene, models, scenes, nature,
             groundTex: ground.groundTex, glowTexture: waters.glowTexture, treeTex: shapes.treeTex, treeGeo: shapes.treeGeo,
             collisionGrid: instancing.collisionGrid, addCollider: instancing.addCollider, LEAF_COLS: planting.LEAF_COLS, pick: planting.pick,
-            H, boulderMaterials: stones.boulderMaterials, addTreeFade: fading.addTreeFade, registerFadeUniformTree: fading.registerFadeUniformTree
+            boulderMaterials: stones.boulderMaterials, addTreeFade: fading.addTreeFade, registerFadeUniformTree: fading.registerFadeUniformTree
         });
 
         /* ================= Player character =================
@@ -594,8 +582,7 @@
             coastDist: coastDist,
             builtOver: function (x, z) {
                 return !!parts && parts.near(x, z, 0.3);
-            },
-            H: H
+            }
         });
 
         await loadStep(80, phrase("game.handingOutSupplies"));
@@ -623,7 +610,7 @@
       });
             } },
             models,
-            rockMaterial: nature.rockMaterial(0x8b867c, H(118), { mossScale: 0.45 }),
+            rockMaterial: nature.rockMaterial(0x8b867c, 118, { mossScale: 0.45 }),
             surf: terrain.places.able(IA.SiteAbilities.BreaksWaves).map(function (p) {
                 const hull = p.get(IA.SiteAbilities.BreaksWaves).settings; return { x: p.x, z: p.z, turn: p.rot, long: hull.long, wide: hull.wide };
             }),
@@ -635,7 +622,7 @@
         /* Tall rocks overgrown with vines, to be climbed (vine-rocks.js). */
         vineRocks = IA.VineRocks.create(THREE, {
             places: IA.GameData.world.rocks, models, ground: groundH,
-            rockMaterial: nature.rockMaterial(0x958f84, H(118), { mossScale: 0.8 })
+            rockMaterial: nature.rockMaterial(0x958f84, 118, { mossScale: 0.8 })
         });
         scene.add(vineRocks.group);
         vineRocks.rocks.forEach(function (rock) {
@@ -644,7 +631,7 @@
         /* Natural arches in the mountains to walk through (rock-arches.js). */
         rockArches = IA.RockArches.create(THREE, {
             places: IA.GameData.world.arches, models, ground: groundH,
-            rockMaterial: nature.rockMaterial(0x9a9184, H(118), { mossScale: 0.8 })
+            rockMaterial: nature.rockMaterial(0x9a9184, 118, { mossScale: 0.8 })
         });
         scene.add(rockArches.group);
         rockArches.arches.forEach(function (a) {
@@ -660,8 +647,8 @@
         function rockNear(x, z, margin) {
             return !!vineRocks && !!(vineRocks.near(x, z, margin) || rockArches && rockArches.near(x, z, margin));
         }
-        const riverside = IA.RiverScenery.create(THREE, { mendedBeds,
-            models, smooth, mulberry, reducedMotion, terrain, H, LAKES, RIVERS, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, riverInfo, waterLevelAt,
+        const riverside = IA.RiverScenery.create(THREE, {
+            models, smooth, mulberry, reducedMotion, terrain, LAKES, RIVERS, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, riverInfo, waterLevelAt,
             waterDepthAt, groundH, groundSlope, scene, get softwareRenderer() {
                 return softwareRenderer;
             }, atmosphere, nature, siteTaken: ground.siteTaken,
@@ -687,16 +674,12 @@
                 return rng;
             }, set rng(value) {
                 rng = value;
-            }, config, terrain, VOLCANO, TERRAIN_SIZE, TERRAIN_SEG,
-            terrainHeights, groundH, groundBaseY, waterLook: waters.waterLook,
-            get PARTS() {
-                return instancing.PARTS;
-            }, qEuler: instancing.qEuler, qDir: instancing.qDir, limbWidth: shapes.limbWidth, instanceBatcher: instancing.instanceBatcher,
+            }, VOLCANO, TERRAIN_SIZE, TERRAIN_SEG, groundH, groundBaseY, qEuler: instancing.qEuler, qDir: instancing.qDir, limbWidth: shapes.limbWidth, instanceBatcher: instancing.instanceBatcher,
             writeEntry: instancing.writeEntry, collisionGrid: instancing.collisionGrid, forestStreamer: forest.forestStreamer, LEAF_COLS: planting.LEAF_COLS,
             PINE_COLS: planting.PINE_COLS, pick: planting.pick, moundAt: shapes.moundAt, rockWithin: instancing.rockWithin,
             treeRegistry: planting.treeRegistry, boulders: stones.boulders,
             groundSkin: meadow.groundSkin, nodes: resources.nodes, vineRocks, rockArches,
-            cragShapes: instancing.cragShapes, filledPits: riverside.filledPits, trenches: riverside.trenches, get fixtures() {
+            cragShapes: instancing.cragShapes, trenches: riverside.trenches, get fixtures() {
                 return riverside.fixtures;
             },
             set fixtures(value) {
@@ -707,11 +690,10 @@
         if (planter.unknown().length) {
             throw new Error("planting: nobody knows how to plant \"" + planter.unknown().join("\", \"") + "\"");
         }
-        riverside.filledPits.push.apply(riverside.filledPits, IA.SiteClearing.clear({
+        IA.SiteClearing.clear({
             places: terrain.places, treeRegistry: planting.treeRegistry, treeGrid: planting.treeGrid, nodes: resources.nodes, boulders: stones.boulders,
-            crags: cliffs.crags, batcher: instancing.instanceBatcher, parts: instancing.PARTS, colliders: [instancing.collisionGrid, instancing.stepStones],
-            ground: groundH
-        }).points);
+            crags: cliffs.crags, batcher: instancing.instanceBatcher, parts: instancing.PARTS, colliders: [instancing.collisionGrid, instancing.stepStones]
+        });
         instancing.finalizeInstances();
         stones.updateBoulderVisibility(SPAWN.x, SPAWN.z);
         stones.updateDistantDetail(SPAWN.x, SPAWN.z);
@@ -746,7 +728,7 @@
 
         /* Caves, mine, old buildings and what there is to find in them. */
         places = IA.Places.create(THREE, {
-            terrain: terrain, scenes: scenes, models: models, nature: nature, sandMap: ground.groundTex.sand, mossTop: H(118), quality: softwareRenderer ? "low" : atmosphere.quality,
+            terrain: terrain, scenes: scenes, models: models, nature: nature, sandMap: ground.groundTex.sand, mossTop: 118, quality: softwareRenderer ? "low" : atmosphere.quality,
             ground: groundH, doors: ground.doorUniform, reducedMotion: reducedMotion,
             tree: { geo: shapes.treeGeo, bark: shapes.treeTex.bark, leaves: nature.leafMaterial, wind: fading.addWind },
             wind: function () {
@@ -768,11 +750,11 @@
         });
         const oldPathsView = IA.OldPathsModel.create(THREE, {
             shapes: models.shapes("parts/path-stones"),
-            paths: oldPaths, materials: IA.PlaceParts.materials(THREE, nature, H(118), ground.groundTex.sand), boxes: places.boxes,
-            soil: ground.groundMaterial, skin: meadow.groundSkin, shrub: nature.geo.shrub, bareAbove: H(95), low: softwareRenderer || atmosphere.quality === "low"
+            paths: oldPaths, materials: IA.PlaceParts.materials(THREE, nature, 118, ground.groundTex.sand), boxes: places.boxes,
+            soil: ground.groundMaterial, skin: meadow.groundSkin, shrub: nature.geo.shrub, bareAbove: 95, low: softwareRenderer || atmosphere.quality === "low"
         });
         scene.add(oldPathsView.group);
-        IA.GroundFinish.finish(THREE, { terrain, scene, ground, riverside, cliffs, shore, meadow, waters });
+        IA.GroundFinish.finish(THREE, { terrain, scene, ground, riverside, shore, meadow, waters });
         places.buildAll();
         /* Everything that can be discovered and is then shown on the map. */
         const SIGHTS = LANDMARKS.concat(places.sights, vineRocks.rocks.slice(0, IA.GameData.world.numbered.rocks.first).map(function (rock, i) {
@@ -879,7 +861,7 @@
         /* Bases built piece by piece; their boxes lie with those of the old places,
            so walking, camera, animals and shelter know them already. */
         parts = IA.BuildingMode.create(THREE, {
-            scene: scene, models: models, boxes: places.boxes, materials: IA.PlaceParts.materials(THREE, nature, H(118), ground.groundTex.sand),
+            scene: scene, models: models, boxes: places.boxes, materials: IA.PlaceParts.materials(THREE, nature, 118, ground.groundTex.sand),
             ground: groundH, water: waterLevelAt, blocked: partBlocked, player: function () {
                 return S;
             }
@@ -1211,7 +1193,7 @@
         });
 
         minimap = IA.Minimap.create({
-            clamp, D, LAKES, RIVERS, SPAWN, treeRegistry: planting.treeRegistry, groundH, riverCourses: riverside.riverCourses, softGround: shore.softGround,
+            clamp, LAKES, RIVERS, SPAWN, treeRegistry: planting.treeRegistry, groundH, riverCourses: riverside.riverCourses, softGround: shore.softGround,
             SIGHTS, S, entities,
             parts, closeOtherDialogs: dialogs.closeOtherDialogs, dialogsChanged: dialogs.dialogsChanged, toast: hud.toast,
             gameSettings, get saving() {
@@ -1421,7 +1403,7 @@
             }
         });
         const fields = IA.FieldWork.create(THREE, {
-            lava: sights.lava, mulberry, H, SPAWN, TERRAIN_SIZE, waterDepthAt, groundH, groundSlope, scene, models, tire, photoScans, groundTex: ground.groundTex,
+            lava: sights.lava, mulberry, SPAWN, TERRAIN_SIZE, waterDepthAt, groundH, groundSlope, scene, models, tire, photoScans, groundTex: ground.groundTex,
             siteTaken: ground.siteTaken, writeEntry: instancing.writeEntry, collisionGrid: instancing.collisionGrid, reedBeds: planting.reedBeds,
             addWind: fading.addWind, sampleGround: meadow.sampleGround, tallGrassAt: meadow.tallGrassAt, tallGrass: meadow.tallGrass,
             grassClearings: meadow.grassClearings, tallGrassView: meadow.tallGrassView, grass: meadow.grass, raisedFloorAt: riverside.raisedFloorAt, softGround: shore.softGround,

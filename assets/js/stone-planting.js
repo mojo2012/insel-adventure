@@ -9,7 +9,7 @@
 
     function create(THREE, game) {
         const {
-            terrain, H, VOLCANO, groundBaseY, scene, phone, models, nature, qEuler, addInstance, collisionGrid, stoneTop, forestStreamer,
+            terrain, VOLCANO, groundBaseY, scene, phone, models, nature, qEuler, addInstance, collisionGrid, stoneTop, forestStreamer,
             ROCK_COLS, BASALT_COLS, WET_STONE_COLS, pick
         } = game;
         /** @type {import("./planter.js")} */ const planter = game.planter;
@@ -30,7 +30,7 @@
             return looks[kind] || (looks[kind] = {
                 shapes: Wilds.get(kind).models.map(nature.stone),
                 materials: Wilds.settings(kind, Boulder).colours.map(function (/** @type {any} */ one) {
-                    return nature.rockMaterial(one.colour, H(118));
+                    return nature.rockMaterial(one.colour, 118);
                 })
             });
         }
@@ -44,7 +44,7 @@
         function builtStoneMaterial(color, mossScale) {
             const key = color + "|" + mossScale;
             if (!_builtStoneMats[key]) {
-                _builtStoneMats[key] = nature.rockMaterial(color, H(118),
+                _builtStoneMats[key] = nature.rockMaterial(color, 118,
                     { mossScale: mossScale, lichenScale: 0.8 });
             }
             return _builtStoneMats[key];
