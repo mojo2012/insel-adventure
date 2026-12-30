@@ -40,3 +40,11 @@ test("the far distance is softened, near things keep their edge", () => {
     assert.match(atmosphere, /if \(length\(viewPos\(uv\)\) < 120\.0\) continue;/);
     assert.match(atmosphere, /u\.uTexel\.value\.set\(1 \/ t\.scene\.width/);
 });
+
+test("a picture drawn with fewer points is sharpened instead of softened on top", () => {
+    ["core.js", "data/display.js", "upscale.js"].forEach((name) => require("../assets/js/" + name));
+    const { softness, sharpness } = /** @type {any} */ (globalThis).InselAdventure.Upscale;
+    assert.equal(softness(1), 1);
+    assert.equal(softness(0.63), 0);
+    assert.ok(sharpness(1) < sharpness(0.63) && sharpness(0.63) < sharpness(0.5));
+});

@@ -14,8 +14,7 @@
 
     /* Expects a finished picture: graded, sRGB values between 0 and 1. */
     const FRAGMENT = [
-        "varying vec2 vUv; uniform sampler2D tMap;",
-        "const float SHARPEN = 0.45;",
+        "varying vec2 vUv; uniform sampler2D tMap; uniform float uSharpen;",
         "ivec2 last;",
         "vec3 at(ivec2 p) { return texelFetch(tMap, clamp(p, ivec2(0), last), 0).rgb; }",
         "float light(vec3 c) { return c.g + 0.5 * (c.r + c.b); }",
@@ -67,10 +66,21 @@
         "  add(vec2(0, 2) - s, dir, stretch, lobe, reach, n); add(vec2(1, 2) - s, dir, stretch, lobe, reach, q);",
         "  vec3 col = sum / weights, soft = (b + c + e + h + i + l + n + q) * 0.125;",
         "  /* What stands out from its surroundings may stand out a little more. */",
-        "  col += (col - mix(soft, (f + g + j + k) * 0.25, 0.5)) * SHARPEN;",
+        "  col += (col - mix(soft, (f + g + j + k) * 0.25, 0.5)) * uSharpen;",
         "  gl_FragColor = vec4(clamp(col, min(min(f, g), min(j, k)), max(max(f, g), max(j, k))), 1.0);",
         "}"
     ].join("\n");
 
-    InselAdventure.Upscale = { FRAGMENT: FRAGMENT };
+    /** How much a picture drawn with this share of the screen's width is softened in the distance (0-1). @param {number} share @returns {number} */
+    function softness(share) {
+        const { softUntil } = InselAdventure.GameData.display.enlarged;
+        return Math.max(0, Math.min(1, (share - softUntil) / (1 - softUntil)));
+    }
+    /** How strongly its fine detail is brought out. @param {number} share @returns {number} */
+    function sharpness(share) {
+        const [least, most] = InselAdventure.GameData.display.enlarged.sharpen;
+        return least + (most - least) * Math.max(0, Math.min(1, (1 - share) * 2));
+    }
+
+    InselAdventure.Upscale = { FRAGMENT: FRAGMENT, softness: softness, sharpness: sharpness };
 })(typeof window !== "undefined" ? window : globalThis);

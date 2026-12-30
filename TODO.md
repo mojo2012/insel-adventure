@@ -643,7 +643,11 @@ assets, materials, lighting, vegetation, and performance optimization.
       (4K full screen drew 7.6 million on high).
 - [ ] WebGPU: smoothing always takes 4 samples per pixel; try something cheaper on 4K and
       measure on the real card.
-- [ ] Post-processing took 8 ms of 65 on 4K (before the pixel limit); measure again, then coarser steps.
+- [x] Measured on 4K, WebGPU, high (two different places): 24 -> 52 pictures per second, a whole picture 64.7 -> 25.6 ms,
+      trees, plants and rocks 20.3 -> 6.0 ms, post-processing 8.2 -> 1.5 ms. Drawn with half the width.
+- [x] A picture drawn with fewer pixels is sharpened more and its distance no longer softened on top
+      (`enlarged` in `data/display.js`).
+- [ ] Give time that is saved back to the pixels: 4K runs on the lowest step (1898 x 1012).
 - [x] Forest chunks grow one per frame while walking, and regrowth rebuilds
       only the chunks it concerns.
 

@@ -801,7 +801,7 @@
                 aoBlur: pass(AO_BLUR_FRAGMENT, { tMap: { value: null }, uTexel: v2() }),
                 shafts: pass(SHAFT_FRAGMENT, { tDepth: { value: null }, uInvProj: { value: null }, uSunUv: v2(), uViewUp: { value: new THREE.Vector3() }, uAspect: { value: 1 } }),
                 down: pass(DOWN_FRAGMENT, { tMap: { value: null }, uTexel: v2(), uThreshold: { value: 0 } }),
-                enlarge: pass(InselAdventure.Upscale.FRAGMENT, { tMap: { value: null } }),
+                enlarge: pass(InselAdventure.Upscale.FRAGMENT, { tMap: { value: null }, uSharpen: { value: 0 } }),
                 up: pass(UP_FRAGMENT, { tMap: { value: null }, uTexel: v2() }, THREE.AdditiveBlending),
                 final: pass(FINAL_FRAGMENT, {
                     tScene: { value: null }, tAO: { value: null }, tBloom: { value: null }, tShafts: { value: null },
@@ -977,7 +977,7 @@
             u.tShafts.value = t.shafts.texture;
             u.uAoTexel.value.set(1 / t.ao.width, 1 / t.ao.height);
             u.uTexel.value.set(1 / t.scene.width, 1 / t.scene.height);
-            u.uSoftFar.value = this.softDistance === false ? 0 : 1;
+            u.uSoftFar.value = this.softDistance === false ? 0 : InselAdventure.Upscale.softness(share[0]);
             u.uDetail.value = (/** @type {any} */ (this)).groundDetail ? (/** @type {any} */ (this)).groundDetail.value : 1;
             u.uAoOn.value = this.quality === "high" && !plain ? 1 : 0;
             u.uBloom.value = plain ? 0 : BLOOM;
@@ -1025,6 +1025,7 @@
         /** Brings the finished picture to the size of the screen. */
         enlarge(from) {
             this.passes.enlarge.uniforms.tMap.value = from.texture;
+            this.passes.enlarge.uniforms.uSharpen.value = InselAdventure.Upscale.sharpness(share[0]);
             this.draw(this.passes.enlarge, null);
         }
 
