@@ -166,7 +166,6 @@
     box-shadow: 0 6px 20px rgba(0,0,0,.35);
     transition: border-color .12s ease, background .12s ease;
   }
-  .railBtn svg { width: 32px; height: 32px; pointer-events: none; }
   .railBtn .tkey {
     position: absolute; top: 3px; right: 4px; font-size: 10px; font-weight: 800;
     border: 1px solid rgba(255,255,255,.4); border-radius: 4px; padding: 0 4px;
@@ -581,7 +580,6 @@
     .toolSlot svg { width: 29px; height: 29px; }
     #rail { flex-direction: row; gap: 8px; }
     .railBtn { width: 50px; height: 50px; border-radius: 14px; }
-    .railBtn svg { width: 29px; height: 29px; }
     #actions { bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 78px); }
     .abtn { min-width: 104px; min-height: 50px; font-size: 15px; }
     #storagePanel {
@@ -597,9 +595,9 @@
     #btnSettings { width: 44px; min-height: 44px; }
   }
   /* Phones: always the landscape picture, held upright it is turned (landscape.js), so this
-     block is for both. Laid out like the desktop: vitals and the leather patches on the
-     left, the round map at the top right, the belt in the middle. Added are the joystick,
-     the action buttons and, in the bottom right corner, the gear. */
+     block is for both. Laid out like the desktop: vitals on the left, the round map at the
+     top right, the belt in the middle. The joystick is for the left thumb, for the right one
+     the hand and beside it a column of build, inventory, logbook and gear. */
   @media (max-height: 520px) and (min-width: 560px), (max-width: 900px) and (orientation: portrait) {
     #hudLeft {
       gap: 8px; bottom: auto; max-width: calc(var(--W) - 136px);
@@ -618,8 +616,7 @@
       top: max(12px, env(safe-area-inset-top)); max-height: 56px;
     }
     #craftHome {
-      position: fixed; left: auto; right: 12px; width: 220px; margin-top: 0;
-      top: calc(max(12px, env(safe-area-inset-top)) + 114px);
+      width: 220px; margin-top: 0;
     }
     #craftPanel { width: auto; max-width: none; max-height: 84px; padding: 6px 9px; }
     #vitals { --bar: 92px; --need: 32px; }
@@ -627,13 +624,14 @@
     #minimap:not(.expanded) .maplbl { display: none; }
     #updateNotice { top: calc(max(12px, env(safe-area-inset-top)) + 114px); }
     #perfMeter { top: calc(max(12px, env(safe-area-inset-top)) + 118px); max-height: calc(var(--H) - 210px); }
-    #rail { flex-direction: column; gap: 5px; }
-    .railBtn { width: 42px; height: 42px; border-radius: 12px; }
-    .railBtn svg { width: 26px; height: 26px; }
-    #btnSettings { width: 40px; min-height: 40px; font-size: 19px; }
+    #topBar { right: 10px; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 10px); }
+    #rail { position: fixed; flex-direction: column; gap: 3px; right: 10px; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 59px); }
+    .railBtn, #btnSettings { width: 46px; height: 46px; min-height: 0; }
     #joy { width: 104px; height: 104px; bottom: 60px; }
-    #actions { flex-flow: row wrap; justify-content: flex-end; width: 226px; gap: 6px; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 80px); max-height: 90px; }
-    .abtn { min-width: 104px; min-height: 42px; font-size: 13.5px; padding: 6px 10px; }
+    /* The hand in the corner, the others to its left and above. */
+    #actions { flex-flow: row-reverse wrap-reverse; align-items: flex-end; width: 286px; gap: 6px; right: 62px; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 78px); max-height: 126px; }
+    #btnAct { order: -1; }
+    .abtn:not(#btnAct) { min-width: 0; min-height: 40px; font-size: 13.5px; padding: 6px 12px; }
     #chatBar { width: min(520px, calc(var(--W) - 380px)); }
     #toolbelt { gap: 4px; padding: 4px; max-width: calc(var(--W) - 260px); }
     .toolSlot { width: 42px; height: 42px; }
@@ -648,10 +646,6 @@
     body[data-dialog="storage"] #vitals { display: block; }
     body[data-dialog="storage"] #toast { font-size: 12.5px; }
   }
-  /* Too low for the three patches above the joystick: side by side. */
-  @media (max-height: 380px) and (min-width: 560px), (max-width: 380px) and (orientation: portrait) {
-    #rail { flex-direction: row; }
-  }
   @media (prefers-reduced-motion: reduce) {
     .low:is(.vital, .need) { animation: none; }
   }
@@ -664,7 +658,7 @@
 <div id="game"></div>
 <div id="aimDot" aria-hidden="true"></div>
 <nav id="topBar" data-text-label="page.menuBar">
-  <button id="btnSettings" type="button" data-text-label="page.openSettings" aria-expanded="false" data-text-title="page.settings"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L14.9 3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4L6.4 11a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/></svg></button>
+  <button id="btnSettings" type="button" data-text-label="page.openSettings" aria-expanded="false" data-text-title="page.settings"></button>
 </nav>
 <div id="coldVin" class="edgeGlow"></div>
 <div id="heatVin" class="edgeGlow"></div>
@@ -875,7 +869,7 @@
   <button class="abtn" id="btnPartDone" type="button" data-text="page.done"></button>
   <button class="abtn" id="btnPart" type="button" data-text="page.otherPart"></button>
   <button class="abtn" id="btnTurn" type="button" data-text="page.rotate"></button>
-  <button class="abtn" id="btnAct" type="button" data-text="page.gather"></button>
+  <button class="abtn" id="btnAct" type="button" data-text-label="prompt.action"></button>
 </div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="ink" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" result="d"/><feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -5 3.55" result="g"/><feComposite in="d" in2="g" operator="in"/></filter></defs></svg>

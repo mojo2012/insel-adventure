@@ -278,11 +278,41 @@ def ring():
     Canvas(256, 256).put(np.clip(c, 0, 255), m, 4, 3, shadow=(1, 4, .6)).save("ring", 1.5)
 
 
+def button():
+    """A round leather button like the ring: made of the leather of the finished belt.webp, one seam, no scan needed."""
+    size, outer, scale = 72, 33, 3
+    belt = Image.open(os.path.join(OUT, "belt.webp")).convert("RGB")
+    side = int(60 * 1.25)
+    piece = belt.crop((360, (belt.height - side) // 2, 360 + side, (belt.height + side) // 2)).resize((size * scale, size * scale), Image.BICUBIC)
+    c = np.asarray(piece, float)
+    rng = np.random.default_rng(37)
+    h = size * scale
+    Y, X = np.mgrid[0:h, 0:h] / scale - size / 2
+    broad, fine = noise(h, h, 60, rng), noise(h, h, 5, rng, 2)
+    r, turn = np.hypot(X, Y), np.arctan2(Y, X) / (2 * np.pi) % 1
+    edge = outer - r + broad * .7
+    c *= (1 + .07 * fine)[..., None]
+    # A cushion: light from the top left, dark towards the edge.
+    c *= np.clip(1.22 - (X + Y) * .008 - .5 * smooth(outer * .55, outer, r), .4, 1.4)[..., None]
+    rub = np.clip(smooth(3.2, .6, edge) * (.6 + .25 * fine), 0, .8)[..., None]
+    c = c * (1 - rub) + np.array((150, 112, 72)) * rub
+    at, count = outer - 4, 34
+    along = abs((turn * count) % 1 - .5) * 2 * np.pi * at / count
+    thread = smooth(.95, .4, abs(r - at)) * smooth(2, 1.4, along)
+    c *= (1 - .6 * smooth(2.4, .4, abs(r - at)))[..., None]
+    c = c * (1 - thread[..., None]) + np.array((214, 184, 132)) * thread[..., None]
+    mask = smooth(-.3, .5, edge)
+    fall = np.clip(nd.shift(nd.gaussian_filter(mask, 1.6 * scale), (scale, scale * .5), order=1) * .6, 0, 1)
+    a = mask + fall * (1 - mask)
+    c = np.clip(c, 0, 255) * (mask / np.maximum(a, 1e-3))[..., None]
+    Image.fromarray(np.dstack([c, a * 255]).astype("uint8"), "RGBA").save(os.path.join(OUT, "button.webp"), quality=88, method=6)
+
+
 def run(name):
     ALL[name]()
 
 
-ALL = {"planks": planks, "map": map_sheet, "book": book, "note": note, "sheet": sheet, "scraps": scraps, "hud": hud, "ring": ring}
+ALL = {"planks": planks, "map": map_sheet, "book": book, "note": note, "sheet": sheet, "scraps": scraps, "hud": hud, "ring": ring, "button": button}
 if __name__ == "__main__":
     with Pool() as pool:
         pool.map(run, sys.argv[3:] or list(ALL), 1)
