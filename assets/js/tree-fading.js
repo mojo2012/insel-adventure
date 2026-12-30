@@ -65,8 +65,9 @@
         addWind(game.PARTS.canopyWillow.material, 0.050, 1.0);
         addWind(game.PARTS.canopyWillow.lods[0].material, 0.050, 1.0);
         addWind(game.PARTS.canopyWillow.lods[1].material, 0.050, 1.0);
-        addWind(game.PARTS.canopyBig.material, 0.012, 1.0);
-        addWind(game.PARTS.canopyBig.lods[0].material, 0.012, 1.0);
+        [game.PARTS.canopyBig].concat(game.PARTS.canopyBig.lods).forEach(function (/** @type {any} */ level) {
+            addWind(level.material, 0.012, 1.0);
+        });
         addWind(game.PARTS.shrub.material, 0.036, 1.0);
         addWind(game.PARTS.frond.material, 0.055, 0.85);
         addWind(game.PARTS.frond.lods[0].material, 0.055, 0.85);

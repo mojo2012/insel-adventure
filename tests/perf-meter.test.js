@@ -18,7 +18,7 @@ test("the test finds what each part of the picture costs", () => {
     const result = run.result();
     assert.deepEqual(result.parts.map((p) => p.name), ["Schatten", "Gras"]);
     assert.ok(Math.abs(result.parts[0].saves - 5) < 0.05 && Math.abs(result.parts[1].saves - 2) < 0.05, "hiccups and drift do not count");
-    assert.equal(PerfMeter.report(result, ["x"])[2], "  Schatten: 5,0 ms");
+    assert.equal(PerfMeter.report(result, ["x"])[2], "  Schatten: 5,0 ms (Prozessor 0,0)");
 });
 
 test("the game offers the meter only when asked", () => {

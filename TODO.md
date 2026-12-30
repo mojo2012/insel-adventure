@@ -643,13 +643,17 @@ assets, materials, lighting, vegetation, and performance optimization.
       (4K full screen drew 7.6 million on high).
 - [x] Snow edges without blocky lines, lava without black dots from afar, no slivers of folded trees; WebGPU
   culls each level of detail to its own distance; a case for the smoothing of edges on the plate.
+- [x] Big crowns have flat stand-ins from afar like all others (540 -> 8 triangles).
+- [ ] Trees, plants and rocks still cost 4.9 of 26.3 ms at -148/-648 (4K, WebGPU, 2373 x 1264), though the trees there are only
+      about 100,000 triangles: look at the draw calls (641) next. The plate now lists the processor's share and trees alone.
+      Smoothing of edges costs 2.6 ms there.
 - [ ] WebGPU: smoothing always takes 4 samples per pixel; try something cheaper on 4K and
       measure on the real card.
 - [x] Measured on 4K, WebGPU, high (two different places): 24 -> 52 pictures per second, a whole picture 64.7 -> 25.6 ms,
       trees, plants and rocks 20.3 -> 6.0 ms, post-processing 8.2 -> 1.5 ms. Drawn with half the width.
 - [x] A picture drawn with fewer pixels is sharpened more and its distance no longer softened on top
       (`enlarged` in `data/display.js`).
-- [ ] Give time that is saved back to the pixels: 4K runs on the lowest step (1898 x 1012).
+- [ ] Give time that is saved back to the pixels: 4K now runs at 2373 x 1264, the limit of 3 million pixels, with 56 pictures per second.
 - [x] Forest chunks grow one per frame while walking, and regrowth rebuilds
       only the chunks it concerns.
 

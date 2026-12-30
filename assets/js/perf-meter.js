@@ -68,7 +68,7 @@
             this.total = []; this.cpu = []; this.count = 0; this.at++;
             return true;
         }
-        /** { full, cpu, parts: [{ name, saves }] }, the dearest part first. */
+        /** { full, cpu, parts: [{ name, saves, cpu }] }, the dearest part first; cpu: how much of it the processor saves. */
         result() {
             const runs = this.runs, full = runs.filter(function (_, i) {
                 return i % 2 === 0;
@@ -80,8 +80,8 @@
                     return r.cpu;
                 })),
                 parts: this.cases.slice(1).map(function (c, i) {
-                    const k = i * 2 + 1;
-                    return { name: c.name, saves: (runs[k - 1].total + runs[k + 1].total) / 2 - runs[k].total };
+                    const k = i * 2 + 1, before = runs[k - 1], after = runs[k + 1];
+                    return { name: c.name, saves: (before.total + after.total) / 2 - runs[k].total, cpu: (before.cpu + after.cpu) / 2 - runs[k].cpu };
                 }).sort(function (a, b) {
                     return b.saves - a.saves;
                 })
@@ -93,7 +93,7 @@
     function report(result, facts) {
         return [phrase("perfMeter.wholeFrameCommaMs", { comma: comma(result.full, 1), comma2: comma(result.cpu, 1) }), phrase("perfMeter.timeSavedLeavingOut")]
             .concat(result.parts.map(function (p) {
-                return "  " + p.name + ": " + comma(p.saves, 1) + " ms";
+                return "  " + phrase("perfMeter.partSaves", { name: p.name, saves: comma(p.saves, 1), cpu: comma(p.cpu, 1) });
             }), facts);
     }
 

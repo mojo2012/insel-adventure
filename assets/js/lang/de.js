@@ -2006,6 +2006,7 @@
                 grass: "Gras",
                 water: "Wasser",
                 postProcessing: "Nachbearbeitung",
+                treesOnly: "nur Bäume",
                 smoothedEdges: "Kantenglättung",
                 thirdPixels: "ein Drittel der Bildpunkte",
                 upscalingButAllPixels: "Vergrößern, dafür alle Bildpunkte (Vergleich)",
@@ -2349,6 +2350,7 @@
             },
             perfMeter: {
                 wholeFrameCommaMs: "Ganzes Bild: {comma} ms (davon Prozessor {comma2} ms)",
+                partSaves: "{name}: {saves} ms (Prozessor {cpu})",
                 timeSavedLeavingOut: "So viel spart es, wenn man das weglässt:",
                 measure: "Messen (P)",
                 everything: "alles",

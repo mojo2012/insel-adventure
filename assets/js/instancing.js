@@ -134,7 +134,8 @@
                 palmHeart:{ geo: treeGeo.palmHeart, material: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), cast: true, receive: true },
                 canopy:   { geo: treeGeo.canopy, material: nature.leafMaterial(), cast: true, receive: true, wide: 4.5, lods: [
                     { role: "mid", geo: treeGeo.canopyMid, material: crownMidMat }, { role: "far", geo: treeGeo.canopyFar, material: crownFarMat }] },
-                canopyBig:{ geo: treeGeo.canopyBig, material: nature.leafMaterial(), cast: true, receive: true, wide: 4.5, lods: [{ role: "rest", geo: treeGeo.canopyBigMid, material: nature.leafMaterial() }] },
+                canopyBig:{ geo: treeGeo.canopyBig, material: nature.leafMaterial(), cast: true, receive: true, wide: 4.5, lods: [
+                    { role: "mid", geo: treeGeo.canopyBigMid, material: nature.leafMaterial() }, { role: "far", geo: treeGeo.canopyBigFar, material: nature.farMaterial("canopyBigFar") }] },
                 pine:     { geo: treeGeo.pine, material: nature.leafMaterial(), cast: true, receive: true, wide: 4.5, lods: [
                     { role: "mid", geo: treeGeo.pineMid, material: nature.leafMaterial() }, { role: "far", geo: treeGeo.pineFar, material: nature.farMaterial("pineFar") }] },
                 shrub:    { geo: treeGeo.shrub, material: nature.leafMaterial(), receive: true, wide: 4.5, lods: [

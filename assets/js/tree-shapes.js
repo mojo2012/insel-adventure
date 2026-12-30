@@ -197,6 +197,7 @@
             canopyMid: nature.geo.canopyMid,
             canopyFar: nature.geo.canopyFar,
             canopyBigMid: nature.geo.canopyBigMid,
+            canopyBigFar: nature.geo.canopyBigFar,
             canopyBirchMid: nature.geo.canopyBirchMid,
             canopyBirchFar: nature.geo.canopyBirchFar,
             canopyWillowMid: nature.geo.canopyWillowMid,

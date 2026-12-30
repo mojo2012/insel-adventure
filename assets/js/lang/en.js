@@ -2006,6 +2006,7 @@
                 grass: "Grass",
                 water: "Water",
                 postProcessing: "Post-processing",
+                treesOnly: "trees only",
                 smoothedEdges: "Smoothing of edges",
                 thirdPixels: "a third of the pixels",
                 upscalingButAllPixels: "Upscaling, but with all pixels (comparison)",
@@ -2349,6 +2350,7 @@
             },
             perfMeter: {
                 wholeFrameCommaMs: "Whole frame: {comma} ms (processor: {comma2} ms)",
+                partSaves: "{name}: {saves} ms (processor {cpu})",
                 timeSavedLeavingOut: "Time saved by leaving this out:",
                 measure: "Measure (P)",
                 everything: "everything",

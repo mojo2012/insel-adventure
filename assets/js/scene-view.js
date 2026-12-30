@@ -117,6 +117,9 @@
                     without(phrase("game.treesPlantsRocks"), function (o) {
                         return o.userData.shadowShare != null;
                     }),
+                    without(phrase("game.treesOnly"), function (/** @type {any} */ o) {
+                        return o.userData.shadowShare != null && !!o.material.userData.lod;
+                    }),
                     without(phrase("game.grass"), function (o) {
                         return o.material && (o.material === meadow.grass.material || o.material === meadow.tallGrassView.material);
                     }),

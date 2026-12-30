@@ -1418,8 +1418,9 @@
         const maps = { foliage: atlas, leaflet: leafletTexture(THREE, stamps) };
         /* Further away: the crown when its shape key is reached, and photographs of that. Of each: height
            of the plane that lies (0-1), and brightness of the photographs, measured against the crown. */
-        [["canopy", 0.57, 0.88, atlas], ["canopyBig", 0, 0, atlas], ["canopyBirch", 0.57, 1.07, birchLeaves], ["canopyWillow", 0.57, 1.09, willowLeaves],
-            ["pine", 0.32, 0.80, atlas], ["shrub", 0.57, 1.08, atlas], ["frond", 0, 0, atlas]].forEach(function (level) {
+        const LYING = 0.57;   // of round crowns
+        [["canopy", LYING, 0.88, atlas], ["canopyBig", LYING, 0.83, atlas], ["canopyBirch", LYING, 1.07, birchLeaves], ["canopyWillow", LYING, 1.09, willowLeaves],
+            ["pine", 0.32, 0.80, atlas], ["shrub", LYING, 1.08, atlas], ["frond", 0, 0, atlas]].forEach(function (level) {
             const name = level[0], mid = geo[name + "Mid"] = Levels.reached(THREE, Levels.takeKey(THREE, geo[name]));
             if (!level[2]) {
                 return;
