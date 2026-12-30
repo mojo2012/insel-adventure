@@ -21,9 +21,11 @@
            pulseSecond is the second beat's strength as a share of
            the first, firstBeat and secondBeat are where the beats
            fall in the cycle, 0 to 1, and beatWidth is how wide one
-           beat is, in the same share of the cycle. */
-        edgeGlow: { widthVmin: 5.5, strength: 0.85, fadeSeconds: 0.35,
-            pulseSeconds: 1.1, pulseDepth: 0.45, pulseSecond: 0.75,
+           beat is, in the same share of the cycle. Hurt alone does
+           not beat: it simply rises and falls, one plain wave every
+           hurtPulseSeconds seconds. */
+        edgeGlow: { widthVmin: 7, strength: 0.85, fadeSeconds: 0.22,
+            pulseSeconds: 1.1, pulseDepth: 0.45, pulseSecond: 0.75, hurtPulseSeconds: 0.9,
             firstBeat: 0.1, secondBeat: 0.34, beatWidth: 0.07,
             millisPerSecond: 1000 },
         /* Loose stones, the finest first: each triangle of the model is split so many times

@@ -19,7 +19,10 @@
   }
   #game { position: fixed; inset: 0; }
   /* Phone held upright: the whole picture turned a quarter, always landscape. */
+  /* The size of the picture, also when it is turned. */
+  :root { --W: 100vw; --H: 100dvh; }
   body.turnedLandscape {
+    --W: 100dvh; --H: 100dvw;
     position: fixed; left: 50%; top: 50%;
     width: 100dvh; height: 100dvw;
     transform: translate(-50%, -50%) rotate(90deg);
@@ -69,16 +72,14 @@
   }
 
   /* ---------- HUD: vitals ---------- */
-  #vitals { padding: 10px 12px; width: 196px; }
-  .vital { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
-  .vital svg { flex: 0 0 18px; }
-  .vital .bar { flex: 1; height: 12px; border-radius: 7px; background: rgba(255,255,255,.16); overflow: hidden; box-shadow: inset 0 1px 3px rgba(0,0,0,.5); }
-  .vital .fill { height: 100%; width: 100%; border-radius: 7px; transition: width .35s ease; }
-  #healthFill { background: linear-gradient(90deg, #d94f3d, #f0765a); }
-  #hungerFill { background: linear-gradient(90deg, #e08a1e, #f5b83d); }
-  #thirstFill { background: linear-gradient(90deg, #1e7fb8, #4fc3e8); }
-  #staminaFill { background: linear-gradient(90deg, #5da24e, #a8d86a); }
-  #breathFill { background: linear-gradient(90deg, #2e9db8, #8fe3f2); }
+  #vitals { --bar: 132px; --need: 38px; }
+  #vitalBars, #vitalNeeds { display: flex; gap: 10px; }
+  #vitalNeeds { gap: 6px; margin-top: 6px; }
+  .vital { display: flex; align-items: center; gap: 5px; width: var(--bar); }
+  .vital > svg { flex: 0 0 auto; }
+  .vital .bar { flex: 1; height: 10px; overflow: hidden; }
+  .vital .fill { height: 100%; width: 100%; transition: width .35s ease; }
+  .need { display: block; width: var(--need); height: var(--need); }
   #breathRow { display: none; }
   /* Underwater tint: blue-green depth with soft caustic light. */
   #underwater {
@@ -89,9 +90,8 @@
       linear-gradient(180deg, rgba(18,92,110,.34), rgba(8,52,74,.52));
     transition: opacity .35s ease;
   }
-  .vital .num { flex: 0 0 30px; text-align: right; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .vital.low .bar { animation: pulse 1s ease-in-out infinite; }
-  @keyframes pulse { 50% { box-shadow: 0 0 0 2px rgba(240,90,70,.75); } }
+  .low:is(.vital, .need) { animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .45; } }
 
   /* ---------- HUD: minimap (looks and large map: fieldbook.css) ---------- */
   #minimap { position: relative; width: 230px; height: 230px; cursor: pointer; }
@@ -112,7 +112,7 @@
     max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
 
-  /* Under the map, or under the gear on touch screens. */
+  /* Under the map. */
   #updateNotice {
     position: fixed; right: 12px; top: calc(max(12px, env(safe-area-inset-top)) + 262px); z-index: 19;
     max-width: calc(100vw - 24px);
@@ -210,7 +210,7 @@
   /* While a dialog is open, hints and running jobs step aside. */
   body.dialogOpen #saveNote, body.dialogOpen #prompt { display: none; }
   body.dialogOpen #craftHome { display: none; }
-  @media (max-width: 860px) { body.dialogOpen #actions, body.dialogOpen #joy { display: none; } }
+  @media (max-width: 860px) and (orientation: landscape) { body.dialogOpen #actions, body.dialogOpen #joy { display: none; } }
   @media (pointer: coarse) { body.dialogOpen #actions, body.dialogOpen #joy { display: none; } }
   /* While the storage panel is open, the map goes and messages
      join the left column, so none of them can slide under the panel. The room/chat
@@ -227,7 +227,7 @@
   /* The expanded map is the only panel on screen. */
   body[data-dialog="map"] #hudLeft > :not(#minimap),
   body[data-dialog="map"] :is(#hudBottomLeft, #toolbelt, #actions, #joy) { display: none; }
-  @media (max-width: 860px) {
+  @media (max-width: 860px) and (orientation: landscape) {
     body[data-dialog="storage"] :is(#rail, #vitals) { display: none; }
     /* The toast takes the strip above the panel. */
     body[data-dialog="storage"] #toast {
@@ -365,8 +365,8 @@
   }
   #toast.show { opacity: 1; transform: translate(-50%, 0); }
   /* Hurt, cold and heat: one shared glow at the left and right edge
-     only, narrow and strong, fading out fast and pulsing like a
-     heartbeat while it is on; width, strength, fade and pulse come
+     only, strong, fading out fast; cold and heat pulse like a
+     heartbeat, hurt simply rises and falls, width, strength, fade and pulse come
      from data/display.js. The game sets the opacity every frame,
      level times heartbeat, so an off glow stays off; no CSS
      animation, because a variable inside keyframes did not pulse
@@ -374,8 +374,8 @@
   .edgeGlow {
     position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0;
     background:
-      linear-gradient(to right, rgb(var(--glow) / var(--edge-glow-strength, .85)), transparent var(--edge-glow-width, 5.5vmin)),
-      linear-gradient(to left, rgb(var(--glow) / var(--edge-glow-strength, .85)), transparent var(--edge-glow-width, 5.5vmin));
+      linear-gradient(to right, rgb(var(--glow) / var(--edge-glow-strength, .85)), transparent var(--edge-glow-width, 7vmin)),
+      linear-gradient(to left, rgb(var(--glow) / var(--edge-glow-strength, .85)), transparent var(--edge-glow-width, 7vmin));
   }
   #coldVin { --glow: 70 120 220; }
   #heatVin { --glow: 255 92 20; }
@@ -398,10 +398,10 @@
   @media (pointer: coarse) { #joy { display: block; } .abtn small { display: none; } }
 
 
-  /* ---------- gear at the top right, touch screens only ----------
+  /* ---------- gear at the bottom right, touch screens only ----------
      With a keyboard Esc opens the settings; a finger has no Esc. Above
      the start screen and every dialog except the expanded map, whose
-     own close button needs that corner. */
+     own buttons need that corner. */
   #topBar {
     position: fixed; z-index: 60;
     top: max(12px, env(safe-area-inset-top)); right: 12px;
@@ -409,8 +409,8 @@
   }
   @media (pointer: coarse) {
     #topBar { display: flex; }
+    #topBar { top: auto; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 14px); }
   }
-  @media (min-width: 901px) and (min-height: 521px) { #topBar { right: 276px; } }   /* beside the map */
   body[data-dialog="map"] #topBar { display: none; }
   #btnSettings {
     width: 46px; min-height: 46px; padding: 0; border-radius: 14px;
@@ -526,7 +526,7 @@
   }
   /* Narrow and sideways slots for the chat line sit in the shared
      media blocks below, with the other panels. */
-  @media (max-width: 640px) {
+  @media (max-width: 640px) and (orientation: landscape) {
     #btnMultiplayer { padding: 8px 10px; font-size: 13px; min-height: 42px; }
     #btnSettings { width: 40px; min-height: 42px; font-size: 19px; }
     #topBar { gap: 6px; right: 8px; }
@@ -539,7 +539,7 @@
 
   /* Narrow screens have no free corner: map and messages join the left column in flow. Short
      screens lay the icon rail out as a row to save height. */
-  @media (max-width: 900px) {
+  @media (max-width: 900px) and (orientation: landscape) {
     #toast, #prompt, #saveNote {
       position: static; transform: none; left: auto; right: auto; top: auto; bottom: auto;
       width: fit-content; max-width: min(320px, calc(100vw - 24px));
@@ -554,7 +554,7 @@
   @media (max-height: 860px) {
     #rail { flex-direction: row; }
   }
-  @media (max-width: 700px) {
+  @media (max-width: 700px) and (orientation: landscape) {
     /* The column ends above the joystick; room/chat and crafting
        progress take reserved slots on the right, beside the map. */
     #hudLeft { gap: 8px; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 208px); }
@@ -567,7 +567,7 @@
       top: calc(max(12px, env(safe-area-inset-top)) + 144px);
     }
     #craftPanel { width: auto; max-width: none; max-height: 80px; padding: 8px 10px; }
-    #vitals { width: 152px; padding: 8px 10px; }
+    #vitals { --bar: 92px; --need: 32px; }
     #minimap { width: 98px; height: 98px; }
     #minimap .maplbl { display: none; }
     #fpsCounter { display: none; } /* no free corner left */
@@ -596,59 +596,64 @@
     #prompt { font-size: 14px; }
     #btnSettings { width: 44px; min-height: 44px; }
   }
-  /* Phones held sideways: the left stack wraps into rows beside
-     the bars, room/chat and crafting keep reserved slots under the
-     top-right buttons, the thumbs keep the lower corners. */
-  @media (max-height: 520px) and (min-width: 560px) {
+  /* Phones: always the landscape picture, held upright it is turned (landscape.js), so this
+     block is for both. Laid out like the desktop: vitals and the leather patches on the
+     left, the round map at the top right, the belt in the middle. Added are the joystick,
+     the action buttons and, in the bottom right corner, the gear. */
+  @media (max-height: 520px) and (min-width: 560px), (max-width: 900px) and (orientation: portrait) {
     #hudLeft {
-      flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 8px;
-      bottom: auto; max-width: calc(100vw - 292px);
-      max-height: calc(100dvh - 176px);
+      gap: 8px; bottom: auto; max-width: calc(var(--W) - 136px);
+      max-height: calc(var(--H) - 176px);
     }
     #toast, #prompt, #saveNote {
       position: static; transform: none; left: auto; right: auto; top: auto; bottom: auto;
-      width: fit-content; max-width: min(320px, calc(100vw - 292px));
+      width: fit-content; max-width: min(320px, calc(var(--W) - 292px));
       flex: 0 1 auto; min-height: 0; overflow: hidden;
     }
     #toast, #prompt, #saveNote { display: none; text-align: left; }
     #toast.show, #prompt.show, #saveNote.show { display: block; opacity: 1; }
     #prompt.show { opacity: .86; }
     #mpHud {
-      position: fixed; left: auto; right: 12px; width: 260px;
-      top: calc(max(12px, env(safe-area-inset-top)) + 52px); max-height: 84px;
+      position: fixed; left: auto; right: 128px; width: 220px;
+      top: max(12px, env(safe-area-inset-top)); max-height: 56px;
     }
     #craftHome {
-      position: fixed; left: auto; right: 12px; width: 260px; margin-top: 0;
-      top: calc(max(12px, env(safe-area-inset-top)) + 144px);
+      position: fixed; left: auto; right: 12px; width: 220px; margin-top: 0;
+      top: calc(max(12px, env(safe-area-inset-top)) + 114px);
     }
     #craftPanel { width: auto; max-width: none; max-height: 84px; padding: 6px 9px; }
-    #minimap:not(.expanded) { width: 84px; height: 84px; }
+    #vitals { --bar: 92px; --need: 32px; }
+    #minimap:not(.expanded) { position: fixed; top: max(8px, env(safe-area-inset-top)); right: 10px; width: 104px; height: 104px; }
     #minimap:not(.expanded) .maplbl { display: none; }
-    #updateNotice { top: calc(max(12px, env(safe-area-inset-top)) + 54px); }
-    #perfMeter { top: calc(max(12px, env(safe-area-inset-top)) + 118px); max-height: calc(100vh - 210px); }
-    #rail { flex-direction: row; gap: 6px; }
-    .railBtn { width: 44px; height: 44px; border-radius: 12px; }
+    #updateNotice { top: calc(max(12px, env(safe-area-inset-top)) + 114px); }
+    #perfMeter { top: calc(max(12px, env(safe-area-inset-top)) + 118px); max-height: calc(var(--H) - 210px); }
+    #rail { flex-direction: column; gap: 5px; }
+    .railBtn { width: 42px; height: 42px; border-radius: 12px; }
     .railBtn svg { width: 26px; height: 26px; }
     #btnSettings { width: 40px; min-height: 40px; font-size: 19px; }
     #joy { width: 104px; height: 104px; bottom: 60px; }
-    #actions { flex-flow: row wrap; justify-content: flex-end; width: 226px; gap: 6px; bottom: 12px; }
+    #actions { flex-flow: row wrap; justify-content: flex-end; width: 226px; gap: 6px; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 80px); max-height: 90px; }
     .abtn { min-width: 104px; min-height: 42px; font-size: 13.5px; padding: 6px 10px; }
-    #chatBar { left: calc(50% - 60px); width: min(520px, calc(100vw - 380px)); }
-    #toolbelt { gap: 4px; padding: 4px; left: calc(50% - 60px); max-width: calc(100vw - 360px); }
+    #chatBar { width: min(520px, calc(var(--W) - 380px)); }
+    #toolbelt { gap: 4px; padding: 4px; max-width: calc(var(--W) - 260px); }
     .toolSlot { width: 42px; height: 42px; }
     .toolSlot svg { width: 26px; height: 26px; }
     #craftHome .craftQueue { display: none; }
     #toast { font-size: 14px; border-radius: 16px; padding: 7px 14px; }
-    #storagePanel { bottom: 10px; max-height: calc(100dvh - 20px); left: auto; right: 12px; width: min(430px, calc(100vw - 236px)); z-index: 9; }
+    #storagePanel { bottom: 10px; max-height: calc(var(--H) - 20px); left: auto; right: 12px; width: min(430px, calc(var(--W) - 236px)); z-index: 9; }
     body[data-dialog="storage"] :is(#rail, #toolbelt) { display: none; }
     /* The panel takes the right side; the stack keeps the strip
        left of it, with vitals and messages only. */
-    body[data-dialog="storage"] #hudLeft { max-width: calc(100vw - 454px); }
+    body[data-dialog="storage"] #hudLeft { max-width: calc(var(--W) - 454px); }
     body[data-dialog="storage"] #vitals { display: block; }
     body[data-dialog="storage"] #toast { font-size: 12.5px; }
   }
+  /* Too low for the three patches above the joystick: side by side. */
+  @media (max-height: 380px) and (min-width: 560px), (max-width: 380px) and (orientation: portrait) {
+    #rail { flex-direction: row; }
+  }
   @media (prefers-reduced-motion: reduce) {
-    .vital.low .bar { animation: none; }
+    .low:is(.vital, .need) { animation: none; }
   }
 </style>
 <link rel="stylesheet" href="assets/css/fonts.css">
@@ -668,26 +673,31 @@
 
 <div id="dim"></div>
 <div id="hudLeft">
-<div id="vitals" class="plate">
-  <div class="vital" id="healthRow">
-    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.3 5 5.7 5c2 0 3.4 1.1 4.3 2.4h4C15 6.1 16.4 5 18.4 5c3.4 0 5.3 3.6 3.6 6.7C19.5 16.1 12 21 12 21z" fill="#f0765a" transform="scale(.92) translate(1,0)"/></svg>
-    <div class="bar"><div class="fill" id="healthFill"></div></div><div class="num" id="healthNum">100</div>
+<!-- Bars side by side; hunger and thirst are round paper tokens, the pencil line around each shows how much is left. -->
+<div id="vitals">
+  <div id="vitalBars">
+    <div class="vital" id="healthRow" role="img" data-text-label="page.health">
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5 15.8 2.5 12.3 2.5 8.9 2.5 6 4.6 4 7.2 4c2 0 3.7 1.1 4.8 3 1.1-1.9 2.8-3 4.8-3 2.6 0 4.7 2 4.7 4.9 0 3.4-2.5 6.9-9.5 11.6z"/></svg>
+      <div class="bar"><div class="fill" id="healthFill"></div></div>
+    </div>
+    <div class="vital" id="staminaRow" role="img" data-text-label="page.stamina">
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2.5 4.8 13.6h5.6L8.8 21.5 19 10h-6z"/></svg>
+      <div class="bar"><div class="fill" id="staminaFill"></div></div>
+    </div>
+    <div class="vital" id="breathRow" role="img" data-text-label="page.air">
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="14.5" r="5.8"/><circle cx="17.6" cy="6.4" r="3.4"/></svg>
+      <div class="bar"><div class="fill" id="breathFill"></div></div>
+    </div>
   </div>
-  <div class="vital" id="hungerRow">
-    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="10" cy="10" rx="7.5" ry="6.5" fill="#e08a5a" transform="rotate(-38 10 10)"/><path d="M14.5 14.5 19 19" stroke="#f0e7d3" stroke-width="3" stroke-linecap="round"/><circle cx="20" cy="17.5" r="2.2" fill="#f0e7d3"/><circle cx="17.5" cy="20" r="2.2" fill="#f0e7d3"/><ellipse cx="7.5" cy="7.5" rx="2.6" ry="1.7" fill="#f2b183" transform="rotate(-38 7.5 7.5)"/></svg>
-    <div class="bar"><div class="fill" id="hungerFill"></div></div><div class="num" id="hungerNum">78</div>
-  </div>
-  <div class="vital" id="thirstRow">
-    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5C12 2.5 5.5 10 5.5 15a6.5 6.5 0 1 0 13 0C18.5 10 12 2.5 12 2.5z" fill="#4fc3e8"/><ellipse cx="9.6" cy="15.5" rx="1.7" ry="2.6" fill="#cdeffb" transform="rotate(-16 9.6 15.5)"/></svg>
-    <div class="bar"><div class="fill" id="thirstFill"></div></div><div class="num" id="thirstNum">85</div>
-  </div>
-  <div class="vital" id="staminaRow">
-    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 5 13.5h5.2L9 22l8.5-11.5h-5.2z" fill="#a8d86a"/></svg>
-    <div class="bar"><div class="fill" id="staminaFill"></div></div><div class="num" id="staminaNum">100</div>
-  </div>
-  <div class="vital" id="breathRow" data-text-label="page.air">
-    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="15" r="5" fill="none" stroke="#8fe3f2" stroke-width="2"/><circle cx="16.5" cy="8" r="3.4" fill="none" stroke="#8fe3f2" stroke-width="2"/><circle cx="7.4" cy="13.2" r="1.3" fill="#dff7ff"/></svg>
-    <div class="bar"><div class="fill" id="breathFill"></div></div><div class="num" id="breathNum">100</div>
+  <div id="vitalNeeds">
+    <svg class="need" id="hungerRow" viewBox="0 0 48 48" role="img" data-text-label="page.hunger">
+      <circle class="paper" cx="24" cy="24" r="22"/><circle class="track" cx="24" cy="24" r="19"/><circle class="level" cx="24" cy="24" r="19" pathLength="100"/>
+      <path class="drawn" d="M26.6 28.3c-4.4 2.2-9.6 1.4-11.7-2.1-2.4-4 .2-10 5.4-12.6 4.7-2.3 9.6-1.3 11.5 2.2 1.9 3.6.2 8.6-3 11.2z"/><path class="drawn bone" d="M28.8 27l3.8 4.2c1.5-.9 3.3-.2 3.5 1.3.1 1-.5 1.7-1.3 2 .2 1.1-.5 2.1-1.6 2.2-1.5.2-2.5-1.4-1.9-2.9L26.6 28.3"/><path class="hatch" d="M18 24.5l4.5-7.5M21 26.3l5.6-9.3M24.6 26.5l4.2-7"/>
+    </svg>
+    <svg class="need" id="thirstRow" viewBox="0 0 48 48" role="img" data-text-label="page.thirst">
+      <circle class="paper" cx="24" cy="24" r="22"/><circle class="track" cx="24" cy="24" r="19"/><circle class="level" cx="24" cy="24" r="19" pathLength="100"/>
+      <path class="drawn" d="M24 11.5c-1.2 3.6-8 9.6-8 16a8 8 0 0 0 16 0c0-6.4-6.8-12.4-8-16z"/><path class="hatch" d="M19.5 28.5l5-9M22 32l6-10.5M26 32.5l3.5-6"/>
+    </svg>
   </div>
 </div>
 

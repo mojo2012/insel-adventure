@@ -132,8 +132,9 @@
         const EDGE = InselAdventure.GameData.display.edgeGlow;
         document.documentElement.style.setProperty("--edge-glow-width", EDGE.widthVmin + "vmin");
         document.documentElement.style.setProperty("--edge-glow-strength", String(EDGE.strength));
-        /* Lub-dub, then the pause: the heartbeat factor, 1 on the
-           first beat, dipping between beats, weaker on the second.
+        /* Lub-dub, then the pause: the heartbeat factor for cold
+           and heat, 1 on the first beat, dipping between beats,
+           weaker on the second. Hurt alone simply rises and falls.
            Driven here every frame, not by a CSS animation, because
            a variable inside keyframes did not pulse everywhere. */
         function heartbeat(/** @type {number} */ nowMs) {
@@ -144,6 +145,11 @@
             }
             const lift = Math.max(beat(EDGE.firstBeat), EDGE.pulseSecond * beat(EDGE.secondBeat));
             return (1 - EDGE.pulseDepth) + EDGE.pulseDepth * lift;
+        }
+        /* Hurt: one plain wave up and down, no double beat. */
+        function hurtPulse(/** @type {number} */ nowMs) {
+            const wave = 0.5 + 0.5 * Math.sin(nowMs / EDGE.millisPerSecond / EDGE.hurtPulseSeconds * Math.PI * 2);
+            return (1 - EDGE.pulseDepth) + EDGE.pulseDepth * wave;
         }
         /* The shown level of each glow, eased toward its target so
            it fades in and out instead of switching. */
@@ -168,7 +174,7 @@
             const dt = lastGlowMs === null ? 0 : (nowMs - lastGlowMs) / EDGE.millisPerSecond;
             lastGlowMs = nowMs;
             const ease = 1 - Math.exp(-dt / EDGE.fadeSeconds), pulse = heartbeat(nowMs);
-            glow("hurtVin", hurtGlow, pulse, ease);
+            glow("hurtVin", hurtGlow, hurtPulse(nowMs), ease);
             glow("coldVin", S.cold ? 1 : 0, pulse, ease);
             /* A gentle glow in the pleasant band, the warning glow only above it. */
             glow("heatVin", S.heat > NEEDS.heat.hurts ? Math.min(1, 0.25 + S.heat) :
