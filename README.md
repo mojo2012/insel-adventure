@@ -1508,6 +1508,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/save-game.js` — `SaveGame`: what a save game holds: collecting it
   from the running game and putting it back. Where it is kept is up to
   save-repository.js
+- `assets/js/smooth-look.js` — `SmoothLook`: the view follows mouse and finger softly, so that
+  slow movements aslant are a line and no staircase; fast ones stay direct (`mouse` in `data/camera.js`)
 - `assets/js/player-input.js` — `PlayerInput`: keyboard, mouse, touch and
   gamepad, looking around, crouching and jumping, and the buttons of the page
 - `assets/js/interaction-prompt.js` — `InteractionPrompt`: what E does right

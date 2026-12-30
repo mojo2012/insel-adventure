@@ -17,7 +17,7 @@ test("defaults bind every action exactly once", () => {
 
 test("normalize repairs corrupt stored settings", () => {
     assert.deepEqual(GameSettings.normalize(null), {
-        quality: "auto", renderer: "webgl", debug: false, softDistance: true, groundDetail: 0.5, rockDetail: 0.5, language: null, bindings: GameSettings.defaults()
+        quality: "auto", renderer: "webgl", debug: false, softDistance: true, groundDetail: 0.5, rockDetail: 0.5, mouseSpeed: 1, language: null, bindings: GameSettings.defaults()
     });
     const repaired = GameSettings.normalize({
         quality: "ultra",
@@ -99,6 +99,7 @@ test("the settings menu is wired into the page and the game", () => {
     assert.equal(GameSettings.normalize({ groundDetail: 0.5 }).groundDetail, 0.5);
     assert.equal(GameSettings.normalize({ groundDetail: 9 }).groundDetail, 1.5);
     assert.equal(GameSettings.normalize({}).groundDetail, 0.5);
+    assert.deepEqual([undefined, "fast", 0, 0.4, 9].map((mouseSpeed) => GameSettings.normalize({ mouseSpeed }).mouseSpeed), [1, 1, 0.1, 0.4, 2]);
     assert.equal(GameSettings.normalize({ rockDetail: false }).rockDetail, 0);
     assert.equal(GameSettings.normalize({}).rockDetail, 0.5);
 });

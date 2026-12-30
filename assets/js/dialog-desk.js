@@ -177,7 +177,7 @@
                 btn.setAttribute("aria-pressed",
                     (btn.getAttribute("data-soft") === "on") === (gameSettings.softDistance !== false) ? "true" : "false");
             });
-            [["ground", gameSettings.groundDetail], ["rock", gameSettings.rockDetail]].forEach(function (pair) {
+            [["ground", gameSettings.groundDetail], ["rock", gameSettings.rockDetail], ["mouse", gameSettings.mouseSpeed]].forEach(function (pair) {
                 const slider = document.getElementById(pair[0] + "Strength");
                 if (slider) {
                     slider.value = Math.round((typeof pair[1] === "number" ? pair[1] : 1) * 100);
@@ -281,6 +281,12 @@
         function applyRock(/** @type {number} */ strength) {
             gameSettings.rockDetail = strength;
             InselAdventure.NatureModels.setRockDetail(strength * 2);   // 50 % on the slider is the old 100 %
+            saveSettings();
+            renderSettings();
+        }
+        /** How far the mouse turns the view. */
+        function applyMouse(/** @type {number} */ speed) {
+            gameSettings.mouseSpeed = speed;
             saveSettings();
             renderSettings();
         }
@@ -428,7 +434,7 @@
                 applySoft(btn.getAttribute("data-soft") === "on");
             });
         });
-        /** @type {[string, (strength: number) => void][]} */ ([["groundStrength", applyGround], ["rockStrength", applyRock]]).forEach(function (pair) {
+        /** @type {[string, (strength: number) => void][]} */ ([["groundStrength", applyGround], ["rockStrength", applyRock], ["mouseStrength", applyMouse]]).forEach(function (pair) {
             const slider = document.getElementById(pair[0]);
             if (slider) {
                 slider.addEventListener("input", function () {

@@ -2130,6 +2130,7 @@
         }
         function update(dt, tNow) {
             input.pollGamepad(dt);
+            input.followLook(dt);
             /* The environment is always alive. */
             motion.animateWorld(dt, tNow);
             session.mpTick(dt, tNow);

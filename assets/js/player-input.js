@@ -369,19 +369,30 @@
         let lookPointer = null, lookLast = { x: 0, y: 0 };
         const cvs = renderer.domElement;
         let turnToView = false;   // looked aside: the figure turns after the camera
+        const MOUSE = InselAdventure.GameData.camera.mouse, soft = new InselAdventure.SmoothLook(MOUSE);
+        /** Follows the mouse and the finger, once for every picture. @param {number} dt */
+        function followLook(dt) {
+            if (mouseNeeded()) {
+                soft.stop(); return;
+            }
+            const go = soft.step(dt);
+            if (go.x || go.y) {
+                look(go.x, go.y);
+            }
+        }
         function look(dx, dy) {
-            S.yaw -= dx * 0.0052;
+            S.yaw -= dx * MOUSE.turn;
             if (dx) {
                 turnToView = true;
             }
             /* Aiming bow or spear: up/down raises and lowers the shot along
                its white line; the camera stays behind the figure. */
             if (typeof bowAim !== "undefined" && bowDrawing()) {
-                bowAim.elevation = clamp(bowAim.elevation - dy * 0.0042, -0.6, 1.0);
+                bowAim.elevation = clamp(bowAim.elevation - dy * MOUSE.tilt, -0.6, 1.0);
                 return;
             }
             const eyes = game.ownEyes.on;
-            S.pitch = clamp(S.pitch + dy * 0.0042, eyes ? -1.25 : -0.55, eyes ? 1.25 : 1.15);
+            S.pitch = clamp(S.pitch + dy * MOUSE.tilt, eyes ? -1.25 : -0.55, eyes ? 1.25 : 1.15);
         }
         /* The player's wish; dialogs only suspend it. */
         let mouseWanted = false;
@@ -520,7 +531,7 @@
             setInputMode("mouseLook");
             /* Some browsers report one wild jump now and then. */
             if (Math.abs(e.movementX) < 300 && Math.abs(e.movementY) < 300) {
-                look(e.movementX, e.movementY);
+                soft.add(e.movementX * gameSettings.mouseSpeed, e.movementY * gameSettings.mouseSpeed);
             }
         });
         cvs.addEventListener("pointerdown", function (e) {
@@ -548,7 +559,8 @@
             setInputMode(e.pointerType === "mouse" ? "mouseLook" : "touch");
             const raw = InselAdventure.Landscape.delta(e.clientX - lookLast.x, e.clientY - lookLast.y);
             lookLast = { x: e.clientX, y: e.clientY };
-            look(raw.x, raw.y);
+            const speed = e.pointerType === "mouse" ? gameSettings.mouseSpeed : 1;
+            soft.add(raw.x * speed, raw.y * speed);
         });
         function endLook(e) {
             if (e.pointerId === lookPointer) {
@@ -909,7 +921,7 @@
             },
             get keys() {
                 return keys;
-            }, stance, getUp, stepStance, mouseFollowsDialogs, padVec, pollGamepad, joyVec,
+            }, stance, getUp, stepStance, mouseFollowsDialogs, padVec, pollGamepad, followLook, joyVec,
             get joyPointer() {
                 return joyPointer;
             }, get diveTouch() {

@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Verbessert", title: "Umsehen ohne Stufen",
+            text: "Wenn du dich mit der Maus langsam und schräg umsiehst, fährt das Bild jetzt in einer glatten Linie statt im Zickzack. Schnelle Drehungen folgen der Maus weiterhin fast sofort. In den Einstellungen unter „Allgemein“ gibt es dazu die Mausgeschwindigkeit.",
+            en: { title: "Looking around without steps",
+                text: "When you look around slowly and at a slant with the mouse, the picture now moves along a smooth line instead of a zigzag. Fast turns still follow the mouse almost at once. The mouse speed can now be set in the settings under General." } },
         { tag: "Behoben", title: "Nicht mehr durchsichtig",
             text: "Beim Hüpfen und Laufen schien der Boden durch die Figur, weil das Spiel jedes Bild ein wenig mit dem vorigen mischt. Das macht es jetzt nur noch in der Ferne, wo es das Flimmern beruhigt. Auch Tiere und Gräser in deiner Nähe sind in Bewegung dadurch schärfer.",
             en: { title: "No longer see-through",
