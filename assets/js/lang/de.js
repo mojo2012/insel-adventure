@@ -2010,11 +2010,11 @@
                 smoothedEdges: "Kantenglättung",
                 thirdPixels: "ein Drittel der Bildpunkte",
                 upscalingButAllPixels: "Vergrößern, dafür alle Bildpunkte (Vergleich)",
-                skippingHiddenTreesComparison: "Verdeckte Bäume weglassen (Vergleich)",
+                skippingHiddenTreesComparison: "Unsichtbares aussortieren (Vergleich)",
                 callsDrawCallsDecimal: "{calls} Zeichenaufrufe, {decimal} Mio. Dreiecke",
                 listPixelsUpscaledWidth: "{list} Punkte, vergrößert auf {width} × {height}, Qualität: {quality}",
                 placePxPzText: "Ort {px} / {pz} · Höhe {py} m, {textContent}",
-                webGpuRoomTrees: "WebGPU, Platz für Bäume: {treeRoom}",
+                webGpuRoomTrees: "WebGPU, Platz für Bäume und Felsen: {treeRoom}",
                 usedUsedWithoutGroups: "{used} % belegt, {without} Gruppen ohne Platz",
                 preparingGraphics: "Grafik wird vorbereitet …",
                 ready: "Bereit!"

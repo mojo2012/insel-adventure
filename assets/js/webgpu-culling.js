@@ -1,7 +1,7 @@
 /**
- * Insel Adventure - the graphics card leaves out trees nobody sees (WebGPU).
+ * Insel Adventure - the graphics card leaves out trees and rocks nobody sees (WebGPU).
  *
- * All parts of trees lie in one large buffer. Before every picture one compute
+ * All parts of trees, rocks and small plants lie in one large buffer. Before every picture one compute
  * pass looks at each of them: is it in the picture, is this level of detail
  * wanted at that distance, and was it hidden behind hills or other trees in the
  * picture before? What is left goes into a list, and the card itself writes how
@@ -65,6 +65,17 @@
         }
     }
 
+    /** Can this mesh be drawn in part? Trees fade and have a geometry each, others say so (sifted in instancing.js). @param {any} mesh */
+    function canSift(mesh) {
+        const g = mesh.geometry;
+        return !!(mesh.isInstancedMesh && (g.attributes.aFade || mesh.userData.sifted) && g.index && !Array.isArray(mesh.material));
+    }
+    /** Grows with every change of what the mesh draws. @param {any} mesh @returns {number} */
+    function versionOf(mesh) {
+        return [mesh.instanceMatrix, mesh.geometry.attributes.aFade, mesh.instanceColor].reduce(function (sum, part) {
+            return sum + (part ? part.version : 0);
+        }, 0);
+    }
     /** Metres between which a level of detail draws anything, from the blending ranges in the shader. */
     function reachOf(lod) {
         const far = 1e9;
@@ -254,7 +265,7 @@
                 }
                 if (!pool) {
                     pool = null;
-                    if (mesh.isInstancedMesh && mesh.geometry.attributes.aFade && mesh.geometry.index && !Array.isArray(mesh.material)) {
+                    if (canSift(mesh)) {
                         pool = this.place(mesh);
                     }
                     mesh.userData.pool = pool;
@@ -262,7 +273,7 @@
                         continue;
                     }
                 }
-                const version = mesh.instanceMatrix.version + mesh.geometry.attributes.aFade.version + (mesh.instanceColor ? mesh.instanceColor.version : 0);
+                const version = versionOf(mesh);
                 if (version !== pool.version || mesh.count !== pool.count) {
                     pool.version = version; this.copy(mesh, pool);
                 }
@@ -323,7 +334,7 @@
             this.slots.give(pool.at, pool.room); this.numbers.give(pool.number, 1);
         }
         copy(mesh, pool) {
-            const m = mesh.instanceMatrix.array, c = mesh.instanceColor && mesh.instanceColor.array, f = mesh.geometry.attributes.aFade.array, to = this.data.array;
+            const m = mesh.instanceMatrix.array, c = mesh.instanceColor && mesh.instanceColor.array, fade = mesh.geometry.attributes.aFade, f = fade && fade.array, to = this.data.array;
             pool.count = mesh.count;
             for (let i = 0; i < mesh.count; i++) {
                 const a = i * 16, b = (pool.at + i) * 16;
@@ -332,7 +343,7 @@
                         to[b + row * 4 + k] = m[a + k * 4 + row];
                     }
                 }
-                to[b + 12] = c ? c[i * 3] : 1; to[b + 13] = c ? c[i * 3 + 1] : 1; to[b + 14] = c ? c[i * 3 + 2] : 1; to[b + 15] = f[i];
+                to[b + 12] = c ? c[i * 3] : 1; to[b + 13] = c ? c[i * 3 + 1] : 1; to[b + 14] = c ? c[i * 3 + 2] : 1; to[b + 15] = f ? f[i] : 1;
             }
             if (mesh.count) {
                 this.data.addUpdateRange(pool.at * 16, mesh.count * 16); this.data.needsUpdate = true;
@@ -416,6 +427,8 @@
     WebGpuCulling.current = null;
     WebGpuCulling.Stretches = Stretches;
     WebGpuCulling.reachOf = reachOf;
+    WebGpuCulling.canSift = canSift;
+    WebGpuCulling.versionOf = versionOf;
     InselAdventure.WebGpuCulling = WebGpuCulling;
     if (typeof module !== "undefined" && module.exports) {
         module.exports = WebGpuCulling;
