@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Verbessert", title: "Schöneres Licht",
+            text: "Die Farben sind kräftiger, das Sonnenlicht ist wärmer und der Schatten kühler. Blätter leuchten, wenn die Sonne hindurchscheint, und die Schattenseite der Bäume ist nicht mehr fast schwarz. Unter dichten Bäumen siehst du bei Tag wieder, wohin du gehst.",
+            en: { title: "More beautiful light",
+                text: "Colours are stronger, sunlight is warmer and shade is cooler. Leaves glow when the sun shines through them, and the shaded side of trees is no longer almost black. Under dense trees you can see by day where you are going again." } },
         { tag: "Verbessert", title: "Ein neues Gesicht",
             text: "Deine Figur sieht jetzt aus wie ein richtiger Mensch: mit echtem Gesicht, Bartstoppeln und Händen, die den Griff eines Werkzeugs wirklich umschließen. Gekleidet ist sie wie im 19. Jahrhundert, mit Leinenhemd, Wollweste, Kniehose und Lederstiefeln. Beim Angeln geht außerdem der linke Arm nicht mehr durch den Bauch.",
             en: { title: "A new face",

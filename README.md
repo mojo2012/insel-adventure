@@ -1118,6 +1118,7 @@ Three.js dependency and can be tested in Node.
   divided among them, where flower meadows and water lilies are
 - `assets/js/data/hunting.js` — how bow and spear are drawn and fly (their own numbers are in `tools/`)
 - `assets/js/data/fishing.js` — rod, fish trap, worms for bait and diving for finds
+- `assets/js/data/light.js` — the look of the light: colours of the finished picture, haze towards the sun, light under trees and through leaves
 - `assets/js/data/weather.js` — kinds of weather, what follows what in every season, fog, wetness, snow, wind and lightning
 - `assets/js/data/sea-life.js` — how schools of fish and crabs move, and where shells and starfish can lie
 - `assets/js/data/forestry.js` — age and size of trees, blows, wood and bark, and the fruit that is planted

@@ -295,6 +295,12 @@ Found by the tests on the real map:
 - [x] The Westbach (-1327 / 559) flows into the Westfluss 0.9 m below its water: let a stream rise to the river it joins (`water-ways.js`).
 - [x] The ford of the Seeabfluss at -693 / 1545 lies 15 m beside the river since the rivers find their own way (`island.js`).
 
+### Beautiful light
+
+- [x] Stronger colours, warm sun and cool shade, leaves that glow against the sun, woods that are not black by day (`data/light.js`).
+- [ ] Beams of light between the trunks: now they only start where open sky shows. Measure first what they cost.
+- [ ] Denser ground close to the player: ferns, herbs and moss in the woods. Measure too.
+
 ### Speed
 
 - [ ] Measure WebGL against WebGPU on the real graphics card, then keep one as the main way.

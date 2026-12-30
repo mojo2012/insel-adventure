@@ -16,6 +16,12 @@
 
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.light)) {
+        require("./data/light.js");
+    }
+    /** What the page loads as data/light.js; the numbers go into the shaders as they are. */
+    const LIGHT = InselAdventure.GameData.light, GRADE = LIGHT.grade, DIGITS = 3;
+    const vec3 = (/** @type {number[]} */ rgb) => "vec3(" + rgb.map((n) => n.toFixed(DIGITS)).join(", ") + ")";
 
     /**
      * Shared by reference with every material (three.js clones uniform values,
@@ -102,15 +108,15 @@
         "vec3 filmGrade(vec3 color) {",
         "  /* Earthy vegetation: move excess green toward olive. */",
         "  float green = max(0.0, color.g - max(color.r, color.b));",
-        "  color += green * vec3(0.28, -0.24, 0.07);",
-        "  color = mix(vec3(dot(color, vec3(0.2126, 0.7152, 0.0722))), color, 0.80);",
+        "  color += green * " + vec3(GRADE.olive) + ";",
+        "  color = mix(vec3(dot(color, vec3(0.2126, 0.7152, 0.0722))), color, " + GRADE.saturation.toFixed(DIGITS) + ");",
         "  /* ACES filmic curve (Stephen Hill fit). */",
         "  color = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * (color / 0.6);",
         "  color = (color * (color + 0.0245786) - 0.000090537) / (color * (0.983729 * color + 0.4329510) + 0.238081);",
         "  color = clamp(mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602) * color, 0.0, 1.0);",
         "  /* Cool shadows, warm highlights. */",
         "  float l = dot(color, vec3(0.2126, 0.7152, 0.0722));",
-        "  return clamp(color * mix(vec3(0.95, 0.99, 1.07), vec3(1.035, 1.0, 0.94), smoothstep(0.02, 0.5, l)), 0.0, 1.0);",
+        "  return clamp(color * mix(" + vec3(GRADE.shade) + ", " + vec3(GRADE.sunny) + ", smoothstep(" + GRADE.split.map((/** @type {number} */ n) => n.toFixed(DIGITS)).join(", ") + ", l)), 0.0, 1.0);",
         "}"
     ].join("\n");
 
@@ -623,7 +629,7 @@
             this.beam = 1;
             color("amb", this.hemi.color);
             /* The open sky and the lit ground also reach what the sun does not. */
-            this.hemi.intensity = num("ambI") * (1 + 0.26 * (1 - this.night));
+            this.hemi.intensity = num("ambI") * (1 + 0.26 * (1 - this.night)) * (1 + LIGHT.underTrees * this.canopy * (1 - this.night));
             this.moon.intensity = 1.6 * this.night;
             color("top", u.uTop.value);
             u.uNight.value = this.night;
@@ -634,7 +640,7 @@
             atmos[0] = haze.r; atmos[1] = haze.g; atmos[2] = haze.b;
             atmos[3] = 0.00078 * num("mist") * (1 + 1.1 * this.canopy);
             atmos[4] = this.sunDir.x; atmos[5] = this.sunDir.y; atmos[6] = this.sunDir.z;
-            atmos[7] = num("glow") * 0.75;
+            atmos[7] = num("glow") * LIGHT.hazeGlow + LIGHT.woodGlow * this.canopy * (1 - this.night);
             atmos[8] = this.sun.color.r; atmos[9] = this.sun.color.g; atmos[10] = this.sun.color.b;
             atmos[11] = 260;
             if (this.weather) {

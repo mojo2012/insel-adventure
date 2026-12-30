@@ -13,6 +13,12 @@
 
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.light)) {
+        require("./data/light.js");
+    }
+    /** What the page loads as data/light.js; the numbers go into the shaders as they are. */
+    const LEAVES = InselAdventure.GameData.light.leaves, DIGITS = 3;
+    const vec3 = (/** @type {number[]} */ rgb) => "vec3(" + rgb.map((n) => n.toFixed(DIGITS)).join(", ") + ")";
     const randomSource = InselAdventure.SeededRandom.source;
     const MeshTools = InselAdventure.MeshTools, MathUtils = InselAdventure.MathUtils, clamp01 = MathUtils.clamp01, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
@@ -933,7 +939,7 @@
                     "  diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + max(level, 0.0) * 0.28));",
                     /* Up in the world, not on the screen: crowns must not change with the view. */
                     "  float crownUp = clamp(dot(normalize(vNormal), viewMatrix[1].xyz) * 0.5 + 0.5, 0.0, 1.0);",
-                    "  diffuseColor.rgb *= mix(vec3(0.62, 0.68, 0.56), vec3(1.18, 1.12, 0.82), crownUp);",
+                    "  diffuseColor.rgb *= mix(" + vec3(LEAVES.below) + ", " + vec3(LEAVES.above) + ", crownUp);",
                     /* A spray seen edge-on is a line, not leaves: let it go. */
                     sprays ? "  vec3 flat_ = cross(dFdx(vViewPosition), dFdy(vViewPosition));\n" +
             "  " + (sprays === "sprays" ? "if (vMapUv.y < 0.5) " : "") + "diffuseColor.a *= smoothstep(" + (sprays === "planes" ? "0.36, 0.62" : "0.10, 0.34") + ", abs(dot(normalize(flat_), normalize(vViewPosition))));" : "",
@@ -944,8 +950,10 @@
                 .replace("#include <opaque_fragment>", [
                     "#if NUM_DIR_LIGHTS > 0",
                     "{",
-                    "  float through = pow(max(dot(-normalize(vViewPosition), directionalLights[0].direction), 0.0), 5.0);",
-                    "  outgoingLight += diffuseColor.rgb * directionalLights[0].color * sunLit * through * vec3(0.15, 0.13, 0.04);",
+                    "  float through = pow(max(dot(-normalize(vViewPosition), directionalLights[0].direction), 0.0), " + LEAVES.towards.power.toFixed(DIGITS) + ");",
+                    "  outgoingLight += diffuseColor.rgb * directionalLights[0].color * sunLit * through * " + vec3(LEAVES.towards.light) + ";",
+                    "  float turned = max(-dot(normalize(vNormal), directionalLights[0].direction), 0.0);",
+                    "  outgoingLight += diffuseColor.rgb * directionalLights[0].color * (sunLit * turned * " + vec3(LEAVES.turned) + " + " + vec3(LEAVES.passed) + ");",
                     "}",
                     "#endif",
                     "#include <opaque_fragment>"].join("\n"));
