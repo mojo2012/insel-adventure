@@ -866,9 +866,10 @@ toast, save note) use fixed slots with reserved heights
 between the column and the map, and the prompt stands
 right of the column above the tool belt; under 900 px wide they join
 the column instead. Phones always show the landscape picture, turned when held upright (`landscape.js`), and
-one block for both lays it out like the desktop: the map at the top right with the crafting progress below and the
-room/chat panel beside it, the leather patches on the left, the action buttons and the gear (there is no Esc) at the
-bottom right. FPS and build
+one block for both lays it out like the desktop: the map at the top right with the room/chat
+panel beside it and the crafting progress under the vitals. For the right thumb there is the hand (action) and beside it
+a column of build, inventory, logbook and gear (there is no Esc), all round leather buttons (`button.webp`,
+drawings: `LeatherIcons` in `tool-icons.js`). FPS and build
 info stack in the bottom-left corner, and the tool belt is capped so
 it never grows under them. The open book of build menu and inventory covers
 the HUD, only messages stay on its lower edge. While the storage panel is open,

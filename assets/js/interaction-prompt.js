@@ -38,6 +38,13 @@
             el.__html = html;
             el.innerHTML = html;
         }
+        /** The action button shows a hand; what it does now is said in its name. @param {HTMLElement} button @param {string} name */
+        function nameButton(button, name) {
+            if (button.title !== name) {
+                button.title = name;
+                button.setAttribute("aria-label", name);
+            }
+        }
         const { Growth, Hollow, Seep } = InselAdventure.Abilities;
         /** What lies in reach in front of the player: S.nearNode, S.nearTree, S.nearHole, ... */
         function findTargets(heading, forward) {
@@ -649,8 +656,7 @@
                     pileCollect && phrase("prompt.collectStonePile"),
                     more && !climbChoice && phrase("prompt.otherAction"))));
                 prompt.classList.toggle("show", !!act.prompt);
-                setHtml(actBtn, (collectable ? phrase("prompt.action") : act.label) +
-          " <small>" + interactKey + "</small>");
+                nameButton(actBtn, collectable ? phrase("prompt.action") : act.label);
                 actBtn.classList.toggle("ready", !collectable);
                 /* Autofocus marker: a small quiet dot at the selected target.
                    With the mouse the centre dot aims instead, so no marker.
@@ -665,7 +671,7 @@
                                 ? waterLevelAt(act.x, act.z) + 0.07 : null;
             } else {
                 prompt.classList.remove("show");
-                setHtml(actBtn, (Tools.held(S, Digs) ? phrase("prompt.dig") : phrase("prompt.action")) + " <small>" + interactKey + "</small>");
+                nameButton(actBtn, Tools.held(S, Digs) ? phrase("prompt.dig") : phrase("prompt.action"));
                 actBtn.classList.remove("ready");
                 markerGoal.on = false;
             }
