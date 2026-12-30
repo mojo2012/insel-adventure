@@ -123,7 +123,7 @@ async function main() {
             await page.keyboard.press(key); await page.waitForTimeout(250);
             return dialog();
         };
-        for (const [key, name] of [["m", "map"], ["l", "logbook"], ["i", "inventory"], ["b", "build"]]) {
+        for (const [key, name] of Object.entries({ m: "map", l: "logbook", i: "inventory", b: "build" })) {
             assert.equal(await press(key), name);
             assert.equal(await press("Escape"), "", "Esc closes " + name);
         }
