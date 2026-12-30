@@ -2006,6 +2006,7 @@
                 grass: "Gras",
                 water: "Wasser",
                 postProcessing: "Nachbearbeitung",
+                smoothedEdges: "Kantenglättung",
                 thirdPixels: "ein Drittel der Bildpunkte",
                 upscalingButAllPixels: "Vergrößern, dafür alle Bildpunkte (Vergleich)",
                 skippingHiddenTreesComparison: "Verdeckte Bäume weglassen (Vergleich)",

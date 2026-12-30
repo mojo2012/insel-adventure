@@ -641,6 +641,8 @@ assets, materials, lighting, vegetation, and performance optimization.
       2,880 triangles up to 330 m: 6.4 -> 2.4 million triangles in a whole picture at -444/-575.
 - [x] The limit of three million pixels also holds on large screens without fine points
       (4K full screen drew 7.6 million on high).
+- [x] Snow edges without blocky lines, lava without black dots from afar, no slivers of folded trees; WebGPU
+  culls each level of detail to its own distance; a case for the smoothing of edges on the plate.
 - [ ] WebGPU: smoothing always takes 4 samples per pixel; try something cheaper on 4K and
       measure on the real card.
 - [x] Measured on 4K, WebGPU, high (two different places): 24 -> 52 pictures per second, a whole picture 64.7 -> 25.6 ms,

@@ -307,6 +307,9 @@
         let node = linked.get(holder);
         const v = holder.value;
         if (node) {
+            if (node.holder && v) {
+                node.value = v;   // a shader built anew asks what kind of texture it is now
+            }
             return node;
         }
         function live(first, read) {

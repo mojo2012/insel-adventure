@@ -562,6 +562,8 @@
             this.shadowDir = new THREE.Vector3(); this.shadowAnchor = new THREE.Vector3();
             /** Leaves out ambient occlusion, bloom and shafts; for measuring. */
             this.plain = false;
+            /** Edges are smoothed; off only for measuring, see smooth(). */
+            this.smoothed = true;
             /** Changes the share of the screen that is drawn; for measuring, applyScale() puts it to use. */
             this.testShare = function (wanted) {
                 return wanted;
@@ -757,7 +759,7 @@
             if (this.direct) {
                 /* Materials write finished colours here, as they do on the screen: that
                    is what the flag means to Three.js, there is no headset involved. */
-                this.targets = { w: w, h: h, scene: target(w, h, THREE.UnsignedByteType, { depthBuffer: true, samples: 2, colorSpace: THREE.SRGBColorSpace }), others: [] };
+                this.targets = { w: w, h: h, scene: target(w, h, THREE.UnsignedByteType, { depthBuffer: true, samples: this.smoothed ? 2 : 0, colorSpace: THREE.SRGBColorSpace }), others: [] };
                 this.targets.scene.isXRRenderTarget = true;
                 this.targets.scene.texture.internalFormat = "RGBA8";   // read back as written
                 return;
@@ -767,7 +769,7 @@
             const smoothing = this.gpu || high && w * h < 2.2e6 ? 4 : 2;   // WebGPU knows only 4
             const depth = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
             const t = this.targets = { w: w, h: h,
-                scene: target(w, h, THREE.HalfFloatType, { depthBuffer: true, depthTexture: depth, samples: smoothing }),
+                scene: target(w, h, THREE.HalfFloatType, { depthBuffer: true, depthTexture: depth, samples: this.smoothed ? smoothing : 0 }),
                 ao: target(high ? w / 2 : 1, high ? h / 2 : 1, THREE.UnsignedByteType),
                 aoSoft: target(high ? w / 2 : 1, high ? h / 2 : 1, THREE.UnsignedByteType),
                 shafts: target(w / 4, h / 4, THREE.UnsignedByteType),
@@ -817,6 +819,21 @@
             this.quadScene.add(this.quad);
             this.quadCamera = new THREE.OrthographicCamera();
         }
+        /** Edges with or without smoothing, for measuring. @param {boolean} on */
+        smooth(on) {
+            this.smoothed = on; this.disposeTargets();
+            if (!this.passes) {
+                return;
+            }
+            /* What reads the depth of the scene reads it another way when it has several samples per pixel. */
+            const p = this.passes, readers = [p.ao, p.shafts, p.final].concat(this.culling ? this.culling.passes[0] : []);
+            readers.forEach(function (/** @type {any} */ pass) {
+                pass.customProgramCacheKey = function () {
+                    return on ? "smooth" : "plain";
+                };
+                pass.needsUpdate = true;
+            });
+        }
         disposeTargets() {
             const t = this.targets;
             if (!t) {
@@ -832,8 +849,13 @@
         }
         draw(material, target) {
             this.quad.material = material;
-            this.renderer.setRenderTarget(target);
-            this.renderer.render(this.quadScene, this.quadCamera);
+            const renderer = this.renderer, autoClear = renderer.autoClear;
+            renderer.setRenderTarget(target);
+            /* A pass that covers everything needs nothing of what was there. Many graphics chips would
+               fetch it all from memory first: on WebGPU clearing tells them not to. */
+            renderer.autoClear = autoClear || !!this.gpu && !material.transparent;
+            renderer.render(this.quadScene, this.quadCamera);
+            renderer.autoClear = autoClear;
         }
         /**
          * The shadow map is only drawn as often as anybody could tell. The light

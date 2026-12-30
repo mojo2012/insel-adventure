@@ -168,13 +168,15 @@
                 .replace("#include <common>", ["#include <common>", "varying vec3 vLava;", "uniform vec3 uLavaSkin;   // relief, roughness of folds and furrows", NOISE, LIGHT, PATTERN].join("\n"))
                 .replace("#include <color_fragment>", [
                     "#include <color_fragment>",
+                    "/* Where edges are smoothed the shape is read a little beyond its border: below zero heat has no colour. */",
+                    "float lavaWarm = clamp(vLava.z, 0.0, 1.0);",
                     "float lavaAway = length(vViewPosition), lavaFine = exp(-lavaAway * 0.03);",
                     "vec2 lavaAt = vLava.xy - vec2(0.0, uLavaTime * uLavaFlow.z);",
                     "/* Bent a little, so the tile is not seen to repeat. */",
                     "lavaAt += 1.6 * vec2(lavaNoise(lavaAt * 0.13), lavaNoise(lavaAt * 0.13 + 31.0));",
-                    "vec4 lavaSkin = lavaCrust(lavaAt, lavaWay(vLava.xy, vLava.z), lavaFine);",
+                    "vec4 lavaSkin = lavaCrust(lavaAt, lavaWay(vLava.xy, lavaWarm), lavaFine);",
                     "float lavaBroad = smoothstep(0.30, 0.70, lavaLayers(vLava.xy * vec2(0.07, 0.04) - vec2(uLavaTime * 0.004, uLavaTime * uLavaFlow.z * 0.02)));",
-                    "float lavaGlow = lavaHeat(lavaSkin.r, vLava.z, lavaBroad, lavaAway);",
+                    "float lavaGlow = lavaHeat(lavaSkin.r, lavaWarm, lavaBroad, lavaAway);",
                     "/* Older crust is greyer, furrows are dark. */",
                     "diffuseColor.rgb *= (0.30 + 1.45 * lavaSkin.g) * (0.75 + 0.7 * lavaLayers(lavaAt * 0.21 + 3.0));"
                 ].join("\n"))

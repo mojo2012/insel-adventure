@@ -21,6 +21,7 @@
     const FREE = 0xffffffff;
     const LEVELS = [[160, 96], [40, 24], [10, 6]];
     const LARGEST = 1.5;                   // as in instancing.js
+    const OVERLAP = 1;                     // metres that two levels of detail are both kept
     const ROOM = 1;                        // metres a tree sways, shakes and grows
 
     /** Hands out stretches of a long buffer. Pure logic. */
@@ -70,16 +71,16 @@
         if (!lod) {
             return [0, far];
         }
-        /* The shader measures from the player, this culling from the camera,
-           which can be 20 m behind: overlap the reaches or a band of trees
-           loses its crown between the two measures. */
+        /* Shader and culling measure from the same spot (measureFrom), so the reaches need to overlap only by a rounding. */
         if (lod.role === "near") {
-            return [0, lod.near.value.y + 25];
+            return [0, lod.near.value.y + OVERLAP];
         }
+        /* Crowns with the simpler shape in themselves change at the end of the range, others blend in it. */
+        const near = lod.follows ? lod.near.value.y : lod.near.value.x;
         if (lod.role === "mid") {
-            return [Math.max(0, lod.near.value.y - 25), lod.far.value.y + 25];
+            return [Math.max(0, near - OVERLAP), lod.far.value.y + OVERLAP];
         }
-        return [Math.max(0, (lod.role === "far" ? lod.far.value.x : lod.near.value.x) - 25), far];
+        return [Math.max(0, (lod.role === "far" ? lod.far.value.x : near) - OVERLAP), far];
     }
 
     const PASS_VERTEX = "varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }";
@@ -196,7 +197,7 @@
             const data = T.storage(this.data, "vec4", SLOTS * 4).toReadOnly(), owner = T.storage(this.owner, "uint", SLOTS).toReadOnly();
             const draws = T.storage(this.draws, "vec4", DRAWS * 3).toReadOnly(), list = T.storage(this.list, "uint", SLOTS);
             const calls = T.storage(this.calls, "uint", DRAWS * 2 * RECORD).toAtomic();
-            this.eyeNode = T.uniform(this.eye); this.movedNode = T.uniform(0);
+            this.lodAtNode = T.uniform(new THREE.Vector2()); this.movedNode = T.uniform(0);
             const known = T.uniform(0), look = {
                 uView: T.uniform(this.now.view), uProjection: T.uniform(this.now.projection), uWasView: T.uniform(this.was.view), uWasProjection: T.uniform(this.was.projection), uKnown: known
             };
@@ -223,7 +224,7 @@
                 T.If(size.lessThan(0.001), function () {
                     T.Return();
                 });   // felled
-                const away = T.vec2(x.w, z.w).distance(self.eyeNode.xz).toVar();
+                const away = T.vec2(x.w, z.w).distance(self.lodAtNode).toVar();
                 /* Large trees change further away, see largeness() in instancing.js. */
                 T.If(reach.w.greaterThan(0), function () {
                     away.divAssign(T.vec3(x.x, y.x, z.x).length().div(reach.w).clamp(1, LARGEST));
@@ -238,6 +239,10 @@
                     list.element(T.uint(span.x).add(place)).assign(slot);
                 });
             })().compute(1);
+        }
+        /** The spot distances of levels of detail count from, the same vector as in the shaders of the trees. @param {any} spot */
+        measureFrom(spot) {
+            this.lodAtNode.value = spot;
         }
         /** Visible meshes of trees get their place, changed ones are copied again. */
         collect(children) {
@@ -346,11 +351,12 @@
             /* After a jump the last picture says nothing. */
             this.knownNode.value = this.known.value && this.movedNode.value < 4 ? 1 : 0;
             this.meshes.forEach(function (mesh) {
-                const pool = mesh.userData.pool, ball = mesh.geometry.boundingSphere, at = pool.number * 12, reach = reachOf(mesh.material.userData.lod);
+                const lod = mesh.material.userData.lod;
+                const pool = mesh.userData.pool, ball = mesh.geometry.boundingSphere, at = pool.number * 12, reach = reachOf(lod);
                 draws[at] = ball.center.x; draws[at + 1] = ball.center.y; draws[at + 2] = ball.center.z; draws[at + 3] = ball.radius;
                 draws[at + 4] = pool.at; draws[at + 5] = pool.count; draws[at + 6] = mesh.visible ? 1 : 0;
                 draws[at + 8] = reach[0]; draws[at + 9] = reach[1]; draws[at + 10] = self.on ? 0 : 1;
-                draws[at + 11] = mesh.material.userData.lod ? mesh.material.userData.lod.wide : 0;
+                draws[at + 11] = lod ? lod.wide : 0;
             });
             if (!this.slots.end) {
                 return;

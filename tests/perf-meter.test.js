@@ -66,3 +66,17 @@ test("on WebGPU the next picture waits until the one before is finished", async 
     meter.measure(draw, 1, 16);
     assert.equal(drawn, 2);
 });
+test("a case that needs other shaders gets more pictures to settle, and so does the full picture after it", () => {
+    const run = new PerfMeter.Test([{ name: "alles" }, { name: "Gras" }, { name: "Kanten", rebuilds: true }]);
+    /** @type {number[]} */
+    const counts = [0];
+    while (!run.done) {
+        counts.push(Number(counts.pop()) + 1);
+        if (run.add(10, 1)) {
+            counts.push(0);
+        }
+    }
+    const [, grass, between, edges, last] = /** @type {[number, number, number, number, number]} */ (/** @type {any} */ (counts));
+    assert.equal(grass, between);
+    assert.ok(edges > grass * 2 && last === edges);
+});

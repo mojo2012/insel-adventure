@@ -446,7 +446,10 @@
                     "    float light = 0.80 + 0.22 * (ridges - 0.5) + 0.30 * (drifts - 0.5) + 0.12 * (sand.a - 0.5) * near;",
                     "    vec3 snowTone = mix(vec3(0.52, 0.64, 0.84), vec3(0.80, 0.86, 0.96), clamp(light, 0.0, 1.0)) * (0.55 + 0.45 * light);",
                     "    diffuseColor.rgb = mix(diffuseColor.rgb * mix(1.0, 0.45, white * (1.0 - gSnow)), snowTone, gSnow);",
-                    "    gSurfaceHeight = mix(gSurfaceHeight, ridges * 0.30 + sand.a * 0.02, gSnow);",
+                    "    /* The snow swells over metres, not with every stone at its edge: a bank as steep",
+                    "       as that border is ragged turned into dark, blocky lines. */",
+                    "    float bank = smoothstep(0.20, 0.95, white + (drifts - 0.5) * 0.7);",
+                    "    gSurfaceHeight = mix(gSurfaceHeight, sand.a * 0.02, gSnow) + ridges * 0.30 * bank;",
                     "  }",
                     "  gSurfaceHeight *= near;",
                     "}"].join("\n"))

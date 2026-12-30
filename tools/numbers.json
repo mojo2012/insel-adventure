@@ -202,7 +202,7 @@
  "assets/js/waterfall.js": 330,
  "assets/js/weather-sky.js": 27,
  "assets/js/weather.js": 77,
- "assets/js/webgpu-culling.js": 54,
+ "assets/js/webgpu-culling.js": 50,
  "assets/js/webgpu-materials.js": 7,
  "assets/js/webgpu-shadow.js": 5,
  "assets/js/webgpu-steady.js": 16,

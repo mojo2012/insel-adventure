@@ -128,6 +128,11 @@
                     }, on: function () {
                         atmosphere.plain = false;
                     } },
+                    { name: phrase("game.smoothedEdges"), rebuilds: true, off: function () {
+                        atmosphere.smooth(false);
+                    }, on: function () {
+                        atmosphere.smooth(true);
+                    } },
                     pixels(phrase("game.thirdPixels"), function (wanted) {
                         return wanted * 0.816;
                     }),

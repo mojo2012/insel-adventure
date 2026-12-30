@@ -116,7 +116,7 @@
             }
             const THREE = global.THREE;
             InselAdventure.WebGpuMaterials.fillGaps(THREE);
-            const renderer = WebGpu.renderer = new THREE.WebGPURenderer({ antialias: false, alpha: false, powerPreference: "high-performance" });
+            const renderer = WebGpu.renderer = new THREE.WebGPURenderer({ antialias: false, alpha: false, depth: false, powerPreference: "high-performance" });
             renderer.init().then(function () {
                 /* Without WebGPU Three.js would imitate it with WebGL; our own WebGL picture is the better one. */
                 if (!renderer.backend.isWebGPUBackend) {

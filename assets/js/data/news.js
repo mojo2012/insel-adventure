@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Behoben", title: "Schneeränder und grüne Funken",
+            text: "Wo Schnee an Fels und Erde grenzt, sind die eckigen blauen Linien weg. Und zwischen den Bäumen blitzen keine winzigen grünen Splitter mehr auf. Auch die schwarzen Punkte am Rand der Lava, die man von weitem sah, sind verschwunden. Mit WebGPU hat die Grafikkarte im Wald und auf großen Bildschirmen außerdem weniger zu tun.",
+            en: { title: "Snow edges and green sparks",
+                text: "Where snow meets rock and soil the blocky blue lines are gone. And no tiny green slivers flash up between the trees any more. The black dots along the edge of the lava, seen from afar, have gone as well. With WebGPU the graphics card also has less to do in the forest and on large screens." } },
         { tag: "Verbessert", title: "Flüssiger auf großen Bildschirmen",
             text: "Steine in der Ferne werden einfacher gezeichnet, ohne dass man es sieht: An steinigen Orten hat die Grafikkarte weniger als halb so viel zu tun. Und auf 4K-Bildschirmen zeichnet das Spiel nicht mehr jeden einzelnen Bildpunkt, sondern vergrößert das Bild am Ende. Die Ferne bleibt dabei scharf.",
             en: { title: "Smoother on large screens",

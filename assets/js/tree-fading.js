@@ -100,6 +100,9 @@
         /* Where the player stands: levels of detail are measured from there, so
            turning on the spot (the camera swings round the player) changes none. */
         const lodAt = { value: new THREE.Vector2() };
+        if (InselAdventure.WebGpuCulling && InselAdventure.WebGpuCulling.current) {
+            InselAdventure.WebGpuCulling.current.measureFrom(lodAt.value);
+        }
         /* Which screen-door cells each level of detail keeps: neighbours are exact
            complements, so a blending tree never shows holes. */
         const LOD_KEEP = {
@@ -115,7 +118,7 @@
             const keep = (follows ? FOLLOWS : LOD_KEEP)[role], keepPixel = (follows ? FOLLOWS_PIXEL : LOD_KEEP)[role], moves = follows && role === "near";
             const uniform = { value: 1 };
             material.userData.fadeUniform = uniform;
-            material.userData.lod = { role: role, near: TREE_LOD.near, far: TREE_LOD.far, wide: wide || 0 };
+            material.userData.lod = { role: role, near: TREE_LOD.near, far: TREE_LOD.far, wide: wide || 0, follows: !!follows };
             const prevCompile = material.onBeforeCompile;
             const prevKey = material.customProgramCacheKey;
             material.onBeforeCompile = function (shader, renderer) {
@@ -130,8 +133,9 @@
                 shader.uniforms.uLodFar = TREE_LOD.far;
                 shader.vertexShader = shader.vertexShader
                     .replace("#include <common>",
-                        (moves ? "attribute vec4 aFar;\nvarying float vFarLight;\n" : "") + "#include <common>\nattribute float aFade;\nuniform float uFade;\nuniform vec2 uLodAt, uLodNear, uLodFar;\nvarying float vFade;\nvarying vec3 vLod;\nvarying vec4 vPeekAt;")
-                    .replace("#include <project_vertex>", "#include <project_vertex>\nvPeekAt = gl_Position;")
+                        (moves ? "attribute vec4 aFar;\nvarying float vFarLight;\n" : "") + "#include <common>\nattribute float aFade;\nuniform float uFade;\nuniform vec2 uLodAt, uLodNear, uLodFar;\nbool folded = false;\nvarying float vFade;\nvarying vec3 vLod;\nvarying vec4 vPeekAt;")
+                    /* Only now, after the wind: it would pull a folded tree apart into slivers that flash up. */
+                    .replace("#include <project_vertex>", "if (folded) transformed = vec3(0.0);\n#include <project_vertex>\nvPeekAt = gl_Position;")
                     .replace("#include <begin_vertex>", [
                         "#include <begin_vertex>",
                         "#ifdef USE_INSTANCING",
@@ -146,7 +150,7 @@
                         "{ bool drawn = false; float cell = 0.001;",
                         "  drawn = drawn || (" + keep + "); cell = 0.5; drawn = drawn || (" + keep + ");",
                         "  cell = 0.999; drawn = drawn || (" + keep + ");",
-                        "  if (!drawn) transformed *= 0.0; }",
+                        "  folded = !drawn; }",
                         "#endif",
                         "#else",
                         "vFade = uFade;",

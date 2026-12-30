@@ -12,7 +12,7 @@
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
-    const SETTLE = 12, FRAMES = 60, WARM = 60;   // pictures to wait after a change, pictures that count, wait at the start
+    const SETTLE = 12, REBUILT = 150, FRAMES = 60, WARM = 60;   // pictures to wait after a change, and when shaders are built anew for it, pictures that count, wait at the start
 
     function median(values) {
         if (!values.length) {
@@ -45,6 +45,10 @@
         get current() {
             return this.done ? null : this.cases[this.order[this.at]];
         }
+        /** Does this case, or the one before, need other shaders? */
+        rebuilt() {
+            return [this.at, this.at - 1].some((at) => !!(this.cases[this.order[at] || 0] || {}).rebuilds);
+        }
         get progress() {
             return this.at / this.order.length;
         }
@@ -53,7 +57,7 @@
             if (this.done) {
                 return false;
             }
-            if (++this.count <= (this.at ? SETTLE : WARM)) {
+            if (++this.count <= (!this.at ? WARM : this.rebuilt() ? REBUILT : SETTLE)) {
                 return false;
             }
             this.total.push(total); this.cpu.push(cpu);

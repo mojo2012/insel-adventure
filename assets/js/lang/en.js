@@ -2006,6 +2006,7 @@
                 grass: "Grass",
                 water: "Water",
                 postProcessing: "Post-processing",
+                smoothedEdges: "Smoothing of edges",
                 thirdPixels: "a third of the pixels",
                 upscalingButAllPixels: "Upscaling, but with all pixels (comparison)",
                 skippingHiddenTreesComparison: "Skipping hidden trees (comparison)",
