@@ -390,47 +390,6 @@
         }
     }
 
-    const NOISE = [
-        "float lavaHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }",
-        "float lavaNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);",
-        "  return mix(mix(lavaHash(i), lavaHash(i + vec2(1.0, 0.0)), f.x), mix(lavaHash(i + vec2(0.0, 1.0)), lavaHash(i + vec2(1.0, 1.0)), f.x), f.y); }",
-        "float lavaLayers(vec2 p) { return lavaNoise(p) * 0.55 + lavaNoise(p * 2.1 + 7.3) * 0.28 + lavaNoise(p * 4.3 + 1.7) * 0.17; }"
-    ].join("\n");
-
-    /** Dark crust that drifts on the glow and breaks open: more where it is hot. */
-    function lavaMaterial(THREE, clock, flows) {
-        const material = new THREE.MeshStandardMaterial({ color: 0x2b2522, roughness: 0.95 });
-        material.polygonOffset = true; material.polygonOffsetFactor = -1; material.polygonOffsetUnits = -4;
-        material.onBeforeCompile = function (shader) {
-            shader.uniforms.uLavaTime = clock;
-            shader.vertexShader = shader.vertexShader
-                .replace("#include <common>", "#include <common>\nattribute vec2 aAt;\nattribute float aHeat;\nvarying vec3 vLava;")
-                .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLava = vec3(aAt, aHeat);");
-            shader.fragmentShader = shader.fragmentShader
-                .replace("#include <common>", "#include <common>\nvarying vec3 vLava;\nuniform float uLavaTime;\n" + NOISE)
-                .replace("#include <color_fragment>", [
-                    "#include <color_fragment>",
-                    "vec2 lavaAt = vLava.xy * " + (flows ? "vec2(0.42, 0.24)" : "0.22") + (flows ? " - vec2(0.0, uLavaTime * 0.11);" : ";"),
-                    "vec2 lavaTurn = vec2(lavaLayers(lavaAt * 0.6 + uLavaTime * 0.02), lavaLayers(lavaAt * 0.6 + 9.0 - uLavaTime * 0.017));",
-                    "float lavaCrust = lavaLayers(lavaAt * 1.3 + lavaTurn * 1.6" + (flows ? "" : " + uLavaTime * 0.012") + ");",
-                    "float lavaSeam = 1.0 - clamp(abs(lavaCrust - 0.5) * 2.0 / (0.08 + 0.24 * vLava.z), 0.0, 1.0);",
-                    "/* From afar the pattern runs together to one even glow. */",
-                    "lavaSeam = mix(lavaSeam, 0.55, smoothstep(120.0, 500.0, length(vViewPosition)));",
-                    "float lavaGlow = lavaSeam * smoothstep(0.02, 0.45, vLava.z) * (0.9 + 0.1 * sin(uLavaTime * 0.9 + vLava.x * 0.3));",
-                    "diffuseColor.rgb *= 0.55 + 0.9 * lavaNoise(lavaAt * 9.0 + lavaTurn * 3.0);"
-                ].join("\n"))
-                .replace("#include <opaque_fragment>", [
-                    "vec3 lavaLight = mix(vec3(0.05, 0.006, 0.001) * vLava.z, vec3(1.3, 0.17, 0.010), smoothstep(0.05, 0.6, lavaGlow));",
-                    "outgoingLight += mix(lavaLight, vec3(2.1, 0.58, 0.05), smoothstep(0.6, 1.0, lavaGlow));",
-                    "#include <opaque_fragment>"
-                ].join("\n"));
-        };
-        material.customProgramCacheKey = function () {
-            return "volcano-lava-" + !!flows;
-        };
-        return material;
-    }
-
     function create(THREE, scene, ground, volcano) {
         const plan = new LavaPlan(ground, volcano), clock = { value: 0 };
         [plan.lake(), plan.stream(0), plan.stream(1)].forEach(function (shape, flows) {
@@ -440,14 +399,14 @@
             geometry.setAttribute("aHeat", new THREE.Float32BufferAttribute(shape.heat, 1));
             geometry.setIndex(shape.index);
             geometry.computeVertexNormals();
-            const mesh = new THREE.Mesh(geometry, lavaMaterial(THREE, clock, flows));
+            const mesh = new THREE.Mesh(geometry, InselAdventure.LavaLook.outside(THREE, clock, flows ? "stream" : "lake"));
             mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
             scene.add(mesh);
         });
         return { plan: plan, clock: clock };
     }
 
-    InselAdventure.VolcanoLava = { LavaPlan: LavaPlan, SCORCH: SCORCH, NOISE: NOISE, create: create };
+    InselAdventure.VolcanoLava = { LavaPlan: LavaPlan, SCORCH: SCORCH, create: create };
     if (typeof module !== "undefined" && module.exports) {
         module.exports = InselAdventure.VolcanoLava;
     }

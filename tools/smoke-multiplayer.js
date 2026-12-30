@@ -171,8 +171,8 @@ async function main() {
     });
     await until("the chat line sends", async () => /Zweite Nachricht/.test(await host.evaluate(() => document.getElementById("chatFeed").textContent)));
     await new Promise((done) => setTimeout(done, 2500));   // some steps and states of both
-    const day = (page) => page.evaluate(() => document.body.innerText.match(/Tag (\d+)/)?.[1]);
-    assert.equal(await day(guest), "12", "the guest lives in the host's time");
+    const day = (page) => page.evaluate(() => window.InselAdventureGame.state.day);
+    assert.equal(await day(guest), 12, "the guest lives in the host's time");
     await click(guest, "btnMpLeave");
     await click(guest, "btnMpLeave");   // asks once
     await until("the guest leaves", async () => /hat das Spiel verlassen/.test(await text(host)));

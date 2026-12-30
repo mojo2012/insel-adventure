@@ -8,24 +8,7 @@
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
-    const LAVA_VERTEX = "varying vec2 vAt;\nattribute vec2 aAt;\nvoid main() { vAt = aAt; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
-    /* Dark crust drifting on the glow, brighter where it breaks. */
-    const LAVA_FRAGMENT = [
-        "uniform float uTime; varying vec2 vAt;",
-        "float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }",
-        "float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }",
-        "float layers(vec2 p) { return noise(p) * 0.55 + noise(p * 2.1 + 7.3) * 0.28 + noise(p * 4.3 + 1.7) * 0.17; }",
-        "void main() {",
-        "  vec2 p = vAt * 0.9;",
-        "  p += 0.7 * vec2(layers(p * 0.6 + uTime * 0.05), layers(p * 0.6 + 9.0 - uTime * 0.04));",
-        "  float seam = abs(layers(p + vec2(uTime * 0.035, 0.0)) - 0.5) * 2.0;",
-        "  float glow = pow(1.0 - clamp(seam * 2.1, 0.0, 1.0), 2.2), pulse = 0.85 + 0.15 * sin(uTime * 0.8 + vAt.x);",
-        "  vec3 color = mix(vec3(0.10, 0.018, 0.008), vec3(1.5, 0.30, 0.03), smoothstep(0.02, 0.55, glow) * pulse);",
-        "  gl_FragColor = vec4(mix(color, vec3(2.0, 0.85, 0.15), smoothstep(0.62, 1.0, glow) * pulse), 1.0);",
-        "#include <tonemapping_fragment>",
-        "#include <colorspace_fragment>",
-        "}"
-    ].join("\n");
+    const FALL = 6.2;            // metres the lava comes down the wall
     const SPARK_VERTEX = "attribute vec3 aSeed; uniform float uTime; varying float vLife;\nvoid main() { float t = fract(uTime * (0.10 + aSeed.z * 0.10) + aSeed.x * 7.0); vLife = t; vec3 p = position + vec3(sin(t * 9.0 + aSeed.x * 40.0) * 0.5, t * (3.0 + aSeed.y * 3.0), cos(t * 7.0 + aSeed.y * 40.0) * 0.5); vec4 m = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * m; gl_PointSize = clamp(26.0 / -m.z, 1.0, 7.0); }";
     const SPARK_FRAGMENT = "varying float vLife;\nvoid main() { float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vec3(1.6, 0.62, 0.14) * (1.0 - d) * smoothstep(0.0, 0.1, vLife) * (1.0 - vLife), 0.0); if (d > 1.0) discard;\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}";
 
@@ -43,10 +26,10 @@
         const field = o.cave.field, place = o.cave.place, inside = o.cave.inside, plan = field.plan, fires = o.fires;
         const clock = { value: 0 };
         const Atmosphere = InselAdventure.Atmosphere;
-        const lava = new THREE.ShaderMaterial({ uniforms: { uTime: clock }, vertexShader: LAVA_VERTEX, fragmentShader: LAVA_FRAGMENT, side: THREE.DoubleSide, fog: false });
+        const pool = InselAdventure.LavaLook.inside(THREE, clock, "pool"), fall = InselAdventure.LavaLook.inside(THREE, clock, "fall");
 
-        /** A surface out of rows of points; at gives position and place in the pattern. */
-        function surface(rows, columns, at) {
+        /** A surface out of rows of points; at gives position and place in the pattern. @param {any} material */
+        function surface(material, rows, columns, at) {
             const pos = [], way = [], idx = [];
             let i, k;
             for (i = 0; i <= rows; i++) {
@@ -60,21 +43,21 @@
             }
             const g = new THREE.BufferGeometry();
             g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("aAt", new THREE.Float32BufferAttribute(way, 2)); g.setIndex(idx);
-            return new THREE.Mesh(g, lava);
+            return new THREE.Mesh(g, material);
         }
         const lights = [];
         function lightAt(x, y, z, power) {
             const p = field.toWorld(x, z), l = { x: p.x, y: place.h + y, z: p.z, w: power, on: true }; lights.push(l); return l;
         }
         plan.lava.forEach(function (l) {
-            inside.add(surface(5, 40, function (f, a) {
+            inside.add(surface(pool, 5, 40, function (f, a) {
                 a *= 6.2832; const x = l[1] + Math.cos(a) * f * (l[3] + 0.15), z = l[0] + Math.sin(a) * f * (l[3] + 0.15); return [x, l[2], z, x, z];
             }));
             /* It comes out of the wall high up and falls into the lake. */
             const side = Math.sign(l[1]);
-            inside.add(surface(14, 6, function (f, k) {
-                const y = l[2] + 6.2 * (1 - f), z = l[0] + (k - 0.5) * (0.25 + 1.7 * Math.sqrt(f) + f * 1.1) + 0.25 * Math.sin(f * 5), w = wallAt(field, side * 5, Math.max(y, l[2] + 0.6), z, side, 0);
-                return [w.x - side * (0.10 + 0.22 * Math.sin(k * 3.14)), y, z, z * 1.6, f * 1.4 + 20];
+            inside.add(surface(fall, 14, 6, function (f, k) {
+                const y = l[2] + FALL * (1 - f), z = l[0] + (k - 0.5) * (0.25 + 1.7 * Math.sqrt(f) + f * 1.1) + 0.25 * Math.sin(f * 5), w = wallAt(field, side * 5, Math.max(y, l[2] + 0.6), z, side, 0);
+                return [w.x - side * (0.10 + 0.22 * Math.sin(k * 3.14)), y, z, z, l[2] + FALL - y];
             }));
             lightAt(l[1] * 0.9, l[2] + 1.6, l[0], 5.2);
         });
