@@ -7,7 +7,7 @@
  */
 
 /* ---------- slips of paper ---------- */
-#vitals, #toast, #prompt, #mpHud, #saveNote, #craftHome #craftPanel,
+#toast, #prompt, #mpHud, #saveNote, #craftHome #craftPanel,
 #btnMultiplayer, #btnSettings, #updateNotice, .abtn {
   border: 1px solid transparent; border-image: url(../ui/slip.webp) 30 fill / 20px / 4px stretch; border-radius: 0;
   background: none; box-shadow: none; color: var(--ink); font-family: var(--serif); font-variant-numeric: lining-nums;
@@ -40,19 +40,23 @@
   background: none; box-shadow: none; color: var(--ink); font-family: var(--serif);
 }
 
-/* ---------- vitals: bars hatched with coloured pencils ---------- */
-#vitals { width: 212px; padding: 13px 15px 11px 14px; }
-.vital svg { filter: sepia(.35) saturate(1.3) brightness(.55) contrast(1.15); }
-.vital .bar { height: 13px; border: 1.5px solid var(--ink); border-radius: var(--drawn); background: rgba(36,26,18,.08); box-shadow: none; }
-.vital .fill { --pencil: #a02a1e; border-radius: 0; }
-#vitals .fill { background: repeating-linear-gradient(112deg, var(--pencil) 0 3.2px, transparent 3.2px 5px), color-mix(in srgb, var(--pencil) 38%, transparent); }
-#hungerFill { --pencil: #b06a12; }
-#thirstFill { --pencil: #1f5a80; }
-#staminaFill { --pencil: #4c6b22; }
-#breathFill { --pencil: #1f7580; }
-.vital .num { font: 15px/1 var(--typed); padding-top: 3px; }
-.vital.low .num { color: var(--red); }
-@keyframes pulse { 50% { box-shadow: 0 0 0 2.5px var(--red); } }
+/* ---------- vitals: straight on the world, no paper behind them ---------- */
+.vital { --pencil: #d8432f; }
+#staminaRow { --pencil: #86b53a; }
+#breathRow { --pencil: #3fb6c9; }
+.vital > svg { width: 18px; height: 18px; overflow: visible; fill: var(--pencil); stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
+.vital .bar { border: 1.5px solid var(--ink); border-radius: var(--drawn); background: rgba(26,17,10,.42); }
+.vital .fill { background: repeating-linear-gradient(112deg, rgba(255,240,205,.2) 0 1.4px, transparent 1.4px 5px), var(--pencil); }
+/* Round paper tokens; the pencil line around the drawing gets shorter. */
+.need { --pencil: #c9741a; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+#thirstRow { --pencil: #2f7fae; }
+.need .paper { fill: #dcc99c; stroke: var(--ink); stroke-width: 2; }
+.need .track { stroke: rgba(26,17,10,.2); stroke-width: 3.6; }
+.need .level { stroke: var(--pencil); stroke-width: 3.6; stroke-dasharray: var(--level, 100) 100; transform: rotate(-90deg); transform-origin: center; transition: stroke-dasharray .35s ease; }
+.need .drawn { fill: color-mix(in srgb, var(--pencil) 62%, #dcc99c); stroke: var(--ink); stroke-width: 1.8; }
+.need .bone { fill: #f5e8c8; }
+.need .hatch { stroke: var(--ink); stroke-width: 1; opacity: .5; }
+.need.low { --pencil: var(--red); }
 
 /* ---------- the small map in its leather ring ---------- */
 #mapRing { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
@@ -124,8 +128,7 @@
 #fpsCounter { border: 0; background: rgba(36,26,18,.5); font-family: var(--typed); font-weight: 400; padding-top: 5px; }
 #buildInfo { font-family: var(--typed); }
 
-@media (max-width: 700px) {
-  #vitals { width: 162px; padding: 11px 12px 9px; }
+@media (max-width: 700px) and (orientation: landscape) {
   #mpHud { font-size: 14px; }
   #toast, #prompt { font-size: 15.5px; padding: 8px 14px; }
   #toast { max-height: 112px; }
@@ -136,18 +139,16 @@
   #actions { bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 90px); }
   .toolSlot { width: min(48px, calc((100vw - 74px) / 8)); }
 }
-@media (max-height: 520px) and (min-width: 560px) {
-  #vitals { width: 172px; padding: 9px 12px 7px; }
-  .vital { margin: 1px 0; }
+@media (max-height: 520px) and (min-width: 560px), (max-width: 900px) and (orientation: portrait) {
+  #craftHome { top: calc(max(12px, env(safe-area-inset-top)) + 114px); }
   #toast, #prompt { font-size: 15px; padding: 7px 14px; }
   #toolbelt { padding: 9px; }
-  /* Row three of the stack is not high enough: messages get a place of their own. */
-  body:not([data-dialog="storage"]) :is(#toast, #prompt) { position: fixed; left: 122px; top: calc(max(12px, env(safe-area-inset-top)) + 150px); max-width: calc(100vw - 380px); }
-  body:not([data-dialog="storage"]) #prompt { top: auto; left: 150px; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 82px); }
+  /* Messages in the middle under the bars, as on a wide screen; hints above the belt. */
+  body:not([data-dialog="storage"]) :is(#toast, #prompt) { position: fixed; left: 0; right: 0; margin-inline: auto; top: calc(max(12px, env(safe-area-inset-top)) + 64px); max-width: calc(var(--W) - 380px); }
+  body:not([data-dialog="storage"]) #prompt { top: auto; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 82px); }
 }
 @media (max-width: 900px) {
   #toast.show { transform: none; }
-  #prompt { margin-inline: 0; }
 }
 
 /* ---------- tooltip slip: map marks and tool belt ---------- */

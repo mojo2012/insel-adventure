@@ -279,6 +279,7 @@
                 view.count = 0;
                 view.userData.shadowShare = source.userData.shadowShare;
                 view.renderOrder = source.renderOrder;
+                view.userData.sifted = true;   // webgpu-culling.js may draw some of them only
                 view.userData.source = source; view.userData.picked = []; view.userData.members = [];
                 this.scene.add(view);
                 chunk.views.push(view);
@@ -421,7 +422,8 @@
                 Object.keys(this.buckets).forEach(function (key, share) {
                     const bucket = self.buckets[key];
                     const def = self.parts[bucket.part];
-                    const mesh = new THREE.InstancedMesh(def.geo, def.material, bucket.entries.length);
+                    const mesh = new THREE.InstancedMesh(def.closer ? sharedGeometry(def.geo) : def.geo, def.material, bucket.entries.length);
+                    mesh.userData.sifted = !!def.closer;   // needs a geometry of its own for that
                     if (game.fading.FADE_PARTS[bucket.part]) {
                         game.fading.ensureFadeAttribute(mesh, bucket.entries.length, bucket.part);
                     }

@@ -848,11 +848,15 @@ Queue, progress and the active site are part of the autosave.
 
 ## Interface
 
+Health, stamina and (in the water) air are bars side by side at the top left, without numbers
+or paper behind them; hunger and thirst are round tokens below (`.need`), whose pencil line shows
+what is left (`--level`, set in `game-hud.js`). The numbers are in the inventory.
+
 The HUD follows a Factorio-style layout, and its panels never
 overlap: vitals, clock, minimap, the multiplayer room/chat
 panel, the icon rail, messages and the crafting progress stack in
 flow in a left column (`#hudLeft` in `index.html`), so whatever grows
-- the breath row while swimming, chat lines, a longer craft queue -
+- chat lines, a longer craft queue -
 pushes the panels below it or scrolls inside its own slot. On wide
 screens the small map is a round one in a leather ring at the top right (north on top,
 the four directions and a red arrow to the waypoint on the ring, a light cone for the
@@ -861,10 +865,10 @@ camera) with the clock below it, build, inventory and logbook stand left of the 
 toast, save note) use fixed slots with reserved heights
 between the column and the map, and the prompt stands
 right of the column above the tool belt; under 900 px wide they join
-the column instead. On phones the room/chat panel and the crafting
-progress take reserved slots on the right, beside the map and below
-each other, and sideways phones wrap the column into rows on the
-left with those two slots under the top-right buttons. FPS and build
+the column instead. Phones always show the landscape picture, turned when held upright (`landscape.js`), and
+one block for both lays it out like the desktop: the map at the top right with the crafting progress below and the
+room/chat panel beside it, the leather patches on the left, the action buttons and the gear (there is no Esc) at the
+bottom right. FPS and build
 info stack in the bottom-left corner, and the tool belt is capped so
 it never grows under them. The open book of build menu and inventory covers
 the HUD, only messages stay on its lower edge. While the storage panel is open,

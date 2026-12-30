@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Verbessert", title: "Weniger Anzeige, mehr Welt",
+            text: "Leben, Ausdauer und beim Tauchen die Luft stehen jetzt als schmale Balken nebeneinander links oben, ohne Papier und Zahlen. Hunger und Durst sind zwei runde Zeichen darunter: Der Strich rundherum zeigt, wie viel noch da ist, und wird rot, wenn es knapp wird. Die genauen Zahlen stehen im Inventar. Am Handy ist alles angeordnet wie am Computer, auch hochkant gehalten: die runde Karte rechts oben, Bauen, Inventar und Logbuch links. Das Zahnrad ist jetzt rechts unten, und auch Bücher und Fenster passen hochkant ins Bild.",
+            en: { title: "Less display, more world",
+                text: "Health, stamina and, when diving, air are now slim bars side by side at the top left, without paper and numbers. Hunger and thirst are two round signs below: the line around each shows how much is left and turns red when it runs low. The exact numbers are in the inventory. On a phone everything stands where it does on a computer, also when held upright: the round map at the top right, building, inventory and logbook on the left. The gear is now at the bottom right, and books and dialogs fit the picture when held upright, too." } },
         { tag: "Behoben", title: "Schneeränder und grüne Funken",
             text: "Wo Schnee an Fels und Erde grenzt, sind die eckigen blauen Linien weg. Und zwischen den Bäumen blitzen keine winzigen grünen Splitter mehr auf. Auch die schwarzen Punkte am Rand der Lava, die man von weitem sah, sind verschwunden. Mit WebGPU hat die Grafikkarte im Wald und auf großen Bildschirmen außerdem weniger zu tun.",
             en: { title: "Snow edges and green sparks",
