@@ -2344,6 +2344,8 @@
     };
 
     InselAdventure.MathUtils = MathUtils;
+    /** Metres of a square in the lists that find trees and loose rocks by their place. */
+    InselAdventure.GridCells = { trees: 40, rocks: 8 };
     InselAdventure.CameraDistance = CameraDistance;
     InselAdventure.SeededRandom = SeededRandom;
     InselAdventure.GameConfig = GameConfig;

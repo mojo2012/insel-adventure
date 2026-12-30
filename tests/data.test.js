@@ -4,15 +4,15 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-["core", "data/world", "data/caves", "data/meadow", "data/planting", "data/finds", "data/animals", "data/hunting", "data/fishing", "data/weather", "data/sea-life", "data/forestry", "data/digging", "data/needs", "data/movement", "data/climbing", "data/soft-ground", "data/camera", "data/small-animals", "lang/de"].forEach((name) => require("../assets/js/" + name + ".js"));
+["core", "data/world", "data/caves", "data/meadow", "data/planting", "data/finds", "data/animals", "data/hunting", "data/fishing", "data/weather", "data/sea-life", "data/forestry", "data/digging", "data/felling", "data/trenches", "data/balloon", "data/needs", "data/movement", "data/climbing", "data/soft-ground", "data/camera", "data/small-animals", "lang/de"].forEach((name) => require("../assets/js/" + name + ".js"));
 const Habitat = require("../assets/js/habitat.js");
 const { SoftGround } = require("../assets/js/soft-ground.js");
 const { GameData, Languages, phrase } = globalThis.InselAdventure;
-const { caves, meadow, planting, finds, animals, hunting, fishing, forestry, digging, needs, weather, seaLife, movement, climbing, softGround, camera, smallAnimals } = GameData;
+const { caves, meadow, planting, finds, animals, hunting, fishing, forestry, digging, felling, trenches, balloon, needs, weather, seaLife, movement, climbing, softGround, camera, smallAnimals } = GameData;
 const file = (/** @type {string} */ name) => fs.existsSync(path.join(__dirname, "../assets", name));
 
 test("caves and plants are plain JSON, no code in them", () => {
-    for (const data of [caves, meadow, planting, finds, animals, hunting, fishing, forestry, digging, needs, weather, seaLife, movement, climbing, softGround, camera, smallAnimals]) {
+    for (const data of [caves, meadow, planting, finds, animals, hunting, fishing, forestry, digging, felling, trenches, balloon, needs, weather, seaLife, movement, climbing, softGround, camera, smallAnimals]) {
         assert.deepEqual(JSON.parse(JSON.stringify(data)), data);
     }
 });
@@ -29,6 +29,18 @@ test("every weather has a name and leads to another in every season", () => {
         assert.ok(Object.values(season.next).flat().every((kind) => kinds.includes(kind)), season.name);
         assert.ok(Object.keys({ ...season.fog, ...season.lingers }).every((hour) => Number(hour) % weather.lasts === 0), season.name + ": fog when a weather begins");
     }
+});
+
+test("felling, trenches and the balloon: what belongs together fits together", () => {
+    const heights = [trenches.dig.deepest, trenches.dam.highest, trenches.wall.highest, trenches.bed.deepest];
+    assert.ok(heights.every((high) => high > 0 && high <= 2.55), "a byte of centimetres holds it");
+    assert.ok(trenches.wall.aside > trenches.dig.radius, "the wall lies beside the trench, not in it");
+    for (const [low, high] of [felling.stump.height, felling.fall.seconds.limits, felling.storm.pause]) {
+        assert.ok(low < high);
+    }
+    assert.ok(Object.values(felling.seen).every((/** @type {any} */ seen) => seen.slow <= seen.normal));
+    assert.ok(balloon.top[1] > balloon.mouth[1] && balloon.mouth[1] > balloon.ring[1] && balloon.ring[1] > balloon.floor);
+    assert.ok(balloon.steps.each < balloon.steps.longest);
 });
 
 test("movement and climbing: what belongs together fits together", () => {

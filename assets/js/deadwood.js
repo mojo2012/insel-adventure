@@ -17,6 +17,10 @@
     if (typeof require === "function" && !(InselAdventure.WildAbilities && InselAdventure.WildAbilities.OldTrunk)) {
         require("./wilds/trunks.js");
     }
+    if (typeof require === "function" && !InselAdventure.GameData.felling) {
+        require("./data/felling.js");
+    }
+    const STORM = InselAdventure.GameData.felling.storm;
     const RULE = InselAdventure.GameData.finds.deadwood, Wilds = InselAdventure.Wilds, { LiesInWoods, LiesUnderPalms, OldTrunk, WitheredCrown } = InselAdventure.WildAbilities;
 
     class DeadwoodRules {
@@ -83,36 +87,36 @@
     class StormRules {
     /** Real seconds until the storm tries to bring down the next tree. */
         static pause(roll) {
-            return 18 + roll * 55;
+            return STORM.pause[0] + roll * (STORM.pause[1] - STORM.pause[0]);
         }
         /** Is the storm strong enough? */
         static rages(weather) {
-            return weather.storm > 0.6 && weather.wind > 0.7;
+            return weather.storm > STORM.from.storm && weather.wind > STORM.from.wind;
         }
         /** With the wind, but no two trees quite the same way. */
         static direction(wind, roll) {
-            return wind + (roll - 0.5) * 1.3;
+            return wind + (roll - 0.5) * STORM.aside;
         }
         /** Struck by lightning rather than blown over? */
         static lightning(roll) {
-            return roll < 0.4;
+            return roll < STORM.struck;
         }
         /**
          * May this tree fall that way? It must be big enough and hit nothing in
          * keep: [{ x, z, r }] (player, buildings).
          */
         static mayFall(tree, dir, keep) {
-            if (!(tree.height > 4)) {
+            if (!(tree.height > STORM.height)) {
                 return false;
             }
-            const dx = Math.sin(dir), dz = Math.cos(dir), length = tree.height * 1.1;
+            const dx = Math.sin(dir), dz = Math.cos(dir), length = tree.height * STORM.clear;
             return keep.every(function (k) {
                 const along = clamp((k.x - tree.x) * dx + (k.z - tree.z) * dz, 0, length);
                 return Math.hypot(tree.x + dx * along - k.x, tree.z + dz * along - k.z) > k.r;
             });
         }
     }
-    StormRules.BLOWS = 3;   // of the axe to cut up what the storm brought down
+    StormRules.BLOWS = STORM.blows;   // of the axe to cut up what the storm brought down
 
     /* ---------- Presentation ---------- */
 

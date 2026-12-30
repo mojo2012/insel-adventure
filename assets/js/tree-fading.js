@@ -6,6 +6,7 @@
 
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const CELL = InselAdventure.GridCells.trees;
 
     function create(THREE, game) {
         const {
@@ -349,8 +350,8 @@
          */
         function treesNear(x, z, radius) {
             const found = forestStreamer.entriesNear(x, z, radius).map(streamedTreeFadeSpec);
-            for (let gx = Math.floor((x - radius) / 40); gx <= Math.floor((x + radius) / 40); gx++) {
-                for (let gz = Math.floor((z - radius) / 40); gz <= Math.floor((z + radius) / 40); gz++) {
+            for (let gx = Math.floor((x - radius) / CELL); gx <= Math.floor((x + radius) / CELL); gx++) {
+                for (let gz = Math.floor((z - radius) / CELL); gz <= Math.floor((z + radius) / CELL); gz++) {
                     (treeGrid[gx + "," + gz] || []).forEach(function (/** @type {any} */ tree) {
                         if (!tree.felled && Math.hypot(tree.x - x, tree.z - z) <= radius) {
                             found.push(detailedTreeFadeSpec(tree));
@@ -511,10 +512,10 @@
             if (searching && !ownEyes) {
                 // Detailed trees near the sight segment (grid cells around its bounds).
                 const pad = 30;
-                const gx0 = Math.floor((Math.min(ax, bx) - pad) / 40);
-                const gx1 = Math.floor((Math.max(ax, bx) + pad) / 40);
-                const gz0 = Math.floor((Math.min(az, bz) - pad) / 40);
-                const gz1 = Math.floor((Math.max(az, bz) + pad) / 40);
+                const gx0 = Math.floor((Math.min(ax, bx) - pad) / CELL);
+                const gx1 = Math.floor((Math.max(ax, bx) + pad) / CELL);
+                const gz0 = Math.floor((Math.min(az, bz) - pad) / CELL);
+                const gz1 = Math.floor((Math.max(az, bz) + pad) / CELL);
                 for (let gx = gx0; gx <= gx1; gx++) {
                     for (let gz = gz0; gz <= gz1; gz++) {
                         const cell = treeGrid[gx + "," + gz];

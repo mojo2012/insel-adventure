@@ -236,13 +236,15 @@ file get more. The game must not change on the way: compare old and new with the
 - [x] How the player walks, jumps, swims, crouches, slides and climbs: `data/movement.js`, `data/climbing.js`.
 - [x] Mud and bog, camera, butterflies and frogs: `data/soft-ground.js`, `data/camera.js`, `data/small-animals.js`
       (tall grass and songbirds already had theirs in their classes).
+- [x] Felled trees and storms, trenches and dams, the balloon in the wind: `data/felling.js`, `data/trenches.js`,
+      `data/balloon.js`.
 
-Still open, 12,749 bare numbers as of 30 December 2026 (`tools/numbers.json` has every file; the counts below are from the
+Still open, 12,294 bare numbers as of 30 December 2026 (`tools/numbers.json` has every file; the counts below are from the
 day before, when it was 14,000):
 
-- [ ] Rules of the game as data, 2,458 in 39 files: felled trees and their branches, trenches and river courses,
-      balloon and wind, sounds, chopping, digging, hunting, fields, building, resting. Most: felled-trees 155,
-      game-sound 153, trenches 148, balloon 130, forest-streaming 119, hunting-actions 107.
+- [ ] Rules of the game as data, about 2,000 in 36 files: river courses, branches of felled trees, old trunks, sounds,
+      chopping, digging, hunting, fields, building, resting. Most: game-sound 153, forest-streaming 119,
+      hunting-actions 107.
 - [ ] Classes of things, animals and places, 775 in 31 files: `abilities/`, `animals/`, `entities/`, `wilds/`,
       `pieces/`: amounts into their `settings`, above all how animals walk, swim, roam and swarm, piles and the ground
       of places. Most: abilities/walks 95, abilities/swims 78, abilities/piles 73, abilities/roams 70,

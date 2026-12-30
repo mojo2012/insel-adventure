@@ -7,6 +7,7 @@
 
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const CELL = InselAdventure.GridCells.rocks;
 
     function create(THREE, game) {
         const {
@@ -604,7 +605,7 @@
                 shake: 0, colliderR: entry.collider ? entry.collider.r : 0 };
             entry.hammerRock = rock;
             hammerRocks.push(rock);
-            const key = Math.floor(entry.x / 8) + "," + Math.floor(entry.z / 8);
+            const key = Math.floor(entry.x / CELL) + "," + Math.floor(entry.z / CELL);
             (hammerRockGrid[key] = hammerRockGrid[key] || []).push(rock);
         }
         /** Shrink a registered rock to its remaining hits, or take it away. */

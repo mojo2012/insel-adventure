@@ -1116,6 +1116,9 @@ Three.js dependency and can be tested in Node.
 - `assets/js/data/sea-life.js` — how schools of fish and crabs move, and where shells and starfish can lie
 - `assets/js/data/forestry.js` — age and size of trees, blows, wood and bark, and the fruit that is planted
 - `assets/js/data/digging.js` — pits, groundwater, clay and rock faces
+- `assets/js/data/felling.js` — how trees fall and lie, storms that bring them down, cutting them up
+- `assets/js/data/trenches.js` — trenches, dams and the walls beside them, and how water runs in them
+- `assets/js/data/balloon.js` — how the wind drags the balloon in the oak and swings its basket
 - `assets/js/data/movement.js` — how the figure walks, runs, jumps, falls, swims, dives, crouches and slides downhill
 - `assets/js/data/climbing.js` — climbing on rock, vines and trunks, slipping, falling off, pulling oneself over an edge
 - `assets/js/data/soft-ground.js` — how deep one sinks into mud, morass and bog and what that does to walking and jumping

@@ -6,6 +6,7 @@
 
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const CELL = InselAdventure.GridCells.trees;
     const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(THREE, game) {
@@ -70,7 +71,7 @@
                     label: ""
                 };
                 this.trees.push(tree);
-                const key = Math.floor(x / 40) + "," + Math.floor(z / 40);
+                const key = Math.floor(x / CELL) + "," + Math.floor(z / CELL);
                 if (!this.grid[key]) {
                     this.grid[key] = [];
                 }

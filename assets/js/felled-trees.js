@@ -8,6 +8,18 @@
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+    if (typeof require === "function" && !InselAdventure.GameData.felling) {
+        require("./data/felling.js");
+    }
+    const RULE = InselAdventure.GameData.felling;
+    const WHITE = 0xffffff, HIDDEN = 0.0001;            // hidden: a size of nothing would break its matrix
+    const CORNERS = 20, STUMP_RINGS = 6, LOG_RINGS = 10; // of the wood that is drawn
+    const MOST_SAVED = 4000, LATEST_HOUR = 1e7;         // more in a saved game is broken
+
+    /** A number of its own for a tree or trunk, always the same one. @param {{ x: number, z: number }} at */
+    function seedOf(at) {
+        const EAST = 31, SOUTH = 17; return Math.floor(Math.abs(at.x * EAST + at.z * SOUTH));
+    }
 
     function create(THREE, game) {
         const {
@@ -17,6 +29,15 @@
             noiseBurst, sfx, gainRare, toast, refreshHUD, bumpChip, appleCrop, appleKeyOf, appleCapacity, showApples, beginAction, absHours, chipBurst,
             chopSpot, grassClearings
         } = game;
+        const TREES = InselAdventure.GridCells.trees, ROCKS = InselAdventure.GridCells.rocks;
+        /** How far something is drawn on this computer. @param {{ normal: number, slow: number }} seen */
+        function far(seen) {
+            return game.softwareRenderer ? seen.slow : seen.normal;
+        }
+        /** @param {number} x @param {number} y @param {number} z @param {any} chips an entry of felling.chips @param {number} [color] */
+        function burst(x, y, z, chips, color = chips.color) {
+            chipBurst(x, y, z, color, chips.count, chips.spread, chips.up);
+        }
         const { WildAbilities: { BearsFruit, Peels, Shaken, treeCan } } = InselAdventure;
 
         /* ================= Felling trees (axe) =================
@@ -32,7 +53,7 @@
         /* What the crown leaves on the ground once a trunk is being cut up. */
         const litter = InselAdventure.FellingLitter.create(THREE, {
             shapes: models.shapes("parts/litter"),
-            scene: scene, height: groundH, hours: absHours, distance: game.softwareRenderer ? 60 : 110, clearings: grassClearings,
+            scene: scene, height: groundH, hours: absHours, distance: far(RULE.seen.litter), clearings: grassClearings,
             part: function (name) {
                 return game.PARTS[name].geo;
             }, material: felledMaterial
@@ -44,11 +65,12 @@
         const Wilds = InselAdventure.Wilds, { OldTrunk, Crumbles, Gives } = InselAdventure.WildAbilities;
         /** Cut face, torn wood and patch without bark. */
         const woodShapes = models.shapes("parts/cuts");
-        function deadwoodKey(log) {
-            return Wilds.settings(log.kind, OldTrunk).saved + ":" + Math.round(log.x * 10) + "," + Math.round(log.z * 10);
+        const KEY = 10;   // saved under its place in tenths of a metre
+        function deadwoodKey(/** @type {any} */ log) {
+            return Wilds.settings(log.kind, OldTrunk).saved + ":" + Math.round(log.x * KEY) + "," + Math.round(log.z * KEY);
         }
-        function deadwoodSegments(log) {
-            const total = InselAdventure.LogRules.segmentsFor(log.length * 1.6, log.length);
+        function deadwoodSegments(/** @type {any} */ log) {
+            const total = InselAdventure.LogRules.segmentsFor(log.length * RULE.old.woodPerMetre, log.length);
             const left = InselAdventure.LogRules.normalizeLeft(deadwoodCut[deadwoodKey(log)], total);
             return { total: total, left: left == null ? total : left };
         }
@@ -60,9 +82,9 @@
                 }
                 const seg = deadwoodSegments(log), fronds = crown.settings.of === "fronds";
                 litter.show(key, {
-                    kind: fronds ? "palm" : "leafy", x: log.x, z: log.z, dir: log.dir, length: log.length, radius: log.radius, crown: 2.4 * log.scale, leaf: 2.8,
-                    total: seg.total, left: seg.left, seed: Math.floor(Math.abs(log.x * 31 + log.z * 17)), since: absHours() - 30,
-                    leafPart: fronds ? "frond" : "canopy", limbPart: fronds ? null : "branch", leafColor: 0xffffff, limbColor: 0xffffff
+                    kind: fronds ? "palm" : "leafy", x: log.x, z: log.z, dir: log.dir, length: log.length, radius: log.radius, crown: RULE.old.crown * log.scale, leaf: RULE.old.leaf,
+                    total: seg.total, left: seg.left, seed: seedOf(log), since: absHours() - RULE.old.hours,
+                    leafPart: fronds ? "frond" : "canopy", limbPart: fronds ? null : "branch", leafColor: WHITE, limbColor: WHITE
                 });
             },
             frac: function (log) {
@@ -75,7 +97,7 @@
             chunks: function () {
                 return forestStreamer.chunks;
             }, size: forestStreamer.chunkSize,
-            grid: collisionGrid, distance: game.softwareRenderer ? 90 : 190,
+            grid: collisionGrid, distance: far(RULE.seen.old),
             site: {
                 height: groundH,
                 forest: function (x, z) {
@@ -83,34 +105,34 @@
                 },
                 palms: function (x, z) {
                     return palmTrees.some(function (t) {
-                        return Math.abs(t.x - x) < 14 && Math.abs(t.z - z) < 14;
+                        return Math.abs(t.x - x) < RULE.old.palms && Math.abs(t.z - z) < RULE.old.palms;
                     });
                 },
                 free: function (x, z, room) {
-                    if (groundH(x, z) < 1.2 || terrain.waterDepthAt(x, z) > 0 || siteTaken(x, z, 2) || forestStreamer.excluded(x, z) ||
-              terrain.trailDistanceAt(x, z) < 3.5 || rockWithin(x, z, room)) {
+                    if (groundH(x, z) < RULE.old.height || terrain.waterDepthAt(x, z) > 0 || siteTaken(x, z, RULE.old.sites) || forestStreamer.excluded(x, z) ||
+              terrain.trailDistanceAt(x, z) < RULE.old.trail || rockWithin(x, z, room)) {
                         return false;
                     }
                     function away(o, own) {
                         return Math.hypot(o.x - x, o.z - z) > room + own;
                     }
                     const size = forestStreamer.chunkSize, chunk = forestStreamer.chunks[Math.floor(x / size) + "," + Math.floor(z / size)];
-                    const cell = treeGrid[Math.floor(x / 40) + "," + Math.floor(z / 40)] || [];
+                    const cell = treeGrid[Math.floor(x / TREES) + "," + Math.floor(z / TREES)] || [];
                     /* Felled trees count too: they grow back. */
                     return (!chunk || chunk.entries.every(function (t) {
                         return away(t, t.r);
                     })) &&
             cell.every(function (t) {
-                return t.removed || away(t, t.collider ? t.collider.r : 0.3);
+                return t.removed || away(t, t.collider ? t.collider.r : RULE.old.tree);
             }) &&
             nodes.every(function (n) {
-                return away(n, 0.5);
+                return away(n, RULE.old.thing);
             });
                 }
             }
         });
         scene.add(deadwood.group);
-        function felledKey(tree) {
+        function felledKey(/** @type {any} */ tree) {
             return (tree.streamed ? "s" : "r") + tree.id;
         }
         function setTreeVisible(tree, visible) {
@@ -120,7 +142,7 @@
                     return;
                 }   // stays around the stump
                 if (e.mesh) {
-                    writeEntry(e, visible ? 1 : 0.0001);
+                    writeEntry(e, visible ? 1 : HIDDEN);
                 }
             });
             if (tree.collider) {
@@ -136,7 +158,7 @@
             }).map(function (e) {
                 return {
                     part: e.part, matrix: new THREE.Matrix4().compose(new THREE.Vector3(e.x, e.y, e.z), e.q, new THREE.Vector3(e.sx, e.sy, e.sz)),
-                    color: new THREE.Color(e.color == null ? 0xffffff : e.color)
+                    color: new THREE.Color(e.color == null ? WHITE : e.color)
                 };
             });
         }
@@ -192,8 +214,9 @@
          * @param {any} face @param {any} shape the numbers of the trunk @param {number} f @param {{ x: number, y: number }} size of the trunk
          * @param {number} radial corners of the trunk around @param {boolean} up @param {number} turn
          */
+        const THIN = 0.001, MIDDLE = 1e-5, CORNERS_OF_FACE = 3;
         function across(face, shape, f, size, radial, up, turn) {
-            const rim = trunkPiece(shape, f, f + 0.001, radial, 1).attributes.position, mid = trunkBend(shape, f), first = rim.count - 1 - radial, made = face.clone(), at = made.attributes.position;
+            const rim = trunkPiece(shape, f, f + THIN, radial, 1).attributes.position, mid = trunkBend(shape, f), first = rim.count - 1 - radial, made = face.clone(), at = made.attributes.position;
             const high = trunkRadius(shape, f) * size.x / size.y;
             function out(/** @type {number} */ a) {
                 /* Where the ray in this direction meets the straight line between two corners of the bark. */
@@ -202,11 +225,11 @@
                 return (x0 * z1 - x1 * z0) / (s * (z1 - z0) - c * (x1 - x0));
             }
             for (let i = 0; i < at.count; i++) {
-                const x = at.getX(i), z = at.getZ(i), r = Math.hypot(x, z), a = Math.atan2(x, z) + turn, wide = r > 1e-5 ? r * out(a) : 0;
+                const x = at.getX(i), z = at.getZ(i), r = Math.hypot(x, z), a = Math.atan2(x, z) + turn, wide = r > MIDDLE ? r * out(a) : 0;
                 at.setXYZ(i, mid + Math.sin(a) * wide, f + at.getY(i) * high * (up ? 1 : -1), Math.cos(a) * wide);
             }
             if (!up) {
-                for (let k = 0, index = made.index; k < index.count; k += 3) {
+                for (let k = 0, index = made.index; k < index.count; k += CORNERS_OF_FACE) {
                     const b = index.getX(k + 1); index.setX(k + 1, index.getX(k + 2)); index.setX(k + 2, b);
                 }
             }
@@ -214,26 +237,26 @@
             return made;
         }
         /* Direction away from the player with the fewest standing trees in the way. */
-        function fallDirection(tree) {
-            const away = Math.atan2(tree.x - S.px, tree.z - S.pz), length = tree.height * 0.8;
+        function fallDirection(/** @type {any} */ tree) {
+            const away = Math.atan2(tree.x - S.px, tree.z - S.pz), length = tree.height * RULE.aim.reach;
             let others = forestStreamer.entriesNear(tree.x, tree.z, length);
             [-1, 0, 1].forEach(function (gx) {
                 [-1, 0, 1].forEach(function (gz) {
-                    others = others.concat((treeGrid[(Math.floor(tree.x / 40) + gx) + "," + (Math.floor(tree.z / 40) + gz)] || []).filter(function (t) {
+                    others = others.concat((treeGrid[(Math.floor(tree.x / TREES) + gx) + "," + (Math.floor(tree.z / TREES) + gz)] || []).filter(function (t) {
                         return !t.felled;
                     }));
                 });
             });
-            let best = away, least = 1e9;
-            [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1].forEach(function (turn) {
+            let best = away, least = Infinity;
+            RULE.aim.turns.forEach(function (/** @type {number} */ turn) {
                 const dx = Math.sin(away + turn), dz = Math.cos(away + turn);
-                let cost = Math.abs(turn) * 0.4;
+                let cost = Math.abs(turn) * RULE.aim.turned;
                 others.forEach(function (o) {
                     if (o === tree || o.id === tree.id && o.streamed === tree.streamed) {
                         return;
                     }
                     const along = (o.x - tree.x) * dx + (o.z - tree.z) * dz, side = Math.abs((o.x - tree.x) * dz - (o.z - tree.z) * dx);
-                    if (along > 0 && along < length && side < 1.3) {
+                    if (along > 0 && along < length && side < RULE.aim.wide) {
                         cost++;
                     }
                 });
@@ -291,26 +314,26 @@
             }
             const shape = TRUNK_SHAPES[trunk.part], size = new THREE.Vector3(), base = new THREE.Vector3(), turn = new THREE.Quaternion();
             trunk.matrix.decompose(base, turn, size);
-            let cut = clamp(0.075 * size.y, 0.12, 1.3) / size.y;
-            const wide = Math.max(size.x, 0.01);
-            cut = Math.round(cut * 200) / 200 || 0.005;
+            let cut = clamp(RULE.stump.share * size.y, RULE.stump.height[0], RULE.stump.height[1]) / size.y;
+            const THINNEST = 0.01, wide = Math.max(size.x, THINNEST);
+            cut = Math.round(cut * RULE.stump.steps) / RULE.stump.steps || RULE.stump.least;
             const hinge = new THREE.Vector3(trunkBend(shape, cut), cut, 0).applyMatrix4(trunk.matrix);
             const cutRadius = trunkRadius(shape, cut) * wide, /** @type {any} */ rec = { tree: tree, dir: dir, stump: new THREE.Group(), log: null, colliders: [], t: 0, blows: InselAdventure.StormRules.BLOWS };
             const wild = windfallOf(tree);
-            const radial = 20;
+            const radial = CORNERS;
             function cutFace(/** @type {boolean} */ up, /** @type {number | undefined} */ f = undefined) {
                 return across(woodShapes.cut, shape, f == null ? cut : f, size, radial, up, 0);
             }
             rec.cutFace = cutFace;
-            const white = new THREE.Color(0xffffff);
+            const white = new THREE.Color(WHITE);
             /* Lightning leaves the wood charred. */
             if (wild === STRUCK) {
-                trunk.color.multiplyScalar(0.34); white.multiplyScalar(0.42);
+                trunk.color.multiplyScalar(RULE.charred.bark); white.multiplyScalar(RULE.charred.wood);
             }
-            rec.stump.add(felledMesh(trunk.part, stumpPiece(shape, cut, radial, 6), [trunk.matrix], [trunk.color]),
+            rec.stump.add(felledMesh(trunk.part, stumpPiece(shape, cut, radial, STUMP_RINGS), [trunk.matrix], [trunk.color]),
                 felledMesh("cut", wild ? across(woodShapes.torn, shape, cut, size, radial, true, tree.x) : cutFace(true), [trunk.matrix], [white]));
             scene.add(rec.stump);
-            rec.colliders.push(collisionGrid.addShape({ x: hinge.x, z: hinge.z, r: cutRadius, fallen: true, dead: size.y * cut < 0.3, top: function () {
+            rec.colliders.push(collisionGrid.addShape({ x: hinge.x, z: hinge.z, r: cutRadius, fallen: true, dead: size.y * cut < RULE.stump.blocks, top: function () {
                 return hinge.y;
             } }));
             felledTrees.set(felledKey(tree), rec);
@@ -360,21 +383,22 @@
 
             /* Resting pose: cut end beside the stump, then as flat as the ground along
                the whole trunk allows, the tip held up a little by the crown. */
-            const length = size.y * (1 - cut), dx = Math.sin(dir), dz = Math.cos(dir), off = cutRadius * 1.9;
-            const bx = hinge.x + dx * off, bz = hinge.z + dz * off, by = groundH(bx, bz) + cutRadius * 0.92;
+            const length = size.y * (1 - cut), dx = Math.sin(dir), dz = Math.cos(dir), off = cutRadius * RULE.lies.aside;
+            const bx = hinge.x + dx * off, bz = hinge.z + dz * off, by = groundH(bx, bz) + cutRadius * RULE.lies.up;
             let pitch = -1.0;
-            const prop = !whole ? 0 : trunk.part === "palmTrunk" ? 0.35 : crown * 0.22;
-            for (let step = 1; step <= 16; step++) {
-                const f = step / 16, on = axisAt(f).applyQuaternion(rec.roll), rad = lerp(shape.base, shape.top, f) * wide;
+            const prop = !whole ? 0 : trunk.part === "palmTrunk" ? RULE.lies.crown.palm : crown * RULE.lies.crown.other;
+            for (let step = 1; step <= RULE.lies.places; step++) {
+                const f = step / RULE.lies.places, on = axisAt(f).applyQuaternion(rec.roll), rad = lerp(shape.base, shape.top, f) * wide;
                 const gx = bx + dx * on.y + dz * on.x, gz = bz + dz * on.y - dx * on.x;
-                pitch = Math.max(pitch, Math.atan2(groundH(gx, gz) + rad * 0.9 + (f === 1 ? prop : 0) - by, on.y));
+                pitch = Math.max(pitch, Math.atan2(groundH(gx, gz) + rad * RULE.lies.over + (f === 1 ? prop : 0) - by, on.y));
             }
             rec.from = hinge; rec.to = new THREE.Vector3(bx, by, bz);
-            rec.angle = Math.PI / 2 - Math.min(pitch, 1.1);
-            rec.duration = clamp(1.1 + size.y * 0.09, 1.3, 5.0);
+            rec.angle = Math.PI / 2 - Math.min(pitch, RULE.lies.steepest);
+            const { always, perMetre, limits } = RULE.fall.seconds;
+            rec.duration = clamp(always + size.y * perMetre, limits[0], limits[1]);
             rec.land = function () {
                 const reach = length * Math.cos(pitch);
-                const rad = lerp(shape.base, shape.top, 0.45) * wide;
+                const rad = lerp(shape.base, shape.top, RULE.lies.thickAt) * wide;
                 rec.reach = reach; rec.baseX = bx; rec.baseZ = bz; rec.logRad = rad;
                 rec.lying = { ax: bx, az: bz, bx: bx, bz: bz, x: bx, z: bz, r: rad };
                 rec.logTop = InselAdventure.trunkTop(bx, by, bz, bx + dx * reach, by + length * Math.sin(pitch), bz + dz * reach, rad);
@@ -402,12 +426,12 @@
             if (!leaf || seg.left == null) {
                 return;
             }
-            const white = new THREE.Color(0xffffff), scale = new THREE.Vector3().setFromMatrixScale(groups[leaf].m[0]);
+            const white = new THREE.Color(WHITE), scale = new THREE.Vector3().setFromMatrixScale(groups[leaf].m[0]);
             const info = tree.streamed ? forestStreamer.felled.get(tree.id) : null;
             litter.show(felledKey(tree), {
                 kind: leaf === "frond" ? "palm" : leaf === "pine" ? "pine" : "leafy", x: rec.to.x, z: rec.to.z, dir: rec.dir,
                 length: rec.length * Math.sin(rec.angle), radius: trunkRadius(rec.shape, 0.5) * rec.wide, crown: rec.crown, leaf: scale.y,
-                total: seg.total, left: seg.left, seed: Math.floor(Math.abs(tree.x * 31 + tree.z * 17)), since: info ? info.at : tree.felledAt,
+                total: seg.total, left: seg.left, seed: seedOf(tree), since: info ? info.at : tree.felledAt,
                 leafPart: leaf, limbPart: limb || (leaf === "pine" ? "pineBranch" : leaf === "frond" ? null : "branch"),
                 leafColor: groups[leaf].c[0], limbColor: limb ? groups[limb].c[0] : white
             });
@@ -436,7 +460,7 @@
             const end = rec.cut + (1 - rec.cut) * frac;
             /* Closed at both ends: where the axe felled it and where it was last cut. */
             rec.body.add(
-                felledMesh(rec.trunkPart, trunkPiece(rec.shape, rec.cut, end, rec.radial, 10), [rec.inLog], [rec.trunkColor]),
+                felledMesh(rec.trunkPart, trunkPiece(rec.shape, rec.cut, end, rec.radial, LOG_RINGS), [rec.inLog], [rec.trunkColor]),
                 felledMesh("cut", rec.cutFace(false, rec.cut), [rec.inLog], [rec.cutWhite]),
                 felledMesh("cut", rec.cutFace(true, end), [rec.inLog], [rec.cutWhite]));
             if (frac < 1) {
@@ -471,28 +495,30 @@
             if (frac <= 0) {
                 return;
             }
-            if (rec.logRad > 0.13) {
+            if (rec.logRad > RULE.blocks.trunk) {
                 rec.logCollider = collisionGrid.addCapsule(rec.baseX, rec.baseZ,
-                    rec.baseX + rec.dirX * rec.reach * frac * 0.9,
-                    rec.baseZ + rec.dirZ * rec.reach * frac * 0.9, rec.logRad, { fallen: true, top: rec.logTop });
+                    rec.baseX + rec.dirX * rec.reach * frac * RULE.blocks.length,
+                    rec.baseZ + rec.dirZ * rec.reach * frac * RULE.blocks.length, rec.logRad, { fallen: true, top: rec.logTop });
                 rec.colliders.push(rec.logCollider);
             }
-            if (frac > 0.8 && rec.crown > 0.8) {
+            const top = RULE.blocks.crown;
+            if (frac > top.left && rec.crown > top.from) {
                 rec.crownCollider = collisionGrid.addShape({ x: ex, z: ez,
-                    r: Math.min(rec.crown, 30) * 0.75, soft: true, fallen: true });
+                    r: Math.min(rec.crown, top.most) * top.times, soft: true, fallen: true });
                 rec.colliders.push(rec.crownCollider);
             }
         }
         const _upright = new THREE.Quaternion();
         function poseFelledTree(rec, k, bounce) {
             /* Tips on the edge of the stump first, slips off it near the end. */
-            const slip = smooth(0.62, 1, k);
+            const slip = smooth(RULE.fall.slips, 1, k);
             rec.log.position.lerpVectors(rec.from, rec.to, slip);
-            rec.log.position.y += Math.sin(slip * Math.PI) * 0.12;
+            rec.log.position.y += Math.sin(slip * Math.PI) * RULE.fall.hop;
             rec.log.rotation.x = rec.angle * k - bounce;
             rec.body.quaternion.slerpQuaternions(_upright, rec.roll, smooth(0, 1, k));
         }
-        function updateFelledTrees(dt) {
+        function updateFelledTrees(/** @type {number} */ dt) {
+            const { power, rebound, sound } = RULE.fall, { tip: atTip, slips } = RULE.chips;
             felledTrees.forEach(function (rec) {
                 if (!rec.log || rec.settled) {
                     return;
@@ -502,15 +528,15 @@
                 }
                 rec.t += dt;
                 const k = clamp(rec.t / rec.duration, 0, 1), after = rec.t - rec.duration;
-                poseFelledTree(rec, Math.pow(k, 2.4), after > 0 ? 0.03 * Math.exp(-after * 5) * Math.abs(Math.sin(after * 9)) : 0);
+                poseFelledTree(rec, Math.pow(k, power), after > 0 ? rebound.angle * Math.exp(-after * rebound.fades) * Math.abs(Math.sin(after * rebound.beats)) : 0);
                 if (after > 0 && !rec.landed) {
                     rec.land();
-                    noiseBurst(0.45, 170, 0.6);
-                    const tip = rec.to.clone().add(new THREE.Vector3(Math.sin(rec.dir), 0, Math.cos(rec.dir)).multiplyScalar(rec.tree.height * 0.6));
-                    chipBurst(tip.x, groundH(tip.x, tip.z) + 0.8, tip.z, 0x5d8a3e, 26, 4.5, 2.6);
-                    chipBurst(rec.to.x, rec.to.y, rec.to.z, 0x8a6544, 10, 2.2, 1.6);
+                    noiseBurst(sound[0], sound[1], sound[2]);
+                    const tip = rec.to.clone().add(new THREE.Vector3(Math.sin(rec.dir), 0, Math.cos(rec.dir)).multiplyScalar(rec.tree.height * atTip.along));
+                    burst(tip.x, groundH(tip.x, tip.z) + atTip.high, tip.z, atTip);
+                    burst(rec.to.x, rec.to.y, rec.to.z, slips);
                 }
-                if (after > 1.4) {
+                if (after > rebound.still) {
                     poseFelledTree(rec, 1, 0); rec.settled = true;
                 }
             });
@@ -565,7 +591,7 @@
         }
         function updateFelledVisibility(cx, cz) {
             felledTrees.forEach(function (rec) {
-                const near = Math.hypot(rec.tree.x - cx, rec.tree.z - cz) < (game.softwareRenderer ? 120 : 260);
+                const near = Math.hypot(rec.tree.x - cx, rec.tree.z - cz) < far(RULE.seen.felled);
                 rec.stump.visible = near;
                 if (rec.log) {
                     rec.log.visible = near;
@@ -575,7 +601,7 @@
             Object.keys(barkPatches).forEach(function (key) {
                 const state = barkCuts[key];
                 barkPatches[key].visible = !!state &&
-          Math.hypot(state.x - cx, state.z - cz) < (game.softwareRenderer ? 90 : 220);
+          Math.hypot(state.x - cx, state.z - cz) < far(RULE.seen.bare);
             });
         }
         /** A tree is down: bark and fruit go into the bag at once, the wood
@@ -616,7 +642,7 @@
             appleCrop.takeAll(appleKeyOf(tree), appleCapacity(tree), absHours());
             showApples(tree);
         }
-        function fellTree(tree, silent) {
+        function fellTree(/** @type {any} */ tree, /** @type {boolean} */ silent) {
             dropAppleCrop(tree);
             tree.felled = true;
             tree.felledAt = absHours();
@@ -627,18 +653,19 @@
             layFelledTree(tree, tree.fallDir, !silent);
             setTreeVisible(tree, false);
             if (!silent) {
-                chipBurst(tree.x, groundH(tree.x, tree.z) + 1.2, tree.z, 0x8a6544, 26, 4.5, 3.5);
-                chipBurst(tree.x, groundH(tree.x, tree.z) + tree.height * 0.5, tree.z, 0x5da24e, 20, 5, 1.5);
+                const { felled, leaves } = RULE.chips;
+                burst(tree.x, groundH(tree.x, tree.z) + felled.high, tree.z, felled);
+                burst(tree.x, groundH(tree.x, tree.z) + tree.height * leaves.along, tree.z, leaves);
                 sfx.fell();
                 gainFelledWood(tree, gainFelledFruit(tree));
             }
             pauseTreeNodes(tree);
         }
         /** This tree's fruit node pauses until it regrows. */
-        function pauseTreeNodes(tree) {
+        function pauseTreeNodes(/** @type {any} */ tree) {
             nodes.forEach(function (n) {
                 if (n.tree === tree) {
-                    n.available = false; n.timer = 72 * 50;
+                    n.available = false; n.timer = RULE.fruitBack;
                 }
             });
         }
@@ -668,31 +695,32 @@
             function number(value) {
                 return typeof value === "number" && isFinite(value);
             }
-            list.slice(0, 4000).forEach(function (f) {
+            list.slice(0, MOST_SAVED).forEach(function (f) {
                 const tree = Array.isArray(f) && treeRegistry[f[0]];
                 if (!tree || tree.felled || tree.removed) {
                     return;
                 }
+                const [, at, dir, windfall, left] = f;
                 tree.felled = true;
-                tree.felledAt = isFinite(Number(f[1])) ? clamp(Number(f[1]), 0, 1e7) : absHours();
+                tree.felledAt = isFinite(Number(at)) ? clamp(Number(at), 0, LATEST_HOUR) : absHours();
                 tree.hp = 0;
-                tree.fallDir = number(f[2]) ? f[2] : null;
-                tree.windfall = windfallKind(f[3]);
-                tree.logLeft = number(f[4]) ? Math.max(0, Math.floor(f[4])) : null;
+                tree.fallDir = number(dir) ? dir : null;
+                tree.windfall = windfallKind(windfall);
+                tree.logLeft = number(left) ? Math.max(0, Math.floor(left)) : null;
                 layFelledTree(tree, tree.fallDir, false);
                 setTreeVisible(tree, false);
                 pauseTreeNodes(tree);
             });
         }
-        function windfallOf(tree) {
+        function windfallOf(/** @type {any} */ tree) {
             if (!tree.streamed) {
                 return tree.windfall || 0;
             }
             const info = forestStreamer.felled.get(tree.id);
             return info && info.windfall || 0;
         }
-        let stormPause = 20;
-        function updateStorm(dt) {
+        let stormPause = RULE.storm.first;
+        function updateStorm(/** @type {number} */ dt) {
             if (S.mode !== "playing" || S.sleeping || !InselAdventure.StormRules.rages(game.weatherNow)) {
                 return;
             }
@@ -708,15 +736,15 @@
         }
         /** Any tree around that can fall without hitting the player or a building. */
         function stormVictim() {
-            const wind = game.weatherView.uniforms.uWind.value, blows = Math.atan2(wind.x, wind.y), reach = 130;
-            const keep = [{ x: S.px, z: S.pz, r: 4 }].concat(everyBuilding().map(function (b) {
-                return { x: b.x, z: b.z, r: Math.max(b.w || 0, b.d || 0) / 2 + 3 };
+            const wind = game.weatherView.uniforms.uWind.value, blows = Math.atan2(wind.x, wind.y), { reach, tries, around } = RULE.storm;
+            const keep = [{ x: S.px, z: S.pz, r: around.player }].concat(everyBuilding().map(function (b) {
+                return { x: b.x, z: b.z, r: Math.max(b.w || 0, b.d || 0) / 2 + around.building };
             }));
             function near(t) {
                 return !t.felled && !t.removed && Math.hypot(t.x - S.px, t.z - S.pz) < reach;
             }
             const trees = forestStreamer.entriesNear(S.px, S.pz, reach).concat(treeRegistry.filter(near));
-            for (let i = 0; i < 12 && trees.length; i++) {
+            for (let i = 0; i < tries && trees.length; i++) {
                 const tree = trees[Math.floor(Math.random() * trees.length)], dir = InselAdventure.StormRules.direction(blows, Math.random());
                 if ((!game.climbing.climb || game.climbing.climb.tree !== tree) && InselAdventure.StormRules.mayFall(tree, dir, keep)) {
                     return { tree: tree, dir: dir };
@@ -724,7 +752,7 @@
             }
             return null;
         }
-        function stormFell(tree, dir, struck) {
+        function stormFell(/** @type {any} */ tree, /** @type {number} */ dir, /** @type {boolean} */ struck) {
             const kind = struck ? STRUCK : BLOWN, gy = groundH(tree.x, tree.z), dist = Math.hypot(tree.x - S.px, tree.z - S.pz);
             if (tree.streamed) {
                 tree.hp = 1;
@@ -741,13 +769,13 @@
             }
             if (struck) {
                 game.weatherView.strike(camera, tree);
-                chipBurst(tree.x, gy + tree.height * 0.6, tree.z, 0xffc46a, 26, 6, 3);
+                burst(tree.x, gy + tree.height * RULE.chips.sparks.along, tree.z, RULE.chips.sparks);
             }
-            chipBurst(tree.x, gy + 1, tree.z, 0x8a6544, 22, 4.5, 3.5);
-            if (dist < 90) {
+            burst(tree.x, gy + RULE.chips.blown.high, tree.z, RULE.chips.blown);
+            if (dist < RULE.storm.heard) {
                 sfx.fell();
             }
-            if (dist < 70) {
+            if (dist < RULE.storm.told) {
                 toast(struck ? phrase("felledTrees.lightningStrikeHitLabel", { label: tree.label }) : phrase("felledTrees.stormHasBlownDown", { label: tree.label }));
             }
             game.saving.saveGame("action");
@@ -756,14 +784,14 @@
         /** Lying trunk within reach (felled, storm-fallen or old deadwood)
             that still has segments, or null. */
         function nearestWindfall() {
-            let best = null, least = 1.7;
+            let best = null, least = RULE.cutting.reach;
             function consider(at) {
                 const c = at, on = InselAdventure.CollisionGrid.axisPoint(c, S.px, S.pz);
                 const dx = on.x - S.px, dz = on.z - S.pz, d = Math.hypot(dx, dz);
                 if (d - c.r > least) {
                     return;
                 }
-                if (!InselAdventure.ActionSector.inSectorRadius(S.px, S.pz, controlHeading(), on.x, on.z, 1.7, c.r)) {
+                if (!InselAdventure.ActionSector.inSectorRadius(S.px, S.pz, controlHeading(), on.x, on.z, RULE.cutting.reach, c.r)) {
                     return;
                 }
                 least = d - c.r;
@@ -794,13 +822,14 @@
             return best;
         }
         /** Leaves fly where the crown comes off. */
-        function dropCrown(rec) {
-            if (rec.crown < 0.5) {
+        function dropCrown(/** @type {any} */ rec) {
+            const chips = RULE.chips.crown;
+            if (rec.crown < chips.from) {
                 return;
             }
-            [0.7, 0.95].forEach(function (f) {
+            chips.along.forEach(function (/** @type {number} */ f) {
                 const x = rec.to.x + rec.dirX * rec.reach * f, z = rec.to.z + rec.dirZ * rec.reach * f;
-                chipBurst(x, groundH(x, z) + 0.7, z, 0x5d8a3e, 16, 3, 2.2);
+                burst(x, groundH(x, z) + chips.high, z, chips);
             });
         }
         /** One cut with the tool in the hand: a segment comes off, wood goes in. */
@@ -809,7 +838,7 @@
             if (!cuts) {
                 return;
             }
-            if (S.stamina < 4) {
+            if (S.stamina < RULE.cutting.needs) {
                 toast(phrase("felledTrees.exhaustedRestSitDown"));
                 sfx.denied();
                 return;
@@ -834,7 +863,7 @@
                 }
                 tire(cuts.settings.stamina);
                 sfx.chop();
-                chipBurst(game.playerAction.hitX, S.py + 0.5, game.playerAction.hitZ, 0xb08a64, 14, 2.4, 2.2);
+                burst(game.playerAction.hitX, S.py + RULE.chips.cut.high, game.playerAction.hitZ, RULE.chips.cut);
                 const gained = InselAdventure.LogRules.yieldFor(totalWood, total, left, cuts.settings.more);
                 left--;
                 S.inv.wood += gained;
@@ -879,7 +908,7 @@
             const heading = controlHeading(), reach = InselAdventure.ActionSector.reach(Tools.able(Breaks)[0].tool);
             let best = null, bestScore = Infinity;
             /* Under the ground the rocks up on the hill are out of reach. */
-            if (S.py < groundH(S.px, S.pz) - 2.5) {
+            if (S.py < groundH(S.px, S.pz) - RULE.smashing.below) {
                 return null;
             }
             function consider(b) {
@@ -889,7 +918,7 @@
                 if (b.entry && (b.entry.dropped || b.entry.gone)) {
                     return;
                 }
-                const r = b.s * 0.92;
+                const r = b.s * RULE.smashing.size;
                 if (!InselAdventure.ActionSector.inSectorRadius(S.px, S.pz, heading, b.x, b.z, reach, r)) {
                     return;
                 }
@@ -899,7 +928,7 @@
                 }
             }
             boulders.forEach(consider);
-            const cx = Math.floor(S.px / 8), cz = Math.floor(S.pz / 8);
+            const cx = Math.floor(S.px / ROCKS), cz = Math.floor(S.pz / ROCKS);
             for (let gx = cx - 1; gx <= cx + 1; gx++) {
                 for (let gz = cz - 1; gz <= cz + 1; gz++) {
                     (hammerRockGrid[gx + "," + gz] || []).forEach(consider);
@@ -907,7 +936,7 @@
             }
             return best;
         }
-        function smashBoulder(b) {
+        function smashBoulder(/** @type {any} */ b) {
             if (!b || b.hitsLeft <= 0) {
                 return;
             }
@@ -919,16 +948,16 @@
                 sfx.denied();
                 return;
             }
-            if (S.stamina < 4) {
+            if (S.stamina < RULE.smashing.needs) {
                 toast(phrase("felledTrees.exhaustedRestSitDown"));
                 sfx.denied();
                 return;
             }
-            beginAction("smash", { x: b.x, z: b.z, r: b.collider ? b.collider.r : b.s * 0.9 }, function () {
+            beginAction("smash", { x: b.x, z: b.z, r: b.collider ? b.collider.r : b.s * RULE.smashing.stands }, function () {
                 if (b.hitsLeft <= 0) {
                     return;
                 }
-                tire(2.2);
+                tire(RULE.smashing.tires);
                 sfx.smash();
                 let gained = 0;
                 for (let blow = 0; blow < breaks.settings.blows && b.hitsLeft > 0; blow++) {
@@ -945,7 +974,7 @@
                 }
                 bumpChip(item);
                 const rare = InselAdventure.RareDropRules.roll(Math.random(), 1);
-                chipBurst(game.playerAction.hitX, S.py + 1.25, game.playerAction.hitZ, crumbles.settings.chips, 16, 3.6, 3.0);
+                burst(game.playerAction.hitX, S.py + RULE.chips.rock.high, game.playerAction.hitZ, RULE.chips.rock, crumbles.settings.chips);
                 if (b.entry) {
                     updateHammerRock(b);
                 } else {
@@ -955,7 +984,7 @@
                     gainRare(rare);
                     setTimeout(function () {
                         toast(Wilds.says(b.kind, "gotToo", { gained }));
-                    }, 2600);
+                    }, RULE.nextMessage);
                 } else if (b.hitsLeft <= 0) {
                     toast(Wilds.says(b.kind, "gotAll", { gained }));
                     sfx.fell();
@@ -967,11 +996,11 @@
             });
         }
         /** Trunk radius of a tree at cutting height, for reach and patch. */
-        function trunkRadiusOf(tree) {
+        function trunkRadiusOf(/** @type {any} */ tree) {
             if (tree.streamed) {
                 return forestStreamer.trunkRadius(tree);
             }
-            return tree.collider ? tree.collider.r : 0.3;
+            return tree.collider ? tree.collider.r : RULE.old.tree;
         }
         function barkState(tree) {
             const key = felledKey(tree);
@@ -999,16 +1028,16 @@
                 delete barkCuts[key]; return;
             }
             state.cuts = cuts;
-            const group = new THREE.Group();
+            const group = new THREE.Group(), { apart, high, radius, out } = RULE.bare;
             cuts.forEach(function (_at, i) {
-                const angle = state.angle + (i - (cuts.length - 1) / 2) * 0.95;
+                const angle = state.angle + (i - (cuts.length - 1) / 2) * apart;
                 /* Slightly proud of the trunk surface so the stripped patch
                    never sinks into the tapered, ridged birch trunk. */
-                const r = Math.max(0.12, state.r * 1.18) + 0.015;
+                const r = Math.max(radius, state.r * out.times) + out.more;
                 const mesh = new THREE.Mesh(woodShapes.bare, bareMaterial);
                 mesh.rotation.y = angle;
                 mesh.scale.set(r, 1, r);
-                mesh.position.set(state.x, groundH(state.x, state.z) + 1.28, state.z);
+                mesh.position.set(state.x, groundH(state.x, state.z) + high, state.z);
                 group.add(mesh);
             });
             scene.add(group);

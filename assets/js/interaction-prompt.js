@@ -8,6 +8,7 @@
 
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+    const CELL = InselAdventure.GridCells.trees;
     const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(game) {
@@ -92,7 +93,7 @@
                     bestHole = holeScore; S.nearHole = e;
                 }
             });
-            const cellX = Math.floor(S.px / 40), cellZ = Math.floor(S.pz / 40);
+            const cellX = Math.floor(S.px / CELL), cellZ = Math.floor(S.pz / CELL);
             let bestTree = 1e9;
             for (let gx = cellX - 1; gx <= cellX + 1; gx++) {
                 for (let gz = cellZ - 1; gz <= cellZ + 1; gz++) {
