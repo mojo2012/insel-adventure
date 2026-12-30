@@ -268,9 +268,12 @@ function withSimpler(file, { error, tiny = 0, paint = 0, skins = false }) {
     const size = sizes.get(i);
     let before = 0, after = 0;
     const bends = glb.json.nodes.some((/** @type {any} */ node) => node.mesh === i && node.skin != null);
-    const moves = size && error && (bends || !skins) ? mesh.primitives.map((/** @type {any} */ shape) => {
+    /* Hair on cards with holes: each card is seen, none may go. */
+    const cards = mesh.primitives.some((/** @type {any} */ shape) => glb.json.materials?.[shape.material]?.alphaMode === "MASK");
+    const moves = size && error && !cards && (bends || !skins) ? mesh.primitives.map((/** @type {any} */ shape) => {
       const position = glb.read(shape.attributes.POSITION).map((p) => p.map((v, k) => v * (size[k] ?? 1))), corners = glb.corners(shape);
-      const made = simplify(position, corners, { error, tiny, keep: paint, paint: paint && shape.attributes.COLOR_0 != null ? glb.read(shape.attributes.COLOR_0) : undefined });
+      const pictured = glb.json.materials?.[shape.material]?.pbrMetallicRoughness?.baseColorTexture != null;
+      const made = simplify(position, corners, { error, tiny, keep: paint, picture: pictured ? glb.read(shape.attributes.TEXCOORD_0) : undefined, paint: paint && shape.attributes.COLOR_0 != null ? glb.read(shape.attributes.COLOR_0) : undefined });
       before += corners.length / 3; after += made.left;
       return made.moves.map((v, n) => v / (size[n % 3] || 1));
     }) : null;

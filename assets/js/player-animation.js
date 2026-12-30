@@ -1279,7 +1279,7 @@
                 const lift = input.reeling ? 0.95 + Math.sin(t * 5) * 0.10 : input.bite ? 0.70 + Math.sin(t * 21) * 0.03 : 0.52;
                 frame([0, 0, [0.04, Math.sin(lift), Math.cos(lift)], [0, -Math.cos(lift), Math.sin(lift)]], tool.q);
                 want = 1;
-                both = input.reeling ? [0.06, -0.13 + Math.sin(t * 14) * 0.035, -0.075 + Math.cos(t * 14) * 0.035] : [0.03, -0.27, 0];
+                both = input.reeling ? [0.06, -0.13 + Math.sin(t * 14) * 0.035, -0.075 + Math.cos(t * 14) * 0.035] : BESIDE_REEL;
             }
             tool.w += clamp(want - tool.w, -dt / 0.22, dt / 0.16);
             if (tool.w > 0 && type) {
@@ -1289,6 +1289,8 @@
             }
         }
 
+        /** The left hand on the rod while waiting; further back the arm would go through the belly. */
+        const BESIDE_REEL = [0.06, -0.13, -0.075];
         const BUILD_TOOL = [
             [0.00, [-0.18, 0.62, 0.42], [0.05, 0.62, 0.78], [0, -0.78, 0.62], 0],
             [0.26, [-0.22, 0.92, 0.26], [0.05, 0.95, -0.25], [0, 0.25, 0.95], 0],

@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Verbessert", title: "Ein neues Gesicht",
+            text: "Deine Figur sieht jetzt aus wie ein richtiger Mensch: mit echtem Gesicht, Bartstoppeln und Händen, die den Griff eines Werkzeugs wirklich umschließen. Gekleidet ist sie wie im 19. Jahrhundert, mit Leinenhemd, Wollweste, Kniehose und Lederstiefeln. Beim Angeln geht außerdem der linke Arm nicht mehr durch den Bauch.",
+            en: { title: "A new face",
+                text: "Your character now looks like a real person: with a real face, stubble and hands that truly close around the handle of a tool. The clothes are those of the 19th century: a linen shirt, a woollen waistcoat, breeches and leather boots. And while fishing the left arm no longer goes through the belly." } },
         { tag: "Behoben", title: "Schneeränder und grüne Funken",
             text: "Wo Schnee an Fels und Erde grenzt, sind die eckigen blauen Linien weg. Und zwischen den Bäumen blitzen keine winzigen grünen Splitter mehr auf. Auch die schwarzen Punkte am Rand der Lava, die man von weitem sah, sind verschwunden. Mit WebGPU hat die Grafikkarte im Wald und auf großen Bildschirmen außerdem weniger zu tun.",
             en: { title: "Snow edges and green sparks",

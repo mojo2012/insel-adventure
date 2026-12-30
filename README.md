@@ -1228,7 +1228,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/place-names.js` — `PlaceNames`: in a saved game trees, stones, piles and sights are named by where they stand,
   not by the number they have in the running game, so one tree more on the island does not mix up the others
 - `assets/js/player-model.js` — `PlayerModel`: the player character from
-  `assets/models/figure`, the grain of skin, cloth and leather, and the hand tools
+  `assets/models/figure`, with the pictures of its skin and clothes in the file, and the hand tools. Made from the
+  Microsoft Rocketbox avatars, see the `LICENSE.md` next to it
 - `assets/js/player-animation.js` — `PlayerAnimation`: movement (and turning on the spot, `footwork`) of the
   figure. Computes a pose per frame (gait by speed, jump, swimming, sitting,
   work movements), solves legs and working arms from where feet and hands
@@ -1709,4 +1710,5 @@ meadows) and the save key).
 
 ## License
 
-MIT — see `LICENSE`.
+MIT — see `LICENSE`. The figure of the player is made from the Microsoft Rocketbox avatars (MIT,
+Copyright (c) 2020 Microsoft, see `assets/models/figure/LICENSE.md`).
