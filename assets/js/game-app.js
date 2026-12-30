@@ -278,6 +278,7 @@
 
         /* Shared tree and rock parts with their textures (nature-models.js). */
         const photoScans = await IA.PhotoScans.load(softwareRenderer || atmosphere.quality === "low" ? 512 : 1024);
+        await IA.LavaLook.load(photoScans);
         const [models, scenes] = await Promise.all([IA.ModelStore.load(THREE), IA.ModelStore.loadScenes()]);
         IA.NatureModels.setRockDetail(gameSettings.rockDetail * 2);   // 50 % on the slider is the old 100 %
         const nature = IA.NatureModels.create(THREE, renderer, {

@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Verbessert", title: "Lava wie in echt",
+            text: "Auf der Lava am Vulkan und im Feuertempel treiben jetzt dunkle Schollen aus erstarrter Kruste mit Falten wie Seile. Dazwischen glühen Risse von dunklem Rot bis Gelb: viele und breite, wo es heiß ist, nur noch feine am Rand. In der Mitte fließt der Strom schneller als außen, und die Haut der Blasen reißt auf, bevor sie platzen.",
+            en: { title: "Lava like the real thing",
+                text: "Dark plates of cooled crust with folds like rope now drift on the lava of the volcano and in the temple of fire. Between them cracks glow from dark red to yellow: many and wide ones where it is hot, only fine ones at the edge. The stream runs faster in its middle than at its sides, and the skin of the bubbles tears open before they burst." } },
         { tag: "Verbessert", title: "Karte und Kompass in einem Ring",
             text: "Kompass, Wegpunktpfeil und kleine Karte sind jetzt eins: ein Lederring rechts oben mit den Himmelsrichtungen, in dem ein roter Pfeil zum Wegpunkt zeigt. Die Einstellungen öffnest du mit Esc, wenn sonst nichts offen ist; Zahnrad und Fragezeichen sind weg, am Handy bleibt das Zahnrad.",
             en: { title: "Map and compass in one ring",

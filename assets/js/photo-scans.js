@@ -271,7 +271,7 @@
     }
 
     /** surfaces: the small scans once load has found them, else null. */
-    InselAdventure.PhotoScans = { surfaces: null, load: load, leafUv: leafUv, LeafStamps: LeafStamps, SURFACES: SURFACES, combine: combine, rockMask: rockMask, boxUv: boxUv };
+    InselAdventure.PhotoScans = { surfaces: null, load: load, pixels: pixels, leafUv: leafUv, LeafStamps: LeafStamps, SURFACES: SURFACES, combine: combine, rockMask: rockMask, boxUv: boxUv };
     if (typeof module !== "undefined" && module.exports) {
         module.exports = InselAdventure.PhotoScans;
     }

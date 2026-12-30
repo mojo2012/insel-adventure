@@ -27,5 +27,5 @@
     "noUncheckedIndexedAccess": false
   },
   "include": ["types/globals.d.ts", "assets/js"],
-  "exclude": ["**/*.min.js", "assets/js/photo-textures.js"]
+  "exclude": ["**/*.min.js", "assets/js/photo-textures.js", "assets/js/lava-textures.js"]
 }

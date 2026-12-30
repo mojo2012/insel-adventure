@@ -14,6 +14,9 @@
     if (typeof require === "function" && !InselAdventure.VolcanoLava) {
         require("./volcano-lava.js");
     }
+    if (typeof require === "function" && !InselAdventure.LavaLook) {
+        require("./lava-look.js");
+    }
     if (typeof require === "function" && !InselAdventure.CampfireModel) {
         require("./campfire-model.js");
     }
@@ -179,15 +182,19 @@
         "varying vec3 vSkin;",
         "varying float vThin;",
         "varying float vSeed;",
-        InselAdventure.VolcanoLava.NOISE,
+        "uniform sampler2D uLava;",
+        InselAdventure.LavaLook.LIGHT,
         "void main() {",
-        "  float n = lavaLayers(vSkin.xz * 1.15 + vec2(vSeed, vSkin.y * 0.8));",
-        "  float seam = 1.0 - clamp(abs(n - 0.5) * 2.0 / (0.12 + 0.55 * vThin), 0.0, 1.0);",
-        "  float foot = 1.0 - smoothstep(0.0, 0.35, vSkin.y);",
-        "  float glow = clamp(seam * 0.75 + foot * 0.6 + max(0.0, vThin - 0.8) * 0.8, 0.0, 1.0);",
-        "  vec3 col = vec3(0.060, 0.050, 0.045) * (1.0 - 0.85 * uNight) * (0.5 + 0.7 * vSkin.y);",
-        "  col += mix(vec3(0.05, 0.006, 0.001), vec3(1.3, 0.17, 0.010), smoothstep(0.05, 0.6, glow));",
-        "  col = mix(col, vec3(2.1, 0.58, 0.05), smoothstep(0.6, 1.0, glow));",
+        "  /* Seen from above and from the side, so the skin is not drawn out at the foot. */",
+        "  vec2 at = vSkin.xz * (1.0 + 0.6 * (1.0 - vSkin.y)) * 0.17 + vSeed * vec2(0.37, 0.61);",
+        "  vec4 skin = texture2D(uLava, at), grain = texture2D(uLava, at * 3.7);",
+        "  /* Stretched thinner and thinner, the skin tears and lets the glow through. */",
+        "  float open = 0.05 + 0.45 * vThin, d = skin.r + (grain.g - 0.45) * 0.35;",
+        "  float edge = 0.28 * exp(-max(d - open, 0.0) * 12.0), melt = clamp(1.0 - d / open, 0.0, 1.0);",
+        "  float foot = 0.34 * (1.0 - smoothstep(0.0, 0.30, vSkin.y + (grain.g - 0.45) * 0.4));",
+        "  float glow = min(edge + foot + 0.42 * sqrt(melt), 0.74);",
+        "  vec3 col = vec3(0.045, 0.041, 0.038) * (1.0 - 0.85 * uNight) * (0.5 + 0.7 * vSkin.y) * (0.3 + 1.5 * skin.g);",
+        "  col = col * (1.0 - glow) + lavaLight(glow);",
         "  gl_FragColor = vec4(col, 1.0);",
         "#include <tonemapping_fragment>",
         "#include <colorspace_fragment>",
@@ -269,7 +276,7 @@
         "varying float vWhite;",
         "varying float vSeed;",
         "varying float vNear;",
-        InselAdventure.VolcanoLava.NOISE,
+        InselAdventure.LavaLook.NOISE,
         "void main() {",
         "  float n = lavaLayers(vUv * 1.7 + vec2(vSeed, vSeed * 0.7 - uTime * 0.12));",
         "  float a = smoothstep(1.0, 0.25, length(vUv) + (n - 0.5) * 0.9);",
@@ -348,9 +355,10 @@
     /** options: { plan, world, quality, software, clock, tone, noiseBurst } */
     function create(THREE, scene, options) {
         const touch = new LavaTouch(options.plan, options.world), many = counts(options.quality, options.software), random = mulberry(3307);
+        const look = InselAdventure.LavaLook.uniforms(THREE, options.clock, "lake");
         const uniforms = {
             uTime: options.clock, uNight: { value: 0 }, uWind: { value: new THREE.Vector2(0.1, 0.05) },
-            uSeed: { value: 0.37 }, uGlow: { value: 1.15 }, uFlicker: { value: 0.95 }
+            uSeed: { value: 0.37 }, uLava: look.uLava, uLavaHot: look.uLavaHot, uGlow: { value: 1.15 }, uFlicker: { value: 0.95 }
         };
         const bubbles = touch.bubbles(many.lake, many.step), volcano = options.plan.volcano;
         const region = new THREE.Sphere(new THREE.Vector3(volcano.x, options.plan.level / 2, volcano.z), volcano.r + 60);

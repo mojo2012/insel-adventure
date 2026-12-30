@@ -1542,6 +1542,12 @@ Three.js dependency and can be tested in Node.
   also where nothing grows, how hot it is to stand beside it, and whether feet
   touch the drawn surface itself, shore pockets and wavering stream edges
   included (`LavaPlan` has no DOM and no Three.js)
+- `assets/js/lava-look.js`, `assets/js/lava-textures.js` — `LavaLook`: how lava
+  looks, on the volcano and in the temple of fire: dark plates of crust with
+  folds like rope, glowing cracks between them, more and finer ones where it is
+  hot, creeping faster in the middle of a stream (colours and speeds:
+  `assets/js/data/lava-look.js`). The pattern is baked by `tools/bake-lava.py`
+  from cracks and a rock scan (polyhaven.com, CC0)
 - `assets/js/lava-contact.js` — `LavaContact`: bubbles in the lava, burning and
   smoking plants beside the streams, steam where lava meets water or rain
   (`LavaTouch` finds the places, without DOM and Three.js)

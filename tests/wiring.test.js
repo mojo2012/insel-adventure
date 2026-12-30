@@ -67,7 +67,7 @@ for (const [variable, part] of Object.entries(modules)) {
 /* The type check knows InselAdventure only as "anything", so names are checked here. */
 test("every shared name is defined somewhere", () => {
     const dir = path.join(__dirname, "..", "assets/js"), made = new Set(["GLTFLoader"]), used = {};
-    const files = fs.readdirSync(dir, { recursive: true }).filter((f) => /\.js$/.test(f) && !/min\.js$|photo-textures/.test(f));
+    const files = fs.readdirSync(dir, { recursive: true }).filter((f) => /\.js$/.test(f) && !/min\.js$|(photo|lava)-textures/.test(f));
     for (const file of files) {
         for (const [, name, set] of code(read("assets/js/" + file)).matchAll(/\b(?:InselAdventure|IA)\.(\w+)( = (?!=))?/g)) {
             if (set) {
