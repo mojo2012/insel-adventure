@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Behoben", title: "Nicht mehr durchsichtig",
+            text: "Beim Hüpfen und Laufen schien der Boden durch die Figur, weil das Spiel jedes Bild ein wenig mit dem vorigen mischt. Das macht es jetzt nur noch in der Ferne, wo es das Flimmern beruhigt. Auch Tiere und Gräser in deiner Nähe sind in Bewegung dadurch schärfer.",
+            en: { title: "No longer see-through",
+                text: "While jumping and running the ground shone through your character, because the game blends every picture a little with the one before. It now does so only in the distance, where it calms the flicker. Animals and grass near you are sharper in motion as well." } },
         { tag: "Verbessert", title: "Ein neues Gesicht",
             text: "Deine Figur sieht jetzt aus wie ein richtiger Mensch: mit echtem Gesicht, Bartstoppeln und Händen, die den Griff eines Werkzeugs wirklich umschließen. Gekleidet ist sie wie im 19. Jahrhundert, mit Leinenhemd, Wollweste, Kniehose und Lederstiefeln. Beim Angeln geht außerdem der linke Arm nicht mehr durch den Bauch.",
             en: { title: "A new face",
