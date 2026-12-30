@@ -1327,11 +1327,12 @@
             }
             return geometry;
         }
-        function stone(/** @type {string} */ name, /** @type {boolean} */ far) {
+        function stone(/** @type {string} */ name, /** @type {number} */ splits) {
+            const far = splits < 0;
             const whole = shape(name);
             let geometry = (far ? InselAdventure.FarShapes.of(THREE, whole) : whole).toNonIndexed();
             geometry.deleteAttribute("uv"); geometry.deleteAttribute("color");
-            /* Round the silhouette: split every triangle in sixteen and push the
+            /* Round the silhouette: split every triangle in four, so many times over, and push the
                new corners in and out by a smooth noise of their place, so the
                outline against the sky is a weathered curve instead of straight
                cuts. Corners that share a place move together, so no cracks.
@@ -1363,7 +1364,7 @@
                     split(ca, bc, c, depth - 1); split(ab, bc, ca, depth - 1);
                 }
                 for (let f = 0; f + 2 < src.count; f += 3) {
-                    split(corner(f), corner(f + 1), corner(f + 2), 2);
+                    split(corner(f), corner(f + 1), corner(f + 2), splits);
                 }
                 geometry = new THREE.BufferGeometry();
                 geometry.setAttribute("position",
@@ -1407,8 +1408,12 @@
             shrub: shape("shrub"),
             frond: shape("palm-frond"),
             palmHeart: shape("palm-heart"),
-            rock: stone("rock", false),
-            rockFar: stone("rock", true)
+            rock: stone("rock", InselAdventure.GameData.display.stones[0].split),
+            /* The same stone with fewer corners, for some way off, and its shape for the distance. */
+            rockLess: InselAdventure.GameData.display.stones.slice(1).map(function (/** @type {{ split: number }} */ level) {
+                return stone("rock", level.split);
+            }),
+            rockFar: stone("rock", -1)
         };
         const maps = { foliage: atlas, leaflet: leafletTexture(THREE, stamps) };
         /* Further away: the crown when its shape key is reached, and photographs of that. Of each: height
@@ -1463,7 +1468,7 @@
             },
             /** The shape of a rock, made round and fine; whole: its file in assets/models. */
             stone: function (/** @type {string} */ whole) {
-                return stone(whole.replace(/^nature\//, ""), false);
+                return stone(whole.replace(/^nature\//, ""), InselAdventure.GameData.display.stones[0].split);
             },
             rockMaterial: function (color, mossTop, rockOptions) {
                 const material = new THREE.MeshStandardMaterial({

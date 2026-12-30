@@ -136,9 +136,9 @@
            first beat, dipping between beats, weaker on the second.
            Driven here every frame, not by a CSS animation, because
            a variable inside keyframes did not pulse everywhere. */
-        function heartbeat(nowMs) {
+        function heartbeat(/** @type {number} */ nowMs) {
             const phase = (nowMs / EDGE.millisPerSecond % EDGE.pulseSeconds) / EDGE.pulseSeconds;
-            function beat(centre) {
+            function beat(/** @type {number} */ centre) {
                 const away = Math.min(Math.abs(phase - centre), 1 - Math.abs(phase - centre));
                 return Math.exp(-((away / EDGE.beatWidth) ** 2));
             }
@@ -148,8 +148,8 @@
         /* The shown level of each glow, eased toward its target so
            it fades in and out instead of switching. */
         const shown = { hurtVin: 0, coldVin: 0, heatVin: 0 };
-        let lastGlowMs = null;
-        function glow(id, target, pulse, ease) {
+        let /** @type {number | null} */ lastGlowMs = null;
+        function glow(/** @type {keyof typeof shown} */ id, /** @type {number} */ target, /** @type {number} */ pulse, /** @type {number} */ ease) {
             shown[id] += (target - shown[id]) * ease;
             if (target === 0 && shown[id] < EDGE.beatWidth * EDGE.beatWidth) {
                 shown[id] = 0;

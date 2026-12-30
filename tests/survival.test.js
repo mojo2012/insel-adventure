@@ -83,7 +83,7 @@ test("lava heat hurts by proximity, and touching lava is death", () => {
     // glow stays off. No CSS animation: a variable inside
     // keyframes did not pulse on every browser.
     assert.doesNotMatch(html, /edgeHeartbeat/);
-    assert.match(app, /function heartbeat\(nowMs\)/);
+    assert.match(app, /function heartbeat\(/);
     assert.match(app, /pulseSeconds/);
     assert.match(app, /style\.opacity = String\(shown\[id\] \* pulse\)/);
     assert.match(app, /survivalFlags\.heat\) \{\s*toast\("Die Lava glüht!/);

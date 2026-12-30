@@ -637,6 +637,13 @@ assets, materials, lighting, vegetation, and performance optimization.
 
 - [ ] Reduce GPU load: about 1.3-2.5 million triangles (including shadows) and
       180-690 draw calls per frame on the normal island at high quality.
+- [x] Loose stones have three shapes by distance and size (`stones` in `data/display.js`); all had
+      2,880 triangles up to 330 m: 6.4 -> 2.4 million triangles in a whole picture at -444/-575.
+- [x] The limit of three million pixels also holds on large screens without fine points
+      (4K full screen drew 7.6 million on high).
+- [ ] WebGPU: smoothing always takes 4 samples per pixel; try something cheaper on 4K and
+      measure on the real card.
+- [ ] Post-processing took 8 ms of 65 on 4K (before the pixel limit); measure again, then coarser steps.
 - [x] Forest chunks grow one per frame while walking, and regrowth rebuilds
       only the chunks it concerns.
 

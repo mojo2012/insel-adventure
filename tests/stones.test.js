@@ -2,8 +2,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-["core"].forEach((name) => require("../assets/js/" + name + ".js"));
-const { Wild, Wilds, WildAbilities: A, Catalogs } = /** @type {any} */ (globalThis).InselAdventure;
+["core", "data/display"].forEach((name) => require("../assets/js/" + name + ".js"));
+const { Wild, Wilds, WildAbilities: A, Catalogs, GameData } = /** @type {any} */ (globalThis).InselAdventure;
 
 test("a boulder takes more blows the larger it is, shrinks and gives stones", () => {
     const boulder = Wilds.ability("boulder", A.Crumbles), rock = Wilds.ability("rock", A.Crumbles);
@@ -55,4 +55,12 @@ test("no other file asks for a rock, a vein or an old trunk by its name", () => 
             assert.doesNotMatch(fs.readFileSync(js + file, "utf8"), /(\.ore|type) *[!=]== *"(coal|quartz|ironOre|copperOre|goldNugget)"|(log|kind)(\.kind)? *[!=]== *"(mossy|rooted|bare|fresh)|"nature\/(log|boulder)-/, file);
         }
     }
+});
+
+test("loose stones get simpler with every level, and each reaches further than the one before", () => {
+    const levels = GameData.display.stones;
+    levels.slice(1).forEach((/** @type {any} */ level, /** @type {number} */ i) => {
+        assert.ok(level.split < levels[i].split && level.until > levels[i].until);
+    });
+    assert.ok(levels.every((/** @type {any} */ level) => level.split >= 0 && level.until > 0));
 });

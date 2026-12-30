@@ -52,8 +52,9 @@
             if (pixels < FEW_PIXELS) {
                 return 1;
             }   // nothing to spare
-            const most = level === "high" ? 1 : level === "medium" ? UPSCALE : Math.min(UPSCALE, Math.max(0.6, Math.sqrt(LOW_PIXELS / pixels)));
-            return Math.max(LEAST, most * scale);
+            const wanted = level === "high" ? 1 : level === "medium" ? UPSCALE : Math.min(UPSCALE, Math.max(0.6, Math.sqrt(LOW_PIXELS / pixels)));
+            /* A large screen without fine points has more than PIXELS of its own, which pixelRatio() cannot change. */
+            return Math.max(LEAST, wanted * Math.min(1, Math.sqrt(PIXELS / pixels)) * scale);
         }
         get scale() {
             return SCALES[this.step];

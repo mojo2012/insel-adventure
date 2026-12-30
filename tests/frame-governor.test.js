@@ -85,12 +85,18 @@ test("pauses do not count", () => {
     }
 });
 test("low and medium draw fewer pixels than the screen has, high and small screens all", () => {
-    const share = FrameGovernor.share, big = 2473 * 1367;
+    const share = FrameGovernor.share, big = 2000 * 1400;
     assert.strictEqual(share("high", big, 1), 1);
     assert.strictEqual(share("low", 844 * 390, 0.64), 1);
     assert.ok(Math.abs(share("medium", big, 1) ** 2 - 0.6) < 0.01);
     assert.ok(share("low", big, 1) < share("medium", big, 1));
     assert.ok(share("low", 1280 * 800, 1) <= share("medium", 1280 * 800, 1));
+});
+test("a large screen is not drawn with more than three million pixels either", () => {
+    const share = FrameGovernor.share, screen = 3777 * 2014;
+    assert.ok(Math.abs(share("high", screen, 1) ** 2 * screen - 3e6) < 1);
+    assert.ok(share("medium", screen, 1) < share("high", screen, 1));
+    assert.ok(share("low", screen, 1) <= share("medium", screen, 1));
 });
 test("a slow machine draws still fewer, but never less than a quarter", () => {
     const share = FrameGovernor.share;

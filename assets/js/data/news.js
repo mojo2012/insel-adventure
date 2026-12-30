@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Verbessert", title: "Flüssiger auf großen Bildschirmen",
+            text: "Steine in der Ferne werden einfacher gezeichnet, ohne dass man es sieht: An steinigen Orten hat die Grafikkarte weniger als halb so viel zu tun. Und auf 4K-Bildschirmen zeichnet das Spiel nicht mehr jeden einzelnen Bildpunkt, sondern vergrößert das Bild am Ende.",
+            en: { title: "Smoother on large screens",
+                text: "Stones in the distance are drawn more simply without it showing: in stony places the graphics card has less than half as much to do. And on 4K screens the game no longer draws every single pixel but enlarges the picture at the end." } },
         { tag: "Verbessert", title: "Weniger Text, klarer Rand",
             text: "Die Warnzeile oben in der Mitte ist weg: Hunger, Durst und Erschöpfung zeigen die Balken links oben, die Luft ihre eigene Zeile. Kälte, Hitze und Schmerz glühen jetzt schmal und kräftig am linken und rechten Bildschirmrand statt nur in den Ecken, laufen schnell aus und pulsieren dabei wie ein Herzschlag.",
             en: { title: "Less text, a clearer edge",

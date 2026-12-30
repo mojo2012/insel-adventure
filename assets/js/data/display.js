@@ -25,6 +25,10 @@
         edgeGlow: { widthVmin: 5.5, strength: 0.85, fadeSeconds: 0.35,
             pulseSeconds: 1.1, pulseDepth: 0.45, pulseSecond: 0.75,
             firstBeat: 0.1, secondBeat: 0.34, beatWidth: 0.07,
-            millisPerSecond: 1000 }
+            millisPerSecond: 1000 },
+        /* Loose stones, the finest first: each triangle of the model is split so many times
+           over (split), up to a distance of so many times the stone's own size (until). Then
+           a corner is off by less than a pixel. Beyond the last one follows the shape key "far". */
+        stones: [{ split: 2, until: 24 }, { split: 1, until: 90 }]
     };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -41,9 +41,13 @@
         /* Large trees fill the picture for longer: a part so many times wider than the
            "wide" of its kind (see PARTS) blends that much further away. */
         const LARGEST = 1.5;
+        /** Width of an instance, from its matrix in an array; next to nothing for what is gone. */
+        function sizeOf(/** @type {ArrayLike<number>} */ matrices, /** @type {number} */ i) {
+            return Math.hypot(matrices[i * 16] || 0, matrices[i * 16 + 1] || 0, matrices[i * 16 + 2] || 0);
+        }
         /** That factor for an instance, from its matrix in an array. The shaders and webgpu-culling.js do the same. */
         function largeness(/** @type {ArrayLike<number>} */ matrices, /** @type {number} */ i, /** @type {number | undefined} */ wide) {
-            return wide ? clamp(Math.hypot(matrices[i * 16] || 0, matrices[i * 16 + 1] || 0, matrices[i * 16 + 2] || 0) / wide, 1, LARGEST) : 1;
+            return wide ? clamp(sizeOf(matrices, i) / wide, 1, LARGEST) : 1;
         }
         /** Is a level of detail needed anywhere between two distances? */
         function lodNeeded(role, minDist, maxDist) {
@@ -107,7 +111,10 @@
             const crownFarMat = nature.farMaterial("canopyFar");
             const rockMat = nature.rockMaterial(0xffffff, 118);
             /* lods: simpler twins of tree parts that every tree blends into with
-               distance (see TREE_LOD). far: twin for whole distant chunks. */
+               distance (see TREE_LOD). far: twin for whole distant chunks.
+               closer: finer shapes than geo, the finest first, each until so many
+               metres away (sized: so many times the size of the single thing);
+               farCasts: geo throws a shadow too. */
             PARTS = {
                 trunk:    { geo: treeGeo.trunk, material: barkMat, cast: true, receive: true, wide: 2.6, lods: [{ role: "rest", geo: treeGeo.trunkFar, material: barkFarMat }] },
                 pineTrunk:{ geo: treeGeo.pineTrunk, material: pineMat, cast: true, receive: true, wide: 2.6, lods: [{ role: "rest", geo: treeGeo.pineTrunkFar, material: pineFarMat }] },
@@ -132,7 +139,9 @@
                     { role: "mid", geo: treeGeo.pineMid, material: nature.leafMaterial() }, { role: "far", geo: treeGeo.pineFar, material: nature.farMaterial("pineFar") }] },
                 shrub:    { geo: treeGeo.shrub, material: nature.leafMaterial(), receive: true, wide: 4.5, lods: [
                     { role: "mid", geo: treeGeo.shrubMid, material: crownMidMat }, { role: "far", geo: treeGeo.shrubFar, material: nature.farMaterial("shrubFar") }] },
-                rock:     { geo: nature.geo.rock, material: rockMat, cast: true, receive: true, far: { geo: nature.geo.rockFar, material: rockMat } },
+                rock:     { geo: nature.geo.rockFar, material: rockMat, cast: true, receive: true, sized: true, farCasts: true, closer: InselAdventure.GameData.display.stones.map(function (/** @type {{ until: number }} */ level, /** @type {number} */ i) {
+                    return { geo: i ? nature.geo.rockLess[i - 1] : nature.geo.rock, material: rockMat, until: level.until };
+                }) },
                 coconut:  { geo: treeGeo.coconut, material: new THREE.MeshLambertMaterial({ vertexColors: true }), cast: true },
                 berry:    { geo: treeGeo.berry, material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0 }) },
                 log:      { geo: treeGeo.log, material: new THREE.MeshLambertMaterial({ map: treeTex.bark, vertexColors: true, color: 0xc7a87f }), cast: true, receive: true },
@@ -147,7 +156,7 @@
             /* The skin for the distance is open behind; where a crag tops a ridge one looks at it from there. */
             const cragMat = cragMaterial(THREE.FrontSide), cragFarMat = cragMaterial(THREE.DoubleSide);
             cragShapes.forEach(function (/** @type {any} */ shape) {
-                PARTS[shape.kind.model] = { geo: shape.far, close: shape.near, material: cragFarMat, closeMaterial: cragMat, cast: true, receive: true };
+                PARTS[shape.kind.model] = { geo: shape.far, material: cragFarMat, closer: [{ geo: shape.near, material: cragMat, until: CRAG_NEAR }], behindGround: true, cast: true, receive: true };
             });
             /* What else lies in piles is drawn as its file says. */
             InselAdventure.Wilds.able(InselAdventure.WildAbilities.Pile).forEach(function (/** @type {any} */ one) {
@@ -276,12 +285,12 @@
             }
             /** Chooses again what a view draws; picked instances are copied to the front. */
             pickView(view, cx, cz) {
-                const from = view.userData.source.instanceMatrix.array, role = view.userData.role, wide = view.userData.wide, reach = view.userData.reach, margin = 14, members = view.userData.members;
+                const from = view.userData.source.instanceMatrix.array, role = view.userData.role, wide = view.userData.wide, span = view.userData.span, sized = view.userData.sized, margin = 14, members = view.userData.members;
                 let count = 0, same = !view.userData.stale;
                 for (let i = 0, n = view.userData.source.count; i < n; i++) {
                     const d = Math.hypot(from[i * 16 + 12] - cx, from[i * 16 + 14] - cz);
-                    const large = role ? largeness(from, i, wide) : 1;
-                    if (!(role ? lodNeeded(role, (d - margin) / large, (d + margin) / large) : reach > 0 ? d < reach : d >= -reach)) {
+                    const large = role ? largeness(from, i, wide) : sized ? sizeOf(from, i) : 1;
+                    if (!(role ? lodNeeded(role, (d - margin) / large, (d + margin) / large) : d >= span[0] * large && d < span[1] * large)) {
                         continue;
                     }
                     if (members[count] !== i) {
@@ -420,7 +429,7 @@
                     }
                     mesh.castShadow = !!def.cast;
                     mesh.receiveShadow = !!def.receive;
-                    if (def.close) {
+                    if (def.behindGround) {
                         mesh.renderOrder = InselAdventure.DrawOrder.CRAGS;
                     }
                     mesh.userData.shadowShare = share;
@@ -460,10 +469,14 @@
                         self.chunkList.push(chunk);
                     }
                     const reach = SMALL_PARTS[bucket.part];
-                    if (def.close) {
-                        /* Detailed next to the viewer, plain beyond (negative reach); a far chunk is drawn as a whole. */
-                        self.addView(chunk, mesh, def.close, def.closeMaterial, true).userData.reach = CRAG_NEAR;
-                        self.addView(chunk, mesh, def.geo, def.material, false).userData.reach = -CRAG_NEAR;   // out of reach of the sun's shadow map
+                    if (def.closer) {
+                        /* Detailed next to the viewer, plain beyond; a far chunk is drawn as a whole. */
+                        let from = 0;
+                        def.closer.concat({ geo: def.geo, material: def.material, until: Infinity }).forEach(function (/** @type {{ geo: any, material: any, until: number }} */ level) {
+                            const view = self.addView(chunk, mesh, level.geo, level.material, level.until < Infinity || !!def.farCasts);
+                            view.userData.span = [from, level.until]; view.userData.sized = def.sized;
+                            from = level.until;
+                        });
                         mesh.castShadow = false;
                         mesh.userData.farOnly = true;
                         self.scene.add(mesh);
@@ -473,7 +486,7 @@
                         if (def.lods) {
                             view.userData.role = "near"; view.userData.wide = def.wide;
                         } else {
-                            view.userData.reach = reach;
+                            view.userData.span = [0, reach];
                         }
                     } else {
                         self.scene.add(mesh);
