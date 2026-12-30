@@ -117,6 +117,27 @@ async function main() {
         await page.evaluate(() => window.InselAdventureGame.toggleBuild(false));
     });
 
+    const dialog = () => page.evaluate(() => document.body.dataset.dialog);
+    await step("Esc closes a dialog, and opens the settings when there is none", async () => {
+        const press = async (/** @type {string} */ key) => {
+            await page.keyboard.press(key); await page.waitForTimeout(250);
+            return dialog();
+        };
+        for (const [key, name] of [["m", "map"], ["l", "logbook"], ["i", "inventory"], ["b", "build"]]) {
+            assert.equal(await press(key), name);
+            assert.equal(await press("Escape"), "", "Esc closes " + name);
+        }
+        assert.equal(await press("Escape"), "settings");
+        assert.equal(await press("Escape"), "");
+        /* With the mouse captured the browser only takes the mouse away, the key never arrives. */
+        await page.mouse.click(300, 170, { button: "middle" });
+        await page.waitForFunction(() => document.pointerLockElement, null, { timeout: 10000 });
+        await page.evaluate(() => document.exitPointerLock());
+        await page.waitForFunction(() => document.body.dataset.dialog === "settings", null, { timeout: 10000 });
+        await page.waitForTimeout(600);   // a key right after it counts as the same Esc
+        assert.equal(await press("Escape"), "");
+    });
+
     const prompts = await step("stands at every workplace", async () => {
         const seen = {};
         for (const key of Object.keys(ROW)) {
@@ -128,7 +149,10 @@ async function main() {
             await page.waitForTimeout(400);
             seen[key] = await page.evaluate(() => document.getElementById("prompt").textContent);
             await page.keyboard.press("e"); await page.waitForTimeout(250);
-            await page.keyboard.press("Escape"); await page.waitForTimeout(100);
+            /* Esc closes what E has opened; with nothing open it would bring up the settings. */
+            if (await dialog()) {
+                await page.keyboard.press("Escape"); await page.waitForTimeout(100);
+            }
         }
         return seen;
     });

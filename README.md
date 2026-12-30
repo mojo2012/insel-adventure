@@ -138,7 +138,7 @@ because Firefox refuses font files when the page is opened from disk (licenses
 in `FONT-LICENSES.txt` next to it).
 
 The display during the game follows the same look (`assets/css/hud.css`):
-vitals, clock, compass, hints and buttons are slips of paper, the bars are
+vitals, clock, hints and buttons are slips of paper, the bars are
 hatched with coloured pencils, the tools hang on a leather belt. Sizes and
 places stay in `index.html`.
 
@@ -158,9 +158,7 @@ a collapsible "Neuigkeiten" (news) button. The news — change summaries,
 newest first, from `assets/js/data/news.js` — stay hidden until the button
 opens them; the page then scrolls; only a discarded old save keeps one short
 line outside the list, pointing into it. The full controls list lives in the help dialog
-("Hilfe und Steuerung"), opened with the **„?“** button in the top menubar
-(next to the gear button, on the start screen and in game, desktop and
-mobile). The help is grouped into cards per topic — moving, actions, menus,
+("Hilfe und Steuerung"), opened from the settings. The help is grouped into cards per topic — moving, actions, menus,
 touch, and notes — with the key in its own column and long explanations
 spanning the full width; the key chips follow the player's own bindings.
 or the `?` key; `Esc`, the ✕ or tapping outside closes it, and movement and
@@ -175,7 +173,7 @@ on loading; the start screen shows one short line about it and the full
 note sits in the "Neuigkeiten" list.
 Raise the version again whenever a change moves the generated world.
 Player settings — graphics
-quality, key bindings and the debug mode from the gear menu — persist separately under
+quality, key bindings and the debug mode from the settings — persist separately under
 `insel-adventure-settings-v1`, so restarting the game keeps them. The save
 contains position, view direction, vitals, inventory, tools, day/time,
 buildings (including each cabinet's contents), planting holes, felled
@@ -187,7 +185,8 @@ starfish, shell, mushroom and flower varieties) start at zero and
 misplaced coconut/wood nodes relocate to their proper habitat (see
 below) without losing their depleted state.
 
-The **gear button** at the top right of the HUD opens the settings:
+**`Esc`** opens the settings when no other dialog is open (otherwise it closes that one);
+touch screens have a gear button at the top right instead, the start screen an entry of its own. They hold
 graphics quality (automatic, or pinned low/medium/high — applied at once
 and remembered), the debug mode (off by default; only with it do the test
 helpers on the large map appear — the „Ort“ field top left, the „Zum Kreuz“
@@ -850,14 +849,17 @@ Queue, progress and the active site are part of the autosave.
 ## Interface
 
 The HUD follows a Factorio-style layout, and its panels never
-overlap: vitals, clock, minimap, waypoint, the multiplayer room/chat
+overlap: vitals, clock, minimap, the multiplayer room/chat
 panel, the icon rail, messages and the crafting progress stack in
 flow in a left column (`#hudLeft` in `index.html`), so whatever grows
 - the breath row while swimming, chat lines, a longer craft queue -
 pushes the panels below it or scrolls inside its own slot. On wide
-screens compass, clock, waypoint and the centre messages (warning,
-toast, save note) use fixed centre slots with reserved heights
-between the column and the top-right buttons, and the prompt stands
+screens the small map is a round one in a leather ring at the top right (north on top,
+the four directions and a red arrow to the waypoint on the ring, a light cone for the
+camera) with the clock below it, build, inventory and logbook stand left of the tool belt
+(from 1560 px), the centre messages (warning,
+toast, save note) use fixed slots with reserved heights
+between the column and the map, and the prompt stands
 right of the column above the tool belt; under 900 px wide they join
 the column instead. On phones the room/chat panel and the crafting
 progress take reserved slots on the right, beside the map and below
@@ -866,7 +868,7 @@ left with those two slots under the top-right buttons. FPS and build
 info stack in the bottom-left corner, and the tool belt is capped so
 it never grows under them. The open book of build menu and inventory covers
 the HUD, only messages stay on its lower edge. While the storage panel is open,
-compass, clock, waypoint and messages join the column and the
+the map goes, clock and messages join the column and the
 room/chat panel steps aside; the expanded map hides every other
 panel. The slim bar at the bottom
 shows only your hand and tools (keys `0`-`9`, `Q` cycles on to the
@@ -938,7 +940,7 @@ shows the frame rate averaged over half-second windows.
 | Q | Cycle owned tools (reaches trowel, machete, bandsaw, hoe, scythe, net and pickaxe) |
 | 1–9 (in build menu) | Choose an entry of the list; E or Enter builds it |
 | M | Island map, drawn in ink: coast, slopes, trees, rivers and the places found so far (wheel, pinch or + and − zoom, dragging moves it; click/tap sets or moves the single waypoint, tapping the marker or "Wegpunkt löschen" clears it, ✕/M/Esc closes without a stray tap closing it). The waypoint persists in the autosave, shows as a pin on the map, and the HUD shows a direction arrow relative to the camera heading plus the distance in metres, with an arrived state within 8 m |
-| ? | Help dialog with all controls (also the „?“ button in the top menubar; Esc closes) |
+| ? | Help dialog with all controls (also in the settings; Esc closes) |
 | Shift | Sprint (uses stamina) |
 | Space | Jump; at walking pace you land on stones, stumps and lying trunks up to about 1.2 m, a sprint carries you across; in front of a ledge (up to about 2.9 m) you grab its edge and pull yourself up |
 
@@ -1291,7 +1293,7 @@ Three.js dependency and can be tested in Node.
 - `assets/js/settings.js` — `GameSettings`: the rebindable actions with
   their labels and defaults, reserved keys, conflict swapping and
   repair of stored settings (domain, no DOM); `dialog-desk.js` shows them
-  under `insel-adventure-settings-v1` and draws the gear menu
+  under `insel-adventure-settings-v1` and draws the settings menu
 - `assets/js/stance.js` — `Stance`: upright, crouched (C) and lying (V); pace,
   body height, noise and hold in the wind follow from it. Poses are in
   `player-animation.js`
@@ -1563,7 +1565,7 @@ Three.js dependency and can be tested in Node.
   open, help, settings and back to the menu
 - `assets/js/logbook-panel.js` — `LogbookPanel`: the logbook with its
   discoveries, and the icon rail
-- `assets/js/game-hud.js` — `GameHud`: compass, messages, tasks, bars and
+- `assets/js/game-hud.js` — `GameHud`: messages, tasks, bars and
   counters
 - `assets/js/part-building.js` — `PartBuilding`: building piece by piece with
   the hammer, and choosing the place of a building

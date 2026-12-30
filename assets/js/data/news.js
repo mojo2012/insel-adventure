@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Verbessert", title: "Karte und Kompass in einem Ring",
+            text: "Kompass, Wegpunktpfeil und kleine Karte sind jetzt eins: ein Lederring rechts oben mit den Himmelsrichtungen, in dem ein roter Pfeil zum Wegpunkt zeigt. Die Einstellungen öffnest du mit Esc, wenn sonst nichts offen ist; Zahnrad und Fragezeichen sind weg, am Handy bleibt das Zahnrad.",
+            en: { title: "Map and compass in one ring",
+                text: "Compass, waypoint arrow and small map are one now: a leather ring at the top right with the four directions, on which a red arrow points to the waypoint. Esc opens the settings when nothing else is open; gear and question mark are gone, on phones the gear stays." } },
         { tag: "Behoben", title: "Der Westbach mündet ohne Stufe",
             text: "Wo der Westbach in den Westfluss mündet, stand sein Wasser fast einen Meter tiefer als der Fluss. Jetzt staut es sich dort auf gleiche Höhe.",
             en: { title: "The Westbach joins without a step",

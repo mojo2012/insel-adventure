@@ -1,5 +1,5 @@
 /**
- * Insel Adventure - compass, messages, tasks, bars and counters.
+ * Insel Adventure - messages, tasks, bars and counters.
  */
 (function (global) {
     "use strict";
@@ -16,18 +16,6 @@
         const $ = function (id) {
             return document.getElementById(id);
         };
-
-        (function buildCompass() {
-            const strip = $("compassStrip");
-            const dirs = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
-            let html = "";
-            for (let rep = 0; rep < 3; rep++) {
-                dirs.forEach(function (d, i) {
-                    html += '<span class="' + (i % 2 ? "" : "cardinal") + '">' + phrase("compass." + d) + "</span>";
-                });
-            }
-            strip.innerHTML = html;
-        })();
 
         let toastTimer = null;
         function toast(msg) {
@@ -102,7 +90,7 @@
             if (S.buildOpen) {
                 game.buildMenu.refreshBuildPanel();
             }
-            game.minimap.updateWaypointHud();
+            game.minimap.updateMapRing();
         }
         function bumpChip(type) {
             /* Feedback pulse on the inventory slot when the grid is open;

@@ -69,7 +69,7 @@
             instancing.updateChunkVisibility(S.px, S.pz);
             meadow.refreshLocalGround(S.px, S.pz);
             minimap.drawMinimap();
-            minimap.updateWaypointHud();
+            minimap.updateMapRing();
             hud.refreshHUD();
             saving.saveGame("action");
             hud.toast(landing.swimming

@@ -15,7 +15,7 @@ function rule(selector) {
 
 test("persistent panels stack in the left column, in order", () => {
     const column = html.slice(html.indexOf('id="hudLeft"'), html.indexOf('id="hudBottomLeft"'));
-    const order = ["compass", "vitals", "clock", "minimap", "waypointHud", "mpHud",
+    const order = ["vitals", "clock", "minimap", "mpHud",
         "rail", "toast", "warn", "prompt", "saveNote", "craftHome"];
     let last = -1;
     for (const id of order) {
@@ -48,6 +48,17 @@ test("stacked panels are in flow and scroll inside their slot", () => {
     }
 });
 
+test("on wide screens the round map holds the top right corner, the clock under it", () => {
+    assert.match(html, /@media \(min-width: 901px\) and \(min-height: 521px\) \{\s*#minimap:not\(\.expanded\) \{ position: fixed; top: [^;]+; right: 10px; width: 256px/);
+    assert.match(rule("#clock"), /\+ 262px\); height: 30px; box-sizing: border-box; right: 12px;/);
+    /* Directions in both languages, the arrow, and no distance any more. */
+    for (const at of ["north", "east", "south", "west"]) {
+        assert.ok(html.includes('data-text="compass.' + at + '"'), at);
+    }
+    assert.match(html, /<g id="mapWay">/);
+    assert.ok(!html.includes("waypointHud"));
+});
+
 test("FPS and build info stack in the corner, clear of the tool belt", () => {
     const corner = html.slice(html.indexOf('id="hudBottomLeft"'), html.indexOf('id="toolbelt"'));
     assert.ok(corner.indexOf('id="claudeNote"') < corner.indexOf('id="fpsCounter"'), "the sign sits above the FPS, so it never pushes it up");
@@ -58,7 +69,7 @@ test("FPS and build info stack in the corner, clear of the tool belt", () => {
 });
 
 test("centre messages keep reserved slots between the side panels", () => {
-    const tops = ["#waypointHud", "#warn", "#toast", "#saveNote"].map((id) => {
+    const tops = ["#warn", "#toast", "#saveNote"].map((id) => {
         const match = rule(id).match(/top: calc\(max\(12px, env\(safe-area-inset-top\)\) \+ (\d+)px\)/);
         assert.ok(match, id + " has a reserved centre slot");
         return Number(match[1]);
@@ -74,8 +85,9 @@ test("centre messages keep reserved slots between the side panels", () => {
 
 test("build and storage panels keep clear of the left column", () => {
     assert.match(rule("#storagePanel"), /width: min\(470px, calc\(100vw - 356px\)\)/);
-    /* Beside the chest, compass, clock, waypoint and messages join the column. */
-    assert.match(html, /body\[data-dialog="storage"\] :is\(#compass, #clock, #waypointHud, #toast, #warn\)/);
+    /* Beside the chest, clock and messages join the column, the map goes. */
+    assert.match(html, /body\[data-dialog="storage"\] :is\(#clock, #toast, #warn\)/);
+    assert.match(html, /body\[data-dialog="storage"\] #minimap \{ display: none; \}/);
     /* The open book covers the HUD: only messages stay, on top of it. */
     const book = fs.readFileSync(require("node:path").join(__dirname, "../assets/css/fieldbook.css"), "utf8");
     assert.match(book, /\[data-dialog="build"\][^{]*#hudLeft > :not\(#toast, #warn\) \{ display: none; \}/);
@@ -88,8 +100,7 @@ test("narrow and landscape screens keep every panel in its slot", () => {
     /* Under 900px the centre slots join the column. */
     const narrow = html.slice(html.indexOf("@media (max-width: 900px)"),
         html.indexOf("@media (max-width: 700px)"));
-    assert.match(narrow, /#compass \{ display: none; \}/);
-    assert.match(narrow, /#clock, #waypointHud, #toast, #warn, #prompt, #saveNote \{\s*position: static/);
+    assert.match(narrow, /#clock, #toast, #warn, #prompt, #saveNote \{\s*position: static/);
     assert.match(narrow, /#toast\.show, #warn\.show, #prompt\.show, #saveNote\.show \{ display: block/);
     /* On phones room/chat and crafting take reserved right slots,
        below the top bar and below each other, beside the map. */

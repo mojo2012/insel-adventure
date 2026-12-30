@@ -69,7 +69,7 @@ test("the settings menu is wired into the page and the game", () => {
     const html = fs.readFileSync(__dirname + "/../index.html", "utf8");
     const app = require("./app-source.js").appSource;
     assert.ok(html.includes('src="assets/js/settings.js"'));
-    assert.match(html, /<nav id="topBar"[^>]*>[\s\S]*?id="btnSettings"[\s\S]*?id="btnHelp"/);
+    assert.match(html, /<nav id="topBar"[^>]*>[\s\S]*?id="btnSettings"/);
     const panel = html.slice(html.indexOf('id="settingsOverlay"'), html.indexOf('id="endOverlay"'));
     for (const id of ["btnSettingsClose", "settingsTabs", "qualityRow", "softRow", "groundStrength", "rockStrength", "keyBindList",
         "btnKeysReset", "btnSettingsHelp", "btnRestart", "btnQuit"]) {

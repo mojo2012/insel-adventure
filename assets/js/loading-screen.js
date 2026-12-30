@@ -41,7 +41,7 @@
     }
     /* The papers of closed dialogs: a browser only fetches a CSS picture once its
        box is shown, so a dialog would open as bare writing over the game. */
-    const paperPictures = ["sheet", "sheet-wear", "note", "note-wear", "book", "book-wear", "map", "map-wear",
+    const paperPictures = ["sheet", "sheet-wear", "note", "note-wear", "book", "book-wear", "map", "map-wear", "ring",
         "planks", "scrap", "strip", "tab0", "tab1", "tab2", "tab3", "slip", "label", "chip", "belt", "patch"].map(function (name) {
         const picture = new Image();
         picture.src = "assets/ui/" + name + ".webp";

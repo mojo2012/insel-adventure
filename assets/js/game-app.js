@@ -2254,12 +2254,7 @@
                 saveTimer = 8; saving.saveGame();
             }
 
-            /* Compass. */
-            const heading = Math.atan2(-Math.sin(S.yaw), Math.cos(S.yaw));
-            const deg = ((heading * 180 / Math.PI) + 360) % 360;
-            const stripW = 47.5 * 8;
-            minimap.putStyle($("compassStrip"), "transform", "translateX(" + (95 - 23.75 - stripW - deg / 360 * stripW).toFixed(1) + "px)");
-            minimap.updateWaypointHud();
+            minimap.updateMapRing();
         }
         mineCart = IA.MineCart.create(THREE, {
             scene, places, groundH, S, noiseBurst: sound.noiseBurst, tone: sound.tone, toast: hud.toast, refreshHUD: hud.refreshHUD,

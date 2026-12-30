@@ -30,12 +30,31 @@
 
         /* ================= Input ================= */
         let keys = {};
+        /** Esc: closes what is open, puts away the piece being placed, and with nothing left opens the settings. */
+        function stepBack() {
+            if (S.buildOpen) {
+                toggleBuild(false);
+            } else if ($("minimap").classList.contains("expanded")) {
+                toggleMap(false);
+            } else if (parts.chosen || game.siting) {
+                stopPlacing();
+            } else {
+                initAudio(); toggleSettings(true);
+            }
+        }
+        /* While the mouse is captured, browsers keep Esc to themselves and only let the mouse go.
+           Should one send the key as well, it must not count twice. */
+        const ESC_ECHO = 300;   // milliseconds
+        let mouseLostAt = -Infinity;
         window.addEventListener("keydown", function (e) {
             if (game.bindingCapture) {
                 e.preventDefault();
                 if (!e.repeat) {
                     captureBinding(e.code);
                 }
+                return;
+            }
+            if (e.code === "Escape" && performance.now() - mouseLostAt < ESC_ECHO) {
                 return;
             }
             /* F12, for testing: straight to the red cross on the map - but
@@ -220,10 +239,7 @@
             } else if (isBound("jump", e.code)) {
                 jump();
             } else if (e.code === "Escape") {
-                if ((parts.chosen || game.siting) && !S.buildOpen && !$("minimap").classList.contains("expanded")) {
-                    stopPlacing();
-                }
-                toggleBuild(false); toggleMap(false);
+                stepBack();
             }
         });
         window.addEventListener("keyup", function (e) {
@@ -480,9 +496,19 @@
         });
         document.addEventListener("pointerlockchange", function () {
             if (!mouseCaptured()) {
-                if (!mouseNeeded()) {
-                    mouseWanted = false;   // Esc or another window
+                if (mouseNeeded()) {
+                    return;
                 }
+                /* Taken by Esc, or by another window, which has the focus then. */
+                if (mouseWanted && document.hasFocus()) {
+                    mouseLostAt = performance.now();
+                    if (typeof bowAim !== "undefined" && bowDrawing()) {
+                        cancelBowDraw();
+                    } else {
+                        stepBack();
+                    }
+                }
+                mouseWanted = mouseWanted && mouseNeeded();   // the settings give it back when they close
             } else if (mouseNeeded()) {
                 document.exitPointerLock();
             }

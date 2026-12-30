@@ -94,7 +94,7 @@
             }
             game.input.mouseFollowsDialogs();
         }
-        /* Help ("?" in the top menubar, or the ? key): the full controls list
+        /* Help (from the settings, or the ? key): the full controls list
            that used to overload the start screen. One dialog at a time like
            the others, and it works on the start screen too. */
         let helpOpen = false;
@@ -110,15 +110,11 @@
             });
             game.input.joyVec.x = 0; game.input.joyVec.y = 0;
             $("helpOverlay").classList.toggle("open", open);
-            $("btnHelp").setAttribute("aria-expanded", open ? "true" : "false");
             dialogsChanged();
             if (open) {
                 $("btnHelpClose").focus();
             }
         }
-        $("btnHelp").addEventListener("click", function () {
-            initAudio(); toggleHelp();
-        });
         $("btnHelpClose").addEventListener("click", function () {
             toggleHelp(false);
         });
@@ -127,7 +123,7 @@
                 toggleHelp(false);
             }
         });
-        /* Settings (gear button in the top menubar): graphics quality, key
+        /* Settings (Esc, or the gear on touch screens): graphics quality, key
            bindings, help, restart and quitting back to the start menu. One
            dialog at a time like the others, on the start screen too. */
         let settingsOpen = false;

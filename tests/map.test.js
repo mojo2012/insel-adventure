@@ -166,9 +166,9 @@ test("expanded map is crisp, waypoint persists and HUD shows the way", () => {
     assert.match(app, /function mapClick\(e\)/);
     assert.match(app, /Wegpunkt gelöscht/, "marker tap clears");
     assert.match(html, /id="btnWaypointClear"[^>]*>Wegpunkt löschen</);
-    assert.match(html, /id="waypointHud"/);
+    assert.match(html, /id="mapWay"/);
     assert.match(app, /Wegpunkt erreicht/);
-    assert.match(app, /"Wegpunkt · \{dist\} m", \{ dist: Math\.round\(dist\)/);
+    assert.match(app, /putStyle\(ring\.way, "transform", turned\(IA\.MapRules\.bearing\(me, goal\)\)\)/);
     const fresh = IA.GameState.create({ x: 0, z: 0 }, 0);
     assert.equal(fresh.waypoint, null);
 });

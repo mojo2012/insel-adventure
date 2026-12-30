@@ -335,7 +335,7 @@
                 refreshMapNotes();
             }
             drawMinimap();
-            updateWaypointHud();
+            updateMapRing();
             game.saving.saveGame("action");
         }
         /** The mark under a client point, in the view last drawn, or null. */
@@ -483,7 +483,6 @@
                 showMarkTip(e.clientX, e.clientY);
             }
         });
-        /** Direction arrow + distance to the waypoint, relative to the camera. */
         /** Write to the page only what changed: even equal values cost work there. */
         function putStyle(el, name, value) {
             const had = el._put || (el._put = {});
@@ -491,32 +490,28 @@
                 el.style[name] = had[name] = value;
             }
         }
-        function putText(el, value) {
-            if (el.textContent !== value) {
-                el.textContent = value;
-            }
+        /** The ring around the small map, north always on top: where the camera looks, and an
+            arrow to the waypoint until the player is there. */
+        const ring = { look: $("mapLook"), way: $("mapWay") };
+        let arrived = true;
+        /** @param {number} angle clockwise from north @returns {string} */
+        function turned(angle) {
+            return "rotate(" + angle.toFixed(3) + "rad)";
         }
-        function updateWaypointHud() {
-            const hud = $("waypointHud");
-            if (!hud) {
-                return;
+        function updateMapRing() {
+            const me = { x: S.px, z: S.pz }, goal = S.mode === "playing" ? S.waypoint : null;
+            putStyle(ring.look, "transform", turned(-S.yaw));
+            const there = !goal || InselAdventure.MapRules.distance(me, goal) <= InselAdventure.MapRules.ARRIVED_METRES;
+            if (there !== arrived) {
+                arrived = there;
+                ring.way.classList.toggle("show", !there);
+                if (goal && there) {
+                    toast(phrase("minimap.waypointReached"));
+                }
             }
-            if (!S.waypoint || S.mode !== "playing") {
-                hud.classList.remove("show");
-                return;
+            if (!there) {
+                putStyle(ring.way, "transform", turned(InselAdventure.MapRules.bearing(me, goal)));
             }
-            const dist = InselAdventure.MapRules.distance({ x: S.px, z: S.pz }, S.waypoint);
-            const arrived = dist <= InselAdventure.MapRules.ARRIVED_METRES;
-            hud.classList.add("show");
-            hud.classList.toggle("arrived", arrived);
-            const rel = InselAdventure.MapRules.relativeBearing(
-                InselAdventure.MapRules.bearing({ x: S.px, z: S.pz }, S.waypoint), S.yaw);
-            putStyle($("waypointArrow"), "transform",
-                "rotate(" + (arrived ? 0 : rel).toFixed(3) + "rad)");
-            putText($("waypointArrow"), arrived ? "✓" : "↑");
-            putText($("waypointText"), arrived
-                ? phrase("minimap.waypointReached")
-                : phrase("minimap.waypointDist", { dist: Math.round(dist) }));
         }
 
         return {
@@ -524,7 +519,7 @@
                 return mapDragged;
             }, set mapDragged(value) {
                 mapDragged = value;
-            }, putStyle, updateWaypointHud
+            }, putStyle, updateMapRing
         };
     }
 

@@ -97,7 +97,7 @@ def paper(W, H, seed, folds_x=(), folds_y=(), bites=(), stains=(), rings=(), pad
     return np.clip(col, 0, 255), mask, np.clip(wear, 0, .96) * mask
 
 
-def leather(W, H, seed, radius=16, tone=(.36, .30, .30)):
+def leather(W, H, seed, radius=16, tone=(.36, .30, .30), hole=0):
     rng = np.random.default_rng(seed)
     w, h = int(W * K), int(H * K)
     Y, X = np.mgrid[0:h, 0:w] / K
@@ -108,6 +108,8 @@ def leather(W, H, seed, radius=16, tone=(.36, .30, .30)):
     broad, mid, fine = noise(h, w, 150, rng), noise(h, w, 40, rng, 5, .6), noise(h, w, 6, rng, 2)
     qx, qy = np.abs(X - W / 2) - (W / 2 - radius - 3), np.abs(Y - H / 2) - (H / 2 - radius - 3)
     edge = radius - np.hypot(qx.clip(0), qy.clip(0)) - np.minimum(np.maximum(qx, qy), 0) + mid * 1.3 + broad
+    if hole:
+        edge = np.minimum(edge, np.hypot(X - W / 2, Y - H / 2) - hole)
     t = t * .45 + t.mean(2, keepdims=True) * .55 * np.array((1.15, .98, .8))
     col = t * np.array(tone) * (1 + .16 * broad + .1 * mid)[..., None] * 1.25
     rub = np.clip(smooth(9, 1.5, edge + mid * 2.6) * (.62 + .3 * fine), 0, .8)[..., None]
@@ -254,11 +256,33 @@ def hud():
     Canvas(84, 84).put(c, m, 3, 2, shadow=(2, 4, .55)).save("patch", 1.5)
 
 
+def ring():
+    """The leather ring around the small map: two seams and a brass stud between every two directions."""
+    size, outer, inner = 248, 121, 93
+    c, m = leather(size, size, 29, radius=outer, tone=(.42, .33, .30), hole=inner)
+    Y, X = np.mgrid[0:c.shape[0], 0:c.shape[1]] / K - size / 2
+    r, turn = np.hypot(X, Y), np.arctan2(Y, X) / (2 * np.pi) % 1
+    for at, count in ((outer - 6, 66), (inner + 5, 56)):
+        along = abs((turn * count) % 1 - .5) * 2 * np.pi * at / count
+        thread = smooth(1.35, .55, abs(r - at)) * smooth(3.6, 2.8, along)
+        c *= (1 - .55 * smooth(3, .5, abs(r - at)))[..., None]
+        c = c * (1 - thread[..., None]) + np.array((214, 184, 132)) * thread[..., None]
+    for k in range(4):
+        a = np.pi / 4 + k * np.pi / 2
+        x, y = X - np.cos(a) * (outer + inner) / 2, Y - np.sin(a) * (outer + inner) / 2
+        d = np.hypot(x, y)
+        c *= (1 - .6 * smooth(7, 4.5, d))[..., None]
+        light = np.clip(.62 - (x + y) * .11, .3, 1.15)[..., None]
+        stud = smooth(5, 4.2, d)[..., None]
+        c = c * (1 - stud) + np.array((226, 178, 96)) * light * stud
+    Canvas(256, 256).put(np.clip(c, 0, 255), m, 4, 3, shadow=(1, 4, .6)).save("ring", 1.5)
+
+
 def run(name):
     ALL[name]()
 
 
-ALL = {"planks": planks, "map": map_sheet, "book": book, "note": note, "sheet": sheet, "scraps": scraps, "hud": hud}
+ALL = {"planks": planks, "map": map_sheet, "book": book, "note": note, "sheet": sheet, "scraps": scraps, "hud": hud, "ring": ring}
 if __name__ == "__main__":
     with Pool() as pool:
         pool.map(run, sys.argv[3:] or list(ALL), 1)

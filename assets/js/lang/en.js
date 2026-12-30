@@ -2262,8 +2262,7 @@
                 awayAway: "({away} m away)",
                 waypointRemoved: "Waypoint removed.",
                 waypointSetDistAway: "Waypoint set — {dist} m away. The arrow at the top shows the direction.",
-                waypointReached: "Waypoint reached",
-                waypointDist: "Waypoint · {dist} m"
+                waypointReached: "Waypoint reached"
             },
             debug: {
                 help: "Debug: /debug weather=sunny|fair|overcast|fog|drizzle|rain|storm|natural, /debug time=8:30, /debug day, /debug night"
@@ -2625,13 +2624,9 @@
             },
             compass: {
                 north: "N",
-                northeast: "NE",
                 east: "E",
-                southeast: "SE",
                 south: "S",
-                southwest: "SW",
-                west: "W",
-                northwest: "NW"
+                west: "W"
             },
             signs: {
                 morgenstern: "MORGENSTERN",
@@ -2653,8 +2648,6 @@
                 menuBar: "Menu bar",
                 openSettings: "Open settings",
                 settings: "Settings",
-                openHelpControls: "Open help and controls",
-                helpControls: "Help and controls (?)",
                 air: "Air",
                 day1Spring07: "Day 1 · Spring · 07:30",
                 enlargeIslandMap: "Enlarge island map",
@@ -2731,7 +2724,7 @@
                 playTogether: "Play together",
                 news: "News",
                 restoreKeptSavedGame: "Restore the kept saved game",
-                gameSavedAutomaticallyWill: "Your game is saved automatically. You will find controls and help under the “?” at the top right, and the settings under the gear next to it.",
+                gameSavedAutomaticallyWill: "Your game is saved automatically. In the game, Esc opens settings, controls and help; on a phone it is the gear at the top right.",
                 startOver: "Start over",
                 helpControls2: "Help and controls",
                 closeHelp: "Close help",
@@ -2773,7 +2766,7 @@
                 performanceDisplayOffThen: "[Shift + P] performance display on / off, [P] then measures what takes the most time",
                 openCloseHelp: "[?] open / close this help",
                 settingsTopRightGraphics: "[⚙] settings at the top right: graphics quality, debug mode, key bindings, restart and quit game (saves and returns to the start menu)",
-                closeOpenMenu: "[Esc] close the open menu",
+                closeOpenMenu: "[Esc] close the open menu; with none open it brings up the settings",
                 touchControls: "Touch controls",
                 bottomLeftWalkAround: "[Joystick] bottom left = walk around",
                 acrossScreenLookAround: "[Swipe] across the screen = look around",
@@ -2782,7 +2775,7 @@
                 buildInventoryLogbookTasks: "[Icons on the left] build, inventory, logbook (tasks, discoveries, notes)",
                 rightActionAlsoCast: "[Buttons] on the right = action (also cast/reel in the fishing rod), with Collect below it for everything lying around, plus eat, torch, sit down, jump; in the water also dive and surface; at the top of a palm the action picks coconuts, at an apple tree it shakes the trunk from below and picks all the remaining apples at the top, and “Slide down” takes you down on purpose",
                 tapViewLargeTapping: "Tap the [map] = view it large; tapping on the large map sets a waypoint, tapping the marker or “Delete waypoint” removes it, only in debug mode (settings) “To the cross” takes you straight there for testing, ✕ closes the map; the arrow and the distance in meters at the top show the way",
-                topRightHelpGear: "[?] at the top right = this help, the gear next to it opens the settings (graphics, keys, restart, quit game)",
+                topRightHelpGear: "[?] = this help; it is also in the settings (graphics, keys, restart, quit game), on a phone behind the gear at the top right",
                 goodKnow: "Good to know",
                 testingStartAllTools: "For testing, you start with all tools on your belt (axe, shovel, hammer, fishing rod, knife, saw, bow, spear, sickle, trowel, machete, band saw, hoe and scythe), a full drinking vessel and 5 of each known item in your inventory — rare bonus materials, meat, bricks, charcoal, bars and metal parts you have to find or make first; until then they don't show up in the inventory at all. Fell trees for wood, then cut the trunk on the ground into pieces with a saw or axe.",
                 watchHungerThirstStamina: "Watch your hunger, thirst and stamina: drink at rivers, lakes, wells and water holes, rest, and sit down to recover.",

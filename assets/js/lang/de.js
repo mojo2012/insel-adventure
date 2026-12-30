@@ -2262,8 +2262,7 @@
                 awayAway: "({away} m entfernt)",
                 waypointRemoved: "Wegpunkt gelöscht.",
                 waypointSetDistAway: "Wegpunkt gesetzt — {dist} m entfernt. Der Pfeil oben zeigt die Richtung.",
-                waypointReached: "Wegpunkt erreicht",
-                waypointDist: "Wegpunkt · {dist} m"
+                waypointReached: "Wegpunkt erreicht"
             },
             debug: {
                 help: "Debug: /debug weather=sunny|fair|overcast|fog|drizzle|rain|storm|natural, /debug time=8:30, /debug day, /debug night"
@@ -2625,13 +2624,9 @@
             },
             compass: {
                 north: "N",
-                northeast: "NO",
                 east: "O",
-                southeast: "SO",
                 south: "S",
-                southwest: "SW",
-                west: "W",
-                northwest: "NW"
+                west: "W"
             },
             signs: {
                 morgenstern: "MORGENSTERN",
@@ -2653,8 +2648,6 @@
                 menuBar: "Menüleiste",
                 openSettings: "Einstellungen öffnen",
                 settings: "Einstellungen",
-                openHelpControls: "Hilfe und Steuerung öffnen",
-                helpControls: "Hilfe und Steuerung (?)",
                 air: "Luft",
                 day1Spring07: "Tag 1 · Frühling · 07:30",
                 enlargeIslandMap: "Inselkarte vergrößern",
@@ -2731,7 +2724,7 @@
                 playTogether: "Zusammen spielen",
                 news: "Neuigkeiten",
                 restoreKeptSavedGame: "Aufgehobenen Spielstand zurückholen",
-                gameSavedAutomaticallyWill: "Dein Spielstand wird automatisch gespeichert. Steuerung und Hilfe findest du beim „?“ oben rechts, Einstellungen beim Zahnrad daneben.",
+                gameSavedAutomaticallyWill: "Dein Spielstand wird automatisch gespeichert. Einstellungen, Steuerung und Hilfe öffnest du im Spiel mit Esc, am Handy mit dem Zahnrad oben rechts.",
                 startOver: "Neu anfangen",
                 helpControls2: "Hilfe und Steuerung",
                 closeHelp: "Hilfe schließen",
@@ -2773,7 +2766,7 @@
                 performanceDisplayOffThen: "[Umschalt + P] Leistungsanzeige ein / aus, [P] misst dann, was am meisten Zeit kostet",
                 openCloseHelp: "[?] diese Hilfe öffnen / schließen",
                 settingsTopRightGraphics: "[⚙] Einstellungen oben rechts: Grafikqualität, Debug-Modus, Tastenbelegung, Neu starten und Spiel beenden (mit Speichern zurück ins Startmenü)",
-                closeOpenMenu: "[Esc] offenes Menü schließen",
+                closeOpenMenu: "[Esc] offenes Menü schließen; ist keines offen, kommen die Einstellungen",
                 touchControls: "Touch-Steuerung",
                 bottomLeftWalkAround: "[Joystick] links unten = umhergehen",
                 acrossScreenLookAround: "[Wischen] auf dem Bild = umsehen",
@@ -2782,7 +2775,7 @@
                 buildInventoryLogbookTasks: "[Symbole links] bauen, Inventar, Logbuch (Aufgaben, Entdeckungen, Notizen)",
                 rightActionAlsoCast: "[Schaltflächen] rechts = Aktion (auch Angel auswerfen/einholen) und darunter Sammeln für alles, was herumliegt, dazu essen, Fackel, hinsetzen, springen; im Wasser zusätzlich tauchen und auftauchen; an einer Palme erntet die Aktion oben Kokosnüsse, an einem Apfelbaum schüttelt sie unten den Stamm und erntet oben alle übrigen Äpfel, „Hinunterrutschen“ steigt bewusst ab",
                 tapViewLargeTapping: "[Karte] antippen = groß ansehen; auf der großen Karte tippen setzt einen Wegpunkt, Marker antippen oder „Wegpunkt löschen“ entfernt ihn, nur mit Debug-Modus (Einstellungen) bringt dich „Zum Kreuz“ zum Testen direkt dorthin, ✕ schließt die Karte; Pfeil und Meterzahl oben zeigen den Weg",
-                topRightHelpGear: "[?] oben rechts = diese Hilfe, das Zahnrad daneben öffnet die Einstellungen (Grafik, Tasten, Neu starten, Spiel beenden)",
+                topRightHelpGear: "[?] = diese Hilfe; sie steht auch in den Einstellungen (Grafik, Tasten, Neu starten, Spiel beenden), am Handy beim Zahnrad oben rechts",
                 goodKnow: "Gut zu wissen",
                 testingStartAllTools: "Zum Testen startest du mit allen Werkzeugen am Gürtel (Axt, Schaufel, Hammer, Angel, Messer, Säge, Bogen, Speer, Sichel, Handschaufel, Machete, Bandsäge, Hacke und Sense), einem gefüllten Trinkgefäß und je 5 Stück von den bekannten Gegenständen im Inventar — seltene Bonusmaterialien, Fleisch, Ziegel, Holzkohle, Barren und Metallteile musst du erst finden beziehungsweise herstellen, sie sind vorher im Inventar gar nicht zu sehen. Fälle Bäume für Holz und zerlege den liegenden Stamm danach mit Säge oder Axt in Stücke.",
                 watchHungerThirstStamina: "Achte auf Hunger, Durst und Ausdauer: Trinke an Flüssen, Seen, Brunnen und Wasserlöchern, ruhe dich aus und setze dich zum Erholen hin.",

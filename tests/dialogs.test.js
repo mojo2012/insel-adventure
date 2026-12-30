@@ -27,7 +27,11 @@ test("start screen stays slim and the ? help carries the controls", () => {
     for (const keep of ["btnStart", "btnNews", "newsPanel", "newsList", "saveNews", "saveRow", "saveInfo", "btnResetSave", "saveHint"]) {
         assert.ok(menu.includes('id="' + keep + '"'), keep);
     }
-    assert.match(html, /<nav id="topBar"[^>]*>[\s\S]*?id="btnSettings"[\s\S]*?id="btnHelp"[^>]*>\?<\/button>/);
+    assert.match(html, /<nav id="topBar"[^>]*>[\s\S]*?id="btnSettings"/);
+    /* The gear is for fingers; with a keyboard Esc opens the settings, once nothing else is open. */
+    assert.match(html, /#topBar \{[^}]*display: none;[^}]*\}\s*@media \(pointer: coarse\) \{\s*#topBar \{ display: flex; \}/);
+    assert.ok(!html.includes('id="btnHelp"'));
+    assert.match(app, /function stepBack\(\) \{[\s\S]*?toggleBuild\(false\);[\s\S]*?toggleMap\(false\);[\s\S]*?stopPlacing\(\);[\s\S]*?toggleSettings\(true\);/);
     assert.ok(html.includes('id="settingsOverlay"'));
     assert.ok(html.slice(html.indexOf('id="settingsOverlay"')).includes('id="btnRestart"'));
     const help = html.slice(html.indexOf('id="helpOverlay"'), html.indexOf('id="endOverlay"'));

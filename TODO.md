@@ -433,13 +433,11 @@ number in the grid, so the grid has to keep its size or old saves are carried ov
 
 ## Tidy up the screen on the desktop (noted 2026-12-30)
 
-- [ ] Compass, way to the waypoint and small map become one round thing: the map inside, around it a ring of its own
-      with the four directions and a small arrow that points to the waypoint. Mock-ups first, then one is chosen.
-- [ ] Then the strip of the compass (`#compass`), the line of the waypoint (`#waypointHud`) and the square map (`#minimap`) go; the
-      distance and "arrived" need a place at the ring.
-- [ ] Find a place for everything else at the edge: bars, clock and weather, buttons for building, bag and logbook, belt,
-      messages, buttons at the top right.
-- [ ] Phones and narrow screens keep working: they hide the compass today.
+- [x] Compass, way to the waypoint and small map are one round thing: the map inside, around it a leather ring with
+      the four directions and a small arrow to the waypoint, north always on top. Chosen from four mock-ups. The distance is gone.
+- [x] Places for the rest: bars top left, map and clock top right, building, bag and logbook left of the belt. The buttons for
+      settings and help are gone; Esc opens the settings when nothing else is open. Touch screens keep the gear, they have no Esc.
+- [ ] Phones and narrow screens have the ring as well, small and in the left column. A tidy-up of their own is still open.
 
 ## Option: one flow model for water and lava
 
