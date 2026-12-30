@@ -24,6 +24,10 @@ test("the final pass calms sub-pixel detail with the last picture", () => {
     assert.match(atmosphere, /vec3 calm\(vec3 c\)/);
     assert.match(atmosphere, /float room = mix\(0\.09, 0\.05, far\);/);
     assert.match(atmosphere, /clamp\(before, c - room, c \+ room\)/);
+    /* What moves near the camera, the figure above all, would let the ground shine through. */
+    ["core.js"].forEach((name) => require("../assets/js/" + name));
+    const farthest = /** @type {any} */ (globalThis).InselAdventure.CameraDistance.zoom(1000, 1), from = Number((atmosphere.match(/share = smoothstep\((\d+\.\d+)/) || [])[1]);
+    assert.ok(from > farthest, from + " m");
     assert.match(atmosphere, /t\.history = \[target\(w, h/);
     assert.match(atmosphere, /u\.uPrevViewProj\.value\.multiplyMatrices\(camera\.projectionMatrix, camera\.matrixWorldInverse\)/);
 });

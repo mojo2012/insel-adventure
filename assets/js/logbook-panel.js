@@ -49,7 +49,7 @@
 
     function create(game) {
         const {
-            boundCode, places, SIGHTS, S, home, BUILDINGS, TOOLS, initAudio, ICONS, closeOtherDialogs, dialogsChanged, toggleInventory
+            boundCode, places, SIGHTS, S, home, BUILDINGS, TOOLS, initAudio, closeOtherDialogs, dialogsChanged, toggleInventory
         } = game;
         const Items = InselAdventure.Items, { Secret } = InselAdventure.ItemAbilities;
         const RECIPES = InselAdventure.Catalogs.recipes;
@@ -252,9 +252,12 @@
             }
         }
         (function buildRail() {
-            $("btnRailBuild").innerHTML = '<span class="tkey">' + InselAdventure.GameSettings.label(boundCode("build")) + '</span>' + ICONS.hammer;
-            $("btnRailInv").innerHTML = '<span class="tkey">' + InselAdventure.GameSettings.label(boundCode("inventory")) + '</span>' + ICONS.backpack;
-            $("btnRailLogbook").innerHTML = '<span class="tkey">' + InselAdventure.GameSettings.label(boundCode("logbook")) + '</span>' + ICONS.logbook;
+            const LEATHER = InselAdventure.LeatherIcons;
+            $("btnRailBuild").innerHTML = '<span class="tkey">' + InselAdventure.GameSettings.label(boundCode("build")) + '</span>' + LEATHER.build;
+            $("btnRailInv").innerHTML = '<span class="tkey">' + InselAdventure.GameSettings.label(boundCode("inventory")) + '</span>' + LEATHER.inventory;
+            $("btnRailLogbook").innerHTML = '<span class="tkey">' + InselAdventure.GameSettings.label(boundCode("logbook")) + '</span>' + LEATHER.logbook;
+            $("btnAct").innerHTML = LEATHER.action;
+            $("btnSettings").innerHTML = LEATHER.settings;
             $("btnRailBuild").addEventListener("click", function () {
                 initAudio();
                 if (S.mode === "playing") {

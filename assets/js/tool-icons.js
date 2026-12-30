@@ -113,6 +113,21 @@
             bar("M8 40L36 12", PALE, 2.4) + shape("M45 3l-4 15-11-11z", STEEL) + shape("M15 33l1 7-8 7-1-6-6-1 7-8z", RUST) + line("M7 41l7-7", INK, 1.6))
     };
 
+    /** A drawing on leather: cream with a dark edge, like the letters on the ring of the map. */
+    function onLeather(/** @type {string} */ body, /** @type {string} */ marks, /** @type {number} */ turn = 0) {
+        return '<svg class="onLeather" viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(' + turn + ' 24 24)"><g class="edge">' + body + '</g><g class="body">' + body + '</g><path class="marks" d="' + marks + '"/></g></svg>';
+    }
+    /** The hammer leans, degrees. */
+    const TILT = 32;
+    /** The round buttons: build, inventory, logbook, action and settings. */
+    InselAdventure.LeatherIcons = {
+        build: onLeather('<path d="M8 8h32v13H8z"/><path d="M20 21h8v23h-8z"/>', "M15 8v13M33 8v13M21 32h6M21 38h6", TILT),
+        inventory: onLeather('<path d="M19 11V7a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v4h-3V8h-4v3z"/><path d="M12 28v14H9a4 4 0 0 1-4-4v-6a4 4 0 0 1 4-4zM36 28v14h3a4 4 0 0 0 4-4v-6a4 4 0 0 0-4-4z"/><path d="M13 21a11 11 0 0 1 22 0v20a3 3 0 0 1-3 3H16a3 3 0 0 1-3-3z"/>', "M13 23c5 5 17 5 22 0M24 24v6M18 43v-8h12v8"),
+        logbook: onLeather('<path d="M11 7h26v31H13c-1.5 0-1.5 3 0 3h24v2H13c-5 0-5-3-5-5V10c0-2 1-3 3-3z"/>', "M14 7v31M20 15h11M20 21h11M20 27h7"),
+        action: onLeather('<path d="M15 27V12c0-4 5-4 5 0v-3c0-4 5-4 5 0v2c0-4 5-4 5 0v4c0-3.5 5-3.5 5 0v14c0 9-4 14-11 14-6 0-9-3-12-9L7 25c-1.5-4 3-5.5 5-2z"/>', "M20 12v11M25 11v12M30 14v9M19 32c3-2 7-2 10 0"),
+        settings: onLeather('<path fill-rule="evenodd" d="M20.5 5h7l1 5 4 2 5-1.5 3.5 6-4 3.500v4l4 3.5-3.5 6-5-1.5-4 2-1 5h-7l-1-5-4-2-5 1.5-3.5-6 4-3.500v-4l-4-3.5 3.5-6 5 1.5 4-2zM24 16a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/>', "M24 13a9 9 0 0 1 9 9")
+    };
+
     if (typeof module !== "undefined" && module.exports) {
         module.exports = InselAdventure.ToolIcons;
     }
