@@ -13,6 +13,8 @@
 
     const FLATTER = 0.1;   // a triangle whose light was more fitting by this gets its own, so that hewn stone stays flat
 
+    const CORNERS = 3;   // of a triangle
+
     /** The key of every shape that has one, how far its corners move. @type {WeakMap<any, any>} */
     const keys = new WeakMap();
     /** Simpler shape of every shape that was asked for. @type {WeakMap<any, any>} */
@@ -43,6 +45,28 @@
         if (key) {
             keys.set(copy, key);
         }
+    }
+
+    /**
+     * The number of the patch every corner belongs to: corners that triangles join, without those that only lie in the same place.
+     * @param {any} index @param {number} count
+     */
+    function patches(index, count) {
+        const first = Uint32Array.from({ length: count }, function (_, c) {
+            return c;
+        });
+        function find(/** @type {number} */ c) {
+            let end = c;
+            while (first[end] !== end) {
+                end = first[end] ?? end;
+            }
+            first[c] = end;
+            return end;
+        }
+        for (let i = 0; index && i < index.count; i++) {
+            first[find(index.getX(i))] = find(index.getX(i - i % CORNERS));   // each to the first of its triangle
+        }
+        return first.map(find);
     }
 
     /** @param {any} THREE @param {any} geometry @param {any} key */
@@ -99,6 +123,8 @@
         /** @type {number[][]} */
         const there = [], /** @type {number[]} */ corners = [], /** @type {[number, number[] | null][]} corner of the file, and its light if that is another */ used = [];
         const uv = geometry.attributes.uv, round = geometry.userData.farRound;   // round: a trunk stays round to the light, however few its sides
+        /* On a body in clothes a corner takes its spot in the picture from its own patch, however close the next one lies. */
+        const patch = uv && geometry.attributes.skinIndex ? patches(index, count) : null;
         const a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3(), side = new THREE.Vector3(), corner = new THREE.Vector3(), other = new THREE.Vector3(), skin = !!geometry.attributes.skinIndex, known = new Map(), total = index ? index.count : count;
         for (let i = 0; i < total; i += 3) {
             const t = [0, 1, 2].map(function (k) {
@@ -115,6 +141,9 @@
                    of a stone stay sharp; texture, paint and bones are right there as well. */
                 let best = c, like = -Infinity, apart = Infinity;
                 (there[c] || (there[c] = placed(c))).forEach(function (o) {
+                    if (patch && patch[o] !== patch[c]) {
+                        return;
+                    }
                     const same = normal.getX(o) * out.x + normal.getY(o) * out.y + normal.getZ(o) * out.z - (moves[o] ? 1 : 0) + (o === c ? 0.02 : 0);
                     /* Where the ends of a texture meet, two are alike but for their place in it. */
                     const way = uv ? Math.abs(uv.getX(o) - uv.getX(c)) + Math.abs(uv.getY(o) - uv.getY(c)) : 0;

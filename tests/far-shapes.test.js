@@ -68,6 +68,26 @@ test("a key can be taken away again, the rest of the file stays", () => {
     assert.ok(withSimpler(bare.pack(), { error: 0.12, tiny: 0.2 }).equals(file));
 });
 
+test("a corner at the seam of a picture stays, for beyond it the picture shows something else", () => {
+    const /** @type {number[][]} */ position = [], /** @type {number[][]} */ picture = [], /** @type {number[]} */ corners = [];
+    /* Two flat halves of a strip, each from another part of the picture; they meet at x = 2. */
+    for (const half of [0, 1]) {
+        for (let x = 0; x < 2; x++) {
+            const first = position.length;
+            for (const [i, k] of /** @type {[number, number][]} */ ([[0, 0], [1, 0], [1, 1], [0, 1]])) {
+                position.push([half * 2 + x + i, k, 0]); picture.push([half * 0.5 + (x + i) * 0.1, k * 0.1]);
+            }
+            corners.push(first, first + 1, first + 2, first, first + 2, first + 3);
+        }
+    }
+    const moved = (/** @type {{ picture?: number[][] }} */ how) => {
+        const { moves } = simplify(position, corners, { error: 0.01, ...how });
+        return position.some((p, i) => p[0] === 2 && Math.abs(moves[i * 3] ?? 0) > 0.1);
+    };
+    assert.ok(moved({}));
+    assert.ok(!moved({ picture }));
+});
+
 test("animals and the figure have a simpler skin over the same bones", () => {
     for (const name of ["animals/deer", "animals/boar", "animals/monkey", "animals/iguana", "animals/horse", "figure/figure"]) {
         let before = 0, after = 0;

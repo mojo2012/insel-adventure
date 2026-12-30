@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Verbessert", title: "Ein neues Gesicht",
+            text: "Deine Figur sieht jetzt aus wie ein richtiger Mensch: mit echtem Gesicht, Bartstoppeln und Händen, die den Griff eines Werkzeugs wirklich umschließen. Gekleidet ist sie wie im 19. Jahrhundert, mit Leinenhemd, Wollweste, Kniehose und Lederstiefeln. Beim Angeln geht außerdem der linke Arm nicht mehr durch den Bauch.",
+            en: { title: "A new face",
+                text: "Your character now looks like a real person: with a real face, stubble and hands that truly close around the handle of a tool. The clothes are those of the 19th century: a linen shirt, a woollen waistcoat, breeches and leather boots. And while fishing the left arm no longer goes through the belly." } },
         { tag: "Verbessert", title: "Weniger Anzeige, mehr Welt",
             text: "Leben, Ausdauer und beim Tauchen die Luft stehen jetzt als schmale Balken nebeneinander links oben, ohne Papier und Zahlen. Hunger und Durst sind zwei runde Zeichen darunter: Der Strich rundherum zeigt, wie viel noch da ist, und wird rot, wenn es knapp wird. Die genauen Zahlen stehen im Inventar. Am Handy ist alles angeordnet wie am Computer, auch hochkant gehalten: die runde Karte rechts oben, Bauen, Inventar und Logbuch links. Das Zahnrad ist jetzt rechts unten, und auch Bücher und Fenster passen hochkant ins Bild.",
             en: { title: "Less display, more world",

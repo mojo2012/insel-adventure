@@ -261,7 +261,7 @@ test("the figure has its joints, and a place in the hand and on the body for eve
                 meshes.push(o);
             }
         });
-        assert.deepEqual(meshes.map((mesh) => mesh.name).sort(), ["cloth", "hair", "leather", "leftFist", "leftOpen", "rightFist", "rightOpen", "skin"]);
+        assert.deepEqual(meshes.map((mesh) => mesh.name).sort(), ["cloth", "hair", "leftFist", "leftOpen", "outfit", "rightFist", "rightOpen", "skin"]);
         for (const mesh of meshes) {
             assert.deepEqual(mesh.skeleton.bones.map((bone) => bone.name), joints);
         }
@@ -282,7 +282,7 @@ test("the own eyes sit in the head of the figure, and what they leave out is all
             left.push(o);
         }
     });
-    assert.deepEqual(left.map((/** @type {any} */ o) => o.name).sort(), ["eye-left", "eye-right", "hair", "skin"]);
+    assert.deepEqual(left.map((/** @type {any} */ o) => o.name).sort(), ["hair", "skin"]);
     assert.equal(eyes.parent, head);
     const at = eyes.getWorldPosition(new THREE.Vector3()), box = new THREE.Box3().setFromObject(file.getObjectByName("skin"));
     assert.ok(box.containsPoint(at), "eyes at " + at.toArray());

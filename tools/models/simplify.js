@@ -7,6 +7,7 @@
  */
 
 const SHRINK = 0.75;   // at least so much of the surface around a corner stays
+const SAME_SPOT = 4000;   // corners closer than one of so many parts of a picture are at the same spot in it
 
 /** @typedef {[number, number, number]} Point */
 /** @typedef {{ cost: number, from: number, to: number, seen: number }} Step */
@@ -67,11 +68,12 @@ class Queue {
 /**
  * How far every corner moves (x, y, z one after the other), and how many triangles are left.
  * error: how far a surface may move. tiny: loose pieces smaller than that vanish.
+ * picture: where every corner is in a picture; at its seams corners stay, for beyond them it shows something else.
  * paint: a colour for every corner; full black to white counts like so many units of length (keep).
  * @param {number[][]} position @param {number[]} corners three for every triangle
- * @param {{ error: number, tiny?: number, paint?: number[][] | undefined, keep?: number }} how
+ * @param {{ error: number, tiny?: number, paint?: number[][] | undefined, keep?: number, picture?: number[][] | undefined }} how
  */
-function simplify(position, corners, { error, tiny = 0, paint, keep = 0 }) {
+function simplify(position, corners, { error, tiny = 0, paint, keep = 0, picture }) {
   /* Corners in one place are one, whatever normal or colour they have there. */
   /** @type {Map<string, number>} */
   const known = new Map();
@@ -85,6 +87,9 @@ function simplify(position, corners, { error, tiny = 0, paint, keep = 0 }) {
     if (number == null) { known.set(key, number = points.push(less(p, [0, 0, 0])) - 1); colors.push(paint?.[i] ?? []); }
     return number;
   });
+  const inPicture = points.map(() => /** @type {Set<string>} */ (new Set()));
+  picture?.forEach((uv, i) => inPicture[place[i] ?? 0]?.add(uv.map((v) => Math.round(v * SAME_SPOT)).join()));
+  const seam = inPicture.map((spots) => spots.size > 1);
   const at = (/** @type {number} */ c) => points[c] ?? /** @type {Point} */ ([0, 0, 0]);
   /** @type {(number[] | null)[]} */
   const triangles = [];
@@ -136,6 +141,7 @@ function simplify(position, corners, { error, tiny = 0, paint, keep = 0 }) {
   const border = points.map((_, c) => keep ? keep * Math.max(0, ...[...around(c)].map((next) => apart(c, next))) : 0);
   const queue = new Queue();
   const offer = (/** @type {number} */ from, /** @type {number} */ to) => {
+    if (seam[from]) return;
     const cost = planesOf(from).distance(planesOf(to), at(to)) + Math.max(keep * apart(from, to), border[from] ?? 0);
     if (cost < error) queue.push({ cost: cost + 1e-6 * Math.hypot(...less(at(from), at(to))), from, to, seen: (changed[from] ?? 0) + (changed[to] ?? 0) });
   };

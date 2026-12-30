@@ -1,7 +1,7 @@
 "use strict";
 /*
  * Reads a .glb file, takes a shape key and writes it again. Only for files with shapes
- * and bones, as they are in assets/models and assets/scenes: no pictures, no animations.
+ * and bones, as they are in assets/models and assets/scenes, pictures in the file included: no animations.
  */
 const fs = require("node:fs");
 
@@ -13,7 +13,7 @@ class GlbFile {
     const length = file.readUInt32LE(12);
     this.json = JSON.parse(file.toString("utf8", 20, 20 + length));
     this.body = file.subarray(28 + length);
-    if (this.json.images || this.json.animations) throw new Error("a file with pictures or animations");
+    if (this.json.animations) throw new Error("a file with animations");
   }
   /** @param {string} path */
   static open(path) { return new GlbFile(fs.readFileSync(path)); }
@@ -110,6 +110,13 @@ class GlbFile {
       if (shape.indices != null) shape.indices = keep(shape.indices, 34963);
     }
     for (const skin of json.skins || []) if (skin.inverseBindMatrices != null) skin.inverseBindMatrices = keep(skin.inverseBindMatrices, undefined);
+    for (const image of json.images || []) {
+      if (image.bufferView == null) continue;
+      const view = this.json.bufferViews[image.bufferView], from = view.byteOffset || 0, bytes = this.body.subarray(from, from + view.byteLength), gap = -bytes.length & 3;
+      image.bufferView = json.bufferViews.push({ buffer: 0, byteOffset: size, byteLength: bytes.length }) - 1;
+      parts.push(bytes, Buffer.alloc(gap));
+      size += bytes.length + gap;
+    }
     json.buffers = [{ byteLength: size }];
     const text = Buffer.from(JSON.stringify(json)), head = Buffer.concat([text, Buffer.alloc(-text.length & 3, 32)]);
     const start = Buffer.alloc(20), middle = Buffer.alloc(8);

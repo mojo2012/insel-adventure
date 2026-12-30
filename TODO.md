@@ -321,7 +321,8 @@ water and shaders stay rules, with their numbers as data.
       file.
 - [x] Tools in the hand, fruit and finds as files (`assets/models/tools`, `food`, `finds`).
 - [x] Campfire, cooking gear, old hut and house, mat, fish trap and the pieces of a base as files.
-- [ ] Animals and the figure, with their skeleton, once somebody draws better ones.
+- [x] A more lifelike figure, in clothes of the 19th century (Microsoft Rocketbox).
+- [ ] Animals, with their skeleton, once somebody draws better ones.
 - [x] Caves, mines and the settlement of the miners as scene files (`assets/scenes/`, `place-scenes.js`): one
       object each, properties for finds, obstacles, paintings,
       solid boxes, signs, shrubs, veins of ore and what is only there until something has happened.
