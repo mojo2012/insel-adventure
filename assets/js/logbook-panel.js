@@ -192,7 +192,7 @@
                 b.classList.toggle("active", active);
                 b.setAttribute("aria-selected", active ? "true" : "false");
             });
-            $("logTasks").hidden = logTab !== "tasks";
+            $("logTasks").hidden = $("logNext").hidden = logTab !== "tasks";
             $("logDiscoveries").hidden = logTab !== "discoveries";
             $("logNotes").hidden = logTab !== "notes";
             const objs = game.hud.goals.list;
@@ -221,6 +221,10 @@
             (o.progress ? ' <span class="prog">' + o.progress + "</span>" : "") +
             "</span></div>";
                 }).join("");
+                const next = objs.find((/** @type {any} */ o) => !o.done);
+                $("logNext").innerHTML = "<h3>" + (next ? phrase("logbookPanel.next") : phrase("logbookPanel.allDone")) + "</h3>" +
+                    (next ? "<p>" + next.text + (next.progress ? ' <span class="prog">' + next.progress + "</span>" : "") + "</p>" : "") +
+                    '<div class="vBar"><div class="vFill" style="width:calc(100% * ' + doneCount + " / " + objs.length + ')"></div></div><p class="logIntro">' + phrase("logbookPanel.tasksDone", { doneCount, count: objs.length }) + "</p>";
             } else if (logTab === "discoveries") {
                 const kinds = { place: phrase("logbookPanel.place"), find: phrase("logbookPanel.find"), recipe: phrase("logbookPanel.recipe"), milestone: phrase("logbookPanel.milestone") };
                 $("logDiscIntro").textContent = S.discoveries.length

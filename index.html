@@ -96,13 +96,13 @@
   /* ---------- HUD: minimap (looks and large map: fieldbook.css) ---------- */
   #minimap { position: relative; width: 230px; height: 230px; cursor: pointer; }
   /* Wide screens: the map with its ring in the top right corner, the
-     three leather patches left of the tool belt where there is room. */
+     three leather buttons to the left of it, as on a phone. */
   @media (min-width: 901px) and (min-height: 521px) {
     #minimap:not(.expanded) { position: fixed; top: max(8px, env(safe-area-inset-top)); right: 10px; width: 256px; height: 256px; }
+    #hudLeft > #rail { position: fixed; flex-direction: row; gap: 6px; top: max(12px, env(safe-area-inset-top)); right: 276px; }
   }
   @media (min-width: 1560px) and (min-height: 521px) {
-    #hudLeft > #rail { position: fixed; flex-direction: row; gap: 6px; right: calc(50% + 514px); bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 23px); }
-    #hudBottomLeft { max-width: calc(50vw - 710px); }
+    #hudBottomLeft { max-width: calc(50vw - 530px); }
     #hudBottomLeft > #buildInfo { white-space: normal; }
   }
 
@@ -203,7 +203,7 @@
     color: #fbeedb; font-size: 11.5px; font-weight: 700; line-height: 1.35;
   }
 
-  /* ---------- dialogs: which one is open; their looks are in fieldbook.css ---------- */
+  /* ---------- dialogs: which one is open; their looks are in case.css ---------- */
   .dlg { display: none; }
   .dlg.open, .open > .dlg { display: flex; }
   /* While a dialog is open, hints and running jobs step aside. */
@@ -211,28 +211,8 @@
   body.dialogOpen #craftHome { display: none; }
   @media (max-width: 860px) and (orientation: landscape) { body.dialogOpen #actions, body.dialogOpen #joy { display: none; } }
   @media (pointer: coarse) { body.dialogOpen #actions, body.dialogOpen #joy { display: none; } }
-  /* While the storage panel is open, the map goes and messages
-     join the left column, so none of them can slide under the panel. The room/chat
-     panel and the debug meter step aside for every dialog. */
+  /* The room/chat panel and the debug meter step aside for every dialog. */
   body.dialogOpen #mpHud, body.dialogOpen #perfMeter { display: none; }
-  body[data-dialog="storage"] #toast {
-    position: static; transform: none; left: auto; right: auto; top: auto; bottom: auto;
-    width: fit-content; max-width: min(320px, calc(100vw - 24px));
-    flex: 0 1 auto; min-height: 0; overflow: hidden;
-  }
-  body[data-dialog="storage"] #minimap { display: none; }
-  body[data-dialog="storage"] #toast { display: none; text-align: left; }
-  body[data-dialog="storage"] #toast.show { display: block; opacity: 1; }
-  /* The expanded map is the only panel on screen. */
-  body[data-dialog="map"] #hudLeft > :not(#minimap),
-  body[data-dialog="map"] :is(#hudBottomLeft, #toolbelt, #actions, #joy) { display: none; }
-  @media (max-width: 860px) and (orientation: landscape) {
-    body[data-dialog="storage"] :is(#rail, #vitals) { display: none; }
-    /* The toast takes the strip above the panel. */
-    body[data-dialog="storage"] #toast {
-      max-height: 34px; padding: 5px 12px; font-size: 13px; line-height: 1.25; border-radius: 14px;
-    }
-  }
 
   /* ---------- the four buttons A, B, X, Y (four-buttons.js): a diamond for the right thumb,
      shown for fingers and for a gamepad; mouse and keyboard do without ---------- */
@@ -259,13 +239,6 @@
   body.placing #btnTorch { display: none !important; }
   #prompt .lack { color: #ff9a86; font-weight: 800; }
 
-  /* ---------- cabinet storage panel ---------- */
-  #storagePanel {
-    /* Right side, never reaching into the left HUD column. */
-    position: fixed; right: 14px; z-index: 9;
-    width: min(470px, calc(100vw - 356px)); max-height: calc(100dvh - 150px);
-    bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 86px);
-  }
   /* ---------- crafting / construction progress ----------
      Bottom slot of the left column, above the tool belt. A long
      queue scrolls inside the panel instead of growing over the
@@ -407,7 +380,6 @@
     #topBar { display: flex; }
     #topBar { top: auto; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 14px); }
   }
-  body[data-dialog="map"] #topBar { display: none; }
   #btnSettings {
     width: 46px; min-height: 46px; padding: 0; border-radius: 14px;
     border: 1px solid rgba(255,217,122,.65);
@@ -578,11 +550,6 @@
     #rail { flex-direction: row; gap: 8px; }
     .railBtn { width: 50px; height: 50px; border-radius: 14px; }
     #actions { bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 90px); }
-    #storagePanel {
-      left: 8px; right: 8px; width: auto;
-      bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 78px);
-      max-height: calc(100dvh - 190px);
-    }
     /* What waits in the queue is listed in the build panel. */
     #craftHome .craftQueue { display: none; }
     #toast { font-size: 15px; border-radius: 18px; }
@@ -631,13 +598,6 @@
     .toolSlot svg { width: 26px; height: 26px; }
     #craftHome .craftQueue { display: none; }
     #toast { font-size: 14px; border-radius: 16px; padding: 7px 14px; }
-    #storagePanel { bottom: 10px; max-height: calc(var(--H) - 20px); left: auto; right: 12px; width: min(430px, calc(var(--W) - 236px)); z-index: 9; }
-    body[data-dialog="storage"] :is(#rail, #toolbelt) { display: none; }
-    /* The panel takes the right side; the stack keeps the strip
-       left of it, with vitals and messages only. */
-    body[data-dialog="storage"] #hudLeft { max-width: calc(var(--W) - 454px); }
-    body[data-dialog="storage"] #vitals { display: block; }
-    body[data-dialog="storage"] #toast { font-size: 12.5px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .low:is(.vital, .need) { animation: none; }
@@ -645,6 +605,7 @@
 </style>
 <link rel="stylesheet" href="assets/css/fonts.css">
 <link rel="stylesheet" href="assets/css/fieldbook.css">
+<link rel="stylesheet" href="assets/css/case.css">
 <link rel="stylesheet" href="assets/css/hud.css">
 </head>
 <body class="menuOpen">
@@ -702,6 +663,7 @@
     <svg id="mapRose" viewBox="-74 -96 148 170" aria-hidden="true" fill="none" stroke="#241a12" stroke-width="1.3"><g filter="url(#ink)"><path d="M0 0L6 -14L0 -38Z" fill="#241a12" transform="rotate(45)"/><path d="M0 0L-6 -14L0 -38Z" transform="rotate(45)"/><path d="M0 0L6 -14L0 -38Z" fill="#241a12" transform="rotate(135)"/><path d="M0 0L-6 -14L0 -38Z" transform="rotate(135)"/><path d="M0 0L6 -14L0 -38Z" fill="#241a12" transform="rotate(225)"/><path d="M0 0L-6 -14L0 -38Z" transform="rotate(225)"/><path d="M0 0L6 -14L0 -38Z" fill="#241a12" transform="rotate(315)"/><path d="M0 0L-6 -14L0 -38Z" transform="rotate(315)"/><path d="M0 0L9 -18L0 -60Z" fill="#241a12" transform="rotate(0)"/><path d="M0 0L-9 -18L0 -60Z" transform="rotate(0)"/><path d="M0 0L9 -18L0 -60Z" fill="#241a12" transform="rotate(90)"/><path d="M0 0L-9 -18L0 -60Z" transform="rotate(90)"/><path d="M0 0L9 -18L0 -60Z" fill="#241a12" transform="rotate(180)"/><path d="M0 0L-9 -18L0 -60Z" transform="rotate(180)"/><path d="M0 0L9 -18L0 -60Z" fill="#241a12" transform="rotate(270)"/><path d="M0 0L-9 -18L0 -60Z" transform="rotate(270)"/><circle r="64"/><circle r="68"/></g><text y="-78" text-anchor="middle" font-family="Special Elite, monospace" font-size="19" fill="#241a12" stroke="none">N</text></svg>
     <p class="hand" id="mapGoal"></p>
   </div>
+  <h2 id="mapTitle" data-text="page.map"></h2>
   <span class="maplbl" id="mapLabel">M</span>
   <button class="mapBtn cross" id="btnMapClose" type="button" data-text-label="page.closeMap">✕</button>
   <button class="mapBtn" id="btnMapIn" type="button" data-text-label="page.zoom">+</button>
@@ -748,11 +710,12 @@
 
 
 <div id="invOverlay">
-  <div id="invPanel" class="dlg book" role="dialog" data-text-label="page.inventory2">
-    <div id="invTabs" class="slips" role="tablist" data-text-label="page.inventoryCategories"></div>
+  <div id="invPanel" class="dlg wide" role="dialog" data-text-label="page.inventory2">
+    <div class="dlgHead"><h2 data-text="page.inventory2"></h2>
+      <div id="invTabs" class="tabs" role="tablist" data-text-label="page.inventoryCategories"></div>
+      <button class="dlgClose" id="btnInvClose" type="button" data-text-label="page.closeInventory">✕</button></div>
+    <div class="pages">
     <div class="pageL">
-      <div class="dlgHead"><h2 data-text="page.inventory2"></h2>
-        <button class="dlgClose" id="btnInvClose" type="button" data-text-label="page.closeInventory">✕</button></div>
       <div class="dlgBody"><div id="invGrid"></div></div>
     </div>
     <div class="pageR">
@@ -766,19 +729,21 @@
       <h3 id="findsTitle"></h3>
       <div class="dlgBody"><div id="findsList"></div></div>
     </div>
+    </div>
   </div>
 </div>
 
 <div id="logOverlay">
-  <div id="logPanel" class="dlg note" role="dialog" data-text-label="page.logbook2">
+  <div id="logPanel" class="dlg wide" role="dialog" data-text-label="page.logbook2">
     <div class="dlgHead"><h2 data-text="page.logbook2"></h2>
-      <button class="dlgClose" id="btnLogClose" type="button" data-text-label="page.closeLogbook">✕</button></div>
-    <div id="logTabs" role="tablist" data-text-label="page.logbookChapters">
+    <div id="logTabs" class="tabs" role="tablist" data-text-label="page.logbookChapters">
       <button class="logTab" type="button" role="tab" data-logtab="tasks" aria-selected="true" data-text="page.tasks"></button>
       <button class="logTab" type="button" role="tab" data-logtab="discoveries" aria-selected="false" data-text="page.discoveries"></button>
       <button class="logTab" type="button" role="tab" data-logtab="notes" aria-selected="false" data-text="page.notes"></button>
     </div>
-    <div class="dlgBody">
+      <button class="dlgClose" id="btnLogClose" type="button" data-text-label="page.closeLogbook">✕</button></div>
+    <div class="pages">
+    <div class="dlgBody inset">
       <section id="logTasks">
         <p class="logIntro" id="logTasksIntro"></p>
         <div id="objList"></div>
@@ -793,11 +758,13 @@
         <div class="logNoteFoot"><span data-text="page.closeEsc"></span><span id="logNotesCount"></span></div>
       </section>
     </div>
+    <aside class="inset" id="logNext"></aside>
+    </div>
   </div>
 </div>
 
 <div id="findOverlay">
-  <div id="findCard" class="card sheet" role="dialog" aria-labelledby="findName">
+  <div id="findCard" class="card case" role="dialog" aria-labelledby="findName">
     <div class="kicker" id="findKicker"></div>
     <h2 id="findName"></h2>
     <p id="findText"></p>
@@ -806,7 +773,7 @@
 </div>
 
 <div id="pitOverlay">
-  <div id="pitPanel" class="dlg sheet" role="dialog" data-text-label="page.hole">
+  <div id="pitPanel" class="dlg case" role="dialog" data-text-label="page.hole">
     <div class="dlgHead"><h2 id="pitTitle" data-text="page.hole"></h2>
       <button class="dlgClose" id="btnPitClose" type="button" data-text-label="page.closeMenu">✕</button></div>
     <div class="dlgBody">
@@ -817,35 +784,40 @@
   </div>
 </div>
 
+<!-- The round buttons at the edge of the one dialog (dialog-case.js): one for each of its pages. -->
+<nav id="caseTabs" role="tablist" data-text-label="page.menus"></nav>
+
 <div id="joy" data-text-label="page.controls"><div id="joyKnob"></div></div>
 
-<div id="buildPanel" class="dlg book" role="dialog" data-text-label="page.buildCraft">
-  <div id="buildTabs" class="slips" role="tablist" data-text-label="page.buildCategories"></div>
+<div id="buildPanel" class="dlg wide" role="dialog" data-text-label="page.buildCraft">
+  <div class="dlgHead"><h2 data-text="page.buildCraft2"></h2>
+    <div id="buildTabs" class="tabs" role="tablist" data-text-label="page.buildCategories"></div>
+    <button class="dlgClose" id="btnBuildClose" type="button" data-text-label="page.closeBuildMenu">✕</button></div>
+  <div class="pages">
   <div class="pageL">
-    <div class="dlgHead"><h2 data-text="page.buildCraft2"></h2>
-      <button class="dlgClose" id="btnBuildClose" type="button" data-text-label="page.closeBuildMenu">✕</button></div>
-    <p class="hand" id="buildIntro"></p>
+    <p id="buildIntro"></p>
     <div id="buildTiers" role="group" data-text-label="page.material" hidden></div>
     <div class="dlgBody" id="buildCards"></div>
   </div>
   <div class="pageR">
     <div id="buildDrawing" aria-hidden="true"></div>
-    <h3 class="inked" id="buildName"></h3>
+    <h3 id="buildName"></h3>
     <div class="dlgBody" id="buildText" aria-live="polite">
       <p id="buildDesc"></p>
-      <ul class="hand" id="buildCosts"></ul>
+      <ul id="buildCosts"></ul>
       <p id="buildFacts"></p>
       <p id="buildNeed"></p>
     </div>
     <div id="buildJobs"></div>
     <button class="strip" id="btnBuildDo" type="button"></button>
   </div>
+  </div>
 </div>
 
-<div id="storagePanel" class="dlg sheet" role="dialog" data-text-label="page.cabinet">
+<div id="storagePanel" class="dlg wide" role="dialog" data-text-label="page.cabinet">
   <div class="dlgHead"><h2 id="storageTitle" data-text="page.cabinet"></h2>
     <button class="dlgClose" id="btnStorageClose" type="button" data-text-label="page.closeCabinet">✕</button></div>
-  <div class="dlgBody">
+  <div class="dlgBody inset">
   <p><span id="storageCapacity"></span><br>
   <span data-text="page.eachSlotHoldsUp"></span></p>
   <div class="storageHead"><span data-text="page.kind"></span><span data-text="page.store"></span><span data-text="page.takeOut"></span></div>
@@ -891,7 +863,7 @@
 </div>
 
 <div class="overlay" id="menuOverlay">
-  <div class="card note"><div class="cardBody">
+  <div class="card case"><div class="cardBody">
     <div class="menuTitle inked"><p class="typed" data-text="page.stranded"></p>
     <h1 data-text="page.inselAdventure"></h1></div>
     <div class="mpRow">
@@ -920,10 +892,10 @@
 </div>
 
 <div id="helpOverlay">
-  <div id="helpPanel" class="dlg sheet" role="dialog" aria-modal="true" data-text-label="page.helpControls2">
+  <div id="helpPanel" class="dlg wide" role="dialog" aria-modal="true" data-text-label="page.helpControls2">
     <div class="dlgHead"><h2 data-text="page.helpControls2"></h2>
       <button class="dlgClose" id="btnHelpClose" type="button" data-text-label="page.closeHelp">✕</button></div>
-    <div class="dlgBody">
+    <div class="dlgBody inset">
       <section class="helpGroup"><h3 class="helpHeading" data-text="page.movingLookingAround"></h3>
       <div class="controls">
         <div data-text="page.walkAroundArrowKeys"></div>
@@ -1002,16 +974,16 @@
 
 
 <div id="settingsOverlay">
-  <div id="settingsPanel" class="dlg sheet" role="dialog" aria-modal="true" data-text-label="page.settings">
-      <div class="slips" id="settingsTabs" role="tablist" data-text-label="page.settings">
+  <div id="settingsPanel" class="dlg wide" role="dialog" aria-modal="true" data-text-label="page.settings">
+    <div class="dlgHead"><h2 data-text="page.settings"></h2>
+      <div class="tabs" id="settingsTabs" role="tablist" data-text-label="page.settings">
         <button type="button" class="active" role="tab" data-tab="general" aria-selected="true" data-text="page.general"></button>
         <button type="button" class="" role="tab" data-tab="graphics" aria-selected="false" data-text="page.graphics"></button>
         <button type="button" class="" role="tab" data-tab="keys" aria-selected="false" data-text="page.keyBindings"></button>
         <button type="button" class="" role="tab" data-tab="multiplayer" aria-selected="false">Multiplayer</button>
       </div>
-    <div class="dlgHead"><h2 data-text="page.settings"></h2>
       <button class="dlgClose" id="btnSettingsClose" type="button" data-text-label="page.closeSettings">✕</button></div>
-    <div class="dlgBody">
+    <div class="dlgBody inset">
       <section class="setGroup" data-tab="general" aria-labelledby="setLanguageHead">
         <h3 class="setHeading" id="setLanguageHead" data-text="page.language"></h3>
         <div class="qualityRow" id="languageRow" role="group" data-text-label="page.language">
@@ -1052,7 +1024,7 @@
       <input class="mpInput" id="mpChatInput" type="text" maxlength="160" data-text-placeholder="page.messageEveryone" autocomplete="off">
       <button class="mpBtn ghost" id="btnMpChatSend" type="button" data-text="page.send"></button>
     </div>
-    <div class="mpRow" style="justify-content:space-between">
+    <div class="mpRow">
       <button class="mpBtn ghost" id="btnMpLeave" type="button" hidden data-text="page.disconnect"></button>
     </div>
           </div>
@@ -1117,7 +1089,6 @@
       <section class="setGroup" data-tab="general" aria-labelledby="setGameHead">
         <h3 class="setHeading" id="setGameHead" data-text="page.game"></h3>
         <div class="setActions">
-          <button type="button" class="setBtn" id="btnSettingsHelp" data-text="page.helpControls2"></button>
           <button type="button" class="setBtn danger" id="btnRestart" data-text="page.restart"></button>
           <button type="button" class="setBtn" id="btnQuit" data-text="page.quitGame"></button>
         </div>
@@ -1128,7 +1099,7 @@
 </div>
 
 <div class="overlay" id="endOverlay">
-  <div class="card sheet"><div class="cardBody">
+  <div class="card case"><div class="cardBody">
     <div class="kicker" id="endKicker" data-text="page.made"></div>
     <h1 id="endTitle" data-text="page.made2"></h1>
     <p class="story" id="endStory"></p>
@@ -1140,7 +1111,7 @@
 
 
 <div class="overlay" id="restartOverlay" role="dialog" aria-modal="true" aria-labelledby="restartTitle">
-  <div class="card sheet"><div class="cardBody">
+  <div class="card case"><div class="cardBody">
     <div class="kicker" data-text="page.restart2"></div>
     <h1 id="restartTitle" data-text="page.reallyRestart"></h1>
     <p class="story" data-text="page.currentSavedGameWill"></p>
@@ -1460,6 +1431,7 @@
 <script src="assets/js/player-climbing.js"></script>
 <script src="assets/js/interaction-prompt.js"></script>
 <script src="assets/js/smooth-look.js"></script>
+<script src="assets/js/chase-camera.js"></script>
 <script src="assets/js/four-buttons.js"></script>
 <script src="assets/js/player-input.js"></script>
 <script src="assets/js/save-game.js"></script>
@@ -1496,6 +1468,7 @@
 <script src="assets/js/part-building.js"></script>
 <script src="assets/js/game-hud.js"></script>
 <script src="assets/js/logbook-panel.js"></script>
+<script src="assets/js/dialog-case.js"></script>
 <script src="assets/js/dialog-desk.js"></script>
 <script src="assets/js/tool-icons.js"></script>
 <script src="assets/js/inventory-panel.js"></script>

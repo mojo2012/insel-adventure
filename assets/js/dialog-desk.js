@@ -72,6 +72,10 @@
                 game.restart.closeRestartDialog();
             } }
         };
+        const pages = InselAdventure.DialogCase.create({ S, initAudio, boundCode, open: {
+            inventory: () => toggleInventory(true), build: () => game.work.toggleBuild(true), logbook: () => game.logbook.toggleLogbook(true),
+            map: () => game.minimap.toggleMap(true), settings: () => toggleSettings(true), help: () => toggleHelp(true)
+        } });
         function closeOtherDialogs(keep) {
             Object.keys(DIALOGS).forEach(function (name) {
                 if (name !== keep && DIALOGS[name].shown()) {
@@ -91,13 +95,14 @@
             }
             document.body.classList.toggle("dialogOpen", open.length > 0);
             document.body.dataset.dialog = open[0] || "";
+            pages.refresh(open[0] || "");
             const craft = $("craftPanel"), slot = open[0] === "build" ? $("buildJobs") : $("craftHome");
             if (craft.parentNode !== slot) {
                 slot.appendChild(craft);
             }
             game.input.mouseFollowsDialogs();
         }
-        /* Help (from the settings, or the ? key): the full controls list
+        /* Help (a page of the leather dialog, or the ? key): the full controls list
            that used to overload the start screen. One dialog at a time like
            the others, and it works on the start screen too. */
         let helpOpen = false;
@@ -127,7 +132,7 @@
             }
         });
         /* Settings (Esc, or the gear on touch screens): graphics quality, key
-           bindings, help, restart and quitting back to the start menu. One
+           bindings, restart and quitting back to the start menu. One
            dialog at a time like the others, on the start screen too. */
         let settingsOpen = false;
         let bindingCapture = null;   // action id waiting for its new key
@@ -472,9 +477,6 @@
             $("keyBindStatus").textContent = phrase("dialogDesk.allKeysBackTheir");
             renderSettings();
         });
-        $("btnSettingsHelp").addEventListener("click", function () {
-            toggleHelp(true);
-        });
         $("btnQuit").addEventListener("click", quitToMenu);
         refreshHelpKeys();
         function toggleInventory(force) {
@@ -510,7 +512,7 @@
             },
             get bindingCapture() {
                 return bindingCapture;
-            }, captureBinding, toggleSettings, toggleInventory
+            }, captureBinding, toggleSettings, toggleInventory, turnPage: pages.turn, pageKey: pages.key
         };
     }
 

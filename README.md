@@ -129,10 +129,19 @@ Only one dialog is ever open: every opener calls `closeOtherDialogs(name)` and
 (the part that scrolls). Running craft jobs move into the build panel while it
 is open; `body[data-dialog]` lets the HUD step aside.
 
-All of them look like the worn field book of a traveller around 1900
-(`assets/css/fieldbook.css`): build menu and inventory are an open book, start
-menu and logbook a leather notebook, the rest loose torn sheets. On phones the
-book has one page. Papers and planks are pictures in `assets/ui`, made by
+Inventory, building, logbook, map, settings, help and an open cabinet are the
+pages of one leather dialog: each is a `.dlg.wide` (the map: `#minimap.expanded`)
+in the same place, and the round buttons at its left edge (`#caseTabs`,
+`dialog-case.js`) open the others without closing it. Their list, with drawing
+and key, is `pages` in `assets/js/data/display.js`. The keys of the pages work
+inside the dialog as well; on the gamepad LB and RB turn the pages and B closes.
+On the start screen only settings and help are there. Choices, finds, start menu,
+restart and end are small windows of the same leather (`.case`).
+
+The look is in `assets/css/case.css`: sizes as `--caseW`, `--caseH`, `--tab`,
+colours of writing as `--ink`, `--soft`, `--line`, `--red`, which mean something
+else on paper. Paper, map and loading screen are in `assets/css/fieldbook.css`.
+Leather, papers and planks are pictures in `assets/ui`, made by
 `tools/bake-paper.py`; the fonts are embedded in `assets/css/fonts.css`
 because Firefox refuses font files when the page is opened from disk (licenses
 in `FONT-LICENSES.txt` next to it).
@@ -695,7 +704,7 @@ is worked segment by segment with the axe or the saw (`E`): every
 cut removes one visible segment (the trunk, its branches and its
 collision capsule shorten; the crown goes first) and yields wood,
 until only the stump remains. Holding `E` (the touch action button,
-gamepad `A`) repeats work such as sawing, chopping, hammering and
+gamepad `B`) repeats work such as sawing, chopping, hammering and
 gathering while a valid target of the same kind stays in reach with
 the same tool; releasing, switching tools, opening a dialog or
 walking stops it, and a denied repeat (exhausted, target gone)
@@ -860,8 +869,7 @@ flow in a left column (`#hudLeft` in `index.html`), so whatever grows
 pushes the panels below it or scrolls inside its own slot. On wide
 screens the small map is a round one in a leather ring at the top right (north on top,
 the four directions and a red arrow to the waypoint on the ring, a light cone for the
-camera) with the clock below it, build, inventory and logbook stand left of the tool belt
-(from 1560 px), the centre messages (warning,
+camera) with the clock below it, build, inventory and logbook stand beside the map as on a phone, the centre messages (warning,
 toast, save note) use fixed slots with reserved heights
 between the column and the map, and the prompt stands
 right of the column above the tool belt; under 900 px wide they join
@@ -871,11 +879,8 @@ build, inventory, logbook and gear (there is no Esc) beside it, below them the r
 under the vitals. For the right thumb there are the four buttons A, B, X and Y (`four-buttons.js`), the same as on a
 gamepad, for which they show on every screen. All are round leather (`button.webp`, drawings: `LeatherIcons` in `tool-icons.js`). FPS and build
 info stack in the bottom-left corner, and the tool belt is capped so
-it never grows under them. The open book of build menu and inventory covers
-the HUD, only messages stay on its lower edge. While the storage panel is open,
-the map goes, clock and messages join the column and the
-room/chat panel steps aside; the expanded map hides every other
-panel. The slim bar at the bottom
+it never grows under them. While the leather dialog is
+open, the HUD goes and only messages stay on its lower edge. The slim bar at the bottom
 shows only your hand and tools (keys `0`-`9`, `Q` cycles on to the
 trowel and machete; the belt scrolls so the equipped tool stays
 visible on narrow screens); food and resources live in the
@@ -883,19 +888,14 @@ inventory (key `I`), a Factorio-style grid with category tabs -
 Alle (all), Nahrung (food), Materialien (materials), Werkzeuge
 (tools), Baustoffe (building materials), Sonstiges (other) - with
 icons, counts, empty slots and per-item actions (eat, equip,
-drink/fill, craft). The whole tab slip takes the click, not only its
-text: the book pages reach up over the slips' lower half, so they take
-no clicks themselves, only their buttons and scrolling parts do (the
-build menu tabs work the same). Inventory icons, in the grid and in
-the detail view, keep their real colours lifted a little on the
-paper; the brown-ink drawing remains for the build menu and the
-other dialogs. Items never found yet (rare bonus materials,
+drink/fill, craft). Items lie on chips of paper as on the tool belt and keep their
+real colours. Items never found yet (rare bonus materials,
 hunted meat) have no slot at all until their first find, then stay
 visible even at zero count; the same discovery rule applies to the
 cabinet panel. The icon rail
-on the left opens the build menu (`B`), the inventory (`I`) and
+opens the build menu (`B`), the inventory (`I`) and
 opens the logbook ("Logbuch", `L`). There is no permanent side task
-list any more: the logbook is a notebook overlay with three tabs -
+list any more: the logbook is a page of the dialog with three tabs -
 "Aufgaben" (current and completed objectives with progress),
 "Entdeckungen" (discovered places, finds, recipes and milestones,
 each with the game day and season it happened on; entries an older
@@ -926,7 +926,7 @@ shows the frame rate averaged over half-second windows.
 | Middle mouse button | Capture the mouse to look around without holding a button; again or Esc releases it. Dialogs release it while they are open |
 | Left click | Does what E does, from where the player stands (E steps up to the target); held it repeats the work, dragging looks around instead. Bow and spear: a click draws and looses, holding aims |
 | Mouse wheel | Camera distance (starts at 6.7 m, nearest 4 m); all the way in: first-person view |
-| Gamepad | Left stick move, right stick look, A action (E), B jump, X collect (F), Y crouch; what they do in the water, climbing, building and aiming stands in `data/four-buttons.js`. a choice (G, a pit, a bed, a piece of the base) stands on A, X and Y instead of in its panel, B leaves it; View opens the choice, turns its pages and then puts sit down, eat and torch on the same four; LT collect, RT aim, LB/RB cycle tools; autofocuses like keys and touch |
+| Gamepad | Left stick move, the camera turns along behind the figure; right stick look (standing it stays as it was turned), A jump, B action and collect in one (E and F), X run (held, or tapped once until standing still), Y crouch; what they do in the water, climbing, building and aiming stands in `data/four-buttons.js`. a choice (G, a pit, a bed, a piece of the base) stands on A, X and Y instead of in its panel, B leaves it; View opens the choice, turns its pages and then puts sit down, eat and torch on the same four; LT collect, RT aim, LB/RB cycle tools; autofocuses like keys and touch |
 | E | Interact (collecting is F, see below): chop, dig, drink, open cabinet or chest, smash boulder, sleep (at a mat, bed, hut or house it opens the sleep-duration dialog, by day or night); at a dug hole it opens the pit menu (plant fruit / dig for water / fill the pit in / cancel, number keys choose, Esc leaves); cast/reel the fishing rod; mine a steep rock face with the hammer; draw and loose the bow and wind up and throw the spear (hold/release, white flight-path line with landing ring), thrust the spear at close game, cut reeds/tall grass with the sickle, prune branches or cut grass with the machete, small-dig with the trowel; cut birch bark with the knife at a birch; make birch glue at a campfire; fire bricks at a furnace; make charcoal at a kiln; smelt and forge at a forge; smoke fish, meat and crab at a smokehouse; boil salt at a salt pan; lay a fish trap in shallow water with an empty hand (emptying it is F); grill, fry in the pan or bake bread at a campfire (`E` asks when several dishes are possible); till and sow with the hoe, harvest grain and mow tall grass with the scythe; search the seabed while diving; on a palm it harvests coconuts in the crown and never slides down; at a lying trunk it cuts off one segment with the equipped axe or saw |
 | G | Choice menu where more than one action is possible; on a trunk it offers harvesting (palms), deliberately sliding down, leaning a ladder on or taking it down again (also at a rock face, stacked on high rock), and up in the crown tying or untying a rope |
 | S / arrow down (while climbing) | Climb down slowly; on a palm this, G, or the touch descend button is the way down, never E |
@@ -950,9 +950,9 @@ shows the frame rate averaged over half-second windows.
 | Space | Jump; at walking pace you land on stones, stumps and lying trunks up to about 1.2 m, a sprint carries you across; in front of a ledge (up to about 2.9 m) you grab its edge and pull yourself up |
 
 On touch devices: virtual joystick (bottom left) to move, swipe to look
-around, tap the tool belt to equip hand/tools, use the left icon rail
+around, tap the tool belt to equip hand/tools, use the icon rail beside the map
 for building, inventory and the plan panel, and the on-screen shortcut
-buttons (right) for the context action, collecting, eating, sitting down and jumping;
+buttons (right) for jumping, the context action (which also collects), running and crouching;
 while swimming, extra "Tauchen"/"Auftauchen" buttons dive and rise, and
 while a building piece is chosen, "Bauen", "Drehen", "Anderes Teil" and
 "Fertig" take their place; while climbing a trunk a "Hinunterrutschen" button (plus "Auswahl")
@@ -1518,6 +1518,8 @@ Three.js dependency and can be tested in Node.
   save-repository.js
 - `assets/js/smooth-look.js` — `SmoothLook`: the view follows mouse and finger softly, so that
   slow movements aslant are a line and no staircase, and a slow mouse turns it more finely; fast ones stay direct (`mouse` in `data/camera.js`)
+- `assets/js/chase-camera.js` — `ChaseCamera`: with the gamepad the camera turns along behind the
+  figure; standing still the right stick turns it (`chase` in `data/camera.js`)
 - `assets/js/player-input.js` — `PlayerInput`: keyboard, mouse, touch and
   gamepad, looking around, crouching and jumping, and the buttons of the page
 - `assets/js/four-buttons.js` — `FourButtons`: A, B, X and Y on the screen and on the
@@ -1587,6 +1589,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/tool-icons.js` — `ToolIcons`: the ink drawings of tools and weapons.
 - `assets/js/inventory-panel.js` — `InventoryPanel`: icons, tool belt and the
   inventory
+- `assets/js/dialog-case.js` — `DialogCase`: the round buttons at the edge of the
+  leather dialog, and changing between its pages by key and gamepad
 - `assets/js/dialog-desk.js` — `DialogDesk`: one dialog at a time: which are
   open, help, settings and back to the menu
 - `assets/js/logbook-panel.js` — `LogbookPanel`: the logbook with its

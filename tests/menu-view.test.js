@@ -56,3 +56,14 @@ test("in a dense wood the view with the least tree in its way wins, not simply t
     const at = { x: 0, y: 0, z: 0 }, view = MenuView.choose(at, { ...open, trees });
     assert.ok(MenuView.throughTrees(view, at, open.top, trees) < MenuView.throughTrees({ x: 0, z: 1, dist: 54 }, at, open.top, trees));
 });
+
+test("a view past a tree close before the camera is worth less than a free one", () => {
+    const at = { x: 0, y: 0, z: 0 }, trees = [oak(-7, 44), oak(7, 42), oak(0, 38)], south = { x: 0, z: 1, dist: 54 };
+    const eye = MenuView.place(south, at, 0, open.top), low = trees.map((tree) => ({ ...tree, crownStart: 0.1 }));
+    assert.equal(MenuView.openness(eye, south, []), 1);
+    assert.ok(MenuView.openness(eye, south, low) < 0.8);
+    const view = MenuView.choose(at, { ...open, trees: low });
+    for (const swing of [-1, 0, 1]) {
+        assert.ok(MenuView.openness(MenuView.place(view, at, swing, open.top), view, low) > 0.9);
+    }
+});

@@ -72,7 +72,7 @@ test("the settings menu is wired into the page and the game", () => {
     assert.match(html, /<nav id="topBar"[^>]*>[\s\S]*?id="btnSettings"/);
     const panel = html.slice(html.indexOf('id="settingsOverlay"'), html.indexOf('id="endOverlay"'));
     for (const id of ["btnSettingsClose", "settingsTabs", "qualityRow", "softRow", "groundStrength", "rockStrength", "keyBindList",
-        "btnKeysReset", "btnSettingsHelp", "btnRestart", "btnQuit"]) {
+        "btnKeysReset", "btnRestart", "btnQuit"]) {
         assert.ok(panel.includes('id="' + id + '"'), id);
     }
     for (const quality of ["auto", "low", "medium", "high"]) {

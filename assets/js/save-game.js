@@ -94,7 +94,7 @@
                 savedAt: Date.now(),
                 islandSize: config.islandSize,
                 px: r2(stands.x), py: r2(stands.y), pz: r2(stands.z), torch: Math.round(S.torch || 0),
-                face: r3(S.face), yaw: r3(S.yaw), pitch: r3(game.ownEyes.on ? game.ownEyes.pitch : S.pitch),
+                face: r3(S.face), yaw: r3(Math.atan2(Math.sin(S.yaw), Math.cos(S.yaw))), pitch: r3(game.ownEyes.on ? game.ownEyes.pitch : S.pitch),
                 eyes: game.ownEyes.wanted ? 1 : 0,
                 health: r1(S.health), hunger: r1(S.hunger),
                 thirst: r1(S.thirst), stamina: r1(S.stamina),

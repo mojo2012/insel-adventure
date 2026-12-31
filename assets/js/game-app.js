@@ -203,6 +203,9 @@
             const code = boundCode(id); return !!(code && input.keys[code]);
         }
         function sprintHeld() {
+            if (input.four.running) {
+                return true;
+            }
             const code = boundCode("sprint");
             if (code === "ShiftLeft" || code === "ShiftRight") {
                 return !!(input.keys.ShiftLeft || input.keys.ShiftRight);
@@ -1836,7 +1839,7 @@
             }, get bindingCapture() {
                 return dialogs.bindingCapture;
             },
-            captureBinding: dialogs.captureBinding, toggleSettings: dialogs.toggleSettings, toggleInventory: dialogs.toggleInventory,
+            captureBinding: dialogs.captureBinding, turnPage: dialogs.turnPage, pageKey: dialogs.pageKey, toggleSettings: dialogs.toggleSettings, toggleInventory: dialogs.toggleInventory,
             toggleLogbook: logbook.toggleLogbook, costText, inDeepWater, equipTool, toast: hud.toast, openBuildTab: buildMenu.openBuildTab,
             pickBuildEntry: buildMenu.pickBuildEntry, runBuildEntry: buildMenu.runBuildEntry, get siting() {
                 return building.siting;
@@ -2199,7 +2202,7 @@
                 needs.advanceDay(dt);
                 needs.discoverSights(dt);
             }
-            let moving = { sprint: false }, fatalFall;
+            let moving = { wants: false, sprint: false }, fatalFall;
             if (climbing.climb) {
                 fatalFall = climbing.stepClimb(dt);
             } else if (mineCart.riding) {
@@ -2210,6 +2213,7 @@
                 /* Pushing straight at a steep, continuous wall grabs hold instead
                    of walking; everything else walks, works and settles as before. */
                 moving = movement.walk(dt);
+                input.four.step(moving.wants);
                 work.stepAction(dt, moving.wants);
                 resting.stepResting(dt);
                 fatalFall = movement.settleBody(dt, tNow);
@@ -2493,6 +2497,9 @@
                    start dialog froze movement to a crawl with the picture snapping back. */
                 const paused = (restart.restartDialogOpen && document.getElementById("restartOverlay").classList.contains("open")) ||
       (dialogs.settingsOpen && !session.mp.role && document.getElementById("settingsOverlay").classList.contains("open"));
+                if (paused) {
+                    input.pollGamepad(dt);   // only it can still close the dialog or turn its pages
+                }
                 if (paused && (stillFrames = (stillFrames + 1) % 20)) {
                     lastRenderT = now; return;
                 }

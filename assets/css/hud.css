@@ -119,7 +119,8 @@
 #four-x i { background: #3f78a8; }
 #four-y i { background: #a8761a; }
 .fourBtn .says { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); width: max-content; max-width: 104px; padding: 0 6px; border-radius: 7px; overflow: hidden; background: rgba(29,15,7,.82); color: #f0dcae; font: 700 11px/14px var(--serif); text-align: center; line-clamp: 2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; pointer-events: none; }
-#four-a .says { max-width: 160px; }
+/* B stands at the edge of the screen: its words grow to the left. */
+#four-b .says { left: auto; right: 0; transform: none; }
 .fourBtn.empty .says { display: none; }
 .railBtn .tkey { top: -2px; right: -2px; }
 @media (hover: hover) { :is(.railBtn, .fourBtn, #btnSettings):hover { filter: brightness(1.2); } }

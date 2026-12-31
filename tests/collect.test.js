@@ -1,6 +1,6 @@
 "use strict";
 /* Collecting is its own verb: F on the keyboard (rebindable, in the
-   settings), X of the four buttons on the screen and on a gamepad, and LT.
+   settings), B of the four buttons on the screen and on a gamepad, and LT.
    No action has a touch button of its own (see four-buttons.test.js). */
 const test = require("node:test");
 const assert = require("node:assert/strict");

@@ -86,6 +86,10 @@
                 teleportToWaypoint();
                 return;
             }
+            /* In the open dialog the key of another page turns to it. */
+            if (!e.repeat && ["SELECT", "INPUT", "TEXTAREA"].indexOf(tagOf(e)) < 0 && game.pageKey(e.code)) {
+                e.preventDefault(); return;
+            }
             if (game.settingsOpen) {
                 keys[e.code] = false;
                 if (e.code === "Escape") {
@@ -377,6 +381,7 @@
         const cvs = renderer.domElement;
         let turnToView = false;   // looked aside: the figure turns after the camera
         const MOUSE = InselAdventure.GameData.camera.mouse, soft = new InselAdventure.SmoothLook(MOUSE);
+        const chase = new InselAdventure.ChaseCamera(InselAdventure.GameData.camera.chase);
         /** Follows the mouse and the finger, once for every picture. @param {number} dt */
         function followLook(dt) {
             if (mouseNeeded()) {
@@ -651,6 +656,12 @@
                 window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }));
             }
             if (document.body.classList.contains("dialogOpen")) {
+                /* B closes, the shoulders turn the pages. */
+                if (tapped(PAD.four.b)) {
+                    window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }));
+                } else if (tapped(PAD.pageBack) || tapped(PAD.pageOn)) {
+                    game.turnPage(tapped(PAD.pageOn) ? 1 : -1);
+                }
                 four.releaseAll("padKey"); holdRelease("collectPad"); padButtons = pressed; return;
             }
             /* The pad feeds the same vector as the left stick. */
@@ -658,6 +669,9 @@
             padVec.y = clamp(ly + (pressed[PAD.down] ? 1 : 0) - (pressed[PAD.up] ? 1 : 0), -1, 1);
             if (rx || ry) {
                 look(rx * dt * 430, ry * dt * 300);
+                if (rx) {
+                    chase.looked();
+                }
             }
             if (typeof bowAim !== "undefined" && pressed[7] && !bowDrawing() &&
           canAim(S.tools.equipped) &&
@@ -773,6 +787,10 @@
         $("dim").addEventListener("click", function () {
             if (S.buildOpen) {
                 toggleBuild(false);
+            } else if (game.openCabinet) {
+                closeStorage();
+            } else {
+                toggleMap(false);
             }
         });
         $("btnBuildClose").addEventListener("click", function () {
@@ -782,7 +800,8 @@
             closeStorage();
         });
         $("minimap").addEventListener("click", function (e) {
-            if (e.target.closest(".mapBtn, #mapJump")) {
+            /* On the large map only the paper takes a click, not the leather around it. */
+            if (e.target.closest(".mapBtn, #mapJump") || $("minimap").classList.contains("expanded") && e.target !== $("mapCanvas")) {
                 return;
             }
             if (game.minimap.mapDragged) {
@@ -857,6 +876,10 @@
             get joyPointer() {
                 return joyPointer;
             }, four,
+            /** What turns the camera along behind the figure, or null: only with the gamepad, not while aiming or through the own eyes. */
+            get chase() {
+                return steering === "gamepad" && !bowDrawing() && !game.ownEyes.on && !game.ownEyes.wanted ? chase : null;
+            },
             /** Are the four buttons on the screen? The same condition as in the styles of index.html. */
             get fourShown() {
                 return steering === "gamepad" || window.matchMedia("(pointer: coarse)").matches;

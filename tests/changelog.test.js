@@ -20,7 +20,7 @@ test("the news hide behind a collapsible button, closed by default", () => {
 });
 
 test("the open list scrolls with the page of the start screen", () => {
-    const css = fs.readFileSync(path.join(__dirname, "../assets/css/fieldbook.css"), "utf8");
+    const css = fs.readFileSync(path.join(__dirname, "../assets/css/case.css"), "utf8");
     assert.match(css, /\.cardBody \{[^}]*overflow-y: auto/);
     assert.match(css, /#newsPanel\[hidden\]/);
     assert.match(html, /class="cardBody">(?:(?!class="cardBody")[\s\S])*id="newsPanel"/);

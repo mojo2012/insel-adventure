@@ -23,7 +23,6 @@
 
         walk: {
             least: 0.05,         // of the joystick, less is standing still
-            full: 0.92,          // pushed so far it means running
             /* Below this one cannot run; again: above it the warning may come once more. */
             sprint: { stamina: 16, thirst: 8, again: 42 },
             tired: { below: 18, pace: 0.62 }, thirsty: { below: 12, pace: 0.85 },

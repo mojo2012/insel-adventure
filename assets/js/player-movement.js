@@ -242,7 +242,7 @@
                 input.getUp();
             }
             const wantSprint = !(hunting && hunting.bowAim.draw.drawing) &&
-        input.stance.low < 0.3 && (sprintHeld() || ilen > WALK.full && (input.joyPointer != null || Math.hypot(input.padVec.x, input.padVec.y) > WALK.full));
+        input.stance.low < 0.3 && sprintHeld();
             wadeThroughGrass(dt, ilen > WALK.least, wantSprint);
             sinkIn(dt, ilen > WALK.least);
             const sprint = wantSprint && !S.resting && S.stamina > WALK.sprint.stamina && S.thirst > WALK.sprint.thirst && InselAdventure.TallGrass.canSprint(game.grassHold) && footing.canSprint;
@@ -284,8 +284,12 @@
             heading = null;
 
             if (ilen > WALK.least) {
-                const fwdX = -Math.sin(S.yaw), fwdZ = -Math.cos(S.yaw);
-                const rightX = Math.cos(S.yaw), rightZ = -Math.sin(S.yaw);
+                let from = S.yaw;   // the direction the stick is meant from
+                if (input.chase) {
+                    ({ from, yaw: S.yaw } = input.chase.walk(dt, S.yaw, ix, iz));
+                }
+                const fwdX = -Math.sin(from), fwdZ = -Math.cos(from);
+                const rightX = Math.cos(from), rightZ = -Math.sin(from);
                 let mx = fwdX * iz + rightX * ix;
                 let mz = fwdZ * iz + rightZ * ix;
                 const ml = Math.hypot(mx, mz) || 1;
@@ -367,6 +371,10 @@
                 tire(dt * stamRate);
                 input.turnToView = false;
             } else {
+                if (input.chase) {
+                    S.yaw = input.chase.stand(dt, S.yaw, S.face - Math.PI);
+                    input.turnToView = input.turnToView && !input.chase.arriving;
+                }
                 turnWithView(dt); game.downhill.rest(dt);
             }
             if (force) {
@@ -497,7 +505,7 @@
                 }
             } else if (S.swimming) {
                 /* Diving: C / Ctrl (or Y of the four buttons) swims down, Space (or
-                   B) swims up; otherwise gentle buoyancy returns
+                   A) swims up; otherwise gentle buoyancy returns
                    the player to the surface. Breath drains while the head is
                    under water and refills at the surface; empty breath forces
                    surfacing and hurts until the player can breathe again. */

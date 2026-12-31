@@ -32,15 +32,13 @@
         const ICONS = InselAdventure.LeatherIcons;
         /* page: of the open choice; fromDots: it was opened with "…", and the general page follows it. */
         let page = 0, fromDots = false, more = false, diving = false, rising = false;
+        /* X: running, since when it is pressed (0: let go of), and whether one has moved since. */
+        let running = false, runPressed = 0, ran = false;
         /** What each source keeps pressed, by source and place. @type {Map<string, any>} */
         const held = new Map();
 
         function collectable() {
             return InselAdventure.PlayerActions.isCollect(S.nearAction);
-        }
-        /** What A would do, or null: what only lies there is for X. */
-        function deed() {
-            return collectable() ? null : S.nearAction;
         }
         function hasLight() {
             return places.log.can(Shines) || InselAdventure.Items.count(S, GivesLight) > 0;
@@ -96,15 +94,18 @@
             back: { icon: () => "cancel", label: () => phrase("fourButtons.back"), press: () => {} },
             act: {
                 icon: function () {
-                    const act = deed();
-                    return act ? DATA.kinds[act.kind] || "action" : !S.nearAction && DATA.tools[S.tools.equipped] || "action";
+                    const act = S.nearAction;
+                    return collectable() ? "collect" : act ? DATA.kinds[act.kind] || "action" : DATA.tools[S.tools.equipped] || "action";
                 },
                 label: function () {
-                    const act = deed();
-                    return act ? act.label : !S.nearAction && InselAdventure.Tools.held(S, Digs) ? phrase("prompt.dig") : phrase("prompt.action");
+                    return S.nearAction ? S.nearAction.label : InselAdventure.Tools.held(S, Digs) ? phrase("prompt.dig") : phrase("prompt.action");
                 },
-                ready: () => !!deed(),
+                ready: () => !!S.nearAction,
+                /* E and F in one: only one thing is in front at a time. */
                 press: function (/** @type {string} */ source) {
+                    if (collectable()) {
+                        game.holdPress(source + "Collect"); game.collect(); game.armHold(); return;
+                    }
                     game.holdPress(source);
                     game.interact(source);   // bow and spear: hold to aim, release to loose
                     if (game.bowDrawing()) {
@@ -114,20 +115,23 @@
                     }
                 },
                 release: function (/** @type {string} */ source) {
-                    game.holdRelease(source);
+                    game.holdRelease(source); game.holdRelease(source + "Collect");
                     if (game.bowDrawing() && bowAim.source === source) {
                         game.releaseAim();
                     }
                 }
             },
-            collect: {
-                icon: () => "collect", label: () => phrase("fourButtons.collect"),
-                can: () => collectable() || !!S.nearAction && S.nearAction.kind === "smashStonePile",
-                ready: () => true,
-                press: function (/** @type {string} */ source) {
-                    game.holdPress(source + "Collect"); game.collect(); game.armHold();
+            run: {
+                icon: () => "run", label: () => S.swimming ? phrase("fourButtons.faster") : phrase("fourButtons.run"), ready: () => running,
+                press: function () {
+                    running = !running; ran = false; runPressed = performance.now();
                 },
-                release: (/** @type {string} */ source) => game.holdRelease(source + "Collect")
+                release: function () {
+                    if (performance.now() - runPressed > DATA.tap) {
+                        running = false;
+                    }
+                    runPressed = 0;
+                }
             },
             jump: {
                 icon: () => "jump", label: () => stance.low > 0 ? phrase("fourButtons.getUp") : phrase("fourButtons.jump"),
@@ -158,7 +162,7 @@
             },
             slide: {
                 icon: () => "slide", label: () => phrase("fourButtons.slide"),
-                /* On the other trees and on ladders it is A that slides. */
+                /* On the other trees and on ladders it is B that slides. */
                 can: () => treeCan(game.climbing.climb.tree, PickedInCrown),
                 press: () => game.climbing.descendTree()
             },
@@ -291,6 +295,16 @@
 
         return {
             press, release, releaseAll, turnPage, refresh, choiceText,
+            /** Every picture: who stands still again after running, stops running. @param {boolean} moving */
+            step: function (moving) {
+                if (!moving && ran && !runPressed) {
+                    running = false;
+                }
+                ran = running && (ran || moving);
+            },
+            get running() {
+                return running;
+            },
             get diving() {
                 return diving;
             }, get rising() {
