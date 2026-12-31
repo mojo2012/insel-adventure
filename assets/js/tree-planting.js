@@ -313,7 +313,7 @@
                 addBranchTo(base, bx, by - rad * squash * 0.25, bz, limbWidth("trunk", tsx, ly, (dry ? 1.15 : 1.35) * s * widthF), entries, barkCol);
                 crownBlob(bx, by, bz, rad, squash, dry ? pick(DRY_COLS) : leaf(), entries, crownPart);
             }
-            const col = addCollider(x, z, Math.max(0.12, 0.25 * tsx));
+            const col = addCollider(x, z, own ? game.wholeRadius(own, high) : Math.max(0.12, 0.25 * tsx));
             const leafyTree = registerTree(dry ? UMBRELLA.kind : form.kind, x, z, s / size, entries, col, high);
             leafyTree.ageFactor = ageF;
             if (form !== BROAD && !dry) {

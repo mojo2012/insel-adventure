@@ -80,9 +80,9 @@
             chips: { geometry: options.shapes.chips }
         };
         function shapeOf(name) {
-            /* Birch and willow have twigs over the full height of their picture, the others over half of it. */
+            /* Willows have twigs over the full height of their picture, the others over half of it. */
             if (name.indexOf("twigs:") === 0) {
-                return options.shapes[/Birch|Willow/.test(name) ? "twigs-birch" : "twigs"];
+                return options.shapes[/Willow/.test(name) ? "twigs-birch" : "twigs"];
             }
             return options.part(name);
         }
@@ -137,6 +137,15 @@
                     put(tree.leafPart, at.multiply(frondDown).multiply(scaled(l * 0.46, l, l * 0.25)), leafColor);
                     return;
                 }
+                if (tree.boughs) {   // whole ones, made for this
+                    const own = tree.boughs[p.side > 0 ? 0 : tree.boughs.length - 1];
+                    at.multiply(scaled(l, l, l));
+                    put(own.limb, at, limbColor);
+                    if (!p.bare) {
+                        put(own.leaf, at, leafColor);
+                    }
+                    return;
+                }
                 if (tree.limbPart) {
                     put(tree.limbPart, at.clone().multiply(tipOver).multiply(scaled(l * 0.24, l, l * 0.17)), limbColor);
                 }
@@ -189,7 +198,7 @@
         }
         return {
             places: places, hide: hide,
-            /** tree: as for LitterRules.plan, and x, z (cut end), dir, seed, since (hour), leafPart, limbPart, leafColor, limbColor. */
+            /** tree: as for LitterRules.plan, and x, z (cut end), dir, seed, since (hour), leafPart, limbPart, leafColor, limbColor; boughs: [{ limb, leaf }] instead of these parts. */
             show: function (key, tree) {
                 hide(key);
                 if (!(tree.left < tree.total)) {

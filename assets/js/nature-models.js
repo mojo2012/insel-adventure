@@ -308,78 +308,6 @@
         return out;
     }
 
-    /** Birch limb: white where it leaves the trunk, red-brown twigs at the end. */
-    function birchLimbTexture(THREE) {
-        return paintSurface(THREE, 64, 256, function (u, v, texel) {
-            const fine = tileFbm(u, v, 8, 60, 3, 171), brown = smooth(0.10, 0.50, v + (tileFbm(u, v, 4, 9, 2, 173) - 0.5) * 0.25);
-            const dash = smooth(0.66, 0.76, tileFbm(u, v, 4, 70, 2, 175)) * 0.75, tone = 0.8 + fine * 0.35;
-            texel[0] = mix(mix(0.86, 0.30, brown) * tone, 0.13, dash);
-            texel[1] = mix(mix(0.82, 0.19, brown) * tone, 0.10, dash);
-            texel[2] = mix(mix(0.76, 0.14, brown) * tone, 0.09, dash);
-            texel[3] = 0.6 + (fine - 0.5) * 0.4;
-        }).map;
-    }
-    /**
-     * Birch foliage, two cells side by side: fine twigs that fan out from the
-     * middle of the upper edge and droop, with small leaves. The first is sparse, the
-     * second denser, for the inside of the crown.
-     */
-    function birchAtlas(THREE, stamps) {
-        const w = 512, h = 768, cv = global.document.createElement("canvas");
-        cv.width = w * 2; cv.height = h;
-        const ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d", { willReadFrequently: true })), r = randomSource(52011);
-        ctx.lineCap = "round";
-        /** A pointed rhombus, broadest near the stalk. */
-        function leaf(x, y, a, size, depth) {
-            const hue = 82 + r() * 18, light = 19 + depth * 16 + r() * 8;
-            if (stamps) {
-                stamps.draw(ctx, "birch", Math.floor(r() * 3), x, y, a, size * 1.2, hue - 8, 30 + r() * 12, light); return;
-            }
-            ctx.save(); ctx.translate(x, y); ctx.rotate(a);
-            for (let side = -1; side <= 1; side += 2) {
-                ctx.fillStyle = "hsl(" + hue + "," + (32 + r() * 14) + "%," + (light + side * 2.5) + "%)";
-                ctx.beginPath(); ctx.moveTo(0, 0);
-                ctx.quadraticCurveTo(size * 0.12, side * size * 0.40, size * 0.38, side * size * 0.36);
-                ctx.quadraticCurveTo(size * 0.72, side * size * 0.20, size, 0);
-                ctx.closePath(); ctx.fill();
-            }
-            ctx.restore();
-        }
-        /** A thin twig: leaves the limb at an angle from straight down, then droops. */
-        function twig(ox, x, y, angle, length, depth, size, side) {
-            const steps = Math.round(length / 17), droop = 0.55 + r() * 0.35;
-            for (let s = 0; s < steps; s++) {
-                const f = s / steps, a = angle * (1 - droop * f) + (r() - 0.5) * 0.25, nx = x + Math.sin(a) * 17, ny = y + Math.cos(a) * 17;
-                if (nx < ox + 34 || nx > ox + w - 34 || ny > h - 40) {
-                    break;
-                }
-                ctx.strokeStyle = "hsl(16,28%," + (12 + depth * 8) + "%)"; ctx.lineWidth = (side ? 2.2 : 4) * (1 - f) + 1.1;
-                ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke();
-                x = nx; y = ny;
-                for (let q = -1; q <= 1; q += 2) {
-                    if (r() < 0.62) {
-                        leaf(x, y, Math.PI / 2 - a - q * (0.5 + r() * 0.9), size * (0.7 + r() * 0.5), depth);
-                    }
-                }
-                if (!side && s % 4 === 2) {
-                    twig(ox, x, y, a + (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.5), length * (0.30 + r() * 0.22), depth, size, true);
-                }
-            }
-            leaf(x, y, Math.PI / 2 - angle * 0.3, size, depth);
-        }
-        [[0, 3], [w, 5]].forEach(function (cell) {
-            for (let layer = 0; layer < 3; layer++) {
-                for (let k = 0; k < cell[1]; k++) {
-                    const f = (k + 0.2 + r() * 0.6) / cell[1] * 2 - 1;
-                    twig(cell[0], cell[0] + w / 2, 10 + r() * 60, f * 1.25, h * (0.62 + r() * 0.35), layer / 2, 33);
-                }
-            }
-        });
-        const data = new Uint8Array(ctx.getImageData(0, 0, w * 2, h).data.buffer);
-        bleedLeaves(data, w * 2, h);
-        return dataTexture(THREE, data, w * 2, h, true);
-    }
-
     /**
      * Willow foliage, two cells side by side: long yellow twigs that hang
      * straight down, with narrow leaves. The second cell is denser.
@@ -1236,7 +1164,7 @@
         const anisotropy = Math.min(maxAnisotropy,
             quality === "low" ? 4 : quality === "medium" ? 8 : 16);
         const stamps = options.scans && options.scans.leaves;
-        const atlas = foliageAtlas(THREE, stamps), birchLeaves = birchAtlas(THREE, stamps), willowLeaves = willowAtlas(THREE, stamps), bark = barkTextures(THREE, options.scans);
+        const atlas = foliageAtlas(THREE, stamps), willowLeaves = willowAtlas(THREE, stamps), bark = barkTextures(THREE, options.scans);
         const scans = options.scans, rockTex = scans ? {
             surface: dataTexture(THREE, scans.rock, scans.size, scans.size, false, anisotropy),
             mask: dataTexture(THREE, scans.rockMask, scans.size, scans.size, false, anisotropy)
@@ -1377,7 +1305,7 @@
                     ? { map: maps.frond, color: new THREE.Color(0.86, 0.86, 0.86), alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide }   // the card catches more light than its leaflets
                     : { map: maps.leaflet, vertexColors: true, side: THREE.DoubleSide }), true);
             },
-            geo: geo, maps: maps, bark: bark, birchLimb: birchLimbTexture(THREE), palmBark: palmBarkTextures(THREE, options.scans),
+            geo: geo, maps: maps, bark: bark, palmBark: palmBarkTextures(THREE, options.scans),
             pineBark: pineBarkTextures(THREE, options.scans, bark),
             rockTexture: rockTex.surface,
             rockMaskTexture: rockTex.mask,
@@ -1391,9 +1319,6 @@
             },
             photograph: function (/** @type {(...materials: any[]) => any} */ sit, /** @type {any[]} */ pictures) {
                 return bakeStandIn(THREE, renderer, sit, pictures, 512, 4);
-            },
-            birchLeafMaterial: function () {
-                return leaves(birchLeaves);
             },
             willowLeafMaterial: function () {
                 return leaves(willowLeaves);

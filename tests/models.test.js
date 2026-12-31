@@ -366,7 +366,7 @@ test("trunks, limbs and reeds are much simpler far away, and as high", async () 
         g.computeBoundingBox(); return g.boundingBox.max.y;
     };
     /** @type {[string, number][]} */
-    const most = [["nature/tree-trunk", 30], ["nature/pine-trunk", 30], ["nature/palm-trunk", 60], ["nature/tree-limb", 8], ["nature/birch-limb", 12], ["plants/reed", 54]];
+    const most = [["nature/tree-trunk", 30], ["nature/pine-trunk", 30], ["nature/palm-trunk", 60], ["nature/tree-limb", 8], ["plants/reed", 54]];
     for (const [name, count] of most) {
         const near = models.shape(name), far = FarShapes.of(THREE, near), uv = far.attributes.uv;
         assert.ok(far.index.count / 3 <= count && far.index.count / 3 > count / 2, name + ": " + far.index.count / 3 + " triangles");
@@ -397,6 +397,11 @@ test("whole trees have all their parts, and far fewer triangles further away", a
             box.expandByObject(file.getObjectByName(`${part}-${n}`));
         }
         assert.ok(Math.abs(box.max.y - 1) < 0.01, "one unit high");
+        /* A bough lies on the ground along z, bushy, but no higher than a knee. */
+        const lies = new THREE.Box3().expandByObject(file.getObjectByName(`bough-${n}`)), twigs = new THREE.Box3().expandByObject(file.getObjectByName(`twigs-${n}`));
+        assert.ok(count(`bough-${n}`, `twigs-${n}`) < 300);
+        assert.ok(lies.min.y > -0.01 && lies.min.z > -0.1 && Math.abs(lies.max.z - 1) < 0.1, "along z, one unit long");
+        assert.ok(twigs.min.y >= 0 && twigs.max.y > 0.15 && twigs.max.y < 0.6, "twigs up to " + twigs.max.y);
     }
 });
 

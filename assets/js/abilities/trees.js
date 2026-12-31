@@ -169,12 +169,15 @@
         static fields = {
             file: f.text(), bark: some(colour),
             climbs: f.number(0, 1),       // how far up the trunk carries a climber
-            wind: f.number(0, 1),         // how far the top sways, of its height
-            litter: f.group({ limb: part, leaf: part })   // what lies about when it is cut up
+            wind: f.number(0, 1)          // how far the top sways, of its height
         };
         /** The parts of tree number i (from 0) of a kind. @param {string} kind @param {number} i */
         static parts(kind, i) {
             return { trunk: kind + "Trunk" + i, limb: kind + "Branch" + i, crown: "canopy-" + kind + i };
+        }
+        /** The parts of bough number i (from 0) that lies about when one is cut up. @param {string} kind @param {number} i */
+        static bough(kind, i) {
+            return { limb: kind + "Bough" + i, leaf: kind + "Twigs" + i };
         }
     }
 

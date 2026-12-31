@@ -84,3 +84,24 @@ test("the line of a whole tree is where its trunk stands, for the axe and for cl
     }
     assert.equal(shapes.wholeOf({ kind: "oak", number: 0 }), null);
 });
+
+test("a trunk is found where the tree stands, turned and grown", () => {
+    const high = 13, turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 2);
+    const matrix = new THREE.Matrix4().compose(new THREE.Vector3(5, 7, -3), turn, new THREE.Vector3(high, high, high));
+    const trunk = shapes.placedTrunk("birchTrunk0", matrix), foot = trunk.axis(0).clone(), top = trunk.axis(1);
+    assert.equal(trunk.high, high);
+    assert.ok(Math.hypot(foot.x - 5, foot.y - 7, foot.z + 3) < 0.05);
+    assert.ok(Math.abs(top.y - 7 - high) < 0.05);
+    assert.ok(trunk.radius(0.1) > trunk.radius(0.5) && trunk.radius(0.5) > 0.05);
+    const chest = shapes.wholeRadius(shapes.wholeOf({ kind: "birch", number: 0 }), high);
+    assert.ok(chest > 0.15 && chest < trunk.radius(0) + 1e-9, "one bumps into the trunk, not into air: " + chest);
+});
+
+test("a finer shape has four times the triangles in the same place", () => {
+    const { finer } = globalThis.InselAdventure.MeshTools, plain = new THREE.PlaneGeometry(2, 2), made = finer(THREE, plain);
+    assert.equal(made.index.count, plain.index.count * 4);
+    assert.equal(made.attributes.position.count, 9, "corners in between are shared");
+    made.computeBoundingBox();
+    assert.deepEqual([made.boundingBox.min.x, made.boundingBox.max.y], [-1, 1]);
+    assert.equal(made.attributes.uv.itemSize, 2);
+});

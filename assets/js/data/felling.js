@@ -56,8 +56,8 @@
         /* Old trunks: wood of one metre, for the number of pieces; crown and leaves of a withered one; hours since when its leaves lie there. They lie higher
            than this above the sea, off trails; palms: only where one grows this near; tree: room for one without a size of its own, thing: for anything to pick up. */
         old: { woodPerMetre: 1.6, crown: 2.4, leaf: 2.8, hours: 30, height: 1.2, sites: 2, trail: 3.5, palms: 14, tree: 0.3, thing: 0.5 },
-        /* Where bark was taken: radians between two strips, height, radius at least; it stands out a little, times and metres. */
-        bare: { apart: 0.95, high: 1.28, radius: 0.12, out: { times: 1.18, more: 0.015 } },
+        /* Where bark was taken: radians between two strips, height; it stands out a little, times and metres. */
+        bare: { apart: 0.95, high: 1.28, out: { times: 1.04, more: 0.006 } },
 
         seen: {
             litter: { normal: 110, slow: 60 }, old: { normal: 190, slow: 90 }, felled: { normal: 260, slow: 120 }, bare: { normal: 220, slow: 90 }

@@ -117,8 +117,6 @@
                 trunk:    { geo: treeGeo.trunk, material: barkMat, cast: true, receive: true, wide: 2.6, lods: [{ role: "rest", geo: treeGeo.trunkFar, material: barkFarMat }] },
                 pineTrunk:{ geo: treeGeo.pineTrunk, material: pineMat, cast: true, receive: true, wide: 2.6, lods: [{ role: "rest", geo: treeGeo.pineTrunkFar, material: pineFarMat }] },
                 palmTrunk:{ geo: treeGeo.palmTrunk, material: palmMaterial(true), cast: true, receive: true, lods: [{ role: "rest", geo: treeGeo.palmTrunkFar, material: palmMaterial(true) }] },
-                /* Only lies about where a birch was cut up. */
-                birchBranch:{ geo: treeGeo.birchBranch, material: new THREE.MeshLambertMaterial({ map: nature.birchLimb }), cast: true, receive: true },
                 canopyWillow:{ geo: treeGeo.canopyWillow, material: nature.willowLeafMaterial(), cast: true, receive: true, wide: 4.5, lods: [
                     { role: "mid", geo: treeGeo.canopyWillowMid, material: nature.willowLeafMaterial() }, { role: "far", geo: treeGeo.canopyWillowFar, material: nature.farMaterial("canopyWillowFar") }] },
                 branch:   { geo: treeGeo.branch, material: limbMaterial(nature.bark, 3), cast: true, receive: true, lods: [{ role: "rest", geo: treeGeo.branchFar, material: limbMaterial(nature.bark) }] },
@@ -149,15 +147,20 @@
             Object.keys(game.whole).forEach(function (kind) {
                 const set = game.whole[kind], leaf = set.leafMaterial(), leafLess = set.leafMaterial(), limb = set.limbMaterial(), limbLess = set.limbMaterial();
                 const bark = set.barkMaterial(true), barkLess = set.barkMaterial(false);
-                const wind = InselAdventure.Wilds.settings(kind, WholeTree).wind, litter = InselAdventure.Wilds.settings(kind, WholeTree).litter;
+                const wind = InselAdventure.Wilds.settings(kind, WholeTree).wind, boughs = set.boughs.map(function (/** @type {any} */ bough, /** @type {number} */ i) {
+                    const names = WholeTree.bough(kind, i);
+                    PARTS[names.limb] = { geo: bough.limb, material: limb, felled: set.limbMaterial };
+                    PARTS[names.leaf] = { geo: bough.leaves, material: leaf, felled: set.leafMaterial };
+                    return names;
+                });
                 set.trees.forEach(function (/** @type {any} */ tree, /** @type {number} */ i) {
                     const names = WholeTree.parts(kind, i), shared = { cast: true, receive: true, wide: WHOLE_HIGH, wind: wind, reach: tree.reach };
                     PARTS[names.trunk] = Object.assign({ geo: tree.trunk, material: bark, felled: function () {
                         return set.barkMaterial(true, tree.foot);
                     }, lods: [{ role: "rest", geo: tree.trunkLess, material: barkLess }] }, shared);
-                    PARTS[names.limb] = Object.assign({ geo: tree.limbs, material: limb, felled: set.limbMaterial, litter: litter.limb,
+                    PARTS[names.limb] = Object.assign({ geo: tree.limbs, material: limb, felled: set.limbMaterial,
                         lods: [{ role: "mid", geo: tree.limbsLess, material: limbLess }] }, shared);
-                    PARTS[names.crown] = Object.assign({ geo: tree.leaves, material: leaf, felled: set.leafMaterial, litter: litter.leaf,
+                    PARTS[names.crown] = Object.assign({ geo: tree.leaves, material: leaf, felled: set.leafMaterial, boughs: boughs,
                         lods: [{ role: "mid", geo: tree.leavesLess, material: leafLess }, { role: "far", geo: tree.flat, material: set.flatMaterial(tree) }] }, shared);
                 });
             });

@@ -24,7 +24,7 @@
     function create(THREE, game) {
         const {
             cutWoodTexture, clamp, lerp, smooth, terrain, groundH, scene, camera, tire, nature, siteTaken, treeTex, models, TRUNK_SHAPES, stumpPiece,
-            trunkBend, trunkAside, trunkPiece, trunkRadius, hammerRockGrid, updateHammerRock, writeEntry, collisionGrid, rockWithin, forestStreamer,
+            trunkBend, trunkAside, trunkPiece, trunkRadius, placedTrunk, hammerRockGrid, updateHammerRock, writeEntry, collisionGrid, rockWithin, forestStreamer,
             treeRegistry, treeGrid, isTreeFruit, boulders, updateBoulderVisual, FADE_PARTS, ITEMS, nodes, palmTrees, controlHeading, S, everyBuilding,
             noiseBurst, sfx, gainRare, toast, refreshHUD, bumpChip, appleCrop, appleKeyOf, appleCapacity, showApples, beginAction, absHours, chipBurst,
             chopSpot, grassClearings
@@ -48,8 +48,8 @@
         /* Stripped birch bark: felledKey(tree) -> { cuts: [game hours],
            x, z, r, angle } - the cuts regrow after three days, the tan
            patch on the trunk shows where bark was taken. Saved. */
-        const barkCuts = {};
-        const barkPatches = {};
+        const /** @type {Record<string, any>} */ barkCuts = {};
+        const /** @type {Record<string, any>} */ barkPatches = {};
         /* What the crown leaves on the ground once a trunk is being cut up. */
         const litter = InselAdventure.FellingLitter.create(THREE, {
             shapes: models.shapes("parts/litter"),
@@ -64,7 +64,9 @@
         let deadwoodCut = {};
         const Wilds = InselAdventure.Wilds, { OldTrunk, Crumbles, Gives } = InselAdventure.WildAbilities;
         /** Cut face, torn wood and patch without bark. */
-        const woodShapes = models.shapes("parts/cuts");
+        const woodShapes = models.shapes("parts/cuts"), { finer } = InselAdventure.MeshTools;
+        /** The patch follows the bends of a trunk. */
+        const barePatch = finer(THREE, finer(THREE, woodShapes.bare));
         const KEY = 10;   // saved under its place in tenths of a metre
         function deadwoodKey(/** @type {any} */ log) {
             return Wilds.settings(log.kind, OldTrunk).saved + ":" + Math.round(log.x * KEY) + "," + Math.round(log.z * KEY);
@@ -172,10 +174,6 @@
             let made;
             if (game.PARTS[part] && game.PARTS[part].felled) {
                 made = game.PARTS[part].felled();
-            } else if (part === "birchBranch") {
-                made = new THREE.MeshLambertMaterial({ map: nature.birchLimb });
-            } else if (part === "canopyBirch") {
-                made = nature.birchLeafMaterial();
             } else if (part === "canopyWillow") {
                 made = nature.willowLeafMaterial();
             } else if (part === "pineTrunk" || part === "pineBranch") {
@@ -303,8 +301,7 @@
                recorded so felling still only yields the bark that was left. */
             const barkPatch = barkPatches[felledKey(tree)];
             if (barkPatch) {
-                scene.remove(barkPatch);
-                delete barkPatches[felledKey(tree)];
+                dropPatch(felledKey(tree));
             }
             const parts = treePartsOf(tree), trunk = parts.filter(function (p) {
                 return /trunk/i.test(p.part);
@@ -432,7 +429,7 @@
                 kind: leaf === "frond" ? "palm" : leaf === "pine" ? "pine" : "leafy", x: rec.to.x, z: rec.to.z, dir: rec.dir,
                 length: rec.length * Math.sin(rec.angle), radius: trunkRadius(rec.shape, 0.5) * rec.wide, crown: rec.crown, leaf: scale.y * (game.PARTS[leaf].reach || 1),
                 total: seg.total, left: seg.left, seed: seedOf(tree), since: info ? info.at : tree.felledAt,
-                leafPart: game.PARTS[leaf].litter || leaf, limbPart: limb ? game.PARTS[limb].litter || limb : (leaf === "pine" ? "pineBranch" : leaf === "frond" ? null : "branch"),
+                boughs: game.PARTS[leaf].boughs, leafPart: leaf, limbPart: limb || (leaf === "pine" ? "pineBranch" : leaf === "frond" ? null : "branch"),
                 leafColor: groups[leaf].c[0], limbColor: limb ? groups[limb].c[0] : white
             });
         }
@@ -600,8 +597,13 @@
             litter.update(cx, cz);
             Object.keys(barkPatches).forEach(function (key) {
                 const state = barkCuts[key];
-                barkPatches[key].visible = !!state &&
-          Math.hypot(state.x - cx, state.z - cz) < far(RULE.seen.bare);
+                const near = !!state && Math.hypot(state.x - cx, state.z - cz) < far(RULE.seen.bare);
+                if (near && !barkPatches[key].userData.fits) {
+                    refreshBarkPatch(key);
+                }
+                if (barkPatches[key]) {
+                    barkPatches[key].visible = near;
+                }
             });
         }
         /** A tree is down: bark and fruit go into the bag at once, the wood
@@ -1012,12 +1014,29 @@
                 state ? state.cuts : [], absHours());
         }
         const bareMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+        function dropPatch(/** @type {string} */ key) {
+            const old = barkPatches[key];
+            scene.remove(old);
+            old.children.forEach(function (/** @type {any} */ mesh) {
+                mesh.geometry.dispose();
+            });
+            delete barkPatches[key];
+        }
+        /** The trunk of the tree with this felledKey, or null while it is not there. @param {string} key @param {{ x: number, z: number }} at */
+        function standingTrunk(key, at) {
+            const id = key.slice(1), tree = key[0] === "s" ? forestStreamer.entriesNear(at.x, at.z, 1).find(function (/** @type {any} */ e) {
+                return e.id === id;
+            }) : treeRegistry[Number(id)];
+            const trunk = tree && !tree.felled && treePartsOf(tree).find(function (/** @type {any} */ p) {
+                return /trunk/i.test(p.part);
+            });
+            return trunk ? placedTrunk(trunk.part, trunk.matrix) : null;
+        }
         /** Tan patch where bark strips were cut from this birch. */
-        function refreshBarkPatch(key) {
+        function refreshBarkPatch(/** @type {string} */ key) {
             const old = barkPatches[key];
             if (old) {
-                scene.remove(old);
-                delete barkPatches[key];   // shape and material are shared
+                dropPatch(key);
             }
             const state = barkCuts[key];
             if (!state) {
@@ -1028,20 +1047,27 @@
                 delete barkCuts[key]; return;
             }
             state.cuts = cuts;
-            const group = new THREE.Group(), { apart, high, radius, out } = RULE.bare;
+            const group = new THREE.Group(), { apart, high, out } = RULE.bare, trunk = standingTrunk(key, state);
+            group.userData.fits = !!trunk;
+            barkPatches[key] = group;
+            scene.add(group);
+            if (!trunk) {
+                return;   // the forest there is not made yet: see updateFelledVisibility
+            }
+            const root = trunk.axis(0).y, foot = groundH(state.x, state.z);
             cuts.forEach(function (_at, i) {
                 const angle = state.angle + (i - (cuts.length - 1) / 2) * apart;
-                /* Slightly proud of the trunk surface so the stripped patch
-                   never sinks into the tapered, ridged birch trunk. */
-                const r = Math.max(radius, state.r * out.times) + out.more;
-                const mesh = new THREE.Mesh(woodShapes.bare, bareMaterial);
-                mesh.rotation.y = angle;
-                mesh.scale.set(r, 1, r);
-                mesh.position.set(state.x, groundH(state.x, state.z) + high, state.z);
-                group.add(mesh);
+                /* Close to the bark, wherever the trunk bends and tapers to. */
+                const shape = barePatch.clone(), at = shape.attributes.position;
+                for (let k = 0; k < at.count; k++) {
+                    const x = at.getX(k), z = at.getZ(k), y = foot + high + at.getY(k), f = Math.max(0, (y - root) / trunk.high);
+                    const a = Math.atan2(x, z) + angle, r = Math.hypot(x, z) * (trunk.radius(f) * out.times + out.more), mid = trunk.axis(f);
+                    at.setXYZ(k, mid.x + Math.sin(a) * r, y, mid.z + Math.cos(a) * r);
+                }
+                shape.computeVertexNormals();
+                shape.computeBoundingSphere();
+                group.add(new THREE.Mesh(shape, bareMaterial));
             });
-            scene.add(group);
-            barkPatches[key] = group;
         }
         /** Drop expired strips and their patches (bark regrown). */
         function pruneBark() {

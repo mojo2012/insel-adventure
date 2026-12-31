@@ -17,7 +17,7 @@
 
     function create(THREE, game) {
         const {
-            models, clamp, lerp, smooth, config, waterDepthAt, groundH, scene, tire, hungerBy, TRUNK_SHAPES, trunkBend, trunkAside, trunkRadius, forestStreamer, treeRegistry,
+            models, clamp, lerp, smooth, config, waterDepthAt, groundH, scene, tire, hungerBy, TRUNK_SHAPES, trunkBend, trunkRadius, placedTrunk, forestStreamer, treeRegistry,
             player, vineRocks, raisedFloorAt, controlHeading, places, S, standingHeight, noiseBurst, sfx, ICONS, syncSwimTool, toast, refreshHUD, bumpChip,
             crownLeft, pickInCrown, isPlantedAppleHole, plantedAppleTree, appleKeyOf, absHours, felledKey, treePartsOf,
             choiceMenuOpen, openChoiceMenu, menuChoiceButton, saveGame, movePlayer, wishedDirection, hunting, input
@@ -475,7 +475,8 @@
                 ? { tree: plantedAppleTree(hole), surface: surface, safe: true, down: false }
                 : null;
         }
-        function trunkShapeOf(tree) {
+        const NEEDLES = 0.55;   // how far the needles of a fir reach above their middle, of their height
+        function trunkShapeOf(/** @type {any} */ tree) {
             const parts = treePartsOf(tree), trunk = parts.filter(function (p) {
                 return /trunk/i.test(p.part);
             })[0];
@@ -485,17 +486,16 @@
             if (!trunk) {
                 return null;
             }
-            const shape = TRUNK_SHAPES[trunk.part.replace("Far", "")], size = new THREE.Vector3(), base = new THREE.Vector3(), v = new THREE.Vector3();
-            trunk.matrix.decompose(base, new THREE.Quaternion(), size);
-            const most = shape.climbs || 1;   // a whole tree runs out into a twig
+            const stands = placedTrunk(trunk.part.replace("Far", ""), trunk.matrix), most = stands.form.climbs || 1;   // a whole tree runs out into a twig
+            const height = stands.high * most;
             return {
-                height: size.y * most,
-                crown: needles ? Math.max(0, (needles.matrix.elements[13] + v.setFromMatrixScale(needles.matrix).y * 0.55) - (base.y + size.y * most)) : 0,
-                radius: function (t) {
-                    return trunkRadius(shape, t * most) * size.x;
+                height: height, felt: !!stands.form.line,
+                crown: needles ? Math.max(0, (needles.matrix.elements[13] + new THREE.Vector3().setFromMatrixScale(needles.matrix).y * NEEDLES) - (trunk.matrix.elements[13] + height)) : 0,
+                radius: function (/** @type {number} */ t) {
+                    return stands.radius(t * most);
                 },
-                axis: function (t) {
-                    return v.set(trunkBend(shape, t * most), t * most, trunkAside(shape, t * most)).applyMatrix4(trunk.matrix);
+                axis: function (/** @type {number} */ t) {
+                    return stands.axis(t * most);
                 }
             };
         }
@@ -946,7 +946,7 @@
             }
             const on = c.surface, aid = on.tree && on.aid(), ladder = on.gearOnly || aid && aid.by.leans, high = on.tree && ladder;
             return { kind: ladder ? "ladder" : on.tree ? "trunk" : "rock", radius: high ? on.slice(on.y + 1.5).r : c.radius || 0, tree: !!on.tree,
-                bark: high ? function (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) {
+                bark: high || on.tree && on.trunk.felt ? function (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) {
                     const s = on.slice(y); return s.r - Math.hypot(x - s.x, z - s.z);
                 } : null };
         }

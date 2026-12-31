@@ -265,7 +265,7 @@
        edges and near rivers and lakes; rare on dry or high ground. */
     Wilds.add(class Birch extends Wild {
         static id = "birch";
-        static models = ["nature/birch", "nature/birch-limb"];
+        static models = ["nature/birch"];
         static abilities = [
             new Broadleaf({ forms: [
                 { trunkFrac: 0.78, trunkWidth: 0.100, mainRad: 0.165, squash: 1.35, sink: 0.30, tilt: 0.06, spin: 1.6,
@@ -277,7 +277,7 @@
                     likes: { always: 0.015, "wet wet": 0.60, "grove wet": 1.2 }, shuns: { high: 0.75 }, onDry: 0.015,
                     sides: [[1.4, 0.082, 0.114, -0.050, 0.75], [4.2, 0.103, 0.121, -0.130, 0.62], [2.8, 0.107, 0.108, -0.190, 0.53], [5.7, 0.099, 0.102, -0.225, 0.48]] }
             ] }),
-            new WholeTree({ file: "nature/birch", bark: [0xdcd8d0, 0xd2ccc0, 0xc8c1b2], climbs: 0.72, wind: 0.009, litter: { limb: "birchBranch", leaf: "canopyBirch" } }),
+            new WholeTree({ file: "nature/birch", bark: [0xdcd8d0, 0xd2ccc0, 0xc8c1b2], climbs: 0.72, wind: 0.009 }),
             new Peels({ item: "birchBark" }),
             new Timber(WOOD)
         ];

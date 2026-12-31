@@ -91,6 +91,7 @@ high, its foot at the origin. Of tree number n (1, 2 …) there are:
 | `foot-n` | The lowest part of the trunk, with a picture of its own |
 | `limbs-n`, `leaves-n` | Limbs and leaves; painted corners make them darker inside |
 | `trunk-n-less`, `limbs-n-less`, `leaves-n-less` | The same for further away, with far fewer triangles. Still further away the game photographs them |
+| `bough-n`, `twigs-n` | A limb and its leaves as they lie on the ground when a trunk is cut up: along z, one unit long, up is y |
 
 All trunks share one picture, and so do all leaves. Add a tree by adding its seven objects with the next number and a
 form in `assets/js/wilds/trees-leafy.js`. Any other kind of tree can have such a file: give its class `WholeTree`.

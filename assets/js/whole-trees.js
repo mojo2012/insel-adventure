@@ -88,6 +88,7 @@
 
     /**
      * The trees of a file: { trees: [{ line, foot, reach, trunk, trunkLess, limbs, limbsLess, leaves, leavesLess, flat, photograph }],
+     * boughs: [{ limb, leaves }] that lie about when one is cut up, along z and one unit long,
      * and what makes their materials }. nature gives the light of leaves and takes photographs.
      * @param {any} THREE @param {{ file: (name: string) => any }} models @param {string} file
      * @param {{ leaves: (map: any, flat?: boolean) => any, photograph: (sit: (...materials: any[]) => any, maps: any[]) => any }} nature
@@ -134,8 +135,13 @@
                 }, [atlas, bark])
             });
         }
+        /** @type {any[]} */
+        const boughs = [];
+        for (let n = 1; root.getObjectByName("bough-" + n); n++) {
+            boughs.push({ limb: part("bough-" + n).geometry, leaves: part("twigs-" + n).geometry });
+        }
         return {
-            trees: trees,
+            trees: trees, boughs: boughs,
             /** Of a trunk; cut: height of its foot when it is a felled piece. */
             barkMaterial: function (/** @type {boolean} */ near, /** @type {number} */ cut) {
                 let map = bark;

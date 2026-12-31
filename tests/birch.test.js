@@ -168,9 +168,9 @@ test("birches are whole trees from a file, on their feet and lying", () => {
     assert.match(parts.limb, /branch/i);
     assert.match(parts.crown, /^canopy/);
     assert.notDeepEqual(WholeTree.parts("birch", 1), parts);
-    /* What lies about where one was cut up is drawn with parts that there are. */
-    assert.match(read("assets/js/instancing.js"), new RegExp("\\n\\s+" + about.litter.limb + ":\\{ geo"));
-    assert.match(read("assets/js/felled-trees.js"), new RegExp("part === \"" + about.litter.leaf + "\""));
+    /* What lies about where one was cut up is made for that, and no part of a standing tree. */
+    const bough = WholeTree.bough("birch", 1);
+    assert.ok(!/trunk|branch|^canopy/i.test(bough.limb + " " + bough.leaf));
     assert.match(read("assets/js/felled-trees.js"), /PARTS\[part\]\.felled/);
     /* Its author has to be named. */
     assert.match(read("assets/models/nature/LICENSE-birch.md"), /lolipop_1707[\s\S]*CC BY 4\.0/);

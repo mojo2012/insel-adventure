@@ -180,7 +180,42 @@
         return { pos: pos, nor: nor, idx: idx };
     }
 
+    /**
+     * The same shape with every triangle cut into four, so that it can be bent.
+     * @param {any} THREE @param {any} geometry with an index
+     */
+    function finer(THREE, geometry) {
+        const CORNERS = 3;
+        const names = Object.keys(geometry.attributes), made = new THREE.BufferGeometry(), old = geometry.index.array, /** @type {number[]} */ index = [];
+        /** @type {Map<string, number>} */
+        const halves = new Map(), /** @type {[number, number][]} */ ends = [], first = geometry.attributes.position.count;
+        function half(/** @type {number} */ a, /** @type {number} */ b) {
+            const key = Math.min(a, b) + ":" + Math.max(a, b), known = halves.get(key);
+            if (known !== undefined) {
+                return known;
+            }
+            halves.set(key, first + ends.length);
+            ends.push([a, b]);
+            return first + ends.length - 1;
+        }
+        for (let i = 0; i < old.length; i += CORNERS) {
+            const [a, b, c] = old.slice(i, i + CORNERS), ab = half(a, b), bc = half(b, c), ca = half(c, a);
+            index.push(a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca);
+        }
+        names.forEach(function (name) {
+            const from = geometry.attributes[name], wide = from.itemSize, to = new Float32Array((first + ends.length) * wide);
+            for (let i = 0; i < to.length; i++) {
+                const corner = Math.floor(i / wide), at = i % wide, pair = ends[corner - first];
+                to[i] = pair ? (from.getComponent(pair[0], at) + from.getComponent(pair[1], at)) / 2 : from.getComponent(corner, at);
+            }
+            made.setAttribute(name, new THREE.BufferAttribute(to, wide));
+        });
+        made.setIndex(index);
+        return made;
+    }
+
     InselAdventure.MeshTools = {
+        finer: finer,
         bufferGeometry: bufferGeometry, mergeParts: mergeParts, polygonise: polygonise
     };
     if (typeof module !== "undefined" && module.exports) {

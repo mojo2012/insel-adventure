@@ -10,7 +10,7 @@ use: the dark foot of the trunk becomes a picture of its own, laid like the bark
 so that no seam shows. Leaves get the light of a whole crown: normals pointing outward, and
 paint that is darker inside. The simpler level of the pack has lost half of the leaves, so that
 of the crown is made here. The property "line" of a trunk says where its middle is and how
-thick it is: height, x, z, radius, one after the other. Needs numpy, scipy and Pillow.
+thick it is: height, x, z, radius, one after the other. A bough is what lies there when one is cut up. Needs numpy, scipy and Pillow.
 """
 import io, json, os, struct, sys
 import numpy as np
@@ -22,6 +22,10 @@ LEVELS = [("", "_LOD1"), ("-less", "_LOD2")]
 ATLAS = (0.003, 0.509)                # where the foot lies in the picture of the leaves, both ways
 AROUND = 11                           # corners of a ring of the trunk
 FAR_AROUND, FAR_ROWS = 5, 7           # the trunk for further away
+BOUGHS = [("Birch", 2.3), ("Birch_2", 1.5)]   # which limb lies on the ground where one was cut up: the one about this long
+TWIGS = [((0.910, 0.008), (0.660, 0.455), (0.515, 0.0, 0.967, 0.485)), ((0.428, 0.515), (0.155, 0.95), (0.015, 0.513, 0.432, 0.985))]   # sprays in the picture: where the stem begins and ends, and their edges
+LYING = [(0.16, 1.1, 0.62, 0.15), (0.24, -1.0, 0.68, 0.45), (0.36, 0.9, 0.66, 0.60), (0.46, -0.8, 0.64, 0.10), (0.56, 0.6, 0.62, 0.35), (0.66, -0.6, 0.58, 0.65),
+         (0.76, 0.5, 0.54, 0.12), (0.84, -0.35, 0.52, 0.40), (0.94, 0.0, 0.50, 0.25)]   # sprays of a bough: how far along it, radians aside, length, radians upwards
 SPRAY = (2, 2)                        # squares of a spray of leaves further away, across and along
 DEEP = 1.0                            # metres the foot goes on below the ground
 BARK, FOOT, LEAF = 1024, 512, 2048    # pixels
@@ -239,6 +243,48 @@ def limb_paint(limbs, trunk_line):
     return limbs
 
 
+def bough(tree, long, turned):
+    """A limb of the tree with its sprays as it lies on the ground: along z, one unit long, upwards is y."""
+    limbs, of = tree["limbs"], pieces(tree["limbs"])
+    found = []
+    for one in np.unique(of):
+        p = limbs["p"][of == one]
+        x, z = (np.interp(p[:, 1], tree["line"][:, 0], tree["line"][:, k]) for k in (1, 2))
+        start = p[np.argmin(np.hypot(p[:, 0] - x, p[:, 2] - z))]
+        far = np.linalg.norm(p - start, axis=1)
+        found.append((abs(far.max() - long), one, start, p[far.argmax()], far.max()))
+    _, one, start, end, size = min(found, key=lambda f: f[0])
+    limb = take(limbs, of == one)
+    p = (limb["p"] - start) / size
+    ahead = (end - start) / size
+    off = p - np.outer(p @ ahead, ahead)
+    side = np.linalg.svd(off, full_matrices=False)[2][0]      # its widest side lies flat
+    side = unit((side - ahead * (side @ ahead))[None])[0]
+    turn = np.stack([side, np.cross(ahead, side), ahead])
+    limb["p"], limb["n"] = p @ turn.T * [1, 0.4, 1], unit(limb["n"] @ turn.T)
+    limb["p"][:, 1] -= limb["p"][:, 1].min()
+    sprays = []
+    for i, (along, aside, size, lift) in enumerate(LYING):
+        (u0, v0), (u1, v1), (left, low, right, high) = TWIGS[(i + turned) % 2]
+        flip = -1 if turned else 1
+        near = limb["p"][np.argmin(np.abs(limb["p"][:, 2] - along))]
+        stem = np.array([u1 - u0, v1 - v0])
+        k = size / np.linalg.norm(stem)
+        stem = stem / np.linalg.norm(stem)
+        uv = np.array([[u, v] for v in np.linspace(low, high, SPRAY[1] + 2) for u in np.linspace(left, right, SPRAY[0] + 2)])
+        away = (uv - [u0, v0]) * k
+        on, by = away @ stem, away @ np.array([-stem[1], stem[0]]) * flip
+        c, s = np.cos(aside * flip), np.sin(aside * flip)
+        arch = np.sin(np.clip(on / size, 0, 1.2) * 2.2) * size * np.tan(lift) * 0.8   # up, and down again at the tip
+        rise = near[1] * np.clip(1 - on * 2, 0.3, 1) + arch + 0.25 * by * np.sin(i * 2.4) + 0.035 * np.sin(on * 9 + i) * np.cos(by * 8 + i * 2) + 0.02
+        at = np.stack([near[0] + on * s + by * c, np.maximum(rise, 0.01), near[2] + on * c - by * s], 1)
+        wide = SPRAY[0] + 2
+        tri = [t for j in range(SPRAY[1] + 1) for i2 in range(SPRAY[0] + 1) for a in [j * wide + i2] for t in ([a, a + 1, a + wide], [a + 1, a + wide + 1, a + wide])]
+        up = np.stack([0.5 * np.cos(on * 9 + i), np.ones_like(on) * 1.4, 0.5 * np.sin(by * 8 + i)], 1)
+        sprays.append({"p": at, "n": unit(up), "uv": uv, "color": np.full((len(uv), 3), 0.9), "tri": np.array(tri)})
+    return limb, join(sprays)
+
+
 def parts(tree):
     bark, leaf = tree["bark"], tree["leaf"]
     of_leaf, of_bark = pieces(leaf), pieces(bark)
@@ -341,6 +387,11 @@ def main(source):
             if not end:
                 out.shape("leaves-%d" % number, unit_high(made["leaves"]), leaves)
                 out.shape("leaves-%d-less" % number, unit_high(plain_sprays(made["leaves"])), leaves)
+    trees = pack.trees()
+    for number, (name, long) in enumerate(BOUGHS, 1):
+        limb, lying = bough(parts(trees[name + LEVELS[0][1]]), long, number - 1)
+        out.shape("bough-%d" % number, limb, bark)
+        out.shape("twigs-%d" % number, lying, leaves)
     out.save(TARGET)
 
 

@@ -342,11 +342,12 @@
                         }
                         /* Small kinds stay below their neighbours; the room they keep does not change. */
                         height *= form.size || 1;
+                        const own = game.wholeOf(form);
                         const entry = {
                             id: id, gx: gx, gz: gz, x: spot.x, z: spot.z, y: spot.y - 0.12, height: height,
                             ageFactor: ageFactor, ageClass: ageClass,
                             pine: isPine,
-                            r: Math.max(0.10, form.trunkWidth * height * InselAdventure.TreeAgeRules.trunkWidthFactor(ageFactor) * 0.25),
+                            r: own ? game.wholeRadius(own, height) : Math.max(0.10, form.trunkWidth * height * InselAdventure.TreeAgeRules.trunkWidthFactor(ageFactor) * 0.25),
                             hp: Math.max(1, hp - (this.hits.get(id) || 0)), maxHp: hp,
                             wood: InselAdventure.TreeAgeRules.woodFor(ageFactor, timber.wood),
                             label: burnt ? phrase("forestStreaming.burningTree") : InselAdventure.TreeSpecies.labelFor(form, ageClass),

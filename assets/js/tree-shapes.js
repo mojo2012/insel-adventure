@@ -51,7 +51,7 @@
            trunk or climbs it. Unit height, base at y = 0. */
         const TRUNK_SHAPES = {}, files = {
             trunk: "tree-trunk", pineTrunk: "pine-trunk", palmTrunk: "palm-trunk",
-            branch: "tree-limb", birchBranch: "birch-limb"
+            branch: "tree-limb"
         };
         function shape(name) {
             return models.shape("nature/" + name);
@@ -88,7 +88,7 @@
         /* A trunk does not end where the crown sits on it: it runs out to a point
            inside, this much of its height further up. Without it a climber looks
            into an open tube, and a dead tree ends like a pipe. */
-        const TIP = 0.14;
+        const TIP = 0.14, CHEST = 1.1;   // CHEST: metres
         /* On a slope the ground falls away below the foot, so a trunk goes on
            underground, by this much of its height. */
         const FOOT = 0.35;
@@ -133,7 +133,7 @@
             }
             return smoothNormals(g);
         }
-        function trunkRadius(shape, y) {
+        function trunkRadius(/** @type {any} */ shape, /** @type {number} */ y) {
             if (y < 0) {
                 y = 0;
             }
@@ -145,6 +145,26 @@
             }
             return lerp(shape.base, shape.top, y) *
         (1 + shape.flare * Math.pow(Math.max(0, 1 - y * (shape.palm ? 9 : 3)), 2.2));
+        }
+        /**
+         * A trunk where it stands: middle and radius at a height y, a share of its own; high: metres.
+         * @param {string} part @param {any} matrix
+         */
+        function placedTrunk(part, matrix) {
+            const form = TRUNK_SHAPES[part], size = new THREE.Vector3().setFromMatrixScale(matrix), at = new THREE.Vector3();
+            return {
+                form: form, high: size.y,
+                radius: function (/** @type {number} */ y) {
+                    return trunkRadius(form, y) * size.x;
+                },
+                axis: function (/** @type {number} */ y) {
+                    return at.set(trunkBend(form, y), y, trunkAside(form, y)).applyMatrix4(matrix);
+                }
+            };
+        }
+        /** Radius at the height of the chest of a tree drawn as a whole, for one that is so high. @param {any} own from wholeOf @param {number} high */
+        function wholeRadius(own, high) {
+            return trunkRadius(TRUNK_SHAPES[own.trunk], CHEST / high) * high;
         }
         /** Width scale of a limb leaving a trunk at a height (0..1): never thicker
             than the wood it grows from, or its open end would stick out of it. */
@@ -215,7 +235,6 @@
             mound: makeMoundGeo(),
             roots: wood("tree-roots"),
             branch: wooden.branch,
-            birchBranch: wooden.birchBranch,
             canopyWillow: nature.geo.canopyWillow,
             canopy: nature.geo.canopy,
             canopyBig: nature.geo.canopyBig,
@@ -249,7 +268,7 @@
         });
 
         return {
-            treeTex, TRUNK_SHAPES, whole, wholeOf, trunkBend, trunkAside, trunkPiece, trunkRadius, limbWidth, stumpPiece, moundAt, treeGeo
+            treeTex, TRUNK_SHAPES, whole, wholeOf, trunkBend, trunkAside, trunkPiece, trunkRadius, placedTrunk, wholeRadius, limbWidth, stumpPiece, moundAt, treeGeo
         };
     }
 

@@ -40,8 +40,7 @@ const TRUNKS = {
   "nature/tree-trunk": { around: 5, rows: [-0.35, 0.24, 1, 1.14] },
   "nature/pine-trunk": { around: 5, rows: [-0.35, 0.24, 1, 1.14] },
   "nature/palm-trunk": { around: 6, rows: [0, 0.167, 0.333, 0.5, 0.75, 1] },
-  "nature/tree-limb": { around: 4, rows: [0, 1] },
-  "nature/birch-limb": { around: 3, rows: [0, 0.4, 1] }
+  "nature/tree-limb": { around: 4, rows: [0, 1] }
 };
 /** blades and heads: how many stay; wider: how much blades grow. */
 /** @type {Record<string, { blades: number, heads: number, wider: number }>} */
