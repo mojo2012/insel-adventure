@@ -229,7 +229,7 @@
                 wrap.appendChild(game.menus.menuChoiceButton({ icon: partIcon("wall"), title: phrase("partBuilding.keepBuilding"), desc: phrase("partBuilding.choosePart"), enabled: true, run: function () {
                     buildMenu.openBuildTab("parts");
                 } }));
-                wrap.appendChild(game.menus.menuChoiceButton({ icon: "", title: phrase("partBuilding.cancel"), desc: phrase("partBuilding.leaveEverything"), enabled: true, run: function () {} }));
+                wrap.appendChild(game.menus.menuChoiceButton({ icon: "", title: phrase("partBuilding.cancel"), desc: phrase("partBuilding.leaveEverything"), enabled: true, leaves: true, run: function () {} }));
             });
         }
 

@@ -1,6 +1,6 @@
 /**
  * Insel Adventure - what E and F do right now: finds what the player means and shows
- * the prompt, the action button and the marker for it. The prompt names
+ * the prompt and the marker for it. The prompt names
  * the interact and collect keys; PlayerActions carries it out.
  */
 (function (global) {
@@ -19,7 +19,7 @@
             crownLeft, isPlantedAppleHole, plantedAppleTree, applesLeft, appleReserve, nearestFallenApple, netAction, fishing, castSpot, nearestCabinet,
             absHours, nearestWindfall, nearestBoulder, barkStripsLeft, tallGrassAhead, fieldAction, isGiantTree,
             digSpot, digBlockReason, trenchAction, choiceMenuOpen, actionsHere, nearestSleepSpot, freshWaterNear, drinkContext,
-            boundCode, isCollect
+            boundCode
         } = game;
         const $ = function (id) {
             return document.getElementById(id);
@@ -37,13 +37,6 @@
             }
             el.__html = html;
             el.innerHTML = html;
-        }
-        /** The action button shows a hand; what it does now is said in its name. @param {HTMLElement} button @param {string} name */
-        function nameButton(button, name) {
-            if (button.title !== name) {
-                button.title = name;
-                button.setAttribute("aria-label", name);
-            }
         }
         const { Growth, Hollow, Seep } = InselAdventure.Abilities;
         /** What lies in reach in front of the player: S.nearNode, S.nearTree, S.nearHole, ... */
@@ -515,7 +508,7 @@
                     prompt: phrase("prompt.drink2"),
                     x: S.px, z: S.pz, markerScale: 1.7 };
             } else if (S.swimming) {
-                act = { kind: "info", label: phrase("prompt.dive"),
+                act = { kind: "info", label: phrase("prompt.action"),
                     prompt: phrase("prompt.holdDiveSearchBottom"),
                     info: phrase("prompt.holdDiveWatchAir"),
                     x: S.px, z: S.pz, markerScale: 1.4 };
@@ -570,12 +563,14 @@
                 return InselAdventure.ActionSector.inSectorRadius(S.px, S.pz, heading, x, z, 1e9, r || 0);
             }
             findTargets(heading, forward);
-            const prompt = $("prompt"), actBtn = $("btnAct");
+            const prompt = $("prompt");
             if (S.mode !== "playing" || S.sleeping || S.inventoryOpen || choiceMenuOpen()) {
-                prompt.classList.remove("show"); markerGoal.on = false;
+                const choice = choiceMenuOpen() ? game.choiceText : "";
+                if (choice) {
+                    setHtml(prompt, choice);
+                }
+                prompt.classList.toggle("show", !!choice); markerGoal.on = false;
                 hideActionSector();
-                actBtn.classList.remove("ready");
-                $("btnDescend").style.display = "none";
                 return;
             }
             const wall = game.climbing.climbSpot(), windfall = S.swimming || game.climbing.climb ? null : nearestWindfall();
@@ -638,26 +633,20 @@
             const climbChoice = !!(act && act.kind === "climbing" && game.climbing.climb &&
         (game.climbing.climb.surface.tree || game.climbing.climb.surface.gearOnly) && !game.climbing.climb.done && !game.climbing.climb.pick);
             const more = climbChoice || act && ["choose", "pitMenu", "climbing"].indexOf(act.kind) < 0 && (S.nearTree || S.nearNode || isPlantedAppleHole(S.nearHole) || wall || S.nearReed || act.kind === "sleep" || act.kind === "bake" || act.kind === "mine" || act.kind === "cutGrass" || act.kind === "fishTrap" || act.kind === "workshop" && act.workshop.settings.also.length || act.kind === "placeFishTrap" || act.kind === "door" && parts.aimed) && actionsHere().length > 1;
-            /* Descending keeps its own touch button. */
-            $("btnDescend").style.display = climbChoice ? "flex" : "none";
             /* The keys as bound, not as printed in the texts: E in a prompt is
                the interact key, F the collect key, wherever they now sit. */
-            const interactKey = InselAdventure.GameSettings.label(boundCode && boundCode("interact"));
-            const collectKey = InselAdventure.GameSettings.label(boundCode && boundCode("collect"));
+            const /** @type {Record<string, string>} */ keys = { E: InselAdventure.GameSettings.label(boundCode && boundCode("interact")), F: InselAdventure.GameSettings.label(boundCode && boundCode("collect")) };
+            /** @param {string} text */
             function keyed(text) {
-                return text ? text.replace("<b>E</b>", "<b>" + interactKey + "</b>")
-                    .replace("<b>F</b>", "<b>" + collectKey + "</b>") : text;
+                return text ? text.replace(/<b>([^<]+)<\/b>/g, (all, key) => keys[key] ? "<b>" + keys[key] + "</b>" : all) : text;
             }
-            const collectable = isCollect(act);
             /* The stone pile under the hammer: E smashes it, F still collects. */
             const pileCollect = !!(act && act.kind === "smashStonePile");
             if (act) {
                 setHtml(prompt, keyed(InselAdventure.hints(act.prompt,
                     pileCollect && phrase("prompt.collectStonePile"),
                     more && !climbChoice && phrase("prompt.otherAction"))));
-                prompt.classList.toggle("show", !!act.prompt);
-                nameButton(actBtn, collectable ? phrase("prompt.action") : act.label);
-                actBtn.classList.toggle("ready", !collectable);
+                prompt.classList.toggle("show", !!act.prompt && (!game.fourShown || InselAdventure.GameData.fourButtons.notes.includes(act.kind)));
                 /* Autofocus marker: a small quiet dot at the selected target.
                    With the mouse the centre dot aims instead, so no marker.
                    Nothing to point at where the player already stands. */
@@ -671,8 +660,6 @@
                                 ? waterLevelAt(act.x, act.z) + 0.07 : null;
             } else {
                 prompt.classList.remove("show");
-                nameButton(actBtn, Tools.held(S, Digs) ? phrase("prompt.dig") : phrase("prompt.action"));
-                actBtn.classList.remove("ready");
                 markerGoal.on = false;
             }
         }

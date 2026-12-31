@@ -496,13 +496,13 @@
                     }
                 }
             } else if (S.swimming) {
-                /* Diving: C / Ctrl (or the touch button) swims down, Space (or
-                   the rise button) swims up; otherwise gentle buoyancy returns
+                /* Diving: C / Ctrl (or Y of the four buttons) swims down, Space (or
+                   B) swims up; otherwise gentle buoyancy returns
                    the player to the surface. Breath drains while the head is
                    under water and refills at the surface; empty breath forces
                    surfacing and hurts until the player can breathe again. */
-                const diveHeld = !!(held("crouch") || input.keys.ControlLeft || input.keys.ControlRight || input.diveTouch);
-                const riseHeld = !!(held("jump") || input.riseTouch || S.risePulse > 0);
+                const diveHeld = !!(held("crouch") || input.keys.ControlLeft || input.keys.ControlRight || input.four.diving);
+                const riseHeld = !!(held("jump") || input.four.rising || S.risePulse > 0);
                 if (S.risePulse > 0) {
                     S.risePulse -= dt;
                 }

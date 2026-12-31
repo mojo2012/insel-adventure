@@ -866,10 +866,10 @@ toast, save note) use fixed slots with reserved heights
 between the column and the map, and the prompt stands
 right of the column above the tool belt; under 900 px wide they join
 the column instead. Phones always show the landscape picture, turned when held upright (`landscape.js`), and
-one block for both lays it out like the desktop: the map at the top right with the room/chat
-panel beside it and the crafting progress under the vitals. For the right thumb there is the hand (action) and beside it
-a column of build, inventory, logbook and gear (there is no Esc), all round leather buttons (`button.webp`,
-drawings: `LeatherIcons` in `tool-icons.js`). FPS and build
+one block for both lays it out like the desktop: the map at the top right with
+build, inventory, logbook and gear (there is no Esc) beside it, below them the room/chat panel, and the crafting progress
+under the vitals. For the right thumb there are the four buttons A, B, X and Y (`four-buttons.js`), the same as on a
+gamepad, for which they show on every screen. All are round leather (`button.webp`, drawings: `LeatherIcons` in `tool-icons.js`). FPS and build
 info stack in the bottom-left corner, and the tool belt is capped so
 it never grows under them. The open book of build menu and inventory covers
 the HUD, only messages stay on its lower edge. While the storage panel is open,
@@ -926,11 +926,11 @@ shows the frame rate averaged over half-second windows.
 | Middle mouse button | Capture the mouse to look around without holding a button; again or Esc releases it. Dialogs release it while they are open |
 | Left click | Does what E does, from where the player stands (E steps up to the target); held it repeats the work, dragging looks around instead. Bow and spear: a click draws and looses, holding aims |
 | Mouse wheel | Camera distance (starts at 6.7 m, nearest 4 m); all the way in: first-person view |
-| Gamepad | Left stick move, right stick look, A action (E), LT collect (F), B jump, X choice (G), Y eat, LB/RB cycle tools; autofocuses like keys and touch |
+| Gamepad | Left stick move, right stick look, A action (E), B jump, X collect (F), Y crouch; what they do in the water, climbing, building and aiming stands in `data/four-buttons.js`. a choice (G, a pit, a bed, a piece of the base) stands on A, X and Y instead of in its panel, B leaves it; View opens the choice, turns its pages and then puts sit down, eat and torch on the same four; LT collect, RT aim, LB/RB cycle tools; autofocuses like keys and touch |
 | E | Interact (collecting is F, see below): chop, dig, drink, open cabinet or chest, smash boulder, sleep (at a mat, bed, hut or house it opens the sleep-duration dialog, by day or night); at a dug hole it opens the pit menu (plant fruit / dig for water / fill the pit in / cancel, number keys choose, Esc leaves); cast/reel the fishing rod; mine a steep rock face with the hammer; draw and loose the bow and wind up and throw the spear (hold/release, white flight-path line with landing ring), thrust the spear at close game, cut reeds/tall grass with the sickle, prune branches or cut grass with the machete, small-dig with the trowel; cut birch bark with the knife at a birch; make birch glue at a campfire; fire bricks at a furnace; make charcoal at a kiln; smelt and forge at a forge; smoke fish, meat and crab at a smokehouse; boil salt at a salt pan; lay a fish trap in shallow water with an empty hand (emptying it is F); grill, fry in the pan or bake bread at a campfire (`E` asks when several dishes are possible); till and sow with the hoe, harvest grain and mow tall grass with the scythe; search the seabed while diving; on a palm it harvests coconuts in the crown and never slides down; at a lying trunk it cuts off one segment with the equipped axe or saw |
 | G | Choice menu where more than one action is possible; on a trunk it offers harvesting (palms), deliberately sliding down, leaning a ladder on or taking it down again (also at a rock face, stacked on high rock), and up in the crown tying or untying a rope |
 | S / arrow down (while climbing) | Climb down slowly; on a palm this, G, or the touch descend button is the way down, never E |
-| F | Collect, apart from interacting: pick up what lies around — ground wood, stone, coconuts and berries, mushrooms, flowers and herbs, shells, starfish, crabs and fish at the shore, fallen apples, arrows and the spear taken back, finds and relics taken along, and empty a fish trap that caught something. E and the left mouse button never collect, F never interacts; both keys are rebindable in the settings. Eating happens in the inventory, or with the touch/gamepad eat button |
+| F | Collect, apart from interacting: pick up what lies around — ground wood, stone, coconuts and berries, mushrooms, flowers and herbs, shells, starfish, crabs and fish at the shore, fallen apples, arrows and the spear taken back, finds and relics taken along, and empty a fish trap that caught something. E and the left mouse button never collect, F never interacts; both keys are rebindable in the settings. Eating happens in the inventory, or with "Eat" among the more actions of touch and gamepad |
 | T | Light or put out a crafted torch (consumes 1 torch from the inventory, burns five minutes; torches are made from 1 birch glue + 1 wood = 2 torches) |
 | R | Drink from / fill the coconut vessel |
 | X | Lie down / stand up (fast stamina recovery) |
@@ -1516,6 +1516,8 @@ Three.js dependency and can be tested in Node.
   slow movements aslant are a line and no staircase, and a slow mouse turns it more finely; fast ones stay direct (`mouse` in `data/camera.js`)
 - `assets/js/player-input.js` — `PlayerInput`: keyboard, mouse, touch and
   gamepad, looking around, crouching and jumping, and the buttons of the page
+- `assets/js/four-buttons.js` — `FourButtons`: A, B, X and Y on the screen and on the
+  gamepad: which command stands on them right now (`data/four-buttons.js`) and what it does
 - `assets/js/interaction-prompt.js` — `InteractionPrompt`: what E does right
   now: finds what the player means and shows the prompt, the button and the
   marker for it. ActionMenu carries it out

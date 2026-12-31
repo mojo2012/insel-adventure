@@ -84,15 +84,14 @@ test("the game wires key, touch button and gamepad A to the hold", () => {
     const app = require("./app-source.js").appSource;
     assert.match(app, /holdPress\("key"\); interact\(\); armHold\(\);/);
     assert.match(app, /holdRelease\("key"\)/);
-    assert.match(app, /holdPress\("touch"\)/);
-    assert.match(app, /holdRelease\("touch"\)/);
-    assert.match(app, /pressed\[0\]\) \{\s*holdPress\("pad"\);\s*\} else \{\s*holdRelease\("pad"\)/);
+    /* The finger and the gamepad press the same command: four-buttons.test.js. */
+    assert.match(app, /holdPress\(source\);\s*interact\(source\);/);
+    assert.match(app, /holdRelease\(source\);/);
     assert.match(app, /stepHoldAction\(moving\.wants\)/);
     assert.match(app, /playerAction\.t < move\.free/,
         "repeat chains at the movement's free point, its own cooldown");
     assert.match(app, /IA\.HoldAction\.stop\(holdState\);   \/\/ switching tools/);
     assert.match(app, /a dialog ends a held repeat/);
-    assert.match(app, /startAim\(S\.tools\.equipped, "touch"\);   \/\/ hold to aim, release to loose/);
     assert.match(require("./page-source.js").html, /assets\/js\/hold-action\.js/);
-    assert.match(require("./page-source.js").html, /gedrückt halten \(am Handy der Aktionsknopf für E/);
+    assert.match(require("./page-source.js").html, /gedrückt halten \(am Handy und am Gamepad A oder X/);
 });

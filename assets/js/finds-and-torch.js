@@ -10,7 +10,7 @@
 
     function create(THREE, game) {
         const {
-            reducedMotion, models, _up, pParts, places, S, initAudio, noiseBurst, sfx, closeOtherDialogs, dialogsChanged, recordDiscovery, toast,
+            reducedMotion, models, _up, pParts, places, S, noiseBurst, sfx, closeOtherDialogs, dialogsChanged, recordDiscovery, toast,
             refreshHUD, bumpChip, isNight
         } = game;
         const Items = InselAdventure.Items, { GivesLight } = InselAdventure.ItemAbilities, { Tells, Shines } = InselAdventure.RelicAbilities;
@@ -138,9 +138,6 @@
             noiseBurst(0.35, 1400, 0.10);
             refreshHUD();
         }
-        $("btnTorch").addEventListener("click", function () {
-            initAudio(); toggleTorch();
-        });
         const torchAt = new THREE.Vector3();
         let darkHint = false;
         const TORCH_LEAN = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.10, 0, -0.14)), torchHand = new THREE.Quaternion(), torchBody = new THREE.Quaternion();

@@ -16,11 +16,11 @@
 
     function create(game) {
         const {
-            holdState, holdPress, holdRelease, armHold, clamp, camera, renderer, isBound, gameSettings, atmosphere, hungerBy, updateChunkVisibility, refreshLocalGround, player, setInputMode, places, S, parts,
+            holdState, holdPress, holdRelease, armHold, clamp, camera, renderer, isBound, gameSettings, atmosphere, hungerBy, updateChunkVisibility, refreshLocalGround, player, steerBy, places, S, parts,
             TOOLS, TOOL_ORDER, initAudio, noiseBurst, sfx, toggleHelp, captureBinding, toggleSettings, toggleInventory, toggleLogbook,
-            costText, inDeepWater, equipTool, toast, openBuildTab, pickBuildEntry, runBuildEntry, stopPlacing, takeTool, drawMinimap, toggleMap, zoomMap, setWaypoint, mapClick, teleportToWaypoint, teleportTo,
+            costText, inDeepWater, equipTool, toast, pickBuildEntry, runBuildEntry, stopPlacing, takeTool, drawMinimap, toggleMap, zoomMap, setWaypoint, mapClick, teleportToWaypoint, teleportTo,
             refreshHUD, bowAim, bowDrawing, cancelBowDraw,
-            canAim, startAim, releaseClick, workAct, releaseAim, eat, closeFind, findOpen, toggleTorch, endFishing,
+            canAim, startAim, releaseClick, workAct, releaseAim, closeFind, findOpen, toggleTorch, endFishing,
             MOVES, toggleBuild, closeStorage, footing, choiceMenuOpen, openActionMenu, closeChoiceMenu, interact, collect, startGame, togglePerf, openRestartDialog,
             closeRestartDialog, vesselAction, toggleRest, standUp
         } = game;
@@ -29,6 +29,13 @@
         };
 
         /* ================= Input ================= */
+        let steering = "";
+        /** What the player steers with right now; the four buttons show themselves for a gamepad, too. @param {string} kind */
+        function setInputMode(kind) {
+            steering = kind;
+            document.body.classList.toggle("padInput", kind === "gamepad");
+            steerBy(kind);
+        }
         let keys = {};
         /** Esc: closes what is open, puts away the piece being placed, and with nothing left opens the settings. */
         function stepBack() {
@@ -600,16 +607,17 @@
             e.preventDefault();
         });
 
-        /* Gamepad: left stick and the pad walk, right stick looks, A acts
-           (E), LT collects (F), B jumps, X opens the choice (G), Y eats,
-           LB/RB cycle the tools, Start is Esc.
+        /* What A, B, X and Y do, on the screen and on a gamepad: four-buttons.js. */
+        const four = InselAdventure.FourButtons.create(Object.create(game, Object.getOwnPropertyDescriptors({ jump, lowerStance, stance })));
+        /* Gamepad: left stick and the pad walk, right stick looks, A, B, X, Y and View are the
+           buttons of the screen, LT collects as well (F), RT aims, LB/RB cycle the tools, Start is Esc.
            Any gamepad activity switches to autofocus, like keys and touch. */
         const padVec = { x: 0, y: 0 };
         let padButtons = [];
         function pollGamepad(dt) {
             padVec.x = 0; padVec.y = 0;
             if (!navigator.getGamepads || S.mode !== "playing") {
-                holdRelease("pad"); holdRelease("collectPad"); return;
+                four.releaseAll("padKey"); holdRelease("collectPad"); return;
             }
             let pad = null;
             /** @type {any} */
@@ -620,7 +628,7 @@
                 }
             }
             if (!pad) {
-                holdRelease("pad"); holdRelease("collectPad"); return;
+                four.releaseAll("padKey"); holdRelease("collectPad"); return;
             }
             function axis(n) {
                 const v = pad.axes[n] || 0;
@@ -643,7 +651,7 @@
                 window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }));
             }
             if (document.body.classList.contains("dialogOpen")) {
-                holdRelease("pad"); holdRelease("collectPad"); padButtons = pressed; return;
+                four.releaseAll("padKey"); holdRelease("collectPad"); padButtons = pressed; return;
             }
             /* The pad feeds the same vector as the left stick. */
             padVec.x = clamp(lx + (pressed[PAD.right] ? 1 : 0) - (pressed[PAD.left] ? 1 : 0), -1, 1);
@@ -659,34 +667,24 @@
           bowAim.source === "pad") {
                 releaseAim();
             }
-            if (typeof bowAim !== "undefined" && !pressed[0] && bowDrawing() &&
-          bowAim.source === "padKey") {
-                releaseAim();
-            }
-            if (pressed[0]) {
-                holdPress("pad");
-            } else {
-                holdRelease("pad");
-            }
             if (pressed[6]) {
                 holdPress("collectPad");
             } else {
                 holdRelease("collectPad");
             }
-            if (tapped(0)) {
-                interact("padKey"); armHold();
-            } else if (tapped(6)) {
-                collect(); armHold();
-            } else if (tapped(1)) {
-                if (typeof bowAim !== "undefined" && bowDrawing()) {
-                    cancelBowDraw();
-                } else {
-                    jump();
+            if (tapped(PAD.more)) {
+                four.turnPage();
+            }
+            InselAdventure.FourButtons.PLACES.forEach(function (/** @type {string} */ place) {
+                const button = PAD.four[place];
+                if (tapped(button)) {
+                    four.press(place, "padKey");
+                } else if (!pressed[button]) {
+                    four.release(place, "padKey");
                 }
-            } else if (tapped(2)) {
-                openActionMenu();
-            } else if (tapped(3)) {
-                eat();
+            });
+            if (tapped(6)) {
+                collect(); armHold();
             } else if (tapped(11)) {
                 game.ownEyes.toggle();
             } else if (tapped(4) || tapped(5)) {
@@ -760,75 +758,6 @@
         $("btnAgain").addEventListener("click", function () {
             openRestartDialog();
             initAudio();
-        });
-        let btnActHandled = false;   // pointerdown acted; the click is spent
-        $("btnAct").addEventListener("pointerdown", function (e) {
-            initAudio();
-            btnActHandled = true;
-            holdPress("touch");
-            if (S.nearAction && (S.nearAction.kind === "shoot" ||
-            S.nearAction.kind === "throwSpear") &&
-          canAim(S.tools.equipped)) {
-                startAim(S.tools.equipped, "touch");   // hold to aim, release to loose
-                InselAdventure.HoldAction.stop(holdState);
-            } else {
-                interact();
-                armHold();   // keeping the button down repeats the work
-            }
-            e.preventDefault();
-        });
-        ["pointerup", "pointercancel", "pointerleave"].forEach(function (ev) {
-            $("btnAct").addEventListener(ev, function () {
-                holdRelease("touch");
-                if (typeof bowAim !== "undefined" && bowDrawing() &&
-            bowAim.source === "touch") {
-                    releaseAim();
-                }
-            });
-        });
-        $("btnAct").addEventListener("click", function () {
-            initAudio();
-            if (btnActHandled) {
-                btnActHandled = false; return;
-            }
-            /* The hold already drew and loosed; the click after it is spent. */
-            if (typeof bowAim !== "undefined" &&
-          performance.now() - bowAim.releasedAt < 350) {
-                return;
-            }
-            interact();
-        });
-        $("btnTurn").addEventListener("click", function () {
-            initAudio(); parts.turn();
-        });
-        $("btnPart").addEventListener("click", function () {
-            initAudio(); openBuildTab("parts");
-        });
-        $("btnPartDone").addEventListener("click", function () {
-            initAudio(); stopPlacing();
-        });
-        $("btnDescend").addEventListener("click", function () {
-            initAudio(); game.climbing.descendTree();
-        });
-        let diveTouch = false, riseTouch = false;
-        [["btnDive", function (v) {
-            diveTouch = v;
-        }],
-        ["btnRise", function (v) {
-            riseTouch = v;
-        }]].forEach(function (/** @type {any} */ cfg) {
-            const el = $(cfg[0]);
-            if (!el) {
-                return;
-            }
-            el.addEventListener("pointerdown", function (e) {
-                initAudio(); cfg[1](true); e.preventDefault();
-            });
-            ["pointerup", "pointercancel", "pointerleave"].forEach(function (ev) {
-                el.addEventListener(ev, function () {
-                    cfg[1](false);
-                });
-            });
         });
         $("btnPitClose").addEventListener("click", function () {
             closeChoiceMenu();
@@ -927,10 +856,10 @@
             }, stance, getUp, stepStance, mouseFollowsDialogs, padVec, pollGamepad, followLook, joyVec,
             get joyPointer() {
                 return joyPointer;
-            }, get diveTouch() {
-                return diveTouch;
-            }, get riseTouch() {
-                return riseTouch;
+            }, four,
+            /** Are the four buttons on the screen? The same condition as in the styles of index.html. */
+            get fourShown() {
+                return steering === "gamepad" || window.matchMedia("(pointer: coarse)").matches;
             }
         };
     }

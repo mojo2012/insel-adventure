@@ -6,13 +6,11 @@
 
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    const phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
     function create(game) {
         const {
-            clamp, refreshToolVisibility, places, SIGHTS, S, home, parts, refreshToolBelt, refreshInventoryPanel, renderLogbook, isNight
+            clamp, refreshToolVisibility, places, SIGHTS, S, home, parts, refreshToolBelt, refreshInventoryPanel, renderLogbook
         } = game;
-        const Items = InselAdventure.Items;
         const $ = function (id) {
             return document.getElementById(id);
         };
@@ -50,26 +48,12 @@
             $("staminaFill").style.width = clamp(S.stamina, 0, 100) + "%";
             $("thirstRow").classList.toggle("low", S.thirst < 22);
             $("staminaRow").classList.toggle("low", S.stamina < 20);
-            const torches = Items.count(S, InselAdventure.ItemAbilities.GivesLight);
-            $("btnTorch").innerHTML = S.torch > 0 ? phrase("gameHud.putOut")
-                : places.log.can(InselAdventure.RelicAbilities.Shines) ? phrase("gameHud.lamp") : torches > 0 ? phrase("gameHud.torchCount", { count: torches }) : phrase("gameHud.torch");
-            $("btnTorch").title = S.torch > 0 ? (places.log.can(InselAdventure.RelicAbilities.Shines) ? phrase("gameHud.putOutLamp") : phrase("gameHud.putOutTorch"))
-                : places.log.can(InselAdventure.RelicAbilities.Shines) ? phrase("gameHud.lightCarbideLampNever")
-                    : torches > 0 ? phrase("gameHud.lightTorchUses1")
-                        : phrase("gameHud.noTorchMakeSome");
-            $("btnTorch").style.display = S.torch > 0 || places.daylight() < 0.4 || isNight() ? "" : "none";
             const breathRow = $("breathRow");
             if (breathRow) {
                 breathRow.style.display = S.swimming || S.diving ? "flex" : "none";
                 $("breathFill").style.width = clamp(S.breath, 0, 100) + "%";
                 breathRow.classList.toggle("low", S.breath < 35);
             }
-            ["btnDive", "btnRise"].forEach(function (id) {
-                const el = $(id);
-                if (el) {
-                    el.style.display = S.swimming ? "flex" : "none";
-                }
-            });
             refreshToolBelt();
             refreshToolVisibility();
             if (S.inventoryOpen) {

@@ -31,7 +31,6 @@ test("picked nuts survive saving, broken entries do not", () => {
 
 test("E harvests on a palm; descending is a separate deliberate control", () => {
     const app = require("./app-source.js").appSource;
-    const html = require("./page-source.js").html;
     // The palm branch comes before the generic tree slide in interact().
     const palmBranch = app.search(/treeCan\(climb\.tree, PickedInCrown\)\) \{\s*harvestCrown\(\)/);
     const slideToggle = app.indexOf("climb.slide = !climb.slide");
@@ -52,7 +51,6 @@ test("E harvests on a palm; descending is a separate deliberate control", () => 
     assert.match(app, /function openClimbMenu\(\)/);
     assert.match(words, /pick: "Kokosnüsse ernten"/);
     assert.match(app, /title: "Hinunterrutschen"/);
-    assert.match(html, /id="btnDescend"[^>]*>Hinunterrutschen</);
-    assert.match(app, /\$\("btnDescend"\)\.addEventListener\("click"/);
+    assert.match(app, /slide: \{[\s\S]*?PickedInCrown[\s\S]*?descendTree\(\)/, "Y slides down a palm on purpose");
     assert.match(app, /function descendTree\(\)/);
 });

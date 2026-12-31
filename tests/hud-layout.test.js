@@ -126,25 +126,28 @@ test("narrow and landscape screens keep every panel in its slot", () => {
     assert.match(landscape, /^@media \(max-height: 520px\) and \(min-width: 560px\), \(max-width: 900px\) and \(orientation: portrait\) \{/);
     assert.match(landscape, /#minimap:not\(\.expanded\) \{ position: fixed; top: [^;]+; right: 10px;/);
     assert.match(landscape, /#mpHud \{\s*position: fixed; left: auto; right: 128px;/);
-    /* Build, inventory and logbook stand over the gear, for the right thumb. */
-    assert.match(landscape, /#rail \{ position: fixed; flex-direction: column;[^}]*right: 10px;/);
-    assert.match(landscape, /#topBar \{ right: 10px;/);
+    /* Build, inventory, logbook and gear stand in a row beside the map, the right thumb has the four buttons. */
+    assert.match(landscape, /#rail \{ position: fixed; flex-direction: row;[^}]*right: 169px;/);
+    assert.match(landscape, /#topBar \{ right: 124px;/);
     /* The gear keeps clear of the map: bottom right. */
     assert.match(html, /#topBar \{ top: auto; bottom: calc\(/);
 });
 
-test("build, inventory, logbook, action and settings are drawings on round leather", () => {
-    const path = "../assets/js/tool-icons.js";
-    require(path);
-    const { LeatherIcons } = /** @type {any} */ (globalThis).InselAdventure;
-    assert.deepEqual(Object.keys(LeatherIcons), ["build", "inventory", "logbook", "action", "settings"]);
+/** @returns {any} */
+function icons() {
+    const file = "../assets/js/tool-icons.js";
+    require(file);
+    return /** @type {any} */ (globalThis).InselAdventure;
+}
+
+test("the round buttons are drawings on leather", () => {
+    const { LeatherIcons } = icons();
     for (const key of Object.keys(LeatherIcons)) {
         assert.match(LeatherIcons[key], /^<svg class="onLeather" viewBox="0 0 48 48"/, key);
+    }
+    for (const key of ["build", "inventory", "logbook", "settings"]) {
         assert.ok(appSource.includes("LEATHER." + key), key);
     }
-    /* The hand says in its name what it does now. */
-    assert.match(html, /id="btnAct"[^>]*data-text-label="prompt\.action"/);
-    assert.match(appSource, /nameButton\(actBtn, collectable \?/);
 });
 
 test("the display is dressed after the layout and uses pictures that exist", () => {

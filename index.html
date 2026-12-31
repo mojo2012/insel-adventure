@@ -234,27 +234,24 @@
     }
   }
 
-  /* ---------- action buttons (touch only; desktop uses keys) ---------- */
+  /* ---------- the four buttons A, B, X, Y (four-buttons.js): a diamond for the right thumb,
+     shown for fingers and for a gamepad; mouse and keyboard do without ---------- */
   #actions {
-    position: fixed; right: 14px; z-index: 6;
+    position: fixed; right: 8px; z-index: 6; width: 168px; height: 200px; pointer-events: none;
     bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 86px);
-    /* Bounded so the column can never reach the top-right panels. */
-    max-height: calc(100dvh - 220px); overflow-y: auto; scrollbar-width: none;
-    display: none; flex-direction: column; gap: 10px; align-items: flex-end;
+    display: none;
   }
-  #actions::-webkit-scrollbar { display: none; }
-  @media (pointer: coarse) { #actions { display: flex; } }
-  .abtn {
-    min-width: 118px; min-height: 52px; padding: 8px 16px; border-radius: 16px;
-    border: 1px solid rgba(255,255,255,.22); background: rgba(10,32,38,.72); color: #f4f1e6;
-    font: inherit; font-size: 16px; font-weight: 800; cursor: pointer;
-    box-shadow: 0 6px 20px rgba(0,0,0,.35); display: flex; align-items: center; gap: 8px; justify-content: center;
-  }
-  .abtn small { font-size: 11px; font-weight: 700; opacity: .65; border: 1px solid rgba(255,255,255,.4); border-radius: 5px; padding: 0 5px; }
-  .abtn:active { transform: scale(.95); }
-  .abtn.ready { background: linear-gradient(180deg, #e8a13a, #cf7d1d); border-color: #ffd97a; color: #2a1a05; }
-  .abtn.ready small { border-color: rgba(42,26,5,.5); }
-  .abtn:disabled { opacity: .45; }
+  @media (pointer: coarse) { #actions { display: block; } }
+  body.padInput:not(.dialogOpen) #actions { display: block; }
+  .fourBtn { position: absolute; width: 58px; height: 58px; margin: 0; cursor: pointer; pointer-events: auto; touch-action: none; }
+  .fourBtn:active { transform: scale(.94); }
+  .fourBtn.off { opacity: .5; }
+  .fourBtn.empty { opacity: .28; pointer-events: none; }
+  #four-a { left: 55px; bottom: 12px; }
+  #four-b { right: 0; bottom: 76px; }
+  #four-x { left: 0; bottom: 76px; }
+  #four-y { left: 55px; bottom: 134px; }
+  #four-more { right: 0; bottom: 158px; width: 38px; height: 38px; }
 
   /* While a piece is being placed, its buttons take the place of the others. */
   #btnTurn, #btnPart, #btnPartDone { display: none; }
@@ -394,7 +391,7 @@
     transform: translate(-50%,-50%); background: rgba(244,241,230,.85);
     box-shadow: 0 4px 14px rgba(0,0,0,.4); pointer-events: none;
   }
-  @media (pointer: coarse) { #joy { display: block; } .abtn small { display: none; } }
+  @media (pointer: coarse) { #joy { display: block; } }
 
 
   /* ---------- gear at the bottom right, touch screens only ----------
@@ -580,8 +577,7 @@
     .toolSlot svg { width: 29px; height: 29px; }
     #rail { flex-direction: row; gap: 8px; }
     .railBtn { width: 50px; height: 50px; border-radius: 14px; }
-    #actions { bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 78px); }
-    .abtn { min-width: 104px; min-height: 50px; font-size: 15px; }
+    #actions { bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 90px); }
     #storagePanel {
       left: 8px; right: 8px; width: auto;
       bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 78px);
@@ -596,8 +592,8 @@
   }
   /* Phones: always the landscape picture, held upright it is turned (landscape.js), so this
      block is for both. Laid out like the desktop: vitals on the left, the round map at the
-     top right, the belt in the middle. The joystick is for the left thumb, for the right one
-     the hand and beside it a column of build, inventory, logbook and gear. */
+     top right and beside it build, inventory, logbook and gear, the belt below. The joystick
+     is for the left thumb, the four buttons are for the right one. */
   @media (max-height: 520px) and (min-width: 560px), (max-width: 900px) and (orientation: portrait) {
     #hudLeft {
       gap: 8px; bottom: auto; max-width: calc(var(--W) - 136px);
@@ -613,7 +609,7 @@
     #prompt.show { opacity: .86; }
     #mpHud {
       position: fixed; left: auto; right: 128px; width: 220px;
-      top: max(12px, env(safe-area-inset-top)); max-height: 56px;
+      top: calc(max(10px, env(safe-area-inset-top)) + 47px); max-height: 56px;
     }
     #craftHome {
       width: 220px; margin-top: 0;
@@ -624,16 +620,13 @@
     #minimap:not(.expanded) .maplbl { display: none; }
     #updateNotice { top: calc(max(12px, env(safe-area-inset-top)) + 114px); }
     #perfMeter { top: calc(max(12px, env(safe-area-inset-top)) + 118px); max-height: calc(var(--H) - 210px); }
-    #topBar { right: 10px; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 10px); }
-    #rail { position: fixed; flex-direction: column; gap: 3px; right: 10px; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 59px); }
-    .railBtn, #btnSettings { width: 46px; height: 46px; min-height: 0; }
+    #topBar { right: 124px; top: max(10px, env(safe-area-inset-top)); bottom: auto; }
+    #rail { position: fixed; flex-direction: row; gap: 4px; right: 169px; top: max(10px, env(safe-area-inset-top)); }
+    .railBtn, #btnSettings { width: 41px; height: 41px; min-height: 0; }
     #joy { width: 104px; height: 104px; bottom: 60px; }
-    /* The hand in the corner, the others to its left and above. */
-    #actions { flex-flow: row-reverse wrap-reverse; align-items: flex-end; width: 286px; gap: 6px; right: 62px; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 78px); max-height: 126px; }
-    #btnAct { order: -1; }
-    .abtn:not(#btnAct) { min-width: 0; min-height: 40px; font-size: 13.5px; padding: 6px 12px; }
+    #actions { bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 4px); }
     #chatBar { width: min(520px, calc(var(--W) - 380px)); }
-    #toolbelt { gap: 4px; padding: 4px; max-width: calc(var(--W) - 260px); }
+    #toolbelt { gap: 4px; padding: 4px; left: calc(50% - 26px); max-width: calc(var(--W) - 312px); }
     .toolSlot { width: 42px; height: 42px; }
     .toolSlot svg { width: 26px; height: 26px; }
     #craftHome .craftQueue { display: none; }
@@ -861,15 +854,12 @@
   </div>
 </div>
 
-<div id="actions">
-  <button class="abtn" id="btnRise" type="button" style="display:none" data-text="page.surface"></button>
-  <button class="abtn" id="btnDive" type="button" style="display:none" data-text="page.dive"></button>
-  <button class="abtn" id="btnTorch" type="button" data-text="page.torch"></button>
-  <button class="abtn" id="btnDescend" type="button" style="display:none" data-text-label="page.slideDownTrunkPurpose" data-text="page.slideDown"></button>
-  <button class="abtn" id="btnPartDone" type="button" data-text="page.done"></button>
-  <button class="abtn" id="btnPart" type="button" data-text="page.otherPart"></button>
-  <button class="abtn" id="btnTurn" type="button" data-text="page.rotate"></button>
-  <button class="abtn" id="btnAct" type="button" data-text-label="prompt.action"></button>
+<div id="actions" role="group" data-text-label="fourButtons.group">
+  <button class="fourBtn" id="four-a" type="button"><span class="draw"></span><i>A</i><b class="says"></b></button>
+  <button class="fourBtn" id="four-b" type="button"><span class="draw"></span><i>B</i><b class="says"></b></button>
+  <button class="fourBtn" id="four-x" type="button"><span class="draw"></span><i>X</i><b class="says"></b></button>
+  <button class="fourBtn" id="four-y" type="button"><span class="draw"></span><i>Y</i><b class="says"></b></button>
+  <button class="fourBtn" id="four-more" type="button"></button>
 </div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="ink" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" result="d"/><feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -5 3.55" result="g"/><feComposite in="d" in2="g" operator="in"/></filter></defs></svg>
@@ -1206,6 +1196,7 @@
 <script src="assets/js/data/soft-ground.js"></script>
 <script src="assets/js/data/camera.js"></script>
 <script src="assets/js/data/display.js"></script>
+<script src="assets/js/data/four-buttons.js"></script>
 <script src="assets/js/landscape.js"></script>
 <script src="assets/js/data/small-animals.js"></script>
 <script src="assets/js/entity.js"></script>
@@ -1468,6 +1459,7 @@
 <script src="assets/js/player-climbing.js"></script>
 <script src="assets/js/interaction-prompt.js"></script>
 <script src="assets/js/smooth-look.js"></script>
+<script src="assets/js/four-buttons.js"></script>
 <script src="assets/js/player-input.js"></script>
 <script src="assets/js/save-game.js"></script>
 <script src="assets/js/action-menu.js"></script>

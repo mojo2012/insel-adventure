@@ -9,8 +9,9 @@
            quarter: the turn that makes portrait landscape, degrees. */
         phone: { narrower: 900, quarter: 90 },
         /* Standard mapping button numbers: start is the menu button,
-           the pad walks like the left stick. */
-        pad: { start: 9, up: 12, down: 13, left: 14, right: 15 },
+           the pad walks like the left stick, four are A, B, X and Y (data/four-buttons.js),
+           more is View and stands for the button with the three dots. */
+        pad: { four: { a: 0, b: 1, x: 2, y: 3 }, more: 8, start: 9, up: 12, down: 13, left: 14, right: 15 },
         /* Hurt, cold and heat at the left and right screen edges only:
            widthVmin is how far the glow reaches in, in percent of the
            smaller screen side; strength is its opacity at the very

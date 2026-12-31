@@ -119,13 +119,41 @@
     }
     /** The hammer leans, degrees. */
     const TILT = 32;
-    /** The round buttons: build, inventory, logbook, action and settings. */
+    /** The same for what is only a line; body: shapes that go with it. */
+    function lineOnLeather(/** @type {string} */ line, /** @type {string} */ body = "") {
+        return '<svg class="onLeather" viewBox="0 0 48 48" aria-hidden="true"><path class="under" d="' + line + '"/><path class="line" d="' + line + '"/><g class="edge">' + body + '</g><g class="body">' + body + "</g></svg>";
+    }
+    /** The round buttons: build, inventory, logbook, settings, and what the four buttons do (kinds and commands of four-buttons.js). */
     InselAdventure.LeatherIcons = {
         build: onLeather('<path d="M8 8h32v13H8z"/><path d="M20 21h8v23h-8z"/>', "M15 8v13M33 8v13M21 32h6M21 38h6", TILT),
         inventory: onLeather('<path d="M19 11V7a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v4h-3V8h-4v3z"/><path d="M12 28v14H9a4 4 0 0 1-4-4v-6a4 4 0 0 1 4-4zM36 28v14h3a4 4 0 0 0 4-4v-6a4 4 0 0 0-4-4z"/><path d="M13 21a11 11 0 0 1 22 0v20a3 3 0 0 1-3 3H16a3 3 0 0 1-3-3z"/>', "M13 23c5 5 17 5 22 0M24 24v6M18 43v-8h12v8"),
         logbook: onLeather('<path d="M11 7h26v31H13c-1.5 0-1.5 3 0 3h24v2H13c-5 0-5-3-5-5V10c0-2 1-3 3-3z"/>', "M14 7v31M20 15h11M20 21h11M20 27h7"),
         action: onLeather('<path d="M15 27V12c0-4 5-4 5 0v-3c0-4 5-4 5 0v2c0-4 5-4 5 0v4c0-3.5 5-3.5 5 0v14c0 9-4 14-11 14-6 0-9-3-12-9L7 25c-1.5-4 3-5.5 5-2z"/>', "M20 12v11M25 11v12M30 14v9M19 32c3-2 7-2 10 0"),
-        settings: onLeather('<path fill-rule="evenodd" d="M20.5 5h7l1 5 4 2 5-1.5 3.5 6-4 3.500v4l4 3.5-3.5 6-5-1.5-4 2-1 5h-7l-1-5-4-2-5 1.5-3.5-6 4-3.500v-4l-4-3.5 3.5-6 5 1.5 4-2zM24 16a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/>', "M24 13a9 9 0 0 1 9 9")
+        settings: onLeather('<path fill-rule="evenodd" d="M20.5 5h7l1 5 4 2 5-1.5 3.5 6-4 3.500v4l4 3.5-3.5 6-5-1.5-4 2-1 5h-7l-1-5-4-2-5 1.5-3.5-6 4-3.500v-4l-4-3.5 3.5-6 5 1.5 4-2zM24 16a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/>', "M24 13a9 9 0 0 1 9 9"),
+        axe: onLeather('<path d="M29 7l5 4-19 33-6-4z"/><path d="M22 7c7-4 14-2 21 5 0 7-2 12-7 16-3-5-7-7-13-8l5-9z"/>', "M13 36l5 3"),
+        pick: onLeather('<path d="M27 13l5 4-18 27-6-4z"/><path d="M11 8c13-3 26 5 31 20-7-9-15-14-23-15-4 0-7-2-8-5z"/>', "M12 36l5 3"),
+        shovel: onLeather('<path d="M21 5h6v23h-6z"/><path d="M15 4h18v5H15z"/><path d="M13 25h22v8c0 6-6 10-11 12-5-2-11-6-11-12z"/>', "M24 30v8"),
+        sickle: onLeather('<path d="M14 30C4 18 14 4 28 5c10 1 15 9 14 18-4-7-9-11-16-10-7 1-9 8-5 14z"/><path d="M13 27l8 5-6 11c-2 3-9 0-8-4z"/>', "M11 35l6 4"),
+        drop: onLeather('<path d="M24 4c7 10 13 16 13 25a13 13 0 0 1-26 0C11 20 17 14 24 4z"/>', "M17 29c0 5 3 8 7 8"),
+        moon: onLeather('<path d="M30 5a20 20 0 1 0 13 29A17 17 0 0 1 30 5z"/>', "M14 24h.1M20 34h.1"),
+        torch: onLeather('<path d="M19 25h10l-3 20h-4z"/><path d="M24 3c2 6 9 9 7 16-1 3-4 4-7 4s-7-2-7-6 4-5 4-8 2-3 3-6z"/>', "M20 30h8"),
+        eat: onLeather('<path d="M24 14c-9-6-17 0-15 11 2 10 8 17 15 13 7 4 13-3 15-13 2-11-6-17-15-11z"/><path d="M24 12c0-5 3-8 7-8 0 5-3 8-7 8z"/>', "M15 22c0-3 2-5 4-5"),
+        part: onLeather('<path d="M6 26h16v15H6zM26 26h16v15H26zM16 8h16v15H16z"/>', "M10 33h8M30 33h8M20 15h8"),
+        more: onLeather('<circle cx="10" cy="24" r="5"/><circle cx="24" cy="24" r="5"/><circle cx="38" cy="24" r="5"/>', ""),
+        collect: lineOnLeather("M12 23C12 5 36 5 36 23", '<path d="M6 21h36l-5 21H11z"/>'),
+        jump: lineOnLeather("M12 25L24 13l12 12M13 38h22"),
+        duck: lineOnLeather("M12 14l12 12 12-12M13 38h22"),
+        rise: lineOnLeather("M14 21L24 10l10 11M24 12v16M8 38c4-5 7-5 11 0s7 5 11 0 7-5 10 0"),
+        dive: lineOnLeather("M8 11c4-5 7-5 11 0s7 5 11 0 7-5 10 0M24 20v19M14 29l10 11 10-11"),
+        slide: lineOnLeather("M12 6v36M27 8v24M18 24l9 9 9-9M22 42h14"),
+        turn: lineOnLeather("M37 25a13 13 0 1 1-4-10M34 6v10H24"),
+        done: lineOnLeather("M9 25l10 10 20-22"),
+        cancel: lineOnLeather("M13 13l22 22M35 13L13 35"),
+        search: lineOnLeather("M20 9a11 11 0 1 0 .1 0M28 29l11 11"),
+        arrow: lineOnLeather("M9 39L36 12M23 11h14v14"),
+        hook: lineOnLeather("M30 6v24a9 9 0 0 1-18 0v-4l6 5"),
+        rest: lineOnLeather("M16 8v18h16M32 26v14M16 26v14"),
+        choice: lineOnLeather("M10 13h28M10 24h28M10 35h18")
     };
 
     if (typeof module !== "undefined" && module.exports) {

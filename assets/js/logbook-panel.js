@@ -256,7 +256,6 @@
             $("btnRailBuild").innerHTML = '<span class="tkey">' + InselAdventure.GameSettings.label(boundCode("build")) + '</span>' + LEATHER.build;
             $("btnRailInv").innerHTML = '<span class="tkey">' + InselAdventure.GameSettings.label(boundCode("inventory")) + '</span>' + LEATHER.inventory;
             $("btnRailLogbook").innerHTML = '<span class="tkey">' + InselAdventure.GameSettings.label(boundCode("logbook")) + '</span>' + LEATHER.logbook;
-            $("btnAct").innerHTML = LEATHER.action;
             $("btnSettings").innerHTML = LEATHER.settings;
             $("btnRailBuild").addEventListener("click", function () {
                 initAudio();

@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Neu", title: "Vier Tasten für alles",
+            text: "Am Handy gibt es jetzt rechts die vier Tasten A, B, X und Y wie auf einem Gamepad, und beide sind gleich belegt: A ist die Aktion, B springt, X sammelt, Y duckt sich. Im Wasser, beim Klettern, Bauen und Zielen tun sie, was dort gebraucht wird; es steht immer dabei, und was gerade nicht geht, ist blass. Der Hinweiszettel über dem Gürtel ist dort deshalb weg, nur beim Bauen zeigt er weiter die Kosten. Gibt es mehrere Möglichkeiten, stehen sie auf denselben Tasten statt auf einem eigenen Zettel, und B führt zurück. Hinter den drei Punkten (View am Gamepad) liegt, was hier sonst noch geht, danach Fackel, Essen und Hinsetzen. Bauen, Inventar, Logbuch und Zahnrad stehen am Handy jetzt neben der Karte.",
+            en: { title: "Four buttons for everything",
+                text: "On a phone there are now the four buttons A, B, X and Y on the right, like on a gamepad, and both work the same: A is the action, B jumps, X collects, Y crouches. In the water, while climbing, building and aiming they do what is needed there; it is always written beside them, and what is not possible right now is pale. So the note above the belt is gone there; only while building it still shows the costs. When there are several possibilities, they stand on the same buttons instead of on a sheet of their own, and B leads back. Behind the three dots (View on a gamepad) is what else can be done here, then the torch, eating and sitting down. On a phone build, inventory, logbook and the gear now stand beside the map." } },
         { tag: "Verbessert", title: "Schöneres Licht",
             text: "Die Farben sind kräftiger, das Sonnenlicht ist wärmer und der Schatten kühler. Blätter leuchten, wenn die Sonne hindurchscheint, und die Schattenseite der Bäume ist nicht mehr fast schwarz. Im Wald fallen Sonnenstrahlen zwischen den Stämmen hindurch, am schönsten am Morgen und am Abend. Und unter dichten Bäumen siehst du bei Tag wieder, wohin du gehst.",
             en: { title: "More beautiful light",

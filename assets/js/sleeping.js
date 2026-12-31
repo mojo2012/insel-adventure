@@ -82,7 +82,7 @@
                     icon: "",
                     title: phrase("sleeping.cancel"),
                     desc: phrase("sleeping.dontSleepAfterAll"),
-                    enabled: true,
+                    enabled: true, leaves: true,
                     run: function () {}
                 }));
             });

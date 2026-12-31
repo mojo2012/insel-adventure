@@ -1820,11 +1820,12 @@
         });
 
         input = IA.PlayerInput.create({
+            isNight,
             holdState: work.holdState, holdPress: work.holdPress, holdRelease: work.holdRelease, armHold: work.armHold, workAct: work.act, clamp, camera, renderer,
             get softwareRenderer() {
                 return softwareRenderer;
             }, isBound, gameSettings, atmosphere, hungerBy, updateChunkVisibility: instancing.updateChunkVisibility,
-            refreshLocalGround: meadow.refreshLocalGround, player, setInputMode: aiming.setInputMode, places, get crags() {
+            refreshLocalGround: meadow.refreshLocalGround, player, steerBy: aiming.setInputMode, places, get crags() {
                 return cliffs.crags;
             }, S, parts, TOOLS, TOOL_ORDER,
             initAudio: sound.initAudio, noiseBurst: sound.noiseBurst, sfx: sound.sfx, get helpOpen() {
@@ -1859,7 +1860,9 @@
             }, closeStorage: storage.closeStorage, footing: fields.footing,
             get menuChoices() {
                 return menus.menuChoices;
-            }, choiceMenuOpen: menus.choiceMenuOpen, openActionMenu: menus.openActionMenu,
+            }, get buttonChoice() {
+                return menus.buttonChoice;
+            }, actionsHere: menus.actionsHere, choiceMenuOpen: menus.choiceMenuOpen, openActionMenu: menus.openActionMenu,
             closeChoiceMenu: menus.closeChoiceMenu, interact: actions.interact, collect: actions.collect, startGame, togglePerf: (...args) => picture.togglePerf(...args), get restartDialogOpen() {
                 return restart.restartDialogOpen;
             },
@@ -1951,7 +1954,11 @@
             digSpot: pits.digSpot,
             digBlockReason: pits.digBlockReason, trenchAction: pits.trenchAction, choiceMenuOpen: menus.choiceMenuOpen, actionsHere: menus.actionsHere,
             nearestSleepSpot: sleeping.nearestSleepSpot, freshWaterNear: drinking.freshWaterNear, drinkContext: drinking.drinkContext,
-            boundCode, isCollect: actions.isCollect,
+            boundCode, get fourShown() {
+                return input.fourShown;
+            }, get choiceText() {
+                return input.four.choiceText();
+            },
             get climbing() {
                 return climbing;
             }
@@ -2234,6 +2241,7 @@
             building.lookAtParts(dt);
             finds.updateTorch(dt, tNow);
             prompt.nearestInteract();
+            input.four.refresh();
             work.stepHoldAction(moving.wants);
             playerView.orbitCam(dt, tNow, false);
             sky.updateSky();

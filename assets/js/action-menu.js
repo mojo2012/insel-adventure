@@ -31,6 +31,9 @@
            it is, and number keys pick an enabled choice on desktop. */
         let choiceMenuIsOpen = false;
         let menuChoices = [];
+        /* All entries of the open choice but the one that only leaves; with a finger or a
+           gamepad they stand on the four buttons (four-buttons.js) and no panel opens. */
+        let /** @type {any[]} */ entries = [], onButtons = false;
         /** Making one thing here as a choice, or what is missing for it. */
         function recipeChoice(type) {
             const option = InselAdventure.BirchRules.recipeOption(type, craftContext()), recipe = option.recipe, place = InselAdventure.Catalogs.places[option.reason];
@@ -69,11 +72,12 @@
             });
             game.input.joyVec.x = 0; game.input.joyVec.y = 0;
             S.face = Math.atan2(at.x - S.px, at.z - S.pz);
-            menuChoices = [];
+            menuChoices = []; entries = [];
+            onButtons = game.input.fourShown;
             $("pitOptions").innerHTML = "";
             fill($("pitOptions"));
             $("pitPanel").setAttribute("aria-label", $("pitTitle").textContent);
-            $("pitOverlay").classList.add("open");
+            $("pitOverlay").classList.toggle("open", !onButtons);
             dialogsChanged();
         }
         function openPitMenu(hole) {
@@ -308,7 +312,7 @@
                 $("pitTitle").textContent = S.nearAction && S.nearAction.cooking ? phrase("actionMenu.campfire") : S.nearTree ? S.nearTree.label
                     : isPlantedAppleHole(S.nearHole) ? phrase("actionMenu.appleTree") : phrase("actionMenu.chooseAction");
                 $("pitSub").textContent = phrase("actionMenu.whatWouldLikeDo");
-                list.concat({ title: phrase("actionMenu.cancel"), desc: phrase("actionMenu.noneTheseAfterAll"), enabled: true, run: function () {} }).forEach(function (choice) {
+                list.concat({ title: phrase("actionMenu.cancel"), desc: phrase("actionMenu.noneTheseAfterAll"), enabled: true, leaves: true, run: function () {} }).forEach(function (choice) {
                     wrap.appendChild(menuChoiceButton(choice));
                 });
             });
@@ -318,7 +322,7 @@
                 return;
             }
             choiceMenuIsOpen = false;
-            menuChoices = [];
+            menuChoices = []; entries = []; onButtons = false;
             $("pitOverlay").classList.remove("open");
             dialogsChanged();
         }
@@ -327,6 +331,9 @@
             btn.type = "button";
             btn.className = "pitOption";
             btn.disabled = !choice.enabled;
+            if (!choice.leaves) {
+                entries.push(choice);
+            }
             const key = choice.enabled && menuChoices.length < 9 ? menuChoices.length + 1 : null;
             btn.innerHTML = (choice.icon || "") +
         '<span class="pitText"><b>' + choice.title + "</b>" +
@@ -454,7 +461,7 @@
                 title: phrase("actionMenu.cancel"),
                 desc: amount !== null ? phrase("actionMenu.leaveWaterHole")
                     : phrase("actionMenu.leaveHole"),
-                enabled: true,
+                enabled: true, leaves: true,
                 run: function () {}
             }));
         }
@@ -462,6 +469,10 @@
         return {
             get menuChoices() {
                 return menuChoices;
+            },
+            /** What there is to choose on the four buttons, or null while nothing is or the panel shows it. */
+            get buttonChoice() {
+                return onButtons ? { title: $("pitTitle").textContent, entries } : null;
             }, choiceMenuOpen, openChoiceMenu, openPitMenu, actionsHere, openActionMenu, closeChoiceMenu,
             menuChoiceButton
         };

@@ -19,6 +19,11 @@
 #prompt { font-size: 16px; font-weight: 400; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 98px); }
 #prompt.show { opacity: 1; }
 #prompt b { color: var(--red); }
+#prompt .choiceTitle { display: block; margin-bottom: 3px; }
+#prompt .choiceLine { display: flex; gap: 8px; text-align: left; font-size: 13.5px; line-height: 1.2; }
+#prompt .choiceLine + .choiceLine { margin-top: 2px; }
+#prompt .choiceLine b { flex: 0 0 12px; }
+#prompt .choiceLine.off { opacity: .65; }
 #prompt .lack { color: var(--red); font-weight: 700; }
 #saveNote { font: 13px/1.3 var(--typed); padding: 5px 12px 3px; }
 #mpHud { font-size: 15px; font-weight: 700; padding: 8px 14px; }
@@ -92,20 +97,35 @@
 .toolSlot.equipped .tkey { background: var(--red); color: var(--light); }
 
 /* ---------- round leather buttons like the ring of the map: build, inventory, logbook, action, settings ---------- */
-:is(.railBtn, #btnAct, #btnSettings) {
+:is(.railBtn, .fourBtn, #btnSettings) {
   display: grid; place-items: center; min-width: 0; padding: 0; border: 0; border-radius: 50%; box-shadow: none;
   background: url(../ui/button.webp) 50% / 109% no-repeat;
 }
-#btnAct { width: 68px; height: 68px; }
 .onLeather { width: 28px; height: 28px; pointer-events: none; fill: none; stroke-linejoin: round; stroke-linecap: round; }
-#btnAct .onLeather { width: 42px; height: 42px; }
+.fourBtn .onLeather { width: 32px; height: 32px; }
+#four-more .onLeather { width: 22px; height: 22px; }
+.fourBtn .draw { display: contents; }
+.fourBtn .draw svg:not(.onLeather) { width: 34px; height: 34px; }
 .onLeather .edge { fill: #1d0f07; stroke: #1d0f07; stroke-width: 5; }
 .onLeather .body { fill: #f0dcae; }
 .onLeather .marks { stroke: #5a3a20; stroke-width: 2; }
+/* What is a line and no shape: arrows, a tick, a hook. */
+.onLeather .under { stroke: #1d0f07; stroke-width: 11; }
+.onLeather .line { stroke: #f0dcae; stroke-width: 5.5; }
+/* The letter of the gamepad, and below in a word what the button does now. */
+.fourBtn i { position: absolute; z-index: 1; right: -2px; top: -2px; width: 17px; height: 17px; border: 1.5px solid #1d0f07; border-radius: 50%; color: #fff3d6; font: 700 11px/16px var(--typed); text-align: center; pointer-events: none; }
+#four-a i { background: #5f8a30; }
+#four-b i { background: #b2432f; }
+#four-x i { background: #3f78a8; }
+#four-y i { background: #a8761a; }
+.fourBtn .says { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); width: max-content; max-width: 104px; padding: 0 6px; border-radius: 7px; overflow: hidden; background: rgba(29,15,7,.82); color: #f0dcae; font: 700 11px/14px var(--serif); text-align: center; line-clamp: 2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; pointer-events: none; }
+#four-a .says { max-width: 160px; }
+.fourBtn.empty .says { display: none; }
 .railBtn .tkey { top: -2px; right: -2px; }
-:is(.railBtn, #btnAct, #btnSettings):hover { filter: brightness(1.2); }
+@media (hover: hover) { :is(.railBtn, .fourBtn, #btnSettings):hover { filter: brightness(1.2); } }
 /* Something to do in reach, or its page is open: the drawing shines like brass. */
-:is(.railBtn.active, .abtn.ready, #btnSettings[aria-expanded="true"]) .onLeather .body { fill: #ffc24d; }
+:is(.railBtn.active, .fourBtn.ready, #btnSettings[aria-expanded="true"]) .onLeather .body { fill: #ffc24d; }
+.fourBtn.ready .onLeather .line { stroke: #ffc24d; }
 @media (pointer: coarse) { .railBtn .tkey { display: none; } }
 
 /* ---------- multiplayer and news ---------- */
@@ -126,11 +146,6 @@
 #craftHome .craftCancel { border: 0; background: none; color: var(--red); font-size: 19px; }
 
 /* ---------- touch: buttons and joystick ---------- */
-/* The others say in words what they do, on patches of the same leather. */
-.abtn:not(#btnAct) {
-  border: 1px solid transparent; border-image: url(../ui/patch.webp) 33 fill / 16px / 4px stretch; border-radius: 0; background: none; box-shadow: none;
-  color: #f0dcae; font-family: var(--serif); font-weight: 700; text-shadow: 0 1px 2px #1d0f07, 0 0 2px #1d0f07;
-}
 #joy { border: 0; background: radial-gradient(circle, rgba(36,26,18,.16) 0 56%, rgba(36,26,18,.5) 57% 100%); box-shadow: inset 0 0 0 2px rgba(214,184,132,.55), inset 0 0 0 5px rgba(36,26,18,.4); }
 #joyKnob { background: radial-gradient(circle at 38% 32%, #8a5f3c, #4a2f1e 75%); box-shadow: 0 3px 9px rgba(0,0,0,.55), inset 0 0 0 2px rgba(214,184,132,.5); }
 
@@ -146,7 +161,6 @@
   #craftHome { top: calc(max(12px, env(safe-area-inset-top)) + 184px); }
   #btnMultiplayer { font-size: 15px; padding: 8px 12px; }
   #toolbelt { padding: 10px 9px; }
-  #actions { bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 90px); }
   .toolSlot { width: min(48px, calc((100vw - 74px) / 8)); }
 }
 @media (max-height: 520px) and (min-width: 560px), (max-width: 900px) and (orientation: portrait) {

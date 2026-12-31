@@ -428,7 +428,7 @@
                 wrap.appendChild(menuChoiceButton({ icon: ICONS.hand, title: phrase("playerClimbing.slideDown"), desc: words.slideDesc, enabled: true, run: function () {
                     climb.slide = true;
                 } }));
-                wrap.appendChild(menuChoiceButton({ icon: "", title: phrase("playerClimbing.cancel"), desc: words.stay, enabled: true, run: function () {} }));
+                wrap.appendChild(menuChoiceButton({ icon: "", title: phrase("playerClimbing.cancel"), desc: words.stay, enabled: true, leaves: true, run: function () {} }));
             });
         }
         /** The trunk of a standing tree as something to climb, or null. */
@@ -631,7 +631,7 @@
                     icon: "",
                     title: phrase("playerClimbing.cancel"),
                     desc: phrase("playerClimbing.stayUpDoNone"),
-                    enabled: true,
+                    enabled: true, leaves: true,
                     run: function () {}
                 }));
             });

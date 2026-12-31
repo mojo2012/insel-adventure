@@ -86,6 +86,9 @@
             if (open.length) {
                 InselAdventure.HoldAction.stop(game.work.holdState);
             }   // a dialog ends a held repeat
+            if (game.menus.buttonChoice) {
+                open.length = 0;   // a choice on the four buttons covers nothing
+            }
             document.body.classList.toggle("dialogOpen", open.length > 0);
             document.body.dataset.dialog = open[0] || "";
             const craft = $("craftPanel"), slot = open[0] === "build" ? $("buildJobs") : $("craftHome");
