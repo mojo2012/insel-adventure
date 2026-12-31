@@ -3,7 +3,7 @@
  *
  * MenuView.choose looks for a place to see the saved spot from: over the
  * ground and clear of every tree all along its slow swing, with nothing
- * between it and the player.
+ * between it and the player, and no tree close before it: they stay whole there.
  * The usual view, from the south and far away, wins wherever it is free, so
  * a new game always opens the same way. No Three.js in here.
  */
@@ -15,7 +15,8 @@
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     const FAR = 54, RISE = 15, SWAY = 26, CLEAR = 3, HEAD = 2.5, DIRECTIONS = 16, SWINGS = [-1, -0.5, 0, 0.5, 1];
     const STEP = 1.5, ROOM = 1.2;   // metres: how closely the way of the camera is looked at, and its distance from leaves
-    const BEHIND_TREES = 0.5;       // what a view is worth with trees in between; they fade (tree-fading.js)
+    const SEEN = 0.35, OPEN = 1 - SEEN;   // what a view is worth in which no tree hides the player, and none stands close before the camera
+    const CLOSE = 24, LOOKS = [-0.42, -0.2, 0, 0.2, 0.42];   // metres that should be free of trees, and the directions looked at, radians from the middle
     const THROUGH_TREE = 4;         // what a view loses when the camera would fly through a tree
     const SWAYS = [1, 0.5, 0.25, 0.08];   // how wide it swings: between trees less, before it flies through one
     const REACH = Math.hypot(FAR, SWAY) + 12;   // from the player to the farthest tree that can matter
@@ -72,6 +73,22 @@
         return false;
     }
     /**
+     * How free of trees is the picture close before the camera, 0 to 1?
+     * @param {Point} eye @param {{ x: number, z: number }} view @param {TreeMeasures[]} trees
+     */
+    function openness(eye, view, trees) {
+        let free = 0;
+        LOOKS.forEach(function (turn) {
+            const c = Math.cos(turn), s = Math.sin(turn), x = -view.x * c + view.z * s, z = -view.z * c - view.x * s;
+            let far = STEP;
+            while (far < CLOSE && !inTree({ x: eye.x + x * far, y: eye.y - RISE / FAR * far * Math.abs(c), z: eye.z + z * far }, trees, 0)) {
+                far += STEP;
+            }
+            free += Math.min(far, CLOSE) / CLOSE;
+        });
+        return free / LOOKS.length;
+    }
+    /**
      * Which share of its whole swing, 0 to 1, does the camera spend in trees?
      * @param {{ x: number, z: number, dist: number, sway?: number }} view @param {Point} at
      * @param {(x: number, z: number) => number} top @param {TreeMeasures[]} trees
@@ -111,7 +128,7 @@
                     if (!overGround(head, eye, world.top) || !world.free(head, eye)) {
                         return;
                     }
-                    good += behindTree(head, eye, world.trees) ? BEHIND_TREES : 1;
+                    good += (behindTree(head, eye, world.trees) ? 0 : SEEN) + OPEN * openness(eye, view, world.trees);
                 });
                 if (through) {
                     good -= THROUGH_TREE + through;
@@ -124,7 +141,7 @@
         return best;
     }
 
-    InselAdventure.MenuView = { REACH: REACH, choose: choose, place: place, throughTrees: throughTrees };
+    InselAdventure.MenuView = { REACH: REACH, choose: choose, place: place, throughTrees: throughTrees, openness: openness };
     if (typeof module !== "undefined" && module.exports) {
         module.exports = InselAdventure.MenuView;
     }

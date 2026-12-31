@@ -479,6 +479,7 @@
         }
         const fadedTrees = new Map();   // tree/entry -> { list, now, goal } of its pieces
         const fadeTargets = new Set();
+        const sightEnd = new THREE.Vector3(), LENS_FREE = 2;   // metres kept free of leaves before the camera of the menu
         let fadeSearchTimer = 0;
         function updateTreeFading(dt) {
             if (!camera || typeof game.S === "undefined" || !game.S) {
@@ -488,10 +489,14 @@
             climbedTree = (game.climbing.climb && game.climbing.climb.tree) || null;
             aimPeek();
             const ax = camera.position.x, ay = camera.position.y, az = camera.position.z;
-            const bx = game.S.px, by = game.S.py + 1.35, bz = game.S.pz;
+            /* Behind the menu the picture is of the land, from far away: there the trees stay
+               whole, but for leaves right at the lens. */
+            const inMenu = game.S.mode === "menu";
+            const { x: bx, y: by, z: bz } = inMenu ? camera.getWorldDirection(sightEnd).multiplyScalar(LENS_FREE).add(camera.position)
+                : sightEnd.set(game.S.px, game.S.py + 1.35, game.S.pz);
             /* Through the own eyes nothing stands between camera and figure:
                a tree in front must stay solid, not fade for a figure behind it. */
-            const ownEyes = Math.hypot(ax - bx, az - bz) < 1.5;
+            const ownEyes = !inMenu && Math.hypot(ax - bx, az - bz) < 1.5;
             fadeSearchTimer -= dt;
             const searching = fadeSearchTimer <= 0;
             if (searching) {

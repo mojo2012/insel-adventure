@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Behoben", title: "Ganze Bäume hinter dem Menü",
+            text: "Hinter dem Hauptmenü werden Bäume in der Mitte des Bildes nicht mehr durchsichtig. Im Spiel geben sie weiterhin den Blick auf deine Figur frei.",
+            en: { title: "Whole trees behind the menu",
+                text: "Trees in the middle of the picture behind the main menu no longer turn see-through. In the game they still give way to the view of your figure." } },
         { tag: "Neu", title: "Vier Tasten für alles",
             text: "Am Handy gibt es jetzt rechts die vier Tasten A, B, X und Y wie auf einem Gamepad, und beide sind gleich belegt: A ist die Aktion, B springt, X sammelt, Y duckt sich. Im Wasser, beim Klettern, Bauen und Zielen tun sie, was dort gebraucht wird; es steht immer dabei, und was gerade nicht geht, ist blass. Der Hinweiszettel über dem Gürtel ist dort deshalb weg, nur beim Bauen zeigt er weiter die Kosten. Gibt es mehrere Möglichkeiten, stehen sie auf denselben Tasten statt auf einem eigenen Zettel, und B führt zurück. Hinter den drei Punkten (View am Gamepad) liegt, was hier sonst noch geht, danach Fackel, Essen und Hinsetzen. Bauen, Inventar, Logbuch und Zahnrad stehen am Handy jetzt neben der Karte.",
             en: { title: "Four buttons for everything",
