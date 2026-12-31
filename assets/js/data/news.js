@@ -14,9 +14,9 @@
 
     data.news = [
         { tag: "Verbessert", title: "Neue Birken",
-            text: "Die Birken sind jetzt ganze, gewachsene Bäume: mit weißer Rinde, dunklem, rissigem Fuß und Zweigen, die in Schleiern herabhängen. Zersägst du eine, bleiben ihre belaubten Äste liegen, und wo du Rinde abziehst, liegt das Holz am Stamm frei. Beim Klettern halten sich Hände und Füße an der Rinde fest. Die Vorlage stammt von LOLIPOP (sketchfab.com/lolipop_1707, Lizenz CC BY 4.0) und wurde für das Spiel angepasst.",
+            text: "Die Birken sind jetzt ganze, gewachsene Bäume: mit weißer Rinde, dunklem, rissigem Fuß und Zweigen, die in Schleiern herabhängen. Zersägst du eine, bleiben ihre belaubten Äste liegen, und wo du Rinde abziehst, liegt das Holz am Stamm frei. Beim Klettern halten sich Hände und Füße an der Rinde fest, und deine Figur weicht dicken Ästen aus. Die Vorlage stammt von LOLIPOP (sketchfab.com/lolipop_1707, Lizenz CC BY 4.0) und wurde für das Spiel angepasst.",
             en: { title: "New birches",
-                text: "The birches are now whole, grown trees: with white bark, a dark, cracked foot and twigs that hang down in veils. When you cut one up its leafy boughs stay on the ground, and where you strip bark the wood of the trunk shows. While climbing, hands and feet hold on to the bark. The original is by LOLIPOP (sketchfab.com/lolipop_1707, licence CC BY 4.0) and was adapted for the game." } },
+                text: "The birches are now whole, grown trees: with white bark, a dark, cracked foot and twigs that hang down in veils. When you cut one up its leafy boughs stay on the ground, and where you strip bark the wood of the trunk shows. While climbing, hands and feet hold on to the bark, and your character goes around thick limbs. The original is by LOLIPOP (sketchfab.com/lolipop_1707, licence CC BY 4.0) and was adapted for the game." } },
         { tag: "Steuerung", title: "Die Kamera folgt am Gamepad",
             text: "Spielst du mit dem Gamepad, dreht sich die Kamera jetzt von selbst mit und bleibt hinter der Figur. Ziehst du den linken Stick nach hinten, kehrt die Figur um und die Kamera schwenkt herum. Im Stand drehst du die Kamera mit dem rechten Stick, und sie bleibt so, bis du weitergehst.",
             en: { title: "The camera follows on a gamepad",

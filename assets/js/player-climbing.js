@@ -487,10 +487,27 @@
                 return null;
             }
             const stands = placedTrunk(trunk.part.replace("Far", ""), trunk.matrix), most = stands.form.climbs || 1;   // a whole tree runs out into a twig
-            const height = stands.high * most;
+            const HEIGHT = 13,   // where a matrix keeps the height
+                foot = trunk.matrix.elements[HEIGHT], height = stands.high * most, limbs = stands.form.line && parts.find(function (/** @type {any} */ p) {
+                    return /branch/i.test(p.part);
+                });
+            /** @type {any} */
+            let way = null;
             return {
+                /** The way up between the limbs of a whole tree, or null; worked out when somebody climbs it. */
+                way: function () {
+                    if (!way && limbs) {
+                        const shape = game.PARTS[limbs.part].geo.clone().applyMatrix4(limbs.matrix);
+                        way = new InselAdventure.LimbWay.LimbWay(InselAdventure.LimbWay.limbPoints(shape.attributes.position.array, shape.index.array), function (/** @type {number} */ y) {
+                            const f = Math.max(0, y - foot) / stands.high, mid = stands.axis(f);
+                            return { x: mid.x, z: mid.z, r: stands.radius(f) };
+                        });
+                        shape.dispose();
+                    }
+                    return way;
+                },
                 height: height, felt: !!stands.form.line,
-                crown: needles ? Math.max(0, (needles.matrix.elements[13] + new THREE.Vector3().setFromMatrixScale(needles.matrix).y * NEEDLES) - (trunk.matrix.elements[13] + height)) : 0,
+                crown: needles ? Math.max(0, (needles.matrix.elements[HEIGHT] + new THREE.Vector3().setFromMatrixScale(needles.matrix).y * NEEDLES) - (foot + height)) : 0,
                 radius: function (/** @type {number} */ t) {
                     return stands.radius(t * most);
                 },

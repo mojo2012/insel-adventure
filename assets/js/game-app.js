@@ -2094,7 +2094,9 @@
         const climbing = IA.PlayerClimbing.create(THREE, {
             entities,
             models, clamp, lerp, smooth, config, waterDepthAt, groundH, scene, tire, hungerBy, TRUNK_SHAPES: shapes.TRUNK_SHAPES, trunkBend: shapes.trunkBend, trunkAside: shapes.trunkAside,
-            trunkRadius: shapes.trunkRadius, placedTrunk: shapes.placedTrunk, forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry, player, vineRocks,
+            trunkRadius: shapes.trunkRadius, placedTrunk: shapes.placedTrunk, forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry, player, vineRocks, get PARTS() {
+                return instancing.PARTS;
+            },
             raisedFloorAt: riverside.raisedFloorAt, get crags() {
                 return cliffs.crags;
             }, controlHeading: aiming.controlHeading, places, S,

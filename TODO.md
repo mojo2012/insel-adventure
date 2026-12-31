@@ -577,6 +577,8 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [x] Birches with layered white bark, thin limbs and airy foliage of their own.
 - [x] Birches as whole trees from a file (`whole-trees.js`), made from the pack of LOLIPOP (CC BY 4.0).
 - [x] Felling and climbing birches: boughs of their own on the ground, the bare patch follows the trunk, hands and feet feel the bark.
+- [x] Climbing birches one goes around the thick limbs (`climb-way.js`).
+- [ ] The same for the other trees, whose limbs are put together from parts.
 - [x] Birches measured in a dense grove at -172/-1000 (3779 × 2014, WebGPU, high): 56 pictures per second, a whole picture 26.1 ms, trees
       3.6 ms, 2.2 of it on the processor. Not compared with the old birches there.
 - [x] Reeds can be cut with the knife; a woven mat that can be carried along.

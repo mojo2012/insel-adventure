@@ -1391,6 +1391,7 @@ Three.js dependency and can be tested in Node.
 - `assets/js/climb-feel.js` — `ClimbFeel`: what those hands and feet feel around a
   climber: drawn stone, rungs and edges. The own player and every other one has a
   `Feeler`; the multiplayer messages say only what is climbed
+- `assets/js/climb-way.js` — `LimbWay`: the way up a whole tree between its thick limbs: whoever climbs goes around them
 - `assets/js/climbing.js` — `ClimbRules` (speed, stamina, grip and the
   risk of slipping on smooth or mossy rock, when pushing at a wall
   starts the climb, fall damage), `SlopeSurface`, the rock faces of

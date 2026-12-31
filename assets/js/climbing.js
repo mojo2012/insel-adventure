@@ -311,9 +311,15 @@
                 side = 0;
                 this.a += MathUtils.turn(this.a, aid.by.entity.at.a) * Math.min(1, Math.abs(up) * 5);
             }
+            let aside = -side / Math.max(0.45, this.slice(this.y + 0.9).r);
+            const way = !aid && this.trunk.way && this.trunk.way();
+            if (way) {
+                const step = way.step(this.y, this.a, Math.min(up, this.top - this.y), aside);
+                up = step.up; aside = step.a - this.a;
+            }
             this.y = Math.min(this.y + up, this.top);
-            /* Around a thin stem, but not in a whirl. */
-            this.a -= side / Math.max(0.45, this.slice(this.y + 0.9).r);
+            /* Around a thin stem, but not in a whirl; and around the limbs of a tree that has a way between them (climb-way.js). */
+            this.a += aside;
             const floor = this.floor();
             if (this.y > floor) {
                 return null;

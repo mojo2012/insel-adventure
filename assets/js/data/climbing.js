@@ -44,6 +44,11 @@
            metres; calm: ends after so many seconds on ground gentler than level. */
         tumble: { starts: 1.2, faster: 6, steep: 1.5, fastest: 7, bounce: 1.4, turns: 2.2, caught: { metres: 0.3, seconds: 0.7 }, calm: { slope: 0.85, seconds: 0.25 } },
 
+        /* Limbs in the way up a trunk; one goes around them. The body, in metres: bark: so far off the trunk the chest begins, deep: so far off
+           reaches the back, wide: to either side, high. twig: thinner edges only brush past. ahead: metres it looks ahead; swerve: radians
+           around for each metre; turning: what a radian counts against a metre of limb in the body; waits: with more to turn one does that first. */
+        limbs: { bark: 0.14, deep: 0.62, wide: 0.21, high: 1.7, twig: 0.02, ahead: 0.5, swerve: 3, turning: 0.15, waits: 0.35 },
+
         /* Pulling oneself over an edge: metres of the edge above the feet, how far off it may be, body to edge while hanging, height of
            the edge when the arms are stretched downwards; tires: once. */
         ledge: { rise: [0.6, 1.9], reach: 1.15, stand: 0.44, support: 0.95, tires: 5,
