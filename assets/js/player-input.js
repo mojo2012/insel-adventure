@@ -86,6 +86,10 @@
                 teleportToWaypoint();
                 return;
             }
+            /* In the open dialog the key of another page turns to it. */
+            if (!e.repeat && ["SELECT", "INPUT", "TEXTAREA"].indexOf(tagOf(e)) < 0 && game.pageKey(e.code)) {
+                e.preventDefault(); return;
+            }
             if (game.settingsOpen) {
                 keys[e.code] = false;
                 if (e.code === "Escape") {
@@ -651,6 +655,12 @@
                 window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }));
             }
             if (document.body.classList.contains("dialogOpen")) {
+                /* B closes, the shoulders turn the pages. */
+                if (tapped(PAD.four.b)) {
+                    window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }));
+                } else if (tapped(PAD.pageBack) || tapped(PAD.pageOn)) {
+                    game.turnPage(tapped(PAD.pageOn) ? 1 : -1);
+                }
                 four.releaseAll("padKey"); holdRelease("collectPad"); padButtons = pressed; return;
             }
             /* The pad feeds the same vector as the left stick. */
@@ -773,6 +783,10 @@
         $("dim").addEventListener("click", function () {
             if (S.buildOpen) {
                 toggleBuild(false);
+            } else if (game.openCabinet) {
+                closeStorage();
+            } else {
+                toggleMap(false);
             }
         });
         $("btnBuildClose").addEventListener("click", function () {
@@ -782,7 +796,8 @@
             closeStorage();
         });
         $("minimap").addEventListener("click", function (e) {
-            if (e.target.closest(".mapBtn, #mapJump")) {
+            /* On the large map only the paper takes a click, not the leather around it. */
+            if (e.target.closest(".mapBtn, #mapJump") || $("minimap").classList.contains("expanded") && e.target !== $("mapCanvas")) {
                 return;
             }
             if (game.minimap.mapDragged) {

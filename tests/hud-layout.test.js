@@ -95,17 +95,19 @@ test("centre messages keep reserved slots between the side panels", () => {
     assert.match(html, /@media \(pointer: coarse\) \{\s*\/\* Keep clear of the touch action buttons[^}]*#prompt \{ right: 144px/s);
 });
 
-test("build and storage panels keep clear of the left column", () => {
-    assert.match(rule("#storagePanel"), /width: min\(470px, calc\(100vw - 356px\)\)/);
-    /* Beside the chest, messages join the column, the map goes. */
-    assert.match(html, /body\[data-dialog="storage"\] #toast/);
-    assert.match(html, /body\[data-dialog="storage"\] #minimap \{ display: none; \}/);
-    /* The open book covers the HUD: only messages stay, on top of it. */
-    const book = fs.readFileSync(require("node:path").join(__dirname, "../assets/css/fieldbook.css"), "utf8");
-    assert.match(book, /\[data-dialog="build"\][^{]*#hudLeft > :not\(#toast\) \{ display: none; \}/);
+test("the open dialog has the screen to itself", () => {
+    const css = fs.readFileSync(require("node:path").join(__dirname, "../assets/css/case.css"), "utf8");
+    /* Only messages stay, on its lower edge. */
+    assert.match(css, /body\.caseOpen :is\(#topBar, #toolbelt, #hudBottomLeft, #joy, #actions\) \{ display: none; \}/);
+    assert.match(css, /body\.caseOpen:not\(\[data-dialog="map"\]\) #hudLeft > :not\(#toast\) \{ display: none; \}/);
+    assert.match(css, /body\[data-dialog="map"\] #hudLeft > :not\(#minimap, #toast\) \{ display: none; \}/);
     assert.match(html, /body\.dialogOpen #mpHud, body\.dialogOpen #perfMeter \{ display: none; \}/);
-    /* The expanded map is the only panel on screen. */
-    assert.match(html, /body\[data-dialog="map"\] #hudLeft > :not\(#minimap\)/);
+});
+
+test("on wide screens build, inventory and logbook stand beside the map, as on a phone", () => {
+    const wide = html.slice(html.indexOf("@media (min-width: 901px) and (min-height: 521px)"), html.indexOf("@media (min-width: 1560px)"));
+    assert.match(wide, /#minimap:not\(\.expanded\) \{ position: fixed; top: [^;]+; right: 10px; width: 256px;/);
+    assert.match(wide, /#rail \{ position: fixed; flex-direction: row; [^}]*top: [^;]+; right: 276px; \}/);
 });
 
 test("narrow and landscape screens keep every panel in its slot", () => {
@@ -152,7 +154,7 @@ test("the round buttons are drawings on leather", () => {
 
 test("the display is dressed after the layout and uses pictures that exist", () => {
     assert.ok(html.indexOf("assets/css/hud.css") > html.indexOf("assets/css/fieldbook.css"));
-    for (const file of ["hud.css", "fieldbook.css"]) {
+    for (const file of ["hud.css", "fieldbook.css", "case.css"]) {
         const css = fs.readFileSync(__dirname + "/../assets/css/" + file, "utf8");
         for (const [, picture] of css.matchAll(/url\(\.\.\/(ui\/[\w-]+\.webp)\)/g)) {
             assert.ok(fs.existsSync(__dirname + "/../assets/" + picture), picture);
@@ -162,6 +164,7 @@ test("the display is dressed after the layout and uses pictures that exist", () 
 
 test("every paper is fetched while the island loads, not when its dialog opens", () => {
     const list = appSource.match(/const paperPictures = \[([^\]]+)\]/)[1].match(/[\w-]+(?=")/g);
-    const files = fs.readdirSync(__dirname + "/../assets/ui").map((file) => file.replace(".webp", ""));
-    assert.deepEqual(list.slice().sort(), files.sort());
+    const css = ["hud.css", "fieldbook.css", "case.css"].map((file) => fs.readFileSync(__dirname + "/../assets/css/" + file, "utf8")).join("\n");
+    const used = [...new Set([...css.matchAll(/url\(\.\.\/ui\/([\w-]+)\.webp\)/g)].map((found) => found[1]))];
+    assert.deepEqual(list.slice().sort(), used.sort());
 });

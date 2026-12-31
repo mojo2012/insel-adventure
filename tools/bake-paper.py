@@ -308,11 +308,40 @@ def button():
     Image.fromarray(np.dstack([c, a * 255]).astype("uint8"), "RGBA").save(os.path.join(OUT, "button.webp"), quality=88, method=6)
 
 
+def hide():
+    """The leather of the one dialog: a piece that repeats without a seam, coloured like the finished button.webp, no scan needed."""
+    from scipy.spatial import cKDTree
+    size = 768
+    done = np.asarray(Image.open(os.path.join(OUT, "button.webp")).convert("RGB"), float)
+    near, far = int(done.shape[0] * .35), int(done.shape[0] * .65)
+    tone = done[near:far, near:far].mean((0, 1)) * 1.12
+    rng = np.random.default_rng(4)
+    # The grain: little cushions, lit from the top left.
+    dots = rng.random((11000, 2)) * size
+    around = np.concatenate([dots + (dx * size, dy * size) for dx in (-1, 0, 1) for dy in (-1, 0, 1)])
+    Y, X = np.mgrid[:size, :size]
+    gap = cKDTree(around).query(np.stack([Y.ravel(), X.ravel()], 1), k=2)[0]
+    grain = nd.gaussian_filter(np.clip(gap[:, 1] - gap[:, 0], 0, 3.5).reshape(size, size), .8, mode="wrap")
+    light = np.roll(grain, 1, 0) - np.roll(grain, -1, 0) + np.roll(grain, 1, 1) - np.roll(grain, -1, 1)
+
+    def cloud(width):
+        a = nd.gaussian_filter(rng.standard_normal((size, size)), width, mode="wrap")
+        return a / a.std()
+    shade = 1 + .075 * light + .05 * (grain - grain.mean()) + .09 * cloud(60) + .05 * cloud(14) + .025 * cloud(1)
+    scratch = np.zeros((size, size))
+    for _ in range(26):
+        turn, (x, y) = rng.random() * 2 * np.pi, rng.random(2) * size
+        for along in np.linspace(0, rng.integers(30, 150), 300):
+            scratch[int(y + np.sin(turn + along * .002) * along) % size, int(x + np.cos(turn) * along) % size] = 1
+    shade += .55 * nd.gaussian_filter(scratch, .6, mode="wrap")
+    Image.fromarray(np.clip(shade[..., None] * tone, 0, 255).astype("uint8")).save(os.path.join(OUT, "leather.webp"), quality=80, method=6)
+
+
 def run(name):
     ALL[name]()
 
 
-ALL = {"planks": planks, "map": map_sheet, "book": book, "note": note, "sheet": sheet, "scraps": scraps, "hud": hud, "ring": ring, "button": button}
+ALL = {"planks": planks, "map": map_sheet, "book": book, "note": note, "sheet": sheet, "scraps": scraps, "hud": hud, "ring": ring, "button": button, "leather": hide}
 if __name__ == "__main__":
     with Pool() as pool:
         pool.map(run, sys.argv[3:] or list(ALL), 1)

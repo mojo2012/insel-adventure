@@ -8,8 +8,8 @@ const app = require("./app-source.js").appSource;
 test("every close button sits in the head row, outside of what scrolls", () => {
     const closers = html.match(/<button class="dlgClose"[^>]*aria-label="[^"]*schließen"[^>]*>✕/g);
     assert.equal(closers.length, 7);
-    assert.equal(html.match(/class="dlgHead"><h2[^>]*>[^<]*<\/h2>\s*<button class="dlgClose"/g).length, 7);
-    const css = fs.readFileSync(require("node:path").join(__dirname, "../assets/css/fieldbook.css"), "utf8");
+    assert.equal(html.match(/class="dlgHead"><h2[^>]*>[^<]*<\/h2>(?:\s*<div [^>]*class="tabs"[^>]*>(?:\s*<button[^>]*>[^<]*<\/button>)*\s*<\/div>)?\s*<button class="dlgClose"/g).length, 7);
+    const css = fs.readFileSync(require("node:path").join(__dirname, "../assets/css/case.css"), "utf8");
     assert.match(css, /\.dlgHead \{ flex: 0 0 auto/);
 });
 
@@ -18,6 +18,25 @@ test("whatever opens a dialog closes all others", () => {
         assert.ok(app.includes('closeOtherDialogs("' + name + '")'), name);
         assert.match(app, new RegExp("\\n    " + name + ": \\{ shown:"));
     }
+});
+
+test("the one leather dialog has a page for everything, in one place", () => {
+    for (const file of ["texts.js", "data/display.js", "tool-icons.js", "dialog-case.js"]) {
+        require("../assets/js/" + file);
+    }
+    const IA = /** @type {any} */ (globalThis).InselAdventure, { pageAfter } = IA.DialogCase, { pages } = IA.GameData.display;
+    for (const page of pages) {
+        assert.ok(IA.LeatherIcons[page.icon], page.icon + " is drawn");
+        assert.match(app, new RegExp("\\n    " + page.dialog + ": \\{ shown:"));
+    }
+    for (const id of ["invPanel", "buildPanel", "logPanel", "storagePanel", "settingsPanel", "helpPanel"]) {
+        assert.match(html, new RegExp('id="' + id + '" class="dlg wide"'), id);
+    }
+    /* The shoulders of the gamepad turn round in a circle. */
+    const list = ["inventory", "build", "map"];
+    assert.equal(pageAfter(list, "map", 1), "inventory");
+    assert.equal(pageAfter(list, "inventory", -1), "map");
+    assert.equal(pageAfter(list, "storage", 1), "inventory", "from a page that is not in the list to its start");
 });
 
 test("start screen stays slim and the ? help carries the controls", () => {

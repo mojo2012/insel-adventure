@@ -91,18 +91,9 @@ test("digging and fishing wire the bait through, with messages", () => {
     assert.match(Catalogs.items.worm.desc, /^Auf einer Wiese/);
 });
 
-test("inventory tabs take the whole slip, icons keep their colours", () => {
-    const css = read("assets/css/fieldbook.css");
-    /* The page boxes reach over the slips' lower half; they take no
-       clicks themselves, only their usable parts do. */
-    assert.match(css, /\.pageL, \.pageR \{ pointer-events: none; \}/);
-    assert.match(css,
-        /:is\(\.pageL, \.pageR\) :is\(button, input, textarea, select, a, \.dlgBody\) \{ pointer-events: auto; \}/);
-    /* Grid and detail icons are colourful; brown ink stays elsewhere. */
-    assert.match(css,
-        /\.dlg :is\(\.invSlot, #invDetail\) svg \{ filter: saturate\(1\.5\)/);
-    const ink = css.match(/\.dlg :is\(([^)]*)\) svg \{ filter: sepia/);
-    assert.ok(ink, "brown ink rule still exists");
-    assert.ok(!ink[1].includes(".invSlot") && !ink[1].includes("#invDetail"),
-        "inventory is not sepia any more");
+test("icons keep their colours in the dialog, on chips of paper", () => {
+    const css = read("assets/css/case.css");
+    assert.match(css, /\.invSlot:not\(\.empty\), \.dIcon, #buildDrawing \{ background: url\(\.\.\/ui\/chip\.webp\)/);
+    assert.match(css, /\.dlg :is\(\.invSlot, \.dIcon\) svg \{ filter: saturate\(1\.5\)/);
+    assert.doesNotMatch(css, /sepia/);
 });

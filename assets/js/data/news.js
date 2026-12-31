@@ -13,6 +13,14 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Steuerung", title: "A springt, X rennt",
+            text: "Am Handy und am Gamepad springt jetzt A, und X lässt dich rennen: Halte X gedrückt, oder tippe einmal darauf, dann rennst du, bis du stehen bleibst. Mit dem Stick allein gehst du nur noch. B ist die Aktion und sammelt auch auf, was vor dir liegt. Beim Bauen, Zielen und im Wasser haben A und B ebenso getauscht; in Auswahlen und Dialogen bleibt B der Weg zurück.",
+            en: { title: "A jumps, X runs",
+                text: "On a phone and on a gamepad A jumps now, and X makes you run: hold X, or tap it once and you run until you stand still. With the stick alone you only walk. B is the action and also collects what lies in front of you. While building, aiming and in the water A and B have changed places, too; in choices and dialogs B is still the way back." } },
+        { tag: "Neu", title: "Ein Dialog aus Leder für alles",
+            text: "Inventar, Bauen, Logbuch, Karte, Einstellungen und Hilfe sind jetzt Seiten eines einzigen Dialogs aus genähtem Leder. Links am Rand wechselst du mit runden Knöpfen zwischen ihnen, ohne ihn zu schließen; die Tasten I, B, L und M springen direkt zur Seite. Am Gamepad blättern LB und RB, und B schließt. Stehst du an einem Schrank oder einer Truhe, kommt deren Seite dazu. Im Logbuch steht neben den Aufgaben, was als Nächstes dran ist. Auch das Startmenü und die kleinen Fenster sind aus Leder, und die Karte liegt als Papier darin. Die Knöpfe für Bauen, Inventar und Logbuch stehen jetzt auch am Computer oben neben der Karte.",
+            en: { title: "One leather dialog for everything",
+                text: "Inventory, building, logbook, map, settings and help are now pages of a single dialog of stitched leather. With the round buttons at its left edge you change between them without closing it; the keys I, B, L and M go straight to their page. On a gamepad LB and RB turn the pages and B closes. When you stand at a cabinet or a chest, its page is there as well. Beside the tasks in the logbook you see what comes next. The start menu and the small windows are of leather too, and the map lies inside as paper. The buttons for building, inventory and logbook are now at the top beside the map on a computer, too." } },
         { tag: "Behoben", title: "Ganze Bäume hinter dem Menü",
             text: "Hinter dem Hauptmenü werden Bäume in der Mitte des Bildes nicht mehr durchsichtig. Im Spiel geben sie weiterhin den Blick auf deine Figur frei.",
             en: { title: "Whole trees behind the menu",

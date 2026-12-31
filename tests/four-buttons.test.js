@@ -58,26 +58,46 @@ test("every command, condition and drawing of the table exists", () => {
     assert.equal(data.situations.at(-1).when, "always");
 });
 
-test("on land: A acts, B jumps, X collects, Y ducks and then lies down", () => {
+test("on land: A jumps, B acts and collects, Y ducks and then lies down", () => {
     const { does, game } = start({ nearAction: { kind: "foragePickup", label: "Pilz" } });
-    assert.equal(does("b"), "jump");
-    assert.equal(does("x"), "collect");
+    assert.equal(does("a"), "jump");
+    assert.equal(does("b"), "collect");
     assert.equal(does("y"), "lowerStance:1");
     game.stance.want = 1;
     assert.equal(does("y"), "lowerStance:2");
     game.stance.want = 2;
     assert.equal(does("y"), "", "lower than lying is nothing");
     game.S.nearAction = { kind: "chop", label: "Fällen" };
-    assert.equal(does("a"), "interact:padKey");
-    assert.equal(does("x"), "", "nothing lies there");
+    assert.equal(does("b"), "interact:padKey");
 });
 
-test("in the water Y dives and B surfaces for as long as they are held", () => {
+test("X runs while it is held, and after a tap until one stands still", (/** @type {any} */ t) => {
+    const { four } = start({}), tap = all.GameData.fourButtons.tap;
+    let now = 1000;
+    t.mock.method(performance, "now", () => now);
+    const press = (/** @type {number} */ long) => {
+        four.press("x", "touch"); now += long; four.step(true); four.release("x", "touch");
+    };
+    four.press("x", "touch"); four.step(false);
+    assert.equal(four.running, true, "pressed before walking");
+    now += tap * 3; four.step(true); four.release("x", "touch");
+    assert.equal(four.running, false, "held");
+    press(tap / 2); four.step(true);
+    assert.equal(four.running, true, "tapped");
+    four.step(false);
+    assert.equal(four.running, false, "stood still");
+    press(tap / 2); press(tap / 2);
+    assert.equal(four.running, false, "tapped again");
+    now += tap; four.press("x", "touch"); four.release("x", "touch"); four.step(false); four.step(false);
+    assert.equal(four.running, true, "tapped while standing: waits for the first step");
+});
+
+test("in the water Y dives and A surfaces for as long as they are held", () => {
     const { four, game } = start({ swimming: true });
     four.press("y", "touch");
     assert.equal(four.diving, true);
     game.S.diving = true;
-    four.press("b", "padKey");
+    four.press("a", "padKey");
     assert.equal(four.rising, true);
     four.releaseAll("padKey"); four.release("y", "touch");
     assert.deepEqual([four.diving, four.rising], [false, false]);
@@ -94,18 +114,18 @@ test("what was pressed is let go of, even when the place means something else by
 test("building, climbing and aiming change the places", () => {
     const { does, game } = start({});
     game.parts.chosen = { type: "wall" };
-    assert.equal(["b", "x", "y"].map(does).join(), "stopPlacing,turn,openBuildTab:parts");
+    assert.equal(["a", "x", "y"].map(does).join(), "stopPlacing,turn,openBuildTab:parts");
     game.climbing.climb = { tree: { can: "crown" } };
-    assert.equal(["b", "x", "y"].map(does).join(), ",openActionMenu,slide");
+    assert.equal(["a", "x", "y"].map(does).join(), ",openActionMenu,slide");
     game.bowDrawing = () => true;
-    assert.equal(["b", "x", "y"].map(does).join(), "cancelBowDraw,,");
+    assert.equal(["a", "x", "y"].map(does).join(), "cancelBowDraw,,");
 });
 
-test("letting go of A looses the arrow only for the button that drew it", () => {
+test("letting go of B looses the arrow only for the button that drew it", () => {
     const { does, game } = start({}, { bowDrawing: () => true, bowAim: { source: "touch" } });
-    assert.equal(does("a"), "interact:padKey");
+    assert.equal(does("b"), "interact:padKey");
     game.bowAim.source = "padKey";
-    assert.equal(does("a"), "interact:padKey releaseAim");
+    assert.equal(does("b"), "interact:padKey releaseAim");
 });
 
 test("the dots put the rare things on the same four, for one choice", () => {
@@ -123,11 +143,12 @@ test("the dots put the rare things on the same four, for one choice", () => {
 test("the page shows a place as shining, pale or empty", () => {
     const { four, game, page } = start({ nearAction: { kind: "chop", label: "Fällen" } });
     four.refresh();
-    assert.equal(page["four-a"].className, "fourBtn ready");
-    assert.equal(page["four-a"].querySelector(".says").textContent, "Fällen");
-    assert.equal(page["four-x"].className, "fourBtn off");
+    assert.equal(page["four-b"].className, "fourBtn ready");
+    assert.equal(page["four-b"].querySelector(".says").textContent, "Fällen");
+    game.stance.want = 2; four.refresh();
+    assert.equal(page["four-y"].className, "fourBtn off");
     game.S.resting = true; four.refresh();
-    assert.equal(page["four-b"].className, "fourBtn empty");
+    assert.equal(page["four-a"].className, "fourBtn empty");
 });
 
 /** A game with a tree at which these things can be done. @param {string[]} names @param {any} [state] */
@@ -173,7 +194,7 @@ test("the dots turn the pages of a choice and end at the general page", () => {
     assert.equal(done.join(), "fell", "the next choice begins at its first page");
 });
 
-test("a choice that A opened has no general page behind it", () => {
+test("a choice that B opened has no general page behind it", () => {
     const { four, page, game } = atTree(["fell", "prune"]);
     game.openActionMenu(); four.refresh();
     assert.equal(page["four-more"].className, "fourBtn empty");

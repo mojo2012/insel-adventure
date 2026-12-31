@@ -242,7 +242,7 @@
                 input.getUp();
             }
             const wantSprint = !(hunting && hunting.bowAim.draw.drawing) &&
-        input.stance.low < 0.3 && (sprintHeld() || ilen > WALK.full && (input.joyPointer != null || Math.hypot(input.padVec.x, input.padVec.y) > WALK.full));
+        input.stance.low < 0.3 && sprintHeld();
             wadeThroughGrass(dt, ilen > WALK.least, wantSprint);
             sinkIn(dt, ilen > WALK.least);
             const sprint = wantSprint && !S.resting && S.stamina > WALK.sprint.stamina && S.thirst > WALK.sprint.thirst && InselAdventure.TallGrass.canSprint(game.grassHold) && footing.canSprint;
@@ -497,7 +497,7 @@
                 }
             } else if (S.swimming) {
                 /* Diving: C / Ctrl (or Y of the four buttons) swims down, Space (or
-                   B) swims up; otherwise gentle buoyancy returns
+                   A) swims up; otherwise gentle buoyancy returns
                    the player to the surface. Breath drains while the head is
                    under water and refills at the surface; empty breath forces
                    surfacing and hurts until the player can breathe again. */

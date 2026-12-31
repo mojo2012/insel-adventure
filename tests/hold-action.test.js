@@ -80,7 +80,7 @@ test("a denied first press latches off until release", () => {
         "holding on does not retry every frame");
 });
 
-test("the game wires key, touch button and gamepad A to the hold", () => {
+test("the game wires key, touch button and gamepad B to the hold", () => {
     const app = require("./app-source.js").appSource;
     assert.match(app, /holdPress\("key"\); interact\(\); armHold\(\);/);
     assert.match(app, /holdRelease\("key"\)/);
@@ -93,5 +93,5 @@ test("the game wires key, touch button and gamepad A to the hold", () => {
     assert.match(app, /IA\.HoldAction\.stop\(holdState\);   \/\/ switching tools/);
     assert.match(app, /a dialog ends a held repeat/);
     assert.match(require("./page-source.js").html, /assets\/js\/hold-action\.js/);
-    assert.match(require("./page-source.js").html, /gedrückt halten \(am Handy und am Gamepad A oder X/);
+    assert.match(require("./page-source.js").html, /gedrückt halten \(am Handy und am Gamepad B\)/);
 });
