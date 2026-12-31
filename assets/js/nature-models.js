@@ -308,66 +308,6 @@
         return out;
     }
 
-    /**
-     * Birch bark: papery white with fine horizontal lenticels, black scars where
-     * branches were shed, and a foot of dark, cracked bark. v runs up the whole
-     * trunk (no vertical repeat); towards the top the bark turns thin and tan.
-     */
-    function birchBarkTextures(THREE) {
-        const r = randomSource(1310), scars = [];
-        let i;
-        for (i = 0; i < 13; i++) {
-            scars.push({ u: r(), v: 0.14 + (i + r() * 0.8) / 13 * 0.84, w: 0.045 + r() * 0.05, h: 0.0035 + r() * 0.0035, arms: r() < 0.7 ? 0.06 + r() * 0.07 : 0 });
-        }
-        const out = paintSurface(THREE, 256, 1024, function (u, v, texel) {
-            const fine = tileFbm(u, v, 24, 150, 2, 131), sheet = tileFbm(u, v, 3, 44, 3, 137);
-            const tone = 0.88 + (fine - 0.5) * 0.12 + (sheet - 0.5) * 0.22;
-            /* Where a layer has peeled, the bark below is warm and tan. */
-            const peel = smooth(0.60, 0.74, tileFbm(u + 0.31, v, 3, 30, 3, 141)) * 0.55;
-            let red = mix(0.95, 0.86, peel) * tone, green = mix(0.93, 0.74, peel) * tone, blue = mix(0.89, 0.62, peel) * tone;
-            const thin = smooth(0.72, 1.0, v) * 0.75;
-            red = mix(red, 0.62 * tone, thin); green = mix(green, 0.47 * tone, thin); blue = mix(blue, 0.37 * tone, thin);
-            /* Lenticels: short dashes, at most one per cell of a loose grid. */
-            let dark = 0;
-            const height = 0.70 + (sheet - 0.5) * 0.25 - peel * 0.12;
-            for (let layer = 0; layer < 2; layer++) {
-                const rows = layer ? 61 : 128, cols = layer ? 3 : 6, row = Math.floor(v * rows);
-                const cu = u * cols + hash(row, 3, 150 + layer), cell = Math.floor(cu), id = ((cell % cols) + cols) % cols;
-                if (hash(id, row, 153 + layer) < (layer ? 0.62 : 0.50)) {
-                    continue;
-                }
-                const half = (0.12 + hash(id, row, 156 + layer) * 0.32), mid = 0.5 + (hash(id, row, 159) - 0.5) * (1 - 2 * half);
-                const along = Math.abs(cu - cell - mid) / half, across = Math.abs(v * rows - row - 0.5) / (layer ? 0.15 : 0.21);
-                if (along < 1) {
-                    dark = Math.max(dark, (1 - smooth(0.55, 1.0, across + along * along * 0.45)) * (0.45 + 0.4 * hash(id, row, 162)));
-                }
-            }
-            red = mix(red, 0.15, dark); green = mix(green, 0.125, dark); blue = mix(blue, 0.11, dark);
-            /* Scars: a black eye with two arms hanging down beside it. */
-            let black = 0;
-            const ragged = (fine - 0.5) * 0.9;
-            scars.forEach(function (scar) {
-                let du = Math.abs(u - scar.u); du = Math.min(du, 1 - du);
-                const dv = v - scar.v;
-                if (du > 0.2 || Math.abs(dv) > 0.03) {
-                    return;
-                }
-                black = Math.max(black, 1 - smooth(0.75, 1.15, Math.hypot(du / scar.w, dv / scar.h) + ragged));
-                if (scar.arms) {
-                    black = Math.max(black, (1 - smooth(0.6, 1.2, Math.abs(dv + du * 0.075) / 0.0016 + ragged)) * (1 - smooth(scar.arms, scar.arms + 0.05, du)));
-                }
-            });
-            /* The foot: thick black bark, split into blocks with pale remains. */
-            const crack = tileFbm(u, v, 9, 46, 3, 157), reach = 0.10 + tileFbm(u, 0.5, 6, 1, 2, 160) * 0.16;
-            const foot = smooth(0.30, 0.62, (1 - smooth(0.0, reach, v)) * 0.85 + (crack - 0.5) * 0.9);
-            const rough = 0.55 + tileFbm(u, v, 30, 160, 2, 163) * 0.9;
-            black = Math.max(black, foot);
-            red = mix(red, 0.145 * rough, black); green = mix(green, 0.125 * rough, black); blue = mix(blue, 0.11 * rough, black);
-            texel[0] = red; texel[1] = green; texel[2] = blue;
-            texel[3] = mix(height - dark * 0.18, 0.18 + crack * 0.55, black) + (fine - 0.5) * 0.10;
-        });
-        return out;
-    }
     /** Birch limb: white where it leaves the trunk, red-brown twigs at the end. */
     function birchLimbTexture(THREE) {
         return paintSurface(THREE, 64, 256, function (u, v, texel) {
@@ -810,17 +750,22 @@
         return t;
     }
 
-    /** Photographs a shape: the picture for its stand-in. sit(material) returns { scene, camera }, views: pictures beside each other. */
+    /** Photographs a shape: the picture for its stand-in. sit(material) returns { scene, camera }; map: its picture or several, each gets a material; views: pictures beside each other. */
     function bakeStandIn(THREE, renderer, sit, map, size, views) {
         const wide = size * (views || 1), target = new THREE.WebGLRenderTarget(wide, size, { samples: 4 });
         const scene = new THREE.Scene(), gpu = renderer.isWebGPURenderer;
-        const material = new THREE.ShaderMaterial({
-            side: THREE.DoubleSide, vertexColors: true, uniforms: { tMap: { value: map } },
-            vertexShader: "varying vec2 vUv; varying vec3 vCol; void main() { vUv = uv; vCol = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-            fragmentShader: "uniform sampler2D tMap; varying vec2 vUv; varying vec3 vCol; void main() {" +
-        "vec4 c = texture2D(tMap, vUv); if (c.a < 0.4) discard; gl_FragColor = vec4(pow(c.rgb * vCol, vec3(1.0 / 2.2)), 1.0); }"
+        const materials = [].concat(map).map(function (/** @type {any} */ one) {
+            return new THREE.ShaderMaterial({
+                side: THREE.DoubleSide, vertexColors: true, uniforms: { tMap: { value: one } },
+                vertexShader: "varying vec2 vUv; varying vec3 vCol; void main() { vUv = uv; vCol = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+                fragmentShader: "uniform sampler2D tMap; varying vec2 vUv; varying vec3 vCol; void main() {" +
+            "vec4 c = texture2D(tMap, vUv); if (c.a < 0.4) discard; gl_FragColor = vec4(pow(c.rgb * vCol, vec3(1.0 / 2.2)), 1.0); }"
+            });
         });
-        const set = sit(material), camera = set.camera;
+        function free(/** @type {any} */ material) {
+            material.dispose();
+        }
+        const set = sit.apply(null, materials), camera = set.camera;
         scene.add(set.scene);
         const clear = renderer.getClearColor(new THREE.Color()).clone(), alpha = renderer.getClearAlpha();
         renderer.setClearColor(0x000000, 0);
@@ -836,7 +781,7 @@
                 }
                 bleedLeaves(data, wide, size);
                 t.needsUpdate = true;
-                target.dispose(); material.dispose();
+                target.dispose(); materials.forEach(free);
             });
         } else {
             renderer.readRenderTargetPixels(target, 0, 0, wide, size, data);
@@ -844,7 +789,7 @@
         renderer.setRenderTarget(null);
         renderer.setClearColor(clear, alpha);
         if (!gpu) {
-            target.dispose(); material.dispose(); bleedLeaves(data, wide, size);
+            target.dispose(); materials.forEach(free); bleedLeaves(data, wide, size);
         }
         const t = dataTexture(THREE, data, wide, size, true);
         t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
@@ -876,31 +821,6 @@
         return patch(material, "weathered", function (shader) {
             shader.fragmentShader = shader.fragmentShader.replace("#include <color_fragment>",
                 "#include <color_fragment>\ndiffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.30, 0.55, 0.15))) * vec3(1.08, 1.0, 0.90), diffuseColor.rgb, 0.42);");
-        });
-    }
-    /**
-     * Birch bark from close by: the peeling rings of a scanned palm trunk give
-     * the painted white bark its grain and the black scars their ragged edges.
-     */
-    function peeling(THREE, material, scans) {
-        if (!scans) {
-            return material;
-        }
-        const photo = scans.surfaces.get(THREE, "palm");
-        return patch(material, "peeling", function (shader) {
-            shader.uniforms.uPeel = { value: photo.map };
-            shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vPeel;")
-                .replace("#include <uv_vertex>", ["#include <uv_vertex>", "#ifdef USE_INSTANCING",
-                    "vPeel = uv * vec2(max(1.0, floor(length(instanceMatrix[0].xyz) * 0.9 + 0.5)), length(instanceMatrix[1].xyz) * 0.62);",
-                    "#else", "vPeel = uv * vec2(2.0, 8.0);", "#endif"].join("\n"));
-            shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uPeel;\nvarying vec2 vPeel;")
-                .replace("#include <map_fragment>", ["#include <map_fragment>", "{",
-                    "  float grain = texture2D(uPeel, vPeel).g / " + photo.mean[1].toFixed(4) + " - 1.0, light = dot(diffuseColor.rgb, vec3(0.30, 0.55, 0.15));",
-                    "  float low = 1.0 - smoothstep(0.58, 0.72, vMapUv.y);   // the thin top is tan, not black and white",
-                    "  float white = mix(1.0, smoothstep(0.15, 0.27, light + grain * 0.13), low);",
-                    "  vec3 pale = diffuseColor.rgb / max(light, 0.04) * mix(light, max(light, 0.55), low);",
-                    "  diffuseColor.rgb = mix(vec3(0.050, 0.044, 0.038) * (1.0 + 2.2 * grain), pale * (1.0 + 0.62 * grain), white);",
-                    "}"].join("\n"));
         });
     }
     function barkScale(material, around, up) {
@@ -1410,7 +1330,6 @@
         const geo = {
             canopy: shape("tree-crown"),
             canopyBig: shape("tree-crown-big"),
-            canopyBirch: shape("birch-crown"),
             canopyWillow: shape("willow-crown"),
             pine: shape("pine-crown"),
             shrub: shape("shrub"),
@@ -1427,7 +1346,7 @@
         /* Further away: the crown when its shape key is reached, and photographs of that. Of each: height
            of the plane that lies (0-1), and brightness of the photographs, measured against the crown. */
         const LYING = 0.57;   // of round crowns
-        [["canopy", LYING, 0.88, atlas], ["canopyBig", LYING, 0.83, atlas], ["canopyBirch", LYING, 1.07, birchLeaves], ["canopyWillow", LYING, 1.09, willowLeaves],
+        [["canopy", LYING, 0.88, atlas], ["canopyBig", LYING, 0.83, atlas], ["canopyWillow", LYING, 1.09, willowLeaves],
             ["pine", 0.32, 0.80, atlas], ["shrub", LYING, 1.08, atlas], ["frond", 0, 0, atlas]].forEach(function (level) {
             const name = level[0], mid = geo[name + "Mid"] = Levels.reached(THREE, Levels.takeKey(THREE, geo[name]));
             if (!level[2]) {
@@ -1458,13 +1377,20 @@
                     ? { map: maps.frond, color: new THREE.Color(0.86, 0.86, 0.86), alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide }   // the card catches more light than its leaflets
                     : { map: maps.leaflet, vertexColors: true, side: THREE.DoubleSide }), true);
             },
-            geo: geo, maps: maps, bark: bark, birchBark: birchBarkTextures(THREE), birchLimb: birchLimbTexture(THREE), palmBark: palmBarkTextures(THREE, options.scans),
+            geo: geo, maps: maps, bark: bark, birchLimb: birchLimbTexture(THREE), palmBark: palmBarkTextures(THREE, options.scans),
             pineBark: pineBarkTextures(THREE, options.scans, bark),
             rockTexture: rockTex.surface,
             rockMaskTexture: rockTex.mask,
             rockTextures: rockTex,
             leafMaterial: function (color) {
                 return leaves(atlas, { color: color == null ? 0xffffff : color });
+            },
+            /** Leaves with a picture of their own; flat: it is a photograph for far away. */
+            leaves: function (/** @type {any} */ map, /** @type {boolean} */ flat) {
+                return leaves(map, null, null, flat);
+            },
+            photograph: function (/** @type {(...materials: any[]) => any} */ sit, /** @type {any[]} */ pictures) {
+                return bakeStandIn(THREE, renderer, sit, pictures, 512, 4);
             },
             birchLeafMaterial: function () {
                 return leaves(birchLeaves);
@@ -1491,7 +1417,7 @@
     }
 
     InselAdventure.NatureModels = {
-        create: create, setRockDetail: setRockDetail, foliage: foliage, barkScale: barkScale, weathered: weathered, peeling: peeling, rock: rock,
+        create: create, setRockDetail: setRockDetail, foliage: foliage, barkScale: barkScale, weathered: weathered, rock: rock,
         textureTools: { randomSource: randomSource, tileFbm: tileFbm, dataTexture: dataTexture, paintSurface: paintSurface, drawLeaf: drawLeaf, bleedLeaves: bleedLeaves }
     };
 })(typeof window !== "undefined" ? window : globalThis);

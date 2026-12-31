@@ -1020,7 +1020,8 @@ Three.js dependency and can be tested in Node.
   made one by one. More kinds share the places by `share`; an item with `Seed({ grows })` is what a crop is sown with.
   What the game says about them is under `wilds.<id>` in `lang/`; the sentences of knife and sickle still speak of reeds
 - `assets/js/abilities/trees.js` — what trees can do. How one is built: `Broadleaf` and `Conifer` (the forest; each with one
-  or more forms, colours and what they like and shun), `PalmShape`, `OrchardShape`, all of them a `TreeShape`, and `OwnLimbs`.
+  or more forms, colours and what they like and shun), `PalmShape`, `OrchardShape`, all of them a `TreeShape`, and `WholeTree`
+  (a file with whole trees instead of parts put together).
   Where: `OnBeach`, `OnSavanna`. What it gives: `Timber`, `Peels` (bark), `BearsFruit`, `HangsFruit`, `Shaken`, `PickedInCrown`.
   A tree is a plain entry with the `kind` of its class; `treeCan(tree, Peels)` asks for what it can do, and no file asks
   whether it is a birch. A new kind of the forest takes places from the others: they become another kind, but no tree moves
@@ -1142,6 +1143,9 @@ Three.js dependency and can be tested in Node.
   with its obstacles, finds and paintings
 - `assets/js/model-packing.js` — `ModelPacking`: glTF files made small for the download
   and back again
+- `assets/js/whole-trees.js` — `WholeTrees`: trees that one file holds as a whole, with bark, foot and leaves of their own
+  (birches): their shapes for near, further away and far, their materials, and the line of the trunk for axe and climbing.
+  `tools/models/birch.py` makes the file of the birches from the pack of its author
 - `assets/js/far-shapes.js` — `FarShapes`: the simpler shape of a model for the distance,
   from the shape key `far` in its file. `tools/models/far.js` writes the keys
   (`simplify.js` moves the corners together, `glb-file.js` reads and writes the file)
@@ -1724,4 +1728,5 @@ meadows) and the save key).
 ## License
 
 MIT — see `LICENSE`. The figure of the player is made from the Microsoft Rocketbox avatars (MIT,
-Copyright (c) 2020 Microsoft, see `assets/models/figure/LICENSE.md`).
+Copyright (c) 2020 Microsoft, see `assets/models/figure/LICENSE.md`). The birches are made from the "Five Birch Trees
+Pack (Lowpoly + LODs)" by LOLIPOP (sketchfab.com/lolipop_1707, CC BY 4.0, see `assets/models/nature/LICENSE-birch.md`).

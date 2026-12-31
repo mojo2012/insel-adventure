@@ -22,8 +22,8 @@
     function forms(Group) {
         return Wilds.able(Group).flatMap(function (one) {
             const about = one.ability.settings;
-            return about.forms.map(function (/** @type {any} */ entry) {
-                return Object.assign({ id: one.kind, kind: one.kind, ageless: about.ageless, bare: about.bare, together: about.together }, entry);
+            return about.forms.map(function (/** @type {any} */ entry, /** @type {number} */ number) {
+                return Object.assign({ id: one.kind, number: number, kind: one.kind, ageless: about.ageless, bare: about.bare, together: about.together }, entry);
             });
         }).map(function (/** @type {any} */ entry) {
             const form = Object.assign({}, entry, { label: Wilds.says(entry.kind, "name"), weight: Habitat.weigh(entry) });

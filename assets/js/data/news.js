@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Verbessert", title: "Neue Birken",
+            text: "Die Birken sind jetzt ganze, gewachsene Bäume: mit weißer Rinde, dunklem, rissigem Fuß und Zweigen, die in Schleiern herabhängen. Die Vorlage stammt von LOLIPOP (sketchfab.com/lolipop_1707, Lizenz CC BY 4.0) und wurde für das Spiel angepasst.",
+            en: { title: "New birches",
+                text: "The birches are now whole, grown trees: with white bark, a dark, cracked foot and twigs that hang down in veils. The original is by LOLIPOP (sketchfab.com/lolipop_1707, licence CC BY 4.0) and was adapted for the game." } },
         { tag: "Neu", title: "Vier Tasten für alles",
             text: "Am Handy gibt es jetzt rechts die vier Tasten A, B, X und Y wie auf einem Gamepad, und beide sind gleich belegt: A ist die Aktion, B springt, X sammelt, Y duckt sich. Im Wasser, beim Klettern, Bauen und Zielen tun sie, was dort gebraucht wird; es steht immer dabei, und was gerade nicht geht, ist blass. Der Hinweiszettel über dem Gürtel ist dort deshalb weg, nur beim Bauen zeigt er weiter die Kosten. Gibt es mehrere Möglichkeiten, stehen sie auf denselben Tasten statt auf einem eigenen Zettel, und B führt zurück. Hinter den drei Punkten (View am Gamepad) liegt, was hier sonst noch geht, danach Fackel, Essen und Hinsetzen. Bauen, Inventar, Logbuch und Zahnrad stehen am Handy jetzt neben der Karte.",
             en: { title: "Four buttons for everything",

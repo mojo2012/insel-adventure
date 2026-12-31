@@ -29,7 +29,6 @@ const ASSETS = path.join(__dirname, "..", "..", "assets"), MODELS = path.join(AS
 const CROWNS = {
   "nature/tree-crown": { keep: 62, wider: 1.34, light: 0.90 },
   "nature/tree-crown-big": { keep: 180, wider: 1.6, light: 0.88 },
-  "nature/birch-crown": { keep: 36, wider: 1.36, light: 0.99 },
   "nature/willow-crown": { keep: 34, wider: 1.5, light: 1 },
   "nature/pine-crown": { keep: 46, wider: 1.4, light: 1 },
   "nature/shrub": { keep: 30, wider: 1.3, light: 1 },
@@ -40,7 +39,6 @@ const CROWNS = {
 const TRUNKS = {
   "nature/tree-trunk": { around: 5, rows: [-0.35, 0.24, 1, 1.14] },
   "nature/pine-trunk": { around: 5, rows: [-0.35, 0.24, 1, 1.14] },
-  "nature/birch-trunk": { around: 5, rows: [-0.35, 0.28, 0.64, 1, 1.14] },
   "nature/palm-trunk": { around: 6, rows: [0, 0.167, 0.333, 0.5, 0.75, 1] },
   "nature/tree-limb": { around: 4, rows: [0, 1] },
   "nature/birch-limb": { around: 3, rows: [0, 0.4, 1] }

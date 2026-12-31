@@ -80,6 +80,23 @@ than bare stone). Seen from the axis the wall may lean out, but each height has 
 (1 long along y, radius 1). Places and the direction of the vines: `rocks` in
 `assets/js/data/world.js`.
 
+## Whole trees
+
+`nature/birch.glb` holds whole trees instead of parts that the game puts together. Every tree is one unit
+high, its foot at the origin. Of tree number n (1, 2 …) there are:
+
+| Object | What |
+|---|---|
+| `trunk-n` | The trunk without its lowest part. Its property `line` holds four numbers for every ring from the ground to the top: height, x, z, radius; felled logs and climbing follow it |
+| `foot-n` | The lowest part of the trunk, with a picture of its own |
+| `limbs-n`, `leaves-n` | Limbs and leaves; painted corners make them darker inside |
+| `trunk-n-less`, `limbs-n-less`, `leaves-n-less` | The same for further away, with far fewer triangles. Still further away the game photographs them |
+
+All trunks share one picture, and so do all leaves. Add a tree by adding its seven objects with the next number and a
+form in `assets/js/wilds/trees-leafy.js`. Any other kind of tree can have such a file: give its class `WholeTree`.
+The birches were made from a pack by `tools/models/birch.py`; name its author when you pass them on
+(`nature/LICENSE-birch.md`).
+
 ## Further away
 
 Animals, the figure, the rocks and arches, the loose rock, the props of the places and the

@@ -59,9 +59,6 @@
         addWind(game.PARTS.canopy.material, 0.030, 1.0);
         addWind(game.PARTS.canopy.lods[0].material, 0.030, 1.0);
         addWind(game.PARTS.canopy.lods[1].material, 0.030, 1.0);
-        addWind(game.PARTS.canopyBirch.material, 0.045, 1.0);
-        addWind(game.PARTS.canopyBirch.lods[0].material, 0.045, 1.0);
-        addWind(game.PARTS.canopyBirch.lods[1].material, 0.045, 1.0);
         addWind(game.PARTS.canopyWillow.material, 0.050, 1.0);
         addWind(game.PARTS.canopyWillow.lods[0].material, 0.050, 1.0);
         addWind(game.PARTS.canopyWillow.lods[1].material, 0.050, 1.0);
@@ -89,7 +86,21 @@
            trees (landmark giant, planted apple trees) fade through a uFade
            uniform on their own materials instead. Trunk, branches and balls of
            leaves fade one by one, so a tree in front of the player stays whole. */
-        const FADE_PARTS = { trunk: 1, pineTrunk: 1, palmTrunk: 1, birchTrunk: 1, birchBranch: 1, canopyBirch: 1, canopyWillow: 1, branch: 1, pineBranch: 1, canopy: 1, canopyBig: 1, pine: 1, treeSoil: 1, treeRoots: 1, frond: 1, shrub: 1 };
+        const /** @type {Record<string, number>} */ FADE_PARTS = { trunk: 1, pineTrunk: 1, palmTrunk: 1, canopyWillow: 1, branch: 1, pineBranch: 1, canopy: 1, canopyBig: 1, pine: 1, treeSoil: 1, treeRoots: 1, frond: 1, shrub: 1 };
+        /* Trees that are whole bend as one, all their parts alike. */
+        const bending = new Set();
+        Object.keys(game.PARTS).forEach(function (/** @type {string} */ name) {
+            const part = game.PARTS[name];
+            if (part.wind == null) {
+                return;
+            }
+            FADE_PARTS[name] = 1;
+            [part].concat(part.lods).forEach(function (/** @type {any} */ level) {
+                if (!bending.has(level.material)) {
+                    bending.add(level.material); addWind(level.material, part.wind, 1.0);
+                }
+            });
+        });
         const FADE_MIN = 0.30;
         /* A crown somebody climbs in stays dense; only around the figure there is
            a hole to look through: its middle on the screen, radius and distance. */

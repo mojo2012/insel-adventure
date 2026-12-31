@@ -64,7 +64,7 @@
                 const form = InselAdventure.TreeSpecies.BARE, black = 0x51463f, tall = form.trunkFrac * high, wide = form.trunkWidth * high, turn = chance(x, z, 6) * 6.283;
                 grow("trunk", x, y - 0.12, z, qEuler(0, turn, 0), wide, tall, wide, black);
                 form.sides.forEach(function (side) {
-                    const thick = limbWidth("trunk", wide, side.baseFrac, 0.215 * high, "branch"), dx = Math.cos(side.angle + turn) * side.dist * high, dz = Math.sin(side.angle + turn) * side.dist * high;
+                    const thick = limbWidth("trunk", wide, side.baseFrac, 0.215 * high), dx = Math.cos(side.angle + turn) * side.dist * high, dz = Math.sin(side.angle + turn) * side.dist * high;
                     const dy = tall * (1 - side.baseFrac) + (side.dy + 0.04) * high;
                     grow("branch", x, y - 0.12 + side.baseFrac * tall, z, qDir(dx, dy, dz), thick, Math.hypot(dx, dy, dz) * 1.18, thick, black);
                 });

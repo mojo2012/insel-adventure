@@ -16,7 +16,7 @@
         } = game;
         /** @type {import("./planter.js")} */ const planter = game.planter;
 
-        const { Wilds, WildAbilities: { TreeShape, OwnLimbs, OnBeach, Timber, Shaken, treeCan } } = InselAdventure;
+        const { Wilds, WildAbilities: { TreeShape, OnBeach, Timber, Shaken, treeCan } } = InselAdventure;
         /** The one palm of the island. */
         const PALM = Wilds.able(OnBeach)[0].kind;
         /* ================= Vegetation ================= */
@@ -115,7 +115,7 @@
             const trunk = !Wilds.ability(kind, OnBeach) && entries.find(function (e) {
                 return e && /trunk/i.test(e.part);
             });
-            const mound = trunk && moundAt(groundH, trunk.x, trunk.z, trunk.sx);
+            const mound = trunk && moundAt(groundH, trunk.x, trunk.z, trunk.foot || trunk.sx);
             if (mound) {
                 entries.push(addInstance("treeSoil", mound.x, mound.y, mound.z, mound.q, mound.r, mound.r, mound.r, null));
             }
@@ -277,21 +277,28 @@
             const th = (dry ? 2.5 + game.rng() * 1.1 : (2.9 + game.rng() * 1.5) * like.trunk) * s;
             const tq = qEuler((game.rng() - 0.5) * 0.10, game.rng() * 3, (game.rng() - 0.5) * 0.10);
             const tsx = (dry ? 1.0 : 1.18 * like.width) * s * widthF;
-            const own = dry ? null : Wilds.settings(form.kind, OwnLimbs), crownPart = own ? own.crown : form.crown;
-            const barkCol = own ? pick(own.bark) : tinted(pick(TRUNK_COLS), form.bark, roll * 5 % 1);
-            entries.push(addInstance(own ? own.trunk : "trunk", x, y, z, tq, tsx, th, tsx, barkCol));
+            const own = dry ? null : game.wholeOf(form), crownPart = form.crown;
+            const barkCol = own ? pick(own.about.bark) : tinted(pick(TRUNK_COLS), form.bark, roll * 5 % 1);
             const top = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06, 1, 0);
             const mainRad = (dry ? 2.5 + game.rng() * 0.8 : (1.75 + game.rng() * 0.65) * like.crown) * s * crownF;
             const squash = dry ? 0.34 : form.squash;
             const cy = top.y + mainRad * squash * (!dry && form.sink || 0.58);
-            crownBlob(top.x, cy, top.z, mainRad, squash, dry ? pick(DRY_COLS) : leaf(), entries, crownPart);
+            const high = th + mainRad * squash * 1.6;
+            if (own) {
+                /* The same draws as for the others: what is planted later must not move. */
+                const leafCol = leaf();
+                game.rng(); game.rng(); game.rng();
+                [[own.trunk, barkCol], [own.limb, barkCol], [own.crown, leafCol]].forEach(function (one) {
+                    entries.push(addInstance(one[0], x, y, z, tq, high, high, high, one[1]));
+                });
+                entries[0].foot = tsx;
+            } else {
+                entries.push(addInstance("trunk", x, y, z, tq, tsx, th, tsx, barkCol));
+                crownBlob(top.x, cy, top.z, mainRad, squash, dry ? pick(DRY_COLS) : leaf(), entries, crownPart);
+            }
             const sides = dry ? 3 : ageF < 0.42 ? 1 : ageF < 0.78 ? 2
                 : ageF > 2.3 ? 5 + Math.floor(game.rng() * 3) : 2 + Math.floor(game.rng() * 3);
-            for (let i = 0; i < sides && !own || own && i < Math.max(sides, form.sides.length); i++) {
-                /* It has more limbs than the shared random numbers are drawn for. */
-                if (own && i >= sides) {
-                    ownLimbAt(i); continue;
-                }
+            for (let i = 0; i < sides; i++) {
                 const a = game.rng() * Math.PI * 2;
                 const dist = (dry ? 1.9 + game.rng() * 1.1 : (1.25 + game.rng() * 0.85) * like.spread) * s;
                 const rad = (dry ? 1.5 + game.rng() * 0.7 : (1.05 + game.rng() * 0.55) * like.side) * s * crownF;
@@ -300,24 +307,14 @@
                 const ly = 0.62 + game.rng() * 0.24;
                 const base = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06 * ly * ly, ly, 0);
                 if (own) {
-                    leaf(); game.rng(); game.rng(); game.rng(); ownLimbAt(i); continue;
+                    leaf(); game.rng(); game.rng(); game.rng(); continue;
                 }
                 pick(TRUNK_COLS);   // the draw belongs to the world; limbs have the colour of their trunk
                 addBranchTo(base, bx, by - rad * squash * 0.25, bz, limbWidth("trunk", tsx, ly, (dry ? 1.15 : 1.35) * s * widthF), entries, barkCol);
                 crownBlob(bx, by, bz, rad, squash, dry ? pick(DRY_COLS) : leaf(), entries, crownPart);
             }
-            /** Limb and side crown number i of the form; a tree is 7 s high. */
-            function ownLimbAt(i) {
-                const at = form.sides[i % form.sides.length], turn = roll * 40 + at.angle + (i >= form.sides.length ? 0.6 : 0), size = 7 * s;
-                const from = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06 * at.baseFrac * at.baseFrac, at.baseFrac, 0), r = at.rad * size * crownF;
-                const bx = top.x + Math.cos(turn) * at.dist * size, bz = top.z + Math.sin(turn) * at.dist * size, by = cy + at.dy * size;
-                addBranchTo(from, bx, by - r * squash * 0.25, bz, limbWidth(own.trunk, tsx, at.baseFrac, 1.5 * s * widthF, own.limb), entries, barkCol, own.limb);
-                entries.push(addInstance(own.crown, bx, by, bz, qEuler(form.tilt * (i % 2 ? -1 : 1), turn + i * 1.7, form.tilt),
-                    r, r * squash, r, tinted(LEAF_COLS[i % LEAF_COLS.length], form.leaf, roll * 7 % 1)));
-            }
             const col = addCollider(x, z, Math.max(0.12, 0.25 * tsx));
-            const leafyTree = registerTree(dry ? UMBRELLA.kind : form.kind, x, z, s / size, entries, col,
-                th + mainRad * squash * 1.6);
+            const leafyTree = registerTree(dry ? UMBRELLA.kind : form.kind, x, z, s / size, entries, col, high);
             leafyTree.ageFactor = ageF;
             if (form !== BROAD && !dry) {
                 leafyTree.plain = { height: (th / like.trunk + mainRad / like.crown * BROAD.squash * 1.6) / size, r: Math.max(0.12, 0.25 * tsx / like.width / size) };

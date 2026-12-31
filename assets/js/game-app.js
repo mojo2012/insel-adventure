@@ -339,7 +339,7 @@
             clamp, smooth, LAKES, vnoise, moisture, riverInfo, groundH, groundSlope, scene, phone, get softwareRenderer() {
                 return softwareRenderer;
             },
-            atmosphere, photoScans, nature, models, updateGroundTiles: ground.updateGroundTiles, treeTex: shapes.treeTex, treeGeo: shapes.treeGeo,
+            atmosphere, photoScans, nature, models, updateGroundTiles: ground.updateGroundTiles, treeTex: shapes.treeTex, treeGeo: shapes.treeGeo, whole: shapes.whole,
             get forest() {
                 return forest;
             }, get fading() {
@@ -347,7 +347,7 @@
             }
         });
         forest = IA.ForestStreaming.create(THREE, {
-            limbWidth: shapes.limbWidth, moundAt: shapes.moundAt, config, terrain, scene, phone, get softwareRenderer() {
+            limbWidth: shapes.limbWidth, wholeOf: shapes.wholeOf, moundAt: shapes.moundAt, config, terrain, scene, phone, get softwareRenderer() {
                 return softwareRenderer;
             }, TREE_LOD: instancing.TREE_LOD, LARGEST: instancing.LARGEST,
             lodNeeded: instancing.lodNeeded, largeness: instancing.largeness, get PARTS() {
@@ -377,7 +377,7 @@
             planter, mulberry, get rng() {
                 return rng;
             }, config, VOLCANO, vnoise, groundH, groundBaseY,
-            TRUNK_SHAPES: shapes.TRUNK_SHAPES, limbWidth: shapes.limbWidth, moundAt: shapes.moundAt, treeGeo: shapes.treeGeo, qEuler: instancing.qEuler, qDir: instancing.qDir, tinted: instancing.tinted, RIPE_NUT: instancing.RIPE_NUT, GREEN_NUT: instancing.GREEN_NUT,
+            TRUNK_SHAPES: shapes.TRUNK_SHAPES, limbWidth: shapes.limbWidth, wholeOf: shapes.wholeOf, moundAt: shapes.moundAt, treeGeo: shapes.treeGeo, qEuler: instancing.qEuler, qDir: instancing.qDir, tinted: instancing.tinted, RIPE_NUT: instancing.RIPE_NUT, GREEN_NUT: instancing.GREEN_NUT,
             addInstance: instancing.addInstance, addCollider: instancing.addCollider, partOf: instancing.partOf
         });
 
@@ -1374,7 +1374,7 @@
             get softwareRenderer() {
                 return softwareRenderer;
             }, tire, photoScans, nature, siteTaken: ground.siteTaken, treeTex: shapes.treeTex,
-            models, TRUNK_SHAPES: shapes.TRUNK_SHAPES, stumpPiece: shapes.stumpPiece, trunkBend: shapes.trunkBend, trunkPiece: shapes.trunkPiece,
+            models, TRUNK_SHAPES: shapes.TRUNK_SHAPES, stumpPiece: shapes.stumpPiece, trunkBend: shapes.trunkBend, trunkAside: shapes.trunkAside, trunkPiece: shapes.trunkPiece,
             trunkRadius: shapes.trunkRadius, get PARTS() {
                 return instancing.PARTS;
             }, hammerRockGrid: instancing.hammerRockGrid,
@@ -2090,7 +2090,7 @@
         });
         const climbing = IA.PlayerClimbing.create(THREE, {
             entities,
-            models, clamp, lerp, smooth, config, waterDepthAt, groundH, scene, tire, hungerBy, TRUNK_SHAPES: shapes.TRUNK_SHAPES, trunkBend: shapes.trunkBend,
+            models, clamp, lerp, smooth, config, waterDepthAt, groundH, scene, tire, hungerBy, TRUNK_SHAPES: shapes.TRUNK_SHAPES, trunkBend: shapes.trunkBend, trunkAside: shapes.trunkAside,
             trunkRadius: shapes.trunkRadius, forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry, player, vineRocks,
             raisedFloorAt: riverside.raisedFloorAt, get crags() {
                 return cliffs.crags;

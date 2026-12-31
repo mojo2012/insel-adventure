@@ -12,7 +12,7 @@
         require("../abilities/trees.js");
     }
     const { Wild, Wilds } = InselAdventure;
-    const { Broadleaf, OwnLimbs, OnSavanna, Peels, Timber } = InselAdventure.WildAbilities;
+    const { Broadleaf, WholeTree, OnSavanna, Peels, Timber } = InselAdventure.WildAbilities;
 
     const LEAVES = ["nature/tree-trunk", "nature/tree-limb", "nature/tree-crown", "nature/tree-crown-big"], WOOD = { hits: 6, wood: 10 };
     const GREY = [[0.80, 0.78, 0.75], [0.95, 0.92, 0.88]], SILVER = [[1.05, 1.08, 1.10], [0.92, 0.95, 0.97]];   // bark
@@ -260,24 +260,24 @@
         ];
     });
 
-    /* Birch: slender white trunk with black marks (its own bark
-       texture), a light airy crown. Grows in groves on moist forest
+    /* Birch: slender white trunk with a dark, cracked foot, a light airy
+       crown; two whole trees from a file. Grows in groves on moist forest
        edges and near rivers and lakes; rare on dry or high ground. */
     Wilds.add(class Birch extends Wild {
         static id = "birch";
-        static models = ["nature/birch-trunk", "nature/birch-limb", "nature/birch-crown"];
+        static models = ["nature/birch", "nature/birch-limb"];
         static abilities = [
             new Broadleaf({ forms: [
                 { trunkFrac: 0.78, trunkWidth: 0.100, mainRad: 0.165, squash: 1.35, sink: 0.30, tilt: 0.06, spin: 1.6,
-                    leaf: [[1.06, 1.06, 0.92], [0.96, 1.02, 0.86]],
+                    leaf: [[0.80, 0.66, 0.84], [0.70, 0.62, 0.78]],
                     likes: { always: 0.02, "wet wet": 0.85, "grove wet": 1.7 }, shuns: { high: 0.75 }, onDry: 0.02,
                     sides: [[0.7, 0.095, 0.127, -0.060, 0.72], [2.9, 0.116, 0.133, -0.140, 0.60], [5.1, 0.082, 0.121, 0.010, 0.82], [1.8, 0.125, 0.121, -0.200, 0.53], [4.0, 0.120, 0.121, -0.235, 0.48]] },
                 { trunkFrac: 0.74, trunkWidth: 0.090, mainRad: 0.148, squash: 1.5, sink: 0.32, tilt: -0.08, spin: 3.8,
-                    leaf: [[0.98, 1.02, 0.88], [1.10, 1.06, 0.90]],
+                    leaf: [[0.74, 0.64, 0.80], [0.86, 0.68, 0.84]],
                     likes: { always: 0.015, "wet wet": 0.60, "grove wet": 1.2 }, shuns: { high: 0.75 }, onDry: 0.015,
                     sides: [[1.4, 0.082, 0.114, -0.050, 0.75], [4.2, 0.103, 0.121, -0.130, 0.62], [2.8, 0.107, 0.108, -0.190, 0.53], [5.7, 0.099, 0.102, -0.225, 0.48]] }
             ] }),
-            new OwnLimbs({ trunk: "birchTrunk", limb: "birchBranch", crown: "canopyBirch", bark: [0xffffff, 0xf4efe4, 0xece6d8] }),
+            new WholeTree({ file: "nature/birch", bark: [0xdcd8d0, 0xd2ccc0, 0xc8c1b2], climbs: 0.72, wind: 0.009, litter: { limb: "birchBranch", leaf: "canopyBirch" } }),
             new Peels({ item: "birchBark" }),
             new Timber(WOOD)
         ];

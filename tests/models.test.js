@@ -366,7 +366,7 @@ test("trunks, limbs and reeds are much simpler far away, and as high", async () 
         g.computeBoundingBox(); return g.boundingBox.max.y;
     };
     /** @type {[string, number][]} */
-    const most = [["nature/tree-trunk", 30], ["nature/pine-trunk", 30], ["nature/birch-trunk", 40], ["nature/palm-trunk", 60], ["nature/tree-limb", 8], ["nature/birch-limb", 12], ["plants/reed", 54]];
+    const most = [["nature/tree-trunk", 30], ["nature/pine-trunk", 30], ["nature/palm-trunk", 60], ["nature/tree-limb", 8], ["nature/birch-limb", 12], ["plants/reed", 54]];
     for (const [name, count] of most) {
         const near = models.shape(name), far = FarShapes.of(THREE, near), uv = far.attributes.uv;
         assert.ok(far.index.count / 3 <= count && far.index.count / 3 > count / 2, name + ": " + far.index.count / 3 + " triangles");
@@ -379,6 +379,24 @@ test("trunks, limbs and reeds are much simpler far away, and as high", async () 
             const u = [0, 1, 2].map((k) => uv.getX(far.index.getX(i + k)));
             assert.ok(Math.max(...u) - Math.min(...u) < 0.35, name + " has torn bark");
         }
+    }
+});
+
+test("whole trees have all their parts, and far fewer triangles further away", async () => {
+    const file = (await store()).file("nature/birch"), count = (/** @type {string[]} */ ...names) => names.reduce((sum, name) => {
+        const part = file.getObjectByName(name);
+        assert.ok(part, name);
+        assert.ok(part.geometry.attributes.uv && part.geometry.attributes.normal, name);
+        return sum + part.geometry.index.count / 3;
+    }, 0);
+    for (const n of [1, 2]) {
+        const near = count(`trunk-${n}`, `foot-${n}`, `limbs-${n}`, `leaves-${n}`), less = count(`trunk-${n}-less`, `limbs-${n}-less`, `leaves-${n}-less`);
+        assert.ok(near < 6500 && less < near * 0.45, `${near} and ${less}`);
+        const box = new THREE.Box3();
+        for (const part of ["trunk", "limbs", "leaves"]) {
+            box.expandByObject(file.getObjectByName(`${part}-${n}`));
+        }
+        assert.ok(Math.abs(box.max.y - 1) < 0.01, "one unit high");
     }
 });
 

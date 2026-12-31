@@ -17,7 +17,7 @@
 
     function create(THREE, game) {
         const {
-            models, clamp, lerp, smooth, config, waterDepthAt, groundH, scene, tire, hungerBy, TRUNK_SHAPES, trunkBend, trunkRadius, forestStreamer, treeRegistry,
+            models, clamp, lerp, smooth, config, waterDepthAt, groundH, scene, tire, hungerBy, TRUNK_SHAPES, trunkBend, trunkAside, trunkRadius, forestStreamer, treeRegistry,
             player, vineRocks, raisedFloorAt, controlHeading, places, S, standingHeight, noiseBurst, sfx, ICONS, syncSwimTool, toast, refreshHUD, bumpChip,
             crownLeft, pickInCrown, isPlantedAppleHole, plantedAppleTree, appleKeyOf, absHours, felledKey, treePartsOf,
             choiceMenuOpen, openChoiceMenu, menuChoiceButton, saveGame, movePlayer, wishedDirection, hunting, input
@@ -487,14 +487,15 @@
             }
             const shape = TRUNK_SHAPES[trunk.part.replace("Far", "")], size = new THREE.Vector3(), base = new THREE.Vector3(), v = new THREE.Vector3();
             trunk.matrix.decompose(base, new THREE.Quaternion(), size);
+            const most = shape.climbs || 1;   // a whole tree runs out into a twig
             return {
-                height: size.y,
-                crown: needles ? Math.max(0, (needles.matrix.elements[13] + v.setFromMatrixScale(needles.matrix).y * 0.55) - (base.y + size.y)) : 0,
+                height: size.y * most,
+                crown: needles ? Math.max(0, (needles.matrix.elements[13] + v.setFromMatrixScale(needles.matrix).y * 0.55) - (base.y + size.y * most)) : 0,
                 radius: function (t) {
-                    return trunkRadius(shape, t) * size.x;
+                    return trunkRadius(shape, t * most) * size.x;
                 },
                 axis: function (t) {
-                    return v.set(trunkBend(shape, t), t, 0).applyMatrix4(trunk.matrix);
+                    return v.set(trunkBend(shape, t * most), t * most, trunkAside(shape, t * most)).applyMatrix4(trunk.matrix);
                 }
             };
         }

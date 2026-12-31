@@ -575,6 +575,8 @@ assets, materials, lighting, vegetation, and performance optimization.
       colors (`sea-rocks.js`).
 - [ ] Measure the finer terrain mesh and the sea rocks on a real GPU.
 - [x] Birches with layered white bark, thin limbs and airy foliage of their own.
+- [x] Birches as whole trees from a file (`whole-trees.js`), made from the pack of LOLIPOP (CC BY 4.0).
+- [ ] Felling and climbing birches: fit limbs, litter and handholds to the new shape; then measure them (4K, WebGPU).
 - [x] Reeds can be cut with the knife; a woven mat that can be carried along.
 - [x] One dialog at a time, close buttons that cover nothing, tidy HUD on phones.
 - [x] Denser forest: undergrowth, shaded floor, looser crowns, bark that keeps

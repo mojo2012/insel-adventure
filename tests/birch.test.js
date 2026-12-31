@@ -32,12 +32,9 @@ test("birches grow in moist groves near fresh water, not on dry or high ground",
     assert.ok(birch.trunkWidth < 0.13, "slender trunk");
     assert.equal(labelFor(birch, "sapling"), "Junge Birke");
     assert.equal(labelFor(birch, "ancient"), "Uralte Birke");
-    // Both rendering paths draw the white birch trunk.
-    const app = require("./app-source.js").appSource;
-    assert.match(app, /birchTrunk/);
-    assert.match(app, /limb: limbPart, crown: plainCrown \} = own \|\| shape/);
-    assert.match(app, /addInstance\(own \? own\.trunk/);
-    assert.match(read("assets/js/nature-models.js"), /birchBarkTextures/);
+    // Both rendering paths draw it as a whole.
+    assert.match(read("assets/js/forest-streaming.js"), /own = game\.wholeOf\(form\)/);
+    assert.match(read("assets/js/tree-planting.js"), /game\.wholeOf\(form\)/);
 });
 
 test("the knife is a craftable tool on belt key 5", () => {
@@ -161,19 +158,20 @@ test("new items live in inventory, cabinet and old-save migration", () => {
     assert.match(app, /entry\[0\] === "item"/);
 });
 
-test("birches have limbs and foliage of their own, on standing and on lying trees", () => {
-    const app = require("./app-source.js").appSource, nature = read("assets/js/nature-models.js");
-    for (const part of ["birchTrunk", "birchBranch", "canopyBirch"]) {
-        assert.match(app, new RegExp("\\n\\s+" + part + ":\\{ geo"), part + " is drawn");
-        assert.match(app, new RegExp("part === \"" + part + "\""), part + " survives felling");
-        assert.match(app.match(/const FADE_PARTS = .*/)[0], new RegExp(part + ": 1"));
-        assert.match(app.match(/const partLists = .*/)[0], new RegExp(part + ": \\[\\]"));
-    }
-    assert.match(nature, /shape\("birch-crown"\)/);
-    for (const birch of LEAFY.filter((f) => f.id === "birch")) {
-        assert.ok(birch.squash > 1.2 && birch.sides.length >= 4, "tall and loose");
-        for (const at of birch.sides) {
-            assert.ok(at.baseFrac < 0.85 && at.dy < 0.02, "limbs start along the trunk");
-        }
-    }
+test("birches are whole trees from a file, on their feet and lying", () => {
+    const { Wilds, WildAbilities: { WholeTree } } = IA, about = Wilds.settings("birch", WholeTree), forms = LEAFY.filter((/** @type {any} */ f) => f.id === "birch");
+    assert.equal(about.file, "nature/birch");
+    assert.deepEqual(forms.map((/** @type {any} */ f) => f.number), [0, 1]);
+    /* The names say what a part is: felling, climbing and fading look for the trunk, limbs and crown. */
+    const parts = WholeTree.parts("birch", 0);
+    assert.match(parts.trunk, /trunk/i);
+    assert.match(parts.limb, /branch/i);
+    assert.match(parts.crown, /^canopy/);
+    assert.notDeepEqual(WholeTree.parts("birch", 1), parts);
+    /* What lies about where one was cut up is drawn with parts that there are. */
+    assert.match(read("assets/js/instancing.js"), new RegExp("\\n\\s+" + about.litter.limb + ":\\{ geo"));
+    assert.match(read("assets/js/felled-trees.js"), new RegExp("part === \"" + about.litter.leaf + "\""));
+    assert.match(read("assets/js/felled-trees.js"), /PARTS\[part\]\.felled/);
+    /* Its author has to be named. */
+    assert.match(read("assets/models/nature/LICENSE-birch.md"), /lolipop_1707[\s\S]*CC BY 4\.0/);
 });

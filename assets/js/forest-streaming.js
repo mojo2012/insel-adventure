@@ -12,7 +12,8 @@
         const {
             config, terrain, scene, phone, TREE_LOD, LARGEST, lodNeeded, largeness, qEuler, qDir, setTint, tinted, treeFormAt, rockWithin
         } = game;
-        const { Wilds, WildAbilities: { TreeShape, OwnLimbs, Timber, Broadleaf, Conifer, treeCan } } = InselAdventure;
+        const { Wilds, WildAbilities: { TreeShape, Timber, Broadleaf, Conifer, treeCan } } = InselAdventure;
+        const WHOLE_CROWN = 9;   // which draw of the tree its colour of leaves is
 
 
         /**
@@ -104,8 +105,8 @@
                     return cols[Math.min(i, cols.length - 1)];
                 }
                 const form = entry.form, shade = InselAdventure.TreeSpecies.colourRoll(form, entry.x, entry.z);
-                const shape = treeCan(form, TreeShape).constructor.parts, own = Wilds.settings(form.kind, OwnLimbs);
-                const trunkCol = own ? pickCol(own.bark, 8)
+                const shape = treeCan(form, TreeShape).constructor.parts, own = game.wholeOf(form);
+                const trunkCol = own ? pickCol(own.about.bark, 8)
                     : tinted(pickCol(this.trunkCols, 8), form.bark, shade);
                 /* Age-coherent proportions: saplings have slim stems and small
                    crowns, veterans massive trunks and broad crowns - not a
@@ -115,8 +116,12 @@
                 const crownF = InselAdventure.TreeAgeRules.crownFactor(age);
                 const trunkH = form.trunkFrac * H, trunkW = form.trunkWidth * H * widthF;
                 const { trunk: trunkPart, limb: limbPart, crown: plainCrown } = own || shape;
-                push(trunkPart, { x: entry.x, y: entry.y, z: entry.z },
-                    qEuler(0, entry.yaw, 0), trunkW, trunkH, trunkW, trunkCol);
+                const stands = { x: entry.x, y: entry.y, z: entry.z }, turn = qEuler(0, entry.yaw, 0);
+                if (own) {
+                    push(trunkPart, stands, turn, H, H, H, trunkCol);
+                } else {
+                    push(trunkPart, stands, turn, trunkW, trunkH, trunkW, trunkCol);
+                }
                 const byRock = !!game.cliffs && game.cliffs.crags.near(entry.x, entry.z, 3.2);
                 const mound = game.moundAt(function (x, z) {
                     return self.terrain.groundHeightAt(x, z);
@@ -139,6 +144,11 @@
                 function leafCol(salt) {
                     return tinted(pickCol(leafCols, salt), form.leaf, shade);
                 }
+                if (own) {
+                    push(limbPart, stands, turn, H, H, H, trunkCol);
+                    push(plainCrown, stands, turn, H, H, H, leafCol(WHOLE_CROWN));
+                    return;
+                }
                 // Main crown centred exactly over the bent trunk end.
                 const top = place(0.06 * trunkW, trunkH, 0);
                 const mainRad = form.mainRad * H * crownF;
@@ -151,7 +161,7 @@
                 // Side crowns, each carried by a branch from inside the trunk into
                 // the underside of its foliage mass.
                 /* Young trees carry fewer side crowns; veterans the full set. */
-                const sideCount = own ? form.sides.length : age < 0.42 ? 1 : age < 0.78 ? 2 : form.sides.length;
+                const sideCount = age < 0.42 ? 1 : age < 0.78 ? 2 : form.sides.length;
                 const sides = form.sides.slice(0, sideCount);
                 sides.forEach(function (side, i) {
                     const rad = side.rad * H * crownF;
@@ -166,7 +176,7 @@
                     const dy = blob.y - rad * form.squash * 0.25 - base.y;
                     const dz = blob.z - base.z;
                     const len = Math.hypot(dx, dy, dz);
-                    const thick = game.limbWidth(trunkPart, trunkW, side.baseFrac, 0.215 * H * widthF, limbPart);
+                    const thick = game.limbWidth(trunkPart, trunkW, side.baseFrac, 0.215 * H * widthF);
                     push(limbPart, base, qDir(dx, dy, dz), thick, len * 1.18, thick, trunkCol);
                     if (!form.bare) {
                         push(crownPart, blob,
@@ -303,7 +313,12 @@
                 const steps = Math.floor(size / this.spacing);
                 const self = this;
                 const entries = [];
-                const partLists = { trunk: [], pineTrunk: [], birchTrunk: [], birchBranch: [], canopyBirch: [], canopyWillow: [], treeSoil: [], treeRoots: [], branch: [], pineBranch: [], canopy: [], pine: [] };
+                const /** @type {Record<string, any>} */ partLists = { trunk: [], pineTrunk: [], canopyWillow: [], treeSoil: [], treeRoots: [], branch: [], pineBranch: [], canopy: [], pine: [] };
+                Object.keys(this.parts).forEach(function (/** @type {string} */ name) {
+                    if (self.parts[name].wind != null) {   // of whole trees
+                        partLists[name] = [];
+                    }
+                });
                 for (let iz = 0; iz < steps; iz++) {
                     for (let ix = 0; ix < steps; ix++) {
                         const gx = cx * steps + ix, gz = cz * steps + iz;

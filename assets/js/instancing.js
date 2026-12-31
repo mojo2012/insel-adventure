@@ -24,6 +24,8 @@
         /* Detailed crags this far: their far skin flickers where its detail falls
            below a pixel, well beyond the old 80 m. */
         const CRAG_NEAR = 170;
+        /* A whole tree (whole-trees.js) of this height changes at the plain distances, a higher one further away. */
+        const WHOLE_HIGH = 16, { WholeTree } = InselAdventure.WildAbilities;
         /* Distances from the camera over which trees become simpler. near: the leaves
            of a crown follow the shape key of its file, see crown-levels.js, and
            trunks blend into plainer ones; far: they blend into a flat stand-in. */
@@ -90,10 +92,6 @@
             const barkMat = new THREE.MeshLambertMaterial({ map: treeTex.bark, bumpMap: nature.bark.bump, bumpScale: 3 });
             const barkFarMat = new THREE.MeshLambertMaterial({ map: treeTex.bark });
             const pineMat = new THREE.MeshLambertMaterial({ map: nature.pineBark.map, bumpMap: nature.pineBark.bump, bumpScale: 4 }), pineFarMat = new THREE.MeshLambertMaterial({ map: nature.pineBark.map });
-            const birchMat = new THREE.MeshLambertMaterial({ map: nature.birchBark.map, bumpMap: nature.birchBark.bump, bumpScale: 1.2 });
-            const birchLimbMat = new THREE.MeshLambertMaterial({ map: nature.birchLimb }), birchLimbFarMat = new THREE.MeshLambertMaterial({ map: nature.birchLimb });
-            const birchFarMat = new THREE.MeshLambertMaterial({ map: nature.birchBark.map });
-            InselAdventure.NatureModels.peeling(THREE, birchMat, photoScans);
             [barkMat, barkFarMat, pineMat, pineFarMat].forEach(function (m) {
                 InselAdventure.NatureModels.barkScale(m, 2.0, 0.75); InselAdventure.NatureModels.weathered(m);
             });
@@ -119,10 +117,8 @@
                 trunk:    { geo: treeGeo.trunk, material: barkMat, cast: true, receive: true, wide: 2.6, lods: [{ role: "rest", geo: treeGeo.trunkFar, material: barkFarMat }] },
                 pineTrunk:{ geo: treeGeo.pineTrunk, material: pineMat, cast: true, receive: true, wide: 2.6, lods: [{ role: "rest", geo: treeGeo.pineTrunkFar, material: pineFarMat }] },
                 palmTrunk:{ geo: treeGeo.palmTrunk, material: palmMaterial(true), cast: true, receive: true, lods: [{ role: "rest", geo: treeGeo.palmTrunkFar, material: palmMaterial(true) }] },
-                birchTrunk:{ geo: treeGeo.birchTrunk, material: birchMat, cast: true, receive: true, wide: 1.6, lods: [{ role: "rest", geo: treeGeo.birchTrunkFar, material: birchFarMat }] },
-                birchBranch:{ geo: treeGeo.birchBranch, material: birchLimbMat, cast: true, receive: true, lods: [{ role: "rest", geo: treeGeo.birchBranchFar, material: birchLimbFarMat }] },
-                canopyBirch:{ geo: treeGeo.canopyBirch, material: nature.birchLeafMaterial(), cast: true, receive: true, wide: 3, lods: [
-                    { role: "mid", geo: treeGeo.canopyBirchMid, material: nature.birchLeafMaterial() }, { role: "far", geo: treeGeo.canopyBirchFar, material: nature.farMaterial("canopyBirchFar") }] },
+                /* Only lies about where a birch was cut up. */
+                birchBranch:{ geo: treeGeo.birchBranch, material: new THREE.MeshLambertMaterial({ map: nature.birchLimb }), cast: true, receive: true },
                 canopyWillow:{ geo: treeGeo.canopyWillow, material: nature.willowLeafMaterial(), cast: true, receive: true, wide: 4.5, lods: [
                     { role: "mid", geo: treeGeo.canopyWillowMid, material: nature.willowLeafMaterial() }, { role: "far", geo: treeGeo.canopyWillowFar, material: nature.farMaterial("canopyWillowFar") }] },
                 branch:   { geo: treeGeo.branch, material: limbMaterial(nature.bark, 3), cast: true, receive: true, lods: [{ role: "rest", geo: treeGeo.branchFar, material: limbMaterial(nature.bark) }] },
@@ -149,6 +145,22 @@
                 reed:     { geo: reed, material: reedMat, receive: true, far: { geo: InselAdventure.FarShapes.of(THREE, reed), material: reedMat } },
                 foam:     { geo: foamGeo, material: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, depthWrite: false }) }
             };
+            /* Whole trees from a file: three parts each, that change with the distance all at once. */
+            Object.keys(game.whole).forEach(function (kind) {
+                const set = game.whole[kind], leaf = set.leafMaterial(), leafLess = set.leafMaterial(), limb = set.limbMaterial(), limbLess = set.limbMaterial();
+                const bark = set.barkMaterial(true), barkLess = set.barkMaterial(false);
+                const wind = InselAdventure.Wilds.settings(kind, WholeTree).wind, litter = InselAdventure.Wilds.settings(kind, WholeTree).litter;
+                set.trees.forEach(function (/** @type {any} */ tree, /** @type {number} */ i) {
+                    const names = WholeTree.parts(kind, i), shared = { cast: true, receive: true, wide: WHOLE_HIGH, wind: wind, reach: tree.reach };
+                    PARTS[names.trunk] = Object.assign({ geo: tree.trunk, material: bark, felled: function () {
+                        return set.barkMaterial(true, tree.foot);
+                    }, lods: [{ role: "rest", geo: tree.trunkLess, material: barkLess }] }, shared);
+                    PARTS[names.limb] = Object.assign({ geo: tree.limbs, material: limb, felled: set.limbMaterial, litter: litter.limb,
+                        lods: [{ role: "mid", geo: tree.limbsLess, material: limbLess }] }, shared);
+                    PARTS[names.crown] = Object.assign({ geo: tree.leaves, material: leaf, felled: set.leafMaterial, litter: litter.leaf,
+                        lods: [{ role: "mid", geo: tree.leavesLess, material: leafLess }, { role: "far", geo: tree.flat, material: set.flatMaterial(tree) }] }, shared);
+                });
+            });
             const fruitMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0 });
             /* The same surface as the slopes, so the crags belong to the mountain. */
             function cragMaterial(side) {
@@ -389,7 +401,7 @@
                 // so a tree can never lose its crown while its trunk stays visible.
                 const viewDistances = {
                     shrub: 520, reed: 480, foam: 580, berry: 260, log: 320, rock: 840,
-                    trunk: 980, pineTrunk: 980, palmTrunk: 980, birchTrunk: 980, birchBranch: 980, canopyBirch: 980, canopyWillow: 980, branch: 980, pineBranch: 980, canopy: 980, pine: 980,
+                    trunk: 980, pineTrunk: 980, palmTrunk: 980, canopyWillow: 980, branch: 980, pineBranch: 980, canopy: 980, pine: 980,
                     canopyBig: 980, frond: 980, palmHeart: 980, coconut: 130
                 };
                 // One bounding sphere per chunk, shared by every part mesh in it:

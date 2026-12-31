@@ -50,7 +50,7 @@
            ribs; properties of the trunk in its file. The numbers are for what is cut from a
            trunk or climbs it. Unit height, base at y = 0. */
         const TRUNK_SHAPES = {}, files = {
-            trunk: "tree-trunk", pineTrunk: "pine-trunk", palmTrunk: "palm-trunk", birchTrunk: "birch-trunk",
+            trunk: "tree-trunk", pineTrunk: "pine-trunk", palmTrunk: "palm-trunk",
             branch: "tree-limb", birchBranch: "birch-limb"
         };
         function shape(name) {
@@ -59,6 +59,26 @@
         /** Without the colours, which bark does not need. */
         function wood(name) {
             const geometry = shape(name); geometry.deleteAttribute("color"); return geometry;
+        }
+        /* Trunks of whole trees (whole-trees.js) have a line instead: where they are and how thick at every height. */
+        const { WholeTree } = InselAdventure.WildAbilities, { along, X, Z, RADIUS } = InselAdventure.WholeTrees, NEAR_FOOT = 0.1, NEAR_TOP = 0.9;
+        /** The whole trees of every kind that has them: { its name: see WholeTrees.read }. @type {Record<string, any>} */
+        const whole = {};
+        InselAdventure.Wilds.able(WholeTree).forEach(function (/** @type {any} */ one) {
+            const about = one.ability.settings, leaf = InselAdventure.TreeSpecies.LEAFY.find(function (/** @type {any} */ form) {
+                    return form.kind === one.kind;
+                }).leaf[0], bark = new THREE.Color(about.bark[0]).toArray();
+            const made = whole[one.kind] = InselAdventure.WholeTrees.read(THREE, models, about.file, nature, bark.map(function (/** @type {number} */ v, /** @type {number} */ i) {
+                return v / leaf[i];
+            }));
+            made.trees.forEach(function (/** @type {any} */ tree, /** @type {number} */ i) {
+                TRUNK_SHAPES[WholeTree.parts(one.kind, i).trunk] = { line: tree.line, climbs: about.climbs, ridge: 0, base: along(tree.line, NEAR_FOOT, RADIUS), top: along(tree.line, NEAR_TOP, RADIUS) };
+            });
+        });
+        /** How a tree of this form is drawn as a whole: { trunk, limb, crown: its parts, about: the numbers of the ability }, or null. @param {any} form */
+        function wholeOf(form) {
+            const set = form && whole[form.kind];
+            return set ? Object.assign({ about: InselAdventure.Wilds.settings(form.kind, WholeTree) }, WholeTree.parts(form.kind, form.number % set.trees.length)) : null;
         }
         const wooden = {};
         Object.keys(files).forEach(function (part) {
@@ -78,11 +98,18 @@
             if (y < 0) {
                 return 0;
             }
+            if (shape.line) {
+                return along(shape.line, y, X);
+            }
             /* The last bit is gnarled. */
             if (y > 1) {
                 return shape.bend * y * y + shape.top * 1.1 * Math.sin((y - 1) / TIP * 4);
             }
             return shape.bend * (shape.palm ? y * (1.75 - 0.75 * y) : y * y);
+        }
+        /** The same to the other side; only trunks with a line have that. @param {any} shape @param {number} y */
+        function trunkAside(shape, y) {
+            return shape.line ? along(shape.line, y, Z) : 0;
         }
         /* Trunk/branch between two heights (fractions of the whole). A felled tree's
            stump and trunk are pieces of exactly the shape that stood there.
@@ -94,14 +121,14 @@
             const p = g.attributes.position, uv = g.attributes.uv;
             for (let i = 0; i < p.count; i++) {
                 const x = p.getX(i), at = p.getY(i), y = lerp(y0, y1, rings.length ? rings[Math.round(at * segs)] : at), z = p.getZ(i), ang = Math.atan2(z, x);
-                let f = trunkRadius(shape, y) + (y > 1 ? trunkRadius(shape, y) : lerp(shape.base, shape.top, Math.max(0, y))) *
+                let f = trunkRadius(shape, y) + (shape.line ? 0 : y > 1 ? trunkRadius(shape, y) : lerp(shape.base, shape.top, Math.max(0, y))) *
           (shape.ridge * Math.sin(ang * 5 + y * 3.1) + shape.ridge * 0.6 * Math.sin(ang * 9 - y * 5.3));
                 /* Roots run out from the foot in uneven ridges. */
                 if (shape.roots) {
                     const low = Math.pow(Math.max(0, 1 - Math.max(0, y) / 0.16), 2.4);
                     f += shape.base * shape.roots * low * (Math.pow(0.5 + 0.5 * Math.sin(ang * 4 + 1.3), 2) + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(ang * 3 - 0.8), 3) - 0.25);
                 }
-                p.setXYZ(i, x * f + trunkBend(shape, y), y, z * f);
+                p.setXYZ(i, x * f + trunkBend(shape, y), y, z * f + trunkAside(shape, y));
                 uv.setY(i, y > 1 ? 2 - y : Math.abs(y));
             }
             return smoothNormals(g);
@@ -109,6 +136,9 @@
         function trunkRadius(shape, y) {
             if (y < 0) {
                 y = 0;
+            }
+            if (shape.line) {
+                return along(shape.line, y, RADIUS);
             }
             if (y > 1) {
                 return shape.top * Math.max(0.06, 1 - Math.pow((y - 1) / TIP, 0.8));
@@ -118,8 +148,8 @@
         }
         /** Width scale of a limb leaving a trunk at a height (0..1): never thicker
             than the wood it grows from, or its open end would stick out of it. */
-        function limbWidth(trunk, trunkWide, at, wanted, limb) {
-            const foot = TRUNK_SHAPES[trunk], arm = TRUNK_SHAPES[limb === "birchBranch" ? "birchBranch" : "branch"];
+        function limbWidth(trunk, trunkWide, at, wanted) {
+            const foot = TRUNK_SHAPES[trunk], arm = TRUNK_SHAPES.branch;
             return Math.min(wanted, 0.62 * lerp(foot.base, foot.top, at) * trunkWide / trunkRadius(arm, 0));
         }
         /** Lower end of a felled trunk, with what is underground. */
@@ -185,11 +215,7 @@
             mound: makeMoundGeo(),
             roots: wood("tree-roots"),
             branch: wooden.branch,
-            birchTrunk: wooden.birchTrunk,
-            birchTrunkFar: simpler("birchTrunk"),
             birchBranch: wooden.birchBranch,
-            birchBranchFar: simpler("birchBranch"),
-            canopyBirch: nature.geo.canopyBirch,
             canopyWillow: nature.geo.canopyWillow,
             canopy: nature.geo.canopy,
             canopyBig: nature.geo.canopyBig,
@@ -198,8 +224,6 @@
             canopyFar: nature.geo.canopyFar,
             canopyBigMid: nature.geo.canopyBigMid,
             canopyBigFar: nature.geo.canopyBigFar,
-            canopyBirchMid: nature.geo.canopyBirchMid,
-            canopyBirchFar: nature.geo.canopyBirchFar,
             canopyWillowMid: nature.geo.canopyWillowMid,
             canopyWillowFar: nature.geo.canopyWillowFar,
             pineMid: nature.geo.pineMid,
@@ -225,7 +249,7 @@
         });
 
         return {
-            treeTex, TRUNK_SHAPES, trunkBend, trunkPiece, trunkRadius, limbWidth, stumpPiece, moundAt, treeGeo
+            treeTex, TRUNK_SHAPES, whole, wholeOf, trunkBend, trunkAside, trunkPiece, trunkRadius, limbWidth, stumpPiece, moundAt, treeGeo
         };
     }
 

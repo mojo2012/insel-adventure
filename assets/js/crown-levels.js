@@ -135,11 +135,14 @@
         made.setIndex(index);
         return made;
     }
-    /** The crown four times beside each other, turned as standIn() shows it, and the camera for that. @param {any} THREE @param {any} geometry @param {any} material */
-    function sitting(THREE, geometry, material) {
+    /** The crown four times beside each other, turned as standIn() shows it, and the camera for that. more: other shapes of the same tree, each with its material. @param {any} THREE @param {any} geometry @param {any} material @param {[any, any][]} [more] */
+    function sitting(THREE, geometry, material, more) {
         const f = frameOf(geometry), scene = new THREE.Group(), tall = f.high - f.low, mid = (f.low + f.high) / 2;
         for (let i = 0; i < VIEWS; i++) {
             const place = new THREE.Group(), mesh = new THREE.Mesh(geometry, material);
+            (more || []).forEach(function (other) {
+                mesh.add(new THREE.Mesh(other[0], other[1]));
+            });
             place.position.x = (i * 2 + 1) * f.wide;
             if (i < 3) {
                 mesh.rotation.y = i / 3 * Math.PI;

@@ -96,7 +96,7 @@
         static height = 11.5;
         /** Radius of the crown for its height. */
         static share = 0.47;
-        /** Parts it is drawn with, unless it has OwnLimbs. */
+        /** Parts it is drawn with, unless it is a WholeTree. */
         static parts = { trunk: "trunk", limb: "branch", crown: "canopy" };
         static texts = ["name"];
     }
@@ -161,9 +161,21 @@
         };
     }
 
-    /** Trunk, limbs and crown of its own files; every limb is where its form says, whatever the age. */
-    class OwnLimbs extends Ability {
-        static fields = { trunk: part, limb: part, crown: part, bark: some(colour) };
+    /**
+     * Not put together from trunk, limbs and balls of leaves, but whole trees from one file (whole-trees.js). The
+     * first form of the kind is the first tree in the file, and so on; its measures say how much room it takes.
+     */
+    class WholeTree extends Ability {
+        static fields = {
+            file: f.text(), bark: some(colour),
+            climbs: f.number(0, 1),       // how far up the trunk carries a climber
+            wind: f.number(0, 1),         // how far the top sways, of its height
+            litter: f.group({ limb: part, leaf: part })   // what lies about when it is cut up
+        };
+        /** The parts of tree number i (from 0) of a kind. @param {string} kind @param {number} i */
+        static parts(kind, i) {
+            return { trunk: kind + "Trunk" + i, limb: kind + "Branch" + i, crown: "canopy-" + kind + i };
+        }
     }
 
     /* ---------- Where it stands ---------- */
@@ -208,7 +220,7 @@
     }
 
     Object.assign(InselAdventure.WildAbilities, {
-        TreeShape: TreeShape, ForestTree: ForestTree, Broadleaf: Broadleaf, Conifer: Conifer, PalmShape: PalmShape, OrchardShape: OrchardShape, OwnLimbs: OwnLimbs,
+        TreeShape: TreeShape, ForestTree: ForestTree, Broadleaf: Broadleaf, Conifer: Conifer, PalmShape: PalmShape, OrchardShape: OrchardShape, WholeTree: WholeTree,
         OnBeach: OnBeach, OnSavanna: OnSavanna, Timber: Timber, Peels: Peels, BearsFruit: BearsFruit, HangsFruit: HangsFruit, Shaken: Shaken, PickedInCrown: PickedInCrown,
         treeCan: treeCan
     });

@@ -46,7 +46,7 @@ test("trees of the streamed forest receive shadows, and crowns look the same fro
 });
 test("every part of a tree receives shadows, trunks as well as crowns", () => {
     const parts = read("instancing.js");
-    for (const part of ["trunk", "pineTrunk", "palmTrunk", "birchTrunk", "birchBranch", "branch", "pineBranch", "palmHeart", "canopy", "canopyBig", "canopyBirch", "canopyWillow", "pine", "frond", "shrub"]) {
+    for (const part of ["trunk", "pineTrunk", "palmTrunk", "branch", "pineBranch", "palmHeart", "canopy", "canopyBig", "canopyWillow", "pine", "frond", "shrub"]) {
         assert.match(parts, new RegExp("\\n\\s+" + part + ":\\s*\\{[^\\n]*receive: true"), part);
     }
 });

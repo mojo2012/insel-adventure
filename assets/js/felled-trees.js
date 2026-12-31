@@ -23,8 +23,8 @@
 
     function create(THREE, game) {
         const {
-            cutWoodTexture, clamp, lerp, smooth, terrain, groundH, scene, camera, tire, photoScans, nature, siteTaken, treeTex, models, TRUNK_SHAPES, stumpPiece,
-            trunkBend, trunkPiece, trunkRadius, hammerRockGrid, updateHammerRock, writeEntry, collisionGrid, rockWithin, forestStreamer,
+            cutWoodTexture, clamp, lerp, smooth, terrain, groundH, scene, camera, tire, nature, siteTaken, treeTex, models, TRUNK_SHAPES, stumpPiece,
+            trunkBend, trunkAside, trunkPiece, trunkRadius, hammerRockGrid, updateHammerRock, writeEntry, collisionGrid, rockWithin, forestStreamer,
             treeRegistry, treeGrid, isTreeFruit, boulders, updateBoulderVisual, FADE_PARTS, ITEMS, nodes, palmTrees, controlHeading, S, everyBuilding,
             noiseBurst, sfx, gainRare, toast, refreshHUD, bumpChip, appleCrop, appleKeyOf, appleCapacity, showApples, beginAction, absHours, chipBurst,
             chopSpot, grassClearings
@@ -170,8 +170,8 @@
                 return _felledMats[part];
             }
             let made;
-            if (part === "birchTrunk") {
-                made = InselAdventure.NatureModels.peeling(THREE, new THREE.MeshLambertMaterial({ map: nature.birchBark.map, bumpMap: nature.birchBark.bump, bumpScale: 1.2 }), photoScans);
+            if (game.PARTS[part] && game.PARTS[part].felled) {
+                made = game.PARTS[part].felled();
             } else if (part === "birchBranch") {
                 made = new THREE.MeshLambertMaterial({ map: nature.birchLimb });
             } else if (part === "canopyBirch") {
@@ -216,17 +216,17 @@
          */
         const THIN = 0.001, MIDDLE = 1e-5, CORNERS_OF_FACE = 3;
         function across(face, shape, f, size, radial, up, turn) {
-            const rim = trunkPiece(shape, f, f + THIN, radial, 1).attributes.position, mid = trunkBend(shape, f), first = rim.count - 1 - radial, made = face.clone(), at = made.attributes.position;
+            const rim = trunkPiece(shape, f, f + THIN, radial, 1).attributes.position, mid = trunkBend(shape, f), aside = trunkAside(shape, f), first = rim.count - 1 - radial, made = face.clone(), at = made.attributes.position;
             const high = trunkRadius(shape, f) * size.x / size.y;
             function out(/** @type {number} */ a) {
                 /* Where the ray in this direction meets the straight line between two corners of the bark. */
                 const part = (a / (Math.PI * 2) % 1 + 1) % 1 * radial, i = Math.floor(part) % radial, j = i + 1;
-                const x0 = rim.getX(first + i) - mid, z0 = rim.getZ(first + i), x1 = rim.getX(first + j) - mid, z1 = rim.getZ(first + j), s = Math.sin(a), c = Math.cos(a);
+                const x0 = rim.getX(first + i) - mid, z0 = rim.getZ(first + i) - aside, x1 = rim.getX(first + j) - mid, z1 = rim.getZ(first + j) - aside, s = Math.sin(a), c = Math.cos(a);
                 return (x0 * z1 - x1 * z0) / (s * (z1 - z0) - c * (x1 - x0));
             }
             for (let i = 0; i < at.count; i++) {
                 const x = at.getX(i), z = at.getZ(i), r = Math.hypot(x, z), a = Math.atan2(x, z) + turn, wide = r > MIDDLE ? r * out(a) : 0;
-                at.setXYZ(i, mid + Math.sin(a) * wide, f + at.getY(i) * high * (up ? 1 : -1), Math.cos(a) * wide);
+                at.setXYZ(i, mid + Math.sin(a) * wide, f + at.getY(i) * high * (up ? 1 : -1), aside + Math.cos(a) * wide);
             }
             if (!up) {
                 for (let k = 0, index = made.index; k < index.count; k += CORNERS_OF_FACE) {
@@ -317,7 +317,7 @@
             let cut = clamp(RULE.stump.share * size.y, RULE.stump.height[0], RULE.stump.height[1]) / size.y;
             const THINNEST = 0.01, wide = Math.max(size.x, THINNEST);
             cut = Math.round(cut * RULE.stump.steps) / RULE.stump.steps || RULE.stump.least;
-            const hinge = new THREE.Vector3(trunkBend(shape, cut), cut, 0).applyMatrix4(trunk.matrix);
+            const hinge = new THREE.Vector3(trunkBend(shape, cut), cut, trunkAside(shape, cut)).applyMatrix4(trunk.matrix);
             const cutRadius = trunkRadius(shape, cut) * wide, /** @type {any} */ rec = { tree: tree, dir: dir, stump: new THREE.Group(), log: null, colliders: [], t: 0, blows: InselAdventure.StormRules.BLOWS };
             const wild = windfallOf(tree);
             const radial = CORNERS;
@@ -362,7 +362,7 @@
                 g.m.push(intoLog.clone().multiply(p.matrix)); g.c.push(p.color);
                 p.matrix.decompose(at, turn, scale);
                 if (p.part === "frond" || p.part === "pine" || p.part.indexOf("canopy") === 0) {
-                    crown = Math.max(crown, scale.x);
+                    crown = Math.max(crown, scale.x * (game.PARTS[p.part].reach || 1));
                 }
             });
             rec.groups = groups;
@@ -373,7 +373,7 @@
                on the ground instead of digging into it. */
             function axisAt(f) {
                 const y = lerp(cut, 1, f);
-                return new THREE.Vector3(trunkBend(shape, y), y, 0).applyMatrix4(inLog);
+                return new THREE.Vector3(trunkBend(shape, y), y, trunkAside(shape, y)).applyMatrix4(inLog);
             }
             const yAxis = new THREE.Vector3(0, 1, 0);
             rec.roll = new THREE.Quaternion().setFromUnitVectors(yAxis, axisAt(1).normalize());
@@ -430,9 +430,9 @@
             const info = tree.streamed ? forestStreamer.felled.get(tree.id) : null;
             litter.show(felledKey(tree), {
                 kind: leaf === "frond" ? "palm" : leaf === "pine" ? "pine" : "leafy", x: rec.to.x, z: rec.to.z, dir: rec.dir,
-                length: rec.length * Math.sin(rec.angle), radius: trunkRadius(rec.shape, 0.5) * rec.wide, crown: rec.crown, leaf: scale.y,
+                length: rec.length * Math.sin(rec.angle), radius: trunkRadius(rec.shape, 0.5) * rec.wide, crown: rec.crown, leaf: scale.y * (game.PARTS[leaf].reach || 1),
                 total: seg.total, left: seg.left, seed: seedOf(tree), since: info ? info.at : tree.felledAt,
-                leafPart: leaf, limbPart: limb || (leaf === "pine" ? "pineBranch" : leaf === "frond" ? null : "branch"),
+                leafPart: game.PARTS[leaf].litter || leaf, limbPart: limb ? game.PARTS[limb].litter || limb : (leaf === "pine" ? "pineBranch" : leaf === "frond" ? null : "branch"),
                 leafColor: groups[leaf].c[0], limbColor: limb ? groups[limb].c[0] : white
             });
         }
