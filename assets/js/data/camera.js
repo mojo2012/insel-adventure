@@ -43,7 +43,9 @@
         },
         /* Looking around with mouse or finger. turn, tilt: radians for one count to the side, up or down. The view follows softly
            (smooth-look.js): calm: seconds it takes when little is left to follow, quick: when it is many counts; under rest counts it is there. */
-        mouse: { turn: 0.0052, tilt: 0.0042, calm: 0.05, quick: 0.012, many: 24, rest: 0.05 },
+        mouse: { turn: 0.0052, tilt: 0.0042, calm: 0.05, quick: 0.012, many: 24, rest: 0.05,
+            /* Slower than below (counts per second) one count turns only this share, faster than above all of it; over: seconds the pace is taken from. */
+            fine: { share: 0.2, below: 80, above: 500, over: 0.08 } },
         menu: 0.12               // radians per second around the figure behind the menu
     };
     if (typeof module !== "undefined" && module.exports) {

@@ -32,6 +32,25 @@ test("a slow movement aslant is a line and no staircase", () => {
     assert.ok(wide < 0.6, "from the line by " + wide + " counts, without it by 1");
 });
 
+/** Pixels a mouse turns the view on a screen 1080 high. @param {number} counts @param {number} pace counts per second */
+function mouseTurn(counts, pace) {
+    const soft = new SmoothLook(mouse), pixels = mouse.turn * 540 / Math.tan(29 * Math.PI / 180);
+    let way = 0, most = 0, sent = 0;
+    for (let t = FRAME; t < counts / pace + 1; t += FRAME) {
+        for (; sent < Math.min(counts, Math.floor(t * pace)); sent++) {
+            soft.addMouse(1, 0, 1);
+        }
+        const go = soft.step(FRAME).x * pixels; way += go; most = Math.max(most, go);
+    }
+    return { each: way / counts, most };
+}
+
+test("a slow mouse turns the view about a pixel for each count, a quick one as far as ever", () => {
+    const slow = mouseTurn(60, 30), quick = mouseTurn(1000, 1500);
+    assert.ok(slow.each > 0.6 && slow.each < 1.4 && slow.most < 1, slow.each + " pixels a count, at most " + slow.most + " in a picture");
+    assert.ok(quick.each > 4.7, "" + quick.each);
+});
+
 test("the view arrives, however many pictures there are, and a fast turn is there at once", () => {
     for (const dt of [1 / 144, FRAME, 1 / 15]) {
         const soft = new SmoothLook(mouse);

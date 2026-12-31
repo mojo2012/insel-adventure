@@ -531,7 +531,7 @@
             setInputMode("mouseLook");
             /* Some browsers report one wild jump now and then. */
             if (Math.abs(e.movementX) < 300 && Math.abs(e.movementY) < 300) {
-                soft.add(e.movementX * gameSettings.mouseSpeed, e.movementY * gameSettings.mouseSpeed);
+                soft.addMouse(e.movementX, e.movementY, gameSettings.mouseSpeed);
             }
         });
         cvs.addEventListener("pointerdown", function (e) {
@@ -559,8 +559,11 @@
             setInputMode(e.pointerType === "mouse" ? "mouseLook" : "touch");
             const raw = InselAdventure.Landscape.delta(e.clientX - lookLast.x, e.clientY - lookLast.y);
             lookLast = { x: e.clientX, y: e.clientY };
-            const speed = e.pointerType === "mouse" ? gameSettings.mouseSpeed : 1;
-            soft.add(raw.x * speed, raw.y * speed);
+            if (e.pointerType === "mouse") {
+                soft.addMouse(raw.x, raw.y, gameSettings.mouseSpeed);
+            } else {
+                soft.add(raw.x, raw.y);
+            }
         });
         function endLook(e) {
             if (e.pointerId === lookPointer) {
