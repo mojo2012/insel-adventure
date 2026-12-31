@@ -311,6 +311,13 @@
         "  vec4 p = uInvProj * vec4(uv * 2.0 - 1.0, ndcDepth(texture2D(tDepth, uv).x), 1.0);",
         "  return p.xyz / p.w;",
         "}"].join("\n");
+    /* Light in the air is looked up at a few points on a way, and every pixel starts a little
+       further on. The 16 pixels of a square of 4 x 4 share the starts evenly among them, so the
+       blur over 4 x 4 (AO_BLUR_FRAGMENT) leaves nothing of it; random starts stayed as grain. */
+    const EVEN_START = [
+        "float pairs(vec2 a) { a = floor(a); return fract(a.x * 0.5 + a.y * a.y * 0.75); }",
+        "float evenStart(vec2 pixel) { return pairs(pixel * 0.5) * 0.25 + pairs(pixel) + 0.03125; }", ""
+    ].join("\n");
     const AO_FRAGMENT = [
         "varying vec2 vUv; uniform vec2 uTexel; uniform float uProjScale;",
         VIEW_POS,
@@ -346,7 +353,7 @@
         "}"].join("\n");
     const SHAFT_FRAGMENT = [
         "varying vec2 vUv; uniform vec2 uSunUv; uniform vec3 uViewUp; uniform float uAspect;",
-        VIEW_POS,
+        EVEN_START, VIEW_POS,
         "float openSky(vec2 uv) {",
         "  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0 || texture2D(tDepth, uv).x < 0.99999) return 0.0;",
         "  vec4 p = uInvProj * vec4(uv * 2.0 - 1.0, 1.0, 1.0);",
@@ -355,7 +362,7 @@
         "}",
         "void main() {",
         "  vec2 stepUv = (uSunUv - vUv) / 28.0 * 0.92;",
-        "  float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));",
+        "  float jitter = evenStart(gl_FragCoord.xy);",
         "  float light = 0.0, w = 1.0, sum = 0.0;",
         "  for (int i = 0; i < 28; i++) { light += openSky(vUv + stepUv * (float(i) + jitter)) * w; sum += w; w *= 0.965; }",
         "  gl_FragColor = vec4(light / sum);",
@@ -788,6 +795,7 @@
                 ao: target(high ? w / 2 : 1, high ? h / 2 : 1, THREE.UnsignedByteType),
                 aoSoft: target(high ? w / 2 : 1, high ? h / 2 : 1, THREE.UnsignedByteType),
                 shafts: light(),
+                shaftsSoft: light(),
                 beams: light(),
                 beamsSoft: light(),
                 bloom: /** @type {any[]} */ ([]),
@@ -801,7 +809,7 @@
             /* The last finished picture and the one being made, for calm(). */
             t.history = [target(w, h, THREE.UnsignedByteType), target(w, h, THREE.UnsignedByteType)];
             this.historyAt = 0; this.historyReady = false;
-            t.others = [t.ao, t.aoSoft, t.shafts, t.beams, t.beamsSoft, t.graded].concat(t.bloom, t.history);
+            t.others = [t.ao, t.aoSoft, t.shafts, t.shaftsSoft, t.beams, t.beamsSoft, t.graded].concat(t.bloom, t.history);
         }
         createPasses() {
             const THREE = this.THREE;
@@ -819,7 +827,7 @@
                 ao: pass(AO_FRAGMENT, { tDepth: { value: null }, uInvProj: { value: null }, uTexel: v2(), uProjScale: { value: 1 } }),
                 aoBlur: pass(AO_BLUR_FRAGMENT, { tMap: { value: null }, uTexel: v2() }),
                 shafts: pass(SHAFT_FRAGMENT, { tDepth: { value: null }, uInvProj: { value: null }, uSunUv: v2(), uViewUp: { value: new THREE.Vector3() }, uAspect: { value: 1 } }),
-                beams: pass(InselAdventure.WoodBeams.fragment(VIEW_POS), {
+                beams: pass(InselAdventure.WoodBeams.fragment(EVEN_START + VIEW_POS), {
                     tDepth: { value: null }, uInvProj: { value: null }, tShadow: { value: null }, uCamera: { value: null },
                     uSunMatrix: { value: null }, uSunDir: { value: this.sunDir }, uCorner: { value: 0 }
                 }),
@@ -969,10 +977,7 @@
                 u.uTexel.value.set(1 / t.ao.width, 1 / t.ao.height);
                 u.uProjScale.value = camera.projectionMatrix.elements[0] * 0.5;
                 this.draw(p.ao, t.ao);
-                u = p.aoBlur.uniforms;
-                u.tMap.value = t.ao.texture;
-                u.uTexel.value.set(1 / t.ao.width, 1 / t.ao.height);
-                this.draw(p.aoBlur, t.aoSoft);
+                this.soften(t.ao, t.aoSoft);
             }
             /* Shafts only while the sun is in or near the picture. */
             const sun = this.tmp.copy(this.sunDir).transformDirection(camera.matrixWorldInverse);
@@ -991,6 +996,7 @@
                 u.tDepth.value = depth;
                 u.uInvProj.value = camera.projectionMatrixInverse;
                 this.draw(p.shafts, t.shafts);
+                this.soften(t.shafts, t.shaftsSoft);
             } else {
                 shaft = 0;
             }
@@ -1018,7 +1024,7 @@
             u.uInvProj.value = camera.projectionMatrixInverse;
             u.uCamera.value = camera.matrixWorld;
             u.tBloom.value = t.bloom[0].texture;
-            u.tShafts.value = t.shafts.texture;
+            u.tShafts.value = t.shaftsSoft.texture;
             u.tBeams.value = t.beamsSoft.texture;
             u.uBeamColor.value.copy(this.sun.color).multiplyScalar(LIGHT.beams.colour * beams);
             u.uAoTexel.value.set(1 / t.ao.width, 1 / t.ao.height);
@@ -1043,6 +1049,13 @@
             this.historyReady = true;
             renderer.autoClear = autoClear;
         }
+        /** The mean over 4 x 4 pixels of one picture into another of its size. @param {any} from @param {any} to */
+        soften(from, to) {
+            const u = this.passes.aoBlur.uniforms;
+            u.tMap.value = from.texture;
+            u.uTexel.value.set(1 / from.width, 1 / from.height);
+            this.draw(this.passes.aoBlur, to);
+        }
         /** Draws the beams of light between the trunks. @param {any} camera @param {any} depth of the scene @returns {number} how strong they are, 0: there are none */
         drawWoodBeams(camera, depth) {
             const map = this.sun.shadow.map, outside = this.woodBeams && !this.sheltered && this.dive.w <= 0;
@@ -1050,7 +1063,7 @@
             if (!strength) {
                 return 0;
             }
-            const /** @type {any} */ t = this.targets, p = this.passes, u = p.beams.uniforms, blur = p.aoBlur.uniforms;
+            const /** @type {any} */ t = this.targets, p = this.passes, u = p.beams.uniforms;
             u.tDepth.value = depth;
             u.uInvProj.value = camera.projectionMatrixInverse;
             u.uCamera.value = camera.matrixWorld;
@@ -1058,9 +1071,7 @@
             u.uSunMatrix.value = this.gpu ? this.shadow.matrix.value : this.sun.shadow.matrix;
             u.uCorner.value = this.gpu ? 0 : close[CLOSE_SHARE];
             this.draw(p.beams, t.beams);
-            blur.tMap.value = t.beams.texture;
-            blur.uTexel.value.set(1 / t.beams.width, 1 / t.beams.height);
-            this.draw(p.aoBlur, t.beamsSoft);
+            this.soften(t.beams, t.beamsSoft);
             return strength;
         }
         /**

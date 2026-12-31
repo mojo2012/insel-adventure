@@ -20,18 +20,17 @@
 
     const float = (/** @type {number} */ n) => n.toFixed(DIGITS);
 
-    /** The shader; viewPos: how atmosphere.js finds the place of a pixel. @param {string} viewPos @returns {string} */
-    function fragment(viewPos) {
+    /** The shader; helpers: viewPos() and evenStart() of atmosphere.js. @param {string} helpers @returns {string} */
+    function fragment(helpers) {
         return [
             "varying vec2 vUv; uniform sampler2DShadow tShadow; uniform mat4 uCamera; uniform mat4 uSunMatrix; uniform vec3 uSunDir; uniform float uCorner;",
-            viewPos,
+            helpers,
             "void main() {",
             "  vec3 p = viewPos(vUv);",
             "  float dist = length(p), way = min(dist, " + float(BEAMS.reach) + ");",
             "  vec3 ray = (uCamera * vec4(p / dist, 0.0)).xyz;",
             "  vec3 from = (uSunMatrix * vec4(uCamera[3].xyz, 1.0)).xyz, along = (uSunMatrix * vec4(ray * way, 0.0)).xyz;",
-            "  /* Every pixel starts a little further on; the blur evens that out. */",
-            "  float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));",
+            "  float jitter = evenStart(gl_FragCoord.xy);",
             "  float light = 0.0;",
             "  for (int i = 0; i < " + BEAMS.steps + "; i++) {",
             "    float t = (float(i) + jitter) / " + float(BEAMS.steps) + ";",

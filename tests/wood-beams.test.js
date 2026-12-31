@@ -26,3 +26,16 @@ test("beams stay inside the shadowed area, and the page loads them before the at
     const page = read("index.html");
     assert.ok(page.indexOf("js/wood-beams.js") > page.indexOf("data/light.js") && page.indexOf("js/wood-beams.js") < page.indexOf("js/atmosphere.js"));
 });
+test("the starts of 4 x 4 pixels are all different and evenly spread, so that no grain is left after the blur", () => {
+    const text = read("assets/js/atmosphere.js");
+    assert.match(text, /fract\(a\.x \* 0\.5 \+ a\.y \* a\.y \* 0\.75\)/);
+    assert.match(text, /pairs\(pixel \* 0\.5\) \* 0\.25 \+ pairs\(pixel\)/);
+    const pairs = (/** @type {number} */ x, /** @type {number} */ y) => (Math.floor(x) * 0.5 + Math.floor(y) ** 2 * 0.75) % 1;
+    const starts = [];
+    for (let i = 0; i < 16; i++) {
+        const x = i % 4 + 0.5, y = (i >> 2) + 0.5;
+        starts.push(pairs(x / 2, y / 2) * 0.25 + pairs(x, y));
+    }
+    assert.deepEqual(starts.sort((a, b) => a - b), Array.from({ length: 16 }, (_, i) => i / 16));
+    assert.doesNotMatch(WoodBeams.fragment(""), /52\.98/);
+});
