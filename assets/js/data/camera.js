@@ -41,6 +41,11 @@
             follows: { walking: 9, freely: 14, aside: 1.5, own: 3, share: 0.15, most: 0.9 },
             stride: { rate: 9, high: 0.02 }                      // how they go up and down with the steps
         },
+        /* Looking around with mouse or finger. turn, tilt: radians for one count to the side, up or down. The view follows softly
+           (smooth-look.js): calm: seconds it takes when little is left to follow, quick: when it is many counts; under rest counts it is there. */
+        mouse: { turn: 0.0052, tilt: 0.0042, calm: 0.05, quick: 0.012, many: 24, rest: 0.05,
+            /* Slower than below (counts per second) one count turns only this share, faster than above all of it; over: seconds the pace is taken from. */
+            fine: { share: 0.2, below: 80, above: 500, over: 0.08 } },
         menu: 0.12               // radians per second around the figure behind the menu
     };
     if (typeof module !== "undefined" && module.exports) {

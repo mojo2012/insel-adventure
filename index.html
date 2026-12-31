@@ -1101,6 +1101,14 @@
           <span class="strengthValue" id="rockStrengthValue">100 %</span>
         </div>
       </section>
+      <section class="setGroup" data-tab="general" aria-labelledby="setMouseHead">
+        <h3 class="setHeading" id="setMouseHead" data-text="page.mouseSpeed"></h3>
+        <p class="setNote" data-text="page.mouseSpeedNote"></p>
+        <div class="strengthRow">
+          <input type="range" id="mouseStrength" min="10" max="200" step="5" value="100" data-text-label="page.mouseSpeed">
+          <span class="strengthValue" id="mouseStrengthValue">100 %</span>
+        </div>
+      </section>
       <section class="setGroup" data-tab="general" aria-labelledby="setDebugHead">
         <h3 class="setHeading" id="setDebugHead" data-text="page.debugMode"></h3>
         <p class="setNote" data-text="page.testingOnlyDebugMode"></p>
@@ -1458,6 +1466,7 @@
 <script src="assets/js/multiplayer-session.js"></script>
 <script src="assets/js/player-climbing.js"></script>
 <script src="assets/js/interaction-prompt.js"></script>
+<script src="assets/js/smooth-look.js"></script>
 <script src="assets/js/player-input.js"></script>
 <script src="assets/js/save-game.js"></script>
 <script src="assets/js/action-menu.js"></script>

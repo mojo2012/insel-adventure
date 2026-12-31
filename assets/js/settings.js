@@ -44,6 +44,7 @@
     ];
 
     const KEY = "insel-adventure-settings-v1";
+    const MOUSE_SPEED = { least: 0.1, usual: 1, most: 2 };   // the slider in index.html goes as far
     const QUALITIES = ["auto", "low", "medium", "high"];
 
     /* Keys the game or the browser already owns: Esc closes dialogs, Enter
@@ -87,6 +88,10 @@
         const n = typeof value === "number" && isFinite(value) ? value : 0.5;   // 50 % is the strength the effects were tuned at
         return Math.max(0, Math.min(1.5, n));
     }
+    /** How far the mouse turns the view, against the usual. @param {any} value */
+    function mouseSpeed(value) {
+        return typeof value === "number" && isFinite(value) ? Math.max(MOUSE_SPEED.least, Math.min(MOUSE_SPEED.most, value)) : MOUSE_SPEED.usual;
+    }
     function normalize(raw) {
         const source = raw && typeof raw === "object" ? raw : {};
         let stored = source.bindings && typeof source.bindings === "object" ? source.bindings : {};
@@ -122,6 +127,7 @@
                on/off values still read: false is 0, true or missing is 1. */
             groundDetail: strength(source.groundDetail),
             rockDetail: strength(source.rockDetail),
+            mouseSpeed: mouseSpeed(source.mouseSpeed),
             /* Worn rock edges; only an explicit false turns them off. */
             bindings: bindings
         };
