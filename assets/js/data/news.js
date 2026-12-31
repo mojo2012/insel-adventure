@@ -14,9 +14,9 @@
 
     data.news = [
         { tag: "Verbessert", title: "Schöneres Licht",
-            text: "Die Farben sind kräftiger, das Sonnenlicht ist wärmer und der Schatten kühler. Blätter leuchten, wenn die Sonne hindurchscheint, und die Schattenseite der Bäume ist nicht mehr fast schwarz. Unter dichten Bäumen siehst du bei Tag wieder, wohin du gehst.",
+            text: "Die Farben sind kräftiger, das Sonnenlicht ist wärmer und der Schatten kühler. Blätter leuchten, wenn die Sonne hindurchscheint, und die Schattenseite der Bäume ist nicht mehr fast schwarz. Im Wald fallen Sonnenstrahlen zwischen den Stämmen hindurch, am schönsten am Morgen und am Abend. Und unter dichten Bäumen siehst du bei Tag wieder, wohin du gehst.",
             en: { title: "More beautiful light",
-                text: "Colours are stronger, sunlight is warmer and shade is cooler. Leaves glow when the sun shines through them, and the shaded side of trees is no longer almost black. Under dense trees you can see by day where you are going again." } },
+                text: "Colours are stronger, sunlight is warmer and shade is cooler. Leaves glow when the sun shines through them, and the shaded side of trees is no longer almost black. In the woods beams of sunlight fall between the trunks, at their best in the morning and evening. And under dense trees you can see by day where you are going again." } },
         { tag: "Verbessert", title: "Umsehen ohne Stufen",
             text: "Wenn du dich mit der Maus langsam und schräg umsiehst, fährt das Bild jetzt in einer glatten Linie statt im Zickzack. Langsame Bewegungen drehen jetzt viel feiner, schnelle so weit wie bisher. In den Einstellungen unter „Allgemein“ gibt es dazu die Mausgeschwindigkeit.",
             en: { title: "Looking around without steps",

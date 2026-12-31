@@ -2007,6 +2007,7 @@
                 water: "Water",
                 postProcessing: "Post-processing",
                 treesOnly: "trees only",
+                woodBeams: "Beams of light in the woods",
                 smoothedEdges: "Smoothing of edges",
                 thirdPixels: "a third of the pixels",
                 upscalingButAllPixels: "Upscaling, but with all pixels (comparison)",

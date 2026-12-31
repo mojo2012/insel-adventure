@@ -298,7 +298,8 @@ Found by the tests on the real map:
 ### Beautiful light
 
 - [x] Stronger colours, warm sun and cool shade, leaves that glow against the sun, woods that are not black by day (`data/light.js`).
-- [ ] Beams of light between the trunks: now they only start where open sky shows. Measure first what they cost.
+- [x] Beams of light between the trunks (`wood-beams.js`), with a line of their own on the measuring plate.
+- [ ] Measure them in a dense wood on a real graphics card.
 - [ ] Denser ground close to the player: ferns, herbs and moss in the woods. Measure too.
 
 ### Speed

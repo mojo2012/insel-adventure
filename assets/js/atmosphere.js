@@ -128,7 +128,7 @@
        screen: noise there would swim over the ground with every step.
        uClose: corner and size of the window around the player in the map, and
        the share of the map in which that window is drawn enlarged (SunShadow). */
-    const close = new Float32Array(4);
+    const close = new Float32Array(4), CLOSE_SHARE = 3;   // where in it that share is
     /* How much of the screen's width is really drawn. */
     const share = new Float32Array([1]);
     const SHADOW_HELPERS = [
@@ -380,7 +380,7 @@
         "  gl_FragColor = vec4(c / 16.0, 1.0);",
         "}"].join("\n");
     const FINAL_FRAGMENT = [
-        "varying vec2 vUv; uniform sampler2D tScene; uniform sampler2D tAO; uniform sampler2D tBloom; uniform sampler2D tShafts;",
+        "varying vec2 vUv; uniform sampler2D tScene; uniform sampler2D tAO; uniform sampler2D tBloom; uniform sampler2D tShafts; uniform sampler2D tBeams; uniform vec3 uBeamColor;",
         "uniform vec2 uAoTexel; uniform vec2 uTexel; uniform float uSoftFar; uniform float uAoOn; uniform float uBloom; uniform vec3 uShaftColor; uniform float uExposure; uniform float uDetail;",
         GRADE_GLSL,
         VIEW_POS,
@@ -464,7 +464,7 @@
         "    c *= mix(1.0, aoAmt, clamp(uDetail, 0.0, 1.0));",
         "  }",
         "  if (uDive.w > 0.0) c = underWater(c);",
-        "  c += texture2D(tBloom, vUv).rgb * uBloom + texture2D(tShafts, vUv).r * uShaftColor;",
+        "  c += texture2D(tBloom, vUv).rgb * uBloom + texture2D(tShafts, vUv).r * uShaftColor + texture2D(tBeams, vUv).r * uBeamColor;",
         "  vec2 q = vUv - 0.5;",
         "  c = filmGrade(c * uExposure * (1.0 - dot(q, q) * 0.42));",
         "  /* Warm light, cool shade, a little stronger with the slider. */",
@@ -573,6 +573,8 @@
             this.shadowDir = new THREE.Vector3(); this.shadowAnchor = new THREE.Vector3();
             /** Leaves out ambient occlusion, bloom and shafts; for measuring. */
             this.plain = false;
+            /** Beams of light in the woods (wood-beams.js); off only for measuring. */
+            this.woodBeams = true;
             /** Edges are smoothed; off only for measuring, see smooth(). */
             this.smoothed = true;
             /** Changes the share of the screen that is drawn; for measuring, applyScale() puts it to use. */
@@ -779,11 +781,15 @@
             /* Fine smoothing only where pixels are few; on dense screens it costs most and shows least. */
             const smoothing = this.gpu || high && w * h < 2.2e6 ? 4 : 2;   // WebGPU knows only 4
             const depth = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
+            /* Beams of light are soft: a sixteenth of the pixels will do. */
+            const light = () => target(w / 4, h / 4, THREE.UnsignedByteType);
             const t = this.targets = { w: w, h: h,
                 scene: target(w, h, THREE.HalfFloatType, { depthBuffer: true, depthTexture: depth, samples: this.smoothed ? smoothing : 0 }),
                 ao: target(high ? w / 2 : 1, high ? h / 2 : 1, THREE.UnsignedByteType),
                 aoSoft: target(high ? w / 2 : 1, high ? h / 2 : 1, THREE.UnsignedByteType),
-                shafts: target(w / 4, h / 4, THREE.UnsignedByteType),
+                shafts: light(),
+                beams: light(),
+                beamsSoft: light(),
                 bloom: /** @type {any[]} */ ([]),
                 history: /** @type {any[]} */ ([])
             };
@@ -795,7 +801,7 @@
             /* The last finished picture and the one being made, for calm(). */
             t.history = [target(w, h, THREE.UnsignedByteType), target(w, h, THREE.UnsignedByteType)];
             this.historyAt = 0; this.historyReady = false;
-            t.others = [t.ao, t.aoSoft, t.shafts, t.graded].concat(t.bloom, t.history);
+            t.others = [t.ao, t.aoSoft, t.shafts, t.beams, t.beamsSoft, t.graded].concat(t.bloom, t.history);
         }
         createPasses() {
             const THREE = this.THREE;
@@ -813,11 +819,15 @@
                 ao: pass(AO_FRAGMENT, { tDepth: { value: null }, uInvProj: { value: null }, uTexel: v2(), uProjScale: { value: 1 } }),
                 aoBlur: pass(AO_BLUR_FRAGMENT, { tMap: { value: null }, uTexel: v2() }),
                 shafts: pass(SHAFT_FRAGMENT, { tDepth: { value: null }, uInvProj: { value: null }, uSunUv: v2(), uViewUp: { value: new THREE.Vector3() }, uAspect: { value: 1 } }),
+                beams: pass(InselAdventure.WoodBeams.fragment(VIEW_POS), {
+                    tDepth: { value: null }, uInvProj: { value: null }, tShadow: { value: null }, uCamera: { value: null },
+                    uSunMatrix: { value: null }, uSunDir: { value: this.sunDir }, uCorner: { value: 0 }
+                }),
                 down: pass(DOWN_FRAGMENT, { tMap: { value: null }, uTexel: v2(), uThreshold: { value: 0 } }),
                 enlarge: pass(InselAdventure.Upscale.FRAGMENT, { tMap: { value: null }, uSharpen: { value: 0 } }),
                 up: pass(UP_FRAGMENT, { tMap: { value: null }, uTexel: v2() }, THREE.AdditiveBlending),
                 final: pass(FINAL_FRAGMENT, {
-                    tScene: { value: null }, tAO: { value: null }, tBloom: { value: null }, tShafts: { value: null },
+                    tScene: { value: null }, tAO: { value: null }, tBloom: { value: null }, tShafts: { value: null }, tBeams: { value: null }, uBeamColor: { value: new THREE.Color() },
                     uAoTexel: v2(), uTexel: v2(), uSoftFar: { value: 1 }, uAoOn: { value: 0 }, uBloom: { value: BLOOM }, uDetail: { value: 1 },
                     uShaftColor: { value: new THREE.Color() }, uExposure: { value: 1 },
                     tDepth: { value: null }, uInvProj: { value: null }, uDive: { value: this.dive }, uCamera: { value: null }, uTime: this.uniforms.uTime,
@@ -837,7 +847,7 @@
                 return;
             }
             /* What reads the depth of the scene reads it another way when it has several samples per pixel. */
-            const p = this.passes, readers = [p.ao, p.shafts, p.final].concat(this.culling ? this.culling.passes[0] : []);
+            const p = this.passes, readers = [p.ao, p.shafts, p.beams, p.final].concat(this.culling ? this.culling.passes[0] : []);
             readers.forEach(function (/** @type {any} */ pass) {
                 pass.customProgramCacheKey = function () {
                     return on ? "smooth" : "plain";
@@ -984,6 +994,7 @@
             } else {
                 shaft = 0;
             }
+            const beams = plain ? 0 : this.drawWoodBeams(camera, depth);
             /* Bloom: blur by walking down and back up the size chain. */
             let from = t.scene.texture, fw = t.w, fh = t.h;
             for (i = 0; i < t.bloom.length && !plain; i++) {
@@ -1008,6 +1019,8 @@
             u.uCamera.value = camera.matrixWorld;
             u.tBloom.value = t.bloom[0].texture;
             u.tShafts.value = t.shafts.texture;
+            u.tBeams.value = t.beamsSoft.texture;
+            u.uBeamColor.value.copy(this.sun.color).multiplyScalar(LIGHT.beams.colour * beams);
             u.uAoTexel.value.set(1 / t.ao.width, 1 / t.ao.height);
             u.uTexel.value.set(1 / t.scene.width, 1 / t.scene.height);
             u.uSoftFar.value = this.softDistance === false ? 0 : InselAdventure.Upscale.softness(share[0]);
@@ -1029,6 +1042,26 @@
             u.uPrevViewProj.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
             this.historyReady = true;
             renderer.autoClear = autoClear;
+        }
+        /** Draws the beams of light between the trunks. @param {any} camera @param {any} depth of the scene @returns {number} how strong they are, 0: there are none */
+        drawWoodBeams(camera, depth) {
+            const map = this.sun.shadow.map, outside = this.woodBeams && !this.sheltered && this.dive.w <= 0;
+            const strength = map && outside ? InselAdventure.WoodBeams.strength(this.canopy, this.night, this.beam, this.sun.intensity) : 0;
+            if (!strength) {
+                return 0;
+            }
+            const /** @type {any} */ t = this.targets, p = this.passes, u = p.beams.uniforms, blur = p.aoBlur.uniforms;
+            u.tDepth.value = depth;
+            u.uInvProj.value = camera.projectionMatrixInverse;
+            u.uCamera.value = camera.matrixWorld;
+            u.tShadow.value = map.depthTexture;
+            u.uSunMatrix.value = this.gpu ? this.shadow.matrix.value : this.sun.shadow.matrix;
+            u.uCorner.value = this.gpu ? 0 : close[CLOSE_SHARE];
+            this.draw(p.beams, t.beams);
+            blur.tMap.value = t.beams.texture;
+            blur.uTexel.value.set(1 / t.beams.width, 1 / t.beams.height);
+            this.draw(p.aoBlur, t.beamsSoft);
+            return strength;
         }
         /**
          * The eye gets used to the light in about a second, however fast pictures come.

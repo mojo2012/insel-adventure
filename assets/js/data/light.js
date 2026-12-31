@@ -24,6 +24,11 @@
         /* Under a closed roof of leaves by day: so much more light comes from all around. */
         underTrees: 1.6,
         woodGlow: 0.8,                     // more of that under trees, where beams fall into the air
+        /* Beams between the trunks (wood-beams.js), in metres: how far one sees them, how high the air shines,
+           and from where to where it begins to, so that what is close stays clear.
+           steps: points looked up on the way; aside: how much is left looking across them;
+           gain: brings the picture of them into its range; colour: of the brightest, by the light of the sun. */
+        beams: { reach: 55, high: 14, begins: [3, 16], steps: 16, aside: 0.30, gain: 2.5, colour: 0.62 },
         leaves: {
             below: [0.78, 0.88, 0.62],     // undersides of a crown
             above: [1.20, 1.14, 0.80],     // its top

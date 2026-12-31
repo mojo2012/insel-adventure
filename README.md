@@ -1267,6 +1267,9 @@ Three.js dependency and can be tested in Node.
   player drawn enlarged in a corner of it. What
   stands still is drawn in four shares, one per picture, into a second map;
   every picture copies the finished one and adds only what moves
+- `assets/js/wood-beams.js` — `WoodBeams`: beams of sunlight between the trunks
+  of a wood, looked up in the shadow map of the sun; how they look is in
+  `assets/js/data/light.js`
 - `assets/js/webgpu-start.js` — `WebGpu`: chooses WebGL or WebGPU from the
   settings or `?renderer=webgl|webgpu`, and changes over by loading the page
   again (being built, see `docs/webgpu.md`)

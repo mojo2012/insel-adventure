@@ -131,6 +131,11 @@
                     }, on: function () {
                         atmosphere.plain = false;
                     } },
+                    { name: phrase("game.woodBeams"), off: function () {
+                        atmosphere.woodBeams = false;
+                    }, on: function () {
+                        atmosphere.woodBeams = true;
+                    } },
                     { name: phrase("game.smoothedEdges"), rebuilds: true, off: function () {
                         atmosphere.smooth(false);
                     }, on: function () {
