@@ -381,6 +381,7 @@
         const cvs = renderer.domElement;
         let turnToView = false;   // looked aside: the figure turns after the camera
         const MOUSE = InselAdventure.GameData.camera.mouse, soft = new InselAdventure.SmoothLook(MOUSE);
+        const chase = new InselAdventure.ChaseCamera(InselAdventure.GameData.camera.chase);
         /** Follows the mouse and the finger, once for every picture. @param {number} dt */
         function followLook(dt) {
             if (mouseNeeded()) {
@@ -668,6 +669,9 @@
             padVec.y = clamp(ly + (pressed[PAD.down] ? 1 : 0) - (pressed[PAD.up] ? 1 : 0), -1, 1);
             if (rx || ry) {
                 look(rx * dt * 430, ry * dt * 300);
+                if (rx) {
+                    chase.looked();
+                }
             }
             if (typeof bowAim !== "undefined" && pressed[7] && !bowDrawing() &&
           canAim(S.tools.equipped) &&
@@ -872,6 +876,10 @@
             get joyPointer() {
                 return joyPointer;
             }, four,
+            /** What turns the camera along behind the figure, or null: only with the gamepad, not while aiming or through the own eyes. */
+            get chase() {
+                return steering === "gamepad" && !bowDrawing() && !game.ownEyes.on && !game.ownEyes.wanted ? chase : null;
+            },
             /** Are the four buttons on the screen? The same condition as in the styles of index.html. */
             get fourShown() {
                 return steering === "gamepad" || window.matchMedia("(pointer: coarse)").matches;

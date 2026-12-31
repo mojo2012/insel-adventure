@@ -284,8 +284,12 @@
             heading = null;
 
             if (ilen > WALK.least) {
-                const fwdX = -Math.sin(S.yaw), fwdZ = -Math.cos(S.yaw);
-                const rightX = Math.cos(S.yaw), rightZ = -Math.sin(S.yaw);
+                let from = S.yaw;   // the direction the stick is meant from
+                if (input.chase) {
+                    ({ from, yaw: S.yaw } = input.chase.walk(dt, S.yaw, ix, iz));
+                }
+                const fwdX = -Math.sin(from), fwdZ = -Math.cos(from);
+                const rightX = Math.cos(from), rightZ = -Math.sin(from);
                 let mx = fwdX * iz + rightX * ix;
                 let mz = fwdZ * iz + rightZ * ix;
                 const ml = Math.hypot(mx, mz) || 1;
@@ -367,6 +371,10 @@
                 tire(dt * stamRate);
                 input.turnToView = false;
             } else {
+                if (input.chase) {
+                    S.yaw = input.chase.stand(dt, S.yaw, S.face - Math.PI);
+                    input.turnToView = input.turnToView && !input.chase.arriving;
+                }
                 turnWithView(dt); game.downhill.rest(dt);
             }
             if (force) {

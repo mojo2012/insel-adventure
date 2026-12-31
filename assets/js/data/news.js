@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Steuerung", title: "Die Kamera folgt am Gamepad",
+            text: "Spielst du mit dem Gamepad, dreht sich die Kamera jetzt von selbst mit und bleibt hinter der Figur. Ziehst du den linken Stick nach hinten, kehrt die Figur um und die Kamera schwenkt herum. Im Stand drehst du die Kamera mit dem rechten Stick, und sie bleibt so, bis du weitergehst.",
+            en: { title: "The camera follows on a gamepad",
+                text: "When you play with a gamepad, the camera now turns along by itself and stays behind the figure. Pull the left stick back, and the figure turns about and the camera swings round. Standing still you turn the camera with the right stick, and it stays like that until you walk on." } },
         { tag: "Steuerung", title: "A springt, X rennt",
             text: "Am Handy und am Gamepad springt jetzt A, und X lässt dich rennen: Halte X gedrückt, oder tippe einmal darauf, dann rennst du, bis du stehen bleibst. Mit dem Stick allein gehst du nur noch. B ist die Aktion und sammelt auch auf, was vor dir liegt. Beim Bauen, Zielen und im Wasser haben A und B ebenso getauscht; in Auswahlen und Dialogen bleibt B der Weg zurück.",
             en: { title: "A jumps, X runs",
