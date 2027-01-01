@@ -59,7 +59,9 @@
         const saveRepository = new IA.SaveGameRepository();
         let existingSave = saveRepository.load();
         const config = new IA.GameConfig();
-        await loadStep(6, phrase("game.shapingLand"));
+        const guard = new IA.LoadGuard(window.localStorage, (window.InselBuilds || []).reduce((/** @type {number} */ most, /** @type {{ number: number }} */ build) => Math.max(most, build.number), 0));
+        guard.watch(document);
+        await loadStep(6, guard.ended ? phrase("game.lightAfterEnd") : phrase("game.shapingLand"));
         const terrain = new IA.TerrainModel(config);
         const WALK_SPEED = config.walkSpeed;
         const SPRINT_SPEED = config.sprintSpeed;
@@ -215,7 +217,7 @@
         const pinnedQuality = requestedQuality ||
   (gameSettings.quality !== "auto" ? gameSettings.quality : null);
         const atmosphere = new IA.Atmosphere(THREE, renderer, scene, {
-            quality: pinnedQuality || (softwareRenderer ? "low" : phone ? "medium" : "high"),
+            quality: pinnedQuality || (softwareRenderer || guard.light ? "low" : phone ? "medium" : "high"),
             phone: phone, fixedQuality: !!pinnedQuality, softDistance: gameSettings.softDistance,
             radius: 4300
         });
@@ -280,9 +282,10 @@
         /** @type {ReturnType<typeof IA.MultiplayerSession.create>} */ let session;
 
         /* Shared tree and rock parts with their textures (nature-models.js). */
-        const photoScans = await IA.PhotoScans.load(softwareRenderer || atmosphere.quality === "low" ? 512 : 1024);
+        const memory = IA.GameData.display.memory, sparing = phone || guard.light || softwareRenderer || atmosphere.quality === "low";
+        const photoScans = await IA.PhotoScans.load(sparing ? memory.scans : memory.full);
         await IA.LavaLook.load(photoScans);
-        const [models, scenes] = await Promise.all([IA.ModelStore.load(THREE), IA.ModelStore.loadScenes()]);
+        const models = await IA.ModelStore.load(THREE, sparing ? memory.models : undefined), scenes = await IA.ModelStore.loadScenes();
         IA.NatureModels.setRockDetail(gameSettings.rockDetail * 2);   // 50 % on the slider is the old 100 %
         const nature = IA.NatureModels.create(THREE, renderer, {
             scans: photoScans, models: models,
@@ -759,7 +762,11 @@
         });
         scene.add(oldPathsView.group);
         IA.GroundFinish.finish(THREE, { terrain, scene, ground, riverside, shore, meadow, waters });
-        places.buildAll();
+        await places.buildAll(() => loadStep(91, phrase("game.finishingIsland")));
+        /* Everything is built from them by now, and they are large. */
+        for (const name of Object.keys(scenes)) {
+            delete scenes[name];
+        }
         /* Everything that can be discovered and is then shown on the map. */
         const SIGHTS = LANDMARKS.concat(places.sights, vineRocks.rocks.slice(0, IA.GameData.world.numbered.rocks.first).map(function (rock, i) {
             const id = IA.GameData.world.numbered.rocks.id + (i + 1);
@@ -2552,6 +2559,7 @@
         }
         await loadStep(100, phrase("game.ready"));
         islandReady = true;
+        guard.doneAfter(memory.settled);
         hideLoading();
         $("menuOverlay").classList.add("open");
         try {

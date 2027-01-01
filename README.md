@@ -1644,6 +1644,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/player-view.js` — `PlayerView`: the animated figure and the camera. Through its own eyes the
   head lies on the layer `SunShadow.SHADOW_ONLY`: the picture leaves it out, the shadow does not. The camera of
   a mirror has to switch that layer on (`camera.layers.enable`), then the figure has its head there as well
+- `assets/js/load-guard.js` — `LoadGuard`: notices at the next start that a phone ended the game while it was loading
+  (too little memory, no error), and then it loads with simple graphics and small pictures
 - `assets/js/loading-screen.js` — `LoadingScreen`: the bar that moves with the real steps
 - `assets/js/rock-environment.js` — `RockEnvironment`: where rocks are damp, shaded or bare
 - `assets/js/ground-finish.js` — `GroundFinish`: last colours of the ground after planting

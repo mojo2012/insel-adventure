@@ -253,24 +253,59 @@
         }
     }
 
-    /** Resolves to the packed files { name: packed } as Three.js scenes { name: scene }. */
-    function parse(data) {
-        const loader = new InselAdventure.GLTFLoader(), scenes = {};
-        return Promise.all(Object.keys(data).map(function (name) {
-            return loader.parseAsync(Packing.unpack(data[name]), "").then(function (gltf) {
-                scenes[name] = FarShapes.take(gltf.scene);
+    /** A large picture of a model drawn smaller, so that it takes less memory. @param {any} texture @param {number} most pixels along an edge */
+    function shrink(texture, most) {
+        const image = texture.image, share = most / Math.max(image.width, image.height);
+        if (!(share < 1)) {
+            return;
+        }
+        const canvas = global.document.createElement("canvas");
+        canvas.width = Math.round(image.width * share);
+        canvas.height = Math.round(image.height * share);
+        const pen = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
+        pen.imageSmoothingQuality = "high";
+        pen.drawImage(image, 0, 0, canvas.width, canvas.height);
+        texture.image = canvas;
+        if (image.close) {
+            image.close();
+        }
+    }
+    /** All pictures below an object. @param {any} root @param {number} most */
+    function shrinkAll(root, most) {
+        root.traverse(function (/** @type {any} */ o) {
+            [o.material || []].flat().forEach(function (/** @type {any} */ material) {
+                Object.values(material).forEach(function (value) {
+                    if (value && value.isTexture && value.image) {
+                        shrink(value, most);
+                    }
+                });
             });
-        })).then(function () {
-            return scenes;
         });
     }
-    /** Resolves to the store with every model of assets/models. */
-    function load(THREE) {
+
+    /**
+     * Resolves to the packed files { name: packed } as Three.js scenes { name: scene }. One after the
+     * other, and what is unpacked is thrown away at once: all together are too much for the memory of a phone.
+     */
+    async function parse(data) {
+        const loader = new InselAdventure.GLTFLoader(), scenes = {};
+        for (const name of Object.keys(data)) {
+            const file = Packing.unpack(data[name]);
+            delete data[name];
+            scenes[name] = FarShapes.take((await loader.parseAsync(file, "")).scene);
+        }
+        return scenes;
+    }
+    /** Resolves to the store with every model of assets/models. most: pixels along the edge of a picture, without it as in the file. @param {any} THREE @param {number} [most] */
+    function load(THREE, most) {
         const data = InselAdventure.ModelData || {};
         InselAdventure.ModelData = null;
         return parse(data).then(function (scenes) {
             const store = new ModelStore(THREE);
             Object.keys(scenes).forEach(function (name) {
+                if (most) {
+                    shrinkAll(scenes[name], most);
+                }
                 store.add(name, scenes[name]);
             });
             return store;

@@ -2017,6 +2017,7 @@
                 placePxPzText: "Ort {px} / {pz} · Höhe {py} m, {textContent}",
                 webGpuRoomTrees: "WebGPU, Platz für Bäume und Felsen: {treeRoom}",
                 usedUsedWithoutGroups: "{used} % belegt, {without} Gruppen ohne Platz",
+                lightAfterEnd: "Diesmal mit einfacher Grafik …",
                 preparingGraphics: "Grafik wird vorbereitet …",
                 ready: "Bereit!"
             },

@@ -538,13 +538,14 @@
                     }
                 }
             },
-            /** Builds everything; called once while the game loads. */
-            buildAll: function () {
-                caves.forEach(function (c) {
+            /** Builds everything; called once while the game loads. pause: lets the browser clear away what the last cave left over, a few hundred megabytes in all. @param {() => Promise<void>} pause */
+            buildAll: async function (pause) {
+                for (const c of caves) {
                     if (!c.built) {
                         build(c);
+                        await pause();
                     }
-                });
+                }
                 const face = o.nature.rockMaterial(0x8d877b, o.mossTop, { object: false, mossScale: 0.45 });
                 face.vertexColors = true;
                 buildCliff(face);

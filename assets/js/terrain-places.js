@@ -70,10 +70,12 @@
         }
         /** On one of the late places? */
         late(x, z, margin) {
-            const self = this;
-            return this.list.some(function (p) {
-                return p.late && self.taken(p, x, z, margin || 0);
-            });
+            for (const p of this.list) {
+                if (p.late && this.taken(p, x, z, margin || 0)) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /** Water kept free of rocks: around the wreck, the piers and the cliff view. */
@@ -100,9 +102,12 @@
                     return Math.hypot(at.x - s[0], at.z - s[1]) < s[2] + margin;
                 });
             }
-            return p.abilities.some(function (a) {
-                return a.takes && a.takes(x, z, margin);
-            });
+            for (const a of p.abilities) {
+                if (a.takes && a.takes(x, z, margin)) {
+                    return true;
+                }
+            }
+            return false;
         }
         /** True where nothing may grow or lie about. */
         reserved(x, z, margin) {

@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Behoben", title: "Laden am Handy",
+            text: "Beim Laden braucht das Spiel jetzt weniger Speicher, und ein Fehler ist behoben, der es in Safari manchmal abbrach. Beendet das Handy das Spiel trotzdem, lädt es beim nächsten Mal von selbst mit einfacher Grafik.",
+            en: { title: "Loading on a phone",
+                text: "The game now needs less memory while it loads, and a fault that sometimes stopped it in Safari is fixed. If the phone ends the game all the same, it loads with simple graphics by itself the next time." } },
         { tag: "Behoben", title: "Bogen und Speer richtig halten",
             text: "Die Sehne des Bogens ist jetzt auf der Seite des Schützen, und beim Zielen wird sie sichtbar gespannt. Der Speer zeigt beim Ausholen nach vorn. Deine Figur steht dabei aufrecht, statt zu knien, und hält die Waffe so hoch, wie du zielst.",
             en: { title: "Holding bow and spear the right way",

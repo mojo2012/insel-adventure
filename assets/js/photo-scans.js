@@ -220,7 +220,9 @@
     }
     function pixels(url, size) {
         return draw(url, size, size).then(function (canvas) {
-            return /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d")).getImageData(0, 0, size, size).data;
+            const data = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d")).getImageData(0, 0, size, size).data;
+            canvas.width = canvas.height = 0;   // else a phone keeps its memory for a good while
+            return data;
         });
     }
     const LARGE = ["meadow", "litter", "sand", "gravel", "rock", "bark"], SMALL = 512;
@@ -237,13 +239,18 @@
             return name !== "leaves";
         });
         let sheet = null;
-        return draw(data.leaves[0], SHEET[0], SHEET[1]).then(function (canvas) {
+        return draw(data.leaves[0], SHEET[0], SHEET[1]).then(async function (canvas) {
             sheet = canvas;
-            return Promise.all(names.map(function (name) {
-                return Promise.all(data[name].map(function (url) {
-                    return pixels(url, LARGE.indexOf(name) < 0 ? SMALL : size);
-                }));
-            }));
+            /* One after the other: every picture is in memory three times until it is unpacked. */
+            const /** @type {Uint8ClampedArray[][]} */ pairs = [];
+            for (const name of names) {
+                const /** @type {Uint8ClampedArray[]} */ pair = [];
+                for (const url of data[name]) {
+                    pair.push(await pixels(url, LARGE.indexOf(name) < 0 ? SMALL : size));
+                }
+                pairs.push(pair);
+            }
+            return pairs;
         }).then(function (pairs) {
             const out = { size: size, leaves: new LeafStamps(sheet), mudSize: SMALL }, small = {};
             names.forEach(function (name, i) {

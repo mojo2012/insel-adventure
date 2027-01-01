@@ -16,8 +16,9 @@
         static fields = { wide: f.metres(2, 100) };   // to each side
         /** @param {number} x @param {number} z @param {number} margin @returns {boolean} */
         takes(x, z, margin) {
-            const at = this.entity.toLocal(x, z);
-            return at.z > -10 - margin && at.z < 2 + margin && Math.abs(at.x) < this.settings.wide;
+            /* As toLocal(), without an object: asked many thousand times while the game loads. */
+            const place = this.entity, dx = x - place.x, dz = z - place.z, ahead = dx * place.ux + dz * place.uz;
+            return ahead > -10 - margin && ahead < 2 + margin && Math.abs(dx * place.uz - dz * place.ux) < this.settings.wide;
         }
     }
     /** Wide open ground before the mouth, on which nothing grows. */
