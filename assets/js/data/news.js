@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Behoben", title: "Grafikfehler am Handy",
+            text: "Am Handy bekommt die Grafikkarte die Insel jetzt in kleinen Portionen statt auf einmal, und Wald und Felsen reichen dort nicht mehr ganz so weit. Nimmt das Handy dem Spiel die Grafik trotzdem weg, kommt sie von selbst wieder, statt dass ein Fehler erscheint.",
+            en: { title: "Graphics error on phones",
+                text: "On a phone the graphics card now gets the island in small portions instead of all at once, and woods and rocks do not reach quite as far there. If the phone takes the graphics away from the game all the same, they come back by themselves instead of ending in an error." } },
         { tag: "Neu", title: "Steinige Strände",
             text: "An den Stränden liegen jetzt Steine aller Größen: mächtige Felsen in der Brandung, Brocken zum Zerschlagen und dazwischen Geröll bis hinunter zum Kiesel. An Landzungen und unter steilen Hängen ist die Küste voller Steine, in den Buchten bleibt Sand mit einzelnen Felsen.",
             en: { title: "Stony beaches",

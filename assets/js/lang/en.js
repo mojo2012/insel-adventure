@@ -2026,6 +2026,7 @@
                 usedUsedWithoutGroups: "{used} % used, {without} groups without room",
                 lightAfterEnd: "Last time only up to {percent} % …",
                 preparingGraphics: "Preparing the graphics …",
+                graphicsLost: "Graphics lost, back in a moment …",
                 ready: "Ready!"
             },
             padMenu: {

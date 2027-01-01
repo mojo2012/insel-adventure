@@ -10,7 +10,7 @@
 
     function create(THREE, game) {
         const {
-            config, terrain, scene, phone, TREE_LOD, LARGEST, lodNeeded, largeness, qEuler, qDir, setTint, tinted, treeFormAt, rockWithin
+            config, terrain, scene, TREE_LOD, LARGEST, lodNeeded, largeness, qEuler, qDir, setTint, tinted, treeFormAt, rockWithin
         } = game;
         const { Wilds, WildAbilities: { TreeShape, Timber, Broadleaf, Conifer, treeCan } } = InselAdventure;
         const WHOLE_CROWN = 9;   // which draw of the tree its colour of leaves is
@@ -53,7 +53,7 @@
                 this.camZ = 0;
                 this.chunkSize = 144;
                 this.spacing = 1 / Math.sqrt(cfg.targetForestDensity);
-                this.viewRadius = software ? 35 : (phone ? 250 : 450);
+                this.viewRadius = software ? 35 : InselAdventure.LightEdition.amounts(false).forest;
                 this.chunks = {};
                 // id -> { at: game hours, dir: direction the trunk lies in or null }
                 this.felled = new Map();
