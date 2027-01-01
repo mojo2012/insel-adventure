@@ -1267,7 +1267,7 @@
         });
         const gathering = IA.Gathering.create({
             clamp, waterLevelAt, waterDepthAt, groundH, tire, RIPE_NUT: instancing.RIPE_NUT, writeEntry: instancing.writeEntry,
-            reedBeds: planting.reedBeds, seaLife, swarms: [pondLife.swarm, butterflyLife.swarm], forage, ITEMS: resources.ITEMS,
+            reedBeds: planting.reedBeds, seaLife, swarms: [seaLife.swarm, pondLife.swarm, butterflyLife.swarm], forage, ITEMS: resources.ITEMS,
             emptyNode: resources.emptyNode, S, noiseBurst: sound.noiseBurst, sfx: sound.sfx, recordDiscovery: logbook.recordDiscovery, happened: logbook.happened, reached: logbook.reached,
             discoverItem: bag.discoverItem, toast: hud.toast,
             refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip, get apples() {

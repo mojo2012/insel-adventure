@@ -45,7 +45,7 @@
             stone: { label: "Stone", plural: "Stones", verb: "collect", desc: "Material for tools and buildings. Can be stored in a cabinet." },
             fish: {
                 label: "Fish", plural: "Fish", verb: "catch", eaten: "You ate a fish. Fresh from the sea!", got: "+1 Fish — freshly caught!",
-                desc: "Freshly caught. Eat it to ease hunger — the best place to cast is where you can see fish in the water. At a campfire you can grill it or fry it in a pan. The smokehouse turns it into extra-filling smoked fish. Can be stored in a cabinet."
+                desc: "Freshly caught. Eat it to ease hunger — the best place to cast is where you can see fish in the water, or wade in and use the net. At a campfire you can grill it or fry it in a pan. The smokehouse turns it into extra-filling smoked fish. Can be stored in a cabinet."
             },
             crab: {
                 label: "Crab", plural: "Crabs", verb: "pick up", eaten: "You ate a crab. Crunchy and good.",
@@ -471,7 +471,7 @@
             },
             net: {
                 label: "Net",
-                desc: "Catch frogs on quiet river banks and lakeshores, and butterflies in flower meadows (key Q or inventory, then E). Sneak up crouched (C), or the frogs will jump into the water",
+                desc: "Catch frogs on quiet river banks and lakeshores, and butterflies in flower meadows, and in shallow water fish, too (key Q or inventory, then E). Sneak up crouched (C), or the frogs will jump into the water",
                 take: "Take the net"
             },
             pickaxe: {
@@ -998,7 +998,14 @@
             shark: { label: "Shark" },
             manta: { label: "Manta ray" },
             turtle: { label: "Sea turtle" },
-            fish: { label: "Fish", shot: "+1 fish hit!" },
+            fish: {
+                label: "Fish", shot: "+1 fish hit!", catch: "Catch the fish",
+                needNet: "Fish: you can catch it with a net (key <b>B</b>)",
+                netTake: "<b>E</b> — take the net and catch the fish",
+                netPrompt: "<b>E</b> — catch the fish with the net",
+                missed: "Missed — the fish was faster. Wait until the school swims calmly again.",
+                caught: "+1 fish caught with the net!"
+            },
             crab: { label: "Crab" },
             butterfly: {
                 label: "Butterfly", catch: "Catch the butterfly",
@@ -2760,7 +2767,7 @@
                 chooseHandAxeShovel: "[0–9] choose hand / axe / shovel / hammer / fishing rod / knife / saw / bow / spear / sickle; [Q|toolCycle] cycles through all tools and so also reaches the trowel, machete, band saw, hoe, scythe and net (or tap them in the inventory) — when you swim or dive, the tool is put away automatically and equipped again on land. [E|interact] and [F|collect] only work in a sector in front of you, as far as the tool in your hand reaches — if there is no valid target in it, the tool swings at thin air, never at something behind you",
                 actions: "Actions",
                 gatherFellDigOpen: "Collecting and interacting are separate: [F|collect] only picks up what lies around — wood, stone, coconuts and berries on the ground, mushrooms, flowers and herbs, shells, starfish, crabs and fish at the shore, fallen apples, arrows and the spear taken back, finds and relics taken along, and emptying the fish trap. [E|interact] interacts: fell / dig / open a cabinet or chest (you can also store tools and weapons there and take them out again — while stored they are not on your belt) / smash rocks / sleep; at a hole, E opens the options menu (plant a fruit and cover it, dig for water or fill in the pit). Holding [E|interact] or [F|collect] (B on a phone and a gamepad) repeats the work — sawing, chopping, hammering, gathering — as long as a suitable target is within reach and your stamina lasts; letting go, switching tools or a dialog ends the repeating",
-                shoreFishingRodCast: "[E|interact] on the shore with the fishing rod: cast, and reel in when a fish bites — you need earthworms as bait for this, which you dig up in a meadow with the shovel; a worm goes on the hook automatically, the fish nibble at it and the float wobbles, and when one bites it dances and you reel in with E; without bait no fish will bite; on the beach you pick up a shell, starfish or crab with [F|collect], and pick flowers and mushrooms; on calm shores with water lilies: catch frogs with the net (sneak up crouched), and in flower meadows catch butterflies with the net (easiest when they sit on a blossom; set them free again in the inventory); with a knife at a birch: cut birch bark; at the campfire: grill fish, meat, crabs and frogs on a stick or fry them two at a time in the pan (pan: 1 iron bar + 1 branch at the forge), make birch glue; at the furnace: fire bricks (2 clay + 1 wood, 1 charcoal or 1 coal = 2 bricks, 3 with charcoal); at the charcoal kiln: make charcoal (3 wood = 2 charcoal); at the forge: smelt ore into bars and forge metal parts; at the smokehouse: smoke fish, meat and crabs; at the salt pan: boil salt; with an empty hand in shallow water: set a fish trap, at the trap you empty the catch with [F|collect]; at the campfire with 2 flour: bake bread",
+                shoreFishingRodCast: "[E|interact] on the shore with the fishing rod: cast, and reel in when a fish bites — you need earthworms as bait for this, which you dig up in a meadow with the shovel; a worm goes on the hook automatically, the fish nibble at it and the float wobbles, and when one bites it dances and you reel in with E; without bait no fish will bite; on the beach you pick up a shell, starfish or crab with [F|collect], and pick flowers and mushrooms; on calm shores with water lilies: catch frogs with the net (sneak up crouched), and fish in shallow water, too, without any bait, and in flower meadows catch butterflies with the net (easiest when they sit on a blossom; set them free again in the inventory); with a knife at a birch: cut birch bark; at the campfire: grill fish, meat, crabs and frogs on a stick or fry them two at a time in the pan (pan: 1 iron bar + 1 branch at the forge), make birch glue; at the furnace: fire bricks (2 clay + 1 wood, 1 charcoal or 1 coal = 2 bricks, 3 with charcoal); at the charcoal kiln: make charcoal (3 wood = 2 charcoal); at the forge: smelt ore into bars and forge metal parts; at the smokehouse: smoke fish, meat and crabs; at the salt pan: boil salt; with an empty hand in shallow water: set a fish trap, at the trap you empty the catch with [F|collect]; at the campfire with 2 flour: bake bread",
                 trunkGroundFelledBlown: "[E|interact] at a trunk on the ground (felled, blown over or old deadwood): cut it up piece by piece with the saw (6) or axe (1) — each piece gives wood and the trunk gets visibly shorter; the saw gives more wood per piece",
                 hammer3StonesStone: "[E|interact] with the hammer (3) at stones, stone piles and large rocks: smash them and get stone; at a steep rock face: mine rock — stone and rare bonus materials (coal, quartz, ores, sulfur, very rarely gold). Cracks stay in the face; a worn-out spot gives hardly anything more and recovers over several days. Smashed rocks also yield such finds now and then",
                 holdBow7Spear: "Hold [E|interact] with the bow (7) or spear (8): the camera moves to the side over your shoulder, and white dots show the flight path, with a ring where the arrow or spear will hit. Aim with the mouse, arrow keys, gamepad (right stick, right trigger draws) or a finger — up/down raises and lowers the shot —, and let go to shoot or throw; the camera stays for two more seconds so that you see where the shot lands: the longer you hold, the faster and flatter it flies. [Esc] or the right mouse button lowers the weapon without a shot; you can't aim in the water, while climbing or lying down. Arrows stick in the ground and in trees and can be picked up again with [F|collect] (arrows are made from a branch, a stone and a grass tuft, key B). With the spear you stab at an animal that is very close instead of throwing; after a throw, pick it up again with [F|collect]. Deer, wild boars and iguanas stay on the ground as game: butcher them with [E|interact] (knife needed) to get raw meat — the campfire turns it into a roast, the smokehouse into smoked meat. A hit does more damage to unsuspecting animals, so sneak up crouched ([C|crouch]). You can hit fish in the water, too",
