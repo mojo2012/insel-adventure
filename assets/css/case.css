@@ -110,7 +110,8 @@ body.caseOpen #toast { position: fixed !important; left: 50% !important; right: 
 .pages > .dlgBody { flex: 1.7 1 0; }
 .pages > aside { flex: 1 1 0; overflow-y: auto; }
 .card { display: flex; flex-direction: column; width: min(560px, 100%); }
-.cardBody { padding: 2px 6px 2px 2px; }
+/* What scrolls cuts off at its edge: room for the frame around the chosen button, taken back by the margin. */
+.cardBody { padding: 12px; margin: -10px -6px -10px -10px; }
 .card h1 { font-size: clamp(30px, calc(var(--W) * .06), 44px); line-height: 1.05; text-shadow: 0 2px 0 #140a05; }
 .card h2 { font-size: 29px; line-height: 1.15; }
 .card .kicker { font-size: 15px; color: var(--soft); margin-bottom: 4px; }

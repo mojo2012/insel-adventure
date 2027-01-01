@@ -46,7 +46,7 @@
    step label, the handwriting swapping in for its fallback, or a
    wider percent number must never push the bar down, make it flicker
    or change its width while it fills. The column is the container's
-   width (18.5em, 23em upright), never the label's: the label may
+   width (18.5em), never the label's: the label may
    write past the bar, the bar itself always spans the column. */
 .loadWork {
   position: absolute; left: 4.6em; top: 24em; width: 18.5em;
@@ -68,6 +68,15 @@
   height: 100%; min-width: 5ch; margin: 0; white-space: nowrap;
   font-size: max(16px, 1.05em); line-height: 1.4; font-weight: 700;
   color: var(--red); font-variant-numeric: tabular-nums;
+}
+/* On a phone the map fills the picture. In a window it is 3:2, at most twice as wide as the card of the start
+   menu (case.css), and some of the table always stays free around it. */
+@media (min-height: 521px) and (orientation: landscape), (min-height: 521px) and (min-width: 901px) {
+  .loadMap { width: min(1000px, calc(var(--W) * .9), calc(var(--H) * 1.29)); aspect-ratio: 3 / 2; }
+  .loadTitle { top: 5em; }
+  #loadIsle { top: 6em; }
+  .loadNote { top: 23.1em; }
+  .loadWork { top: 30em; }
 }
 
 /* ---------- maps ---------- */
@@ -120,16 +129,6 @@
 
 /* ---------- narrow windows ---------- */
 @media (max-width: 860px) and (min-height: 521px) and (orientation: landscape), (min-width: 901px) and (max-aspect-ratio: 1/1) {
-  /* The map stands upright: title above, notes below. */
-  .loadMap { width: min(calc(var(--W) * .94), calc(var(--H) * .62)); aspect-ratio: 9 / 14; max-height: calc(var(--H) * .94); }
-  .loadMap::before { background: none; border: 50px solid transparent; border-image: url(../ui/sheet.webp) 75 fill / 50px stretch; }
-  .loadMap::after { background: none; border: 50px solid transparent; border-image: url(../ui/sheet-wear.webp) 60 fill / 50px stretch; }
-  .loadPage { font-size: 3.3cqw; }
-  .loadTitle { left: 3.2em; top: 2.6em; }
-  .loadTitle h1 { font-size: 4.2em; }
-  #loadIsle { left: 1.6em; top: 13.6em; width: 31em; }
-  .loadNote { display: none; }
-  .loadWork { left: 3.2em; top: 37em; width: 23em; }
   #minimap.expanded::before { background: none; border: 50px solid transparent; border-image: url(../ui/sheet.webp) 75 fill / 50px stretch; }
   #minimap.expanded::after { background: none; border: 50px solid transparent; border-image: url(../ui/sheet-wear.webp) 60 fill / 50px stretch; }
   #mapRose, #mapSigns, #minimap.expanded .maplbl { display: none; }

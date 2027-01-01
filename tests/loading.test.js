@@ -69,6 +69,6 @@ test("the bar keeps one fixed width, whatever the step label says", () => {
     assert.match(css, /\.loadWork > \* \{ min-width: 0; \}/);
     assert.match(css, /\.loadBar \{[^}]*width: 100%;[^}]*max-width: 100%;/);
     // Upright phones only widen the fixed container, same fixed column.
-    assert.match(css, /\.loadWork \{ left: 3\.2em; top: 37em; width: 23em; \}/);
+    assert.match(css, /\.loadMap \{ width: min\(1000px, [^}]*aspect-ratio: 3 \/ 2; \}/, "3:2 in a window");
     assert.doesNotMatch(css, /\.loadWork \{[^}]*grid-template-columns: auto/);
 });

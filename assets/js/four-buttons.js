@@ -3,7 +3,7 @@
  *
  * Both press the same four places here. Which command stands on a place depends on what the
  * player is doing (situations in data/four-buttons.js); a fifth button, "…" on the screen and
- * View on the gamepad, puts what is needed less often on the same four places until one is chosen. Every choice (openChoiceMenu) shows its entries here, too.
+ * the left stick pressed on the gamepad, puts what is needed less often on the same four places until one is chosen. Every choice (openChoiceMenu) shows its entries here, too.
  *
  * A command: icon (a drawing of LeatherIcons), label, optionally can (does it do anything now?),
  * ready (it shines), press and release; both get the source, "touch" or "padKey".
