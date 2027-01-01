@@ -309,11 +309,12 @@
             [0.55, [0.05, 0.92, 0.56], [0.55, 0.05, 0.83], [0.80, -0.55, -0.24], 2],
             [1.05, [-0.24, 1.02, 0.34], [0.30, 0.55, 0.78], [0.55, -0.75, 0.35], 0]
         ],
+        /* The bow upright in the right arm, stretched out; the left hand draws the string (AIM). */
         shoot: [
-            [0.00, [-0.20, 1.05, 0.36], [0.05, 0.95, 0.30], [0, -0.30, 0.95], 0],
-            [0.45, [-0.16, 1.32, 0.46], [0.02, 0.98, 0.18], [0, -0.18, 0.98], 0],
-            [0.72, [-0.16, 1.34, 0.50], [0.02, 0.98, 0.18], [0, -0.18, 0.98], 2],
-            [1.15, [-0.20, 1.05, 0.36], [0.05, 0.95, 0.30], [0, -0.30, 0.95], 0]
+            [0.00, [-0.14, 1.30, 0.50], [0.10, 0.99, 0.06], [0, -0.06, 1], 0],
+            [0.30, [-0.10, 1.42, 0.66], [0.10, 0.99, 0], [0, 0, 1], 0],
+            [0.60, [-0.09, 1.43, 0.70], [0.10, 0.99, 0], [0, 0, 1], 0],
+            [1.15, [-0.20, 1.10, 0.40], [0.05, 0.95, 0.30], [0, -0.30, 0.95], 0]
         ],
         thrust: [
             [0.00, [-0.24, 1.02, 0.30], [0.10, 0.35, 0.93], [0, -0.93, 0.35], 0],
@@ -321,11 +322,12 @@
             [0.52, [-0.10, 1.18, 0.72], [0.05, 0.18, 0.98], [0, -0.98, 0.18], 2],
             [1.00, [-0.24, 1.02, 0.30], [0.10, 0.35, 0.93], [0, -0.93, 0.35], 0]
         ],
+        /* Overhand, always with the point ahead: back beside the ear, then forward. */
         throw: [
-            [0.00, [-0.24, 1.02, 0.30], [0.10, 0.35, 0.93], [0, -0.93, 0.35], 0],
-            [0.40, [-0.36, 1.55, -0.12], [-0.15, 0.55, -0.82], [0, 0.82, 0.55], 0],
-            [0.68, [-0.12, 1.42, 0.58], [0.05, 0.25, 0.97], [0, -0.97, 0.25], 2],
-            [1.20, [-0.24, 1.02, 0.30], [0.10, 0.35, 0.93], [0, -0.93, 0.35], 0]
+            [0.00, [-0.32, 1.50, 0.10], [0.06, 0.10, 0.99], [0, -0.99, 0.10], 0],
+            [0.60, [-0.36, 1.62, -0.16], [0.08, 0.10, 0.99], [0, -0.99, 0.10], 0],
+            [0.72, [-0.16, 1.58, 0.50], [0.03, 0.02, 1], [0, -1, 0.02], 2],
+            [1.20, [-0.24, 1.10, 0.34], [0.10, 0.20, 0.97], [0, -0.97, 0.20], 0]
         ],
         trowel: [
             [0.00, [-0.20, 0.92, 0.40], [0.42, 0.86, -0.30], [0, 0.35, 0.93], 0],
@@ -374,6 +376,20 @@
             [1.50, [-0.16, 1.04, 0.36], [0, 0.55, 0.83], [0, -0.83, 0.55], 0]
         ]
     };
+    /* Aiming plays the movement from the first to the second time, by how far the weapon is drawn. pull: metres the string
+       comes back; turns: the height of the shoulders, around which arms and weapon go up and down with the aim. */
+    const AIM = { from: 0.15, drawn: 0.60, pull: 0.42, turns: 1.42 };
+    /** Where in its movement an aimed weapon is. @param {number} power 0 to 1 */
+    function aimedAt(power) {
+        return AIM.from + power * (AIM.drawn - AIM.from);
+    }
+    /* How the arms hold what is aimed. turned: otherwise round in the fist than when carried, for overhand the thumb points to
+       the back end; left, right: where the elbow points, if not down: of whoever draws a bow it is level with the arrow;
+       swings: the arms go up and down with the aim, otherwise only the weapon tilts in the hand. */
+    const /** @type {Record<string, { swings?: boolean, turned?: number[], left?: number[], right?: number[] }>} */ HOLDS = {
+        shoot: { swings: true, left: [1, 0.1, -0.5] },
+        throw: { turned: [-2.4, -0.8], right: [-0.25, -0.8, 0.5] }
+    };
     /* What the rest of the body does meanwhile. */
     const STANCE = { lx: 0.17, lz: 0.20, rx: -0.17, rz: -0.20, rt: 0.45, hy: 0.905 };
     function stance(values) {
@@ -384,6 +400,24 @@
         return p;
     }
     const BODY = {
+        shoot: [
+            [0.00, stance({ hry: 0.30, sry: 0.30, nry: -0.55 })],
+            [0.60, stance({ hry: 0.42, sry: 0.52, srx: -0.02, nry: -0.86, lx: 0.16, lz: -0.20, rx: -0.12, rz: 0.22, lt: 0.9, rt: 0.1 })],
+            [1.15, stance({ srx: 0.04 })]
+        ],
+        thrust: [
+            [0.00, stance({ srx: 0.10, alx: -0.3, el: -0.7 })],
+            [0.30, stance({ hry: -0.24, sry: -0.34, hz: -0.06, nry: 0.50, alx: -0.6, el: -0.8 })],
+            [0.52, stance({ hry: 0.16, sry: 0.26, srx: 0.24, hz: 0.10, hy: 0.86, nry: -0.30, alx: 0.2, alz: 0.3, el: -0.6, rp: 0.30 })],
+            [1.00, stance({ srx: 0.10, alx: -0.3, el: -0.7 })]
+        ],
+        /* The free arm points at the game; it goes back as the other comes forward. */
+        throw: [
+            [0.00, stance({ hry: -0.20, sry: -0.20, nry: 0.36, alx: -0.8, el: -0.4 })],
+            [0.60, stance({ hry: -0.22, sry: -0.20, srx: -0.10, hz: -0.06, nry: 0.40, alx: -1.35, alz: 0.30, el: -0.15, arx: -2.5, er: -1.3 })],
+            [0.72, stance({ hry: 0.20, sry: 0.34, srx: 0.26, hz: 0.10, hy: 0.87, nry: -0.44, alx: 0.3, alz: 0.35, el: -0.5, arx: -1.6, er: -0.2, rp: 0.5 })],
+            [1.20, stance({ srx: 0.08, alx: -0.1, arx: -0.3, er: -0.5 })]
+        ],
         chop: [
             [0.00, stance({ srx: 0.14, nrx: -0.04 })],
             [0.62, stance({ hry: -0.38, sry: -0.52, srx: -0.02, srz: -0.10, hz: -0.07, hy: 0.915, nry: 0.72, lp: 0.12 })],
@@ -554,7 +588,7 @@
 
     const timing = {
         ACTIONS: ACTIONS, playing: playing, SIT_TIME: SIT_TIME, STAND_TIME: STAND_TIME, LIE_TIME: LIE_TIME, RESTS: RESTS,
-        reachFor: reachFor, gait: gait, footPath: footPath, footwork: footwork
+        reachFor: reachFor, aimedAt: aimedAt, gait: gait, footPath: footPath, footwork: footwork
     };
 
     /* ---------- Figure ---------- */
@@ -1103,18 +1137,18 @@
                 foot.quaternion.slerp(q1.identity(), frog * (1 - ANKLE_TURN / far));
             }
         }
-        function arm(upper, lower, to, side, weight) {
+        function arm(upper, lower, to, side, weight, /** @type {number[] | undefined} */ elbow = undefined) {
             end.copy(to).sub(parts.hips.position).applyQuaternion(q3.copy(parts.hips.quaternion).invert()).sub(parts.spine.position)
                 .applyQuaternion(q3.copy(parts.spine.quaternion).invert());
-            limb(upper, lower, UPPER_ARM, FOREARM, end, pole.set(side * 0.55, -0.8, -0.35), -1, weight);
+            limb(upper, lower, UPPER_ARM, FOREARM, end, elbow ? pole.fromArray(elbow) : pole.set(side * 0.55, -0.8, -0.35), -1, weight);
         }
         /**
          * Both arms from the place of the tool; weight fades it in and out. both:
          * place of the left hand on the tool. The handle turns in the fist as far
-         * as it can so that the wrist stays straight; slide moves the fist along it.
+         * as it can so that the wrist stays straight; its slide moves the fist along it.
          */
-        function holdTool(type, weight, both, slide) {
-            const held = parts.handTools[type], range = InselAdventure.Tools.get(type).grip, middle = (range[0] + range[1]) / 2;
+        function holdTool(type, weight, both, /** @type {(typeof HOLDS)[string]} */ hold) {
+            const Kind = InselAdventure.Tools.get(type), held = parts.handTools[type], range = hold.turned || Kind.grip, middle = (range[0] + range[1]) / 2;
             let theta = toolRest[type];
             if (!held) {
                 return;
@@ -1127,7 +1161,7 @@
                 qa.copy(q2);
                 if (round < 2) {
                     keepArm.copy(parts.armR.quaternion); keepElbow.copy(parts.elbowR.quaternion);
-                    arm(parts.armR, parts.elbowR, v3b, -1, 1);
+                    arm(parts.armR, parts.elbowR, v3b, -1, 1, hold.right);
                     q1.copy(spineQ).multiply(parts.armR.quaternion).multiply(parts.elbowR.quaternion).invert();
                     axisY.set(0, 1, 0).applyQuaternion(tool.q).applyQuaternion(q1);
                     theta = Math.atan2(axisY.z, axisY.y);
@@ -1135,7 +1169,7 @@
                     parts.armR.quaternion.copy(keepArm); parts.elbowR.quaternion.copy(keepElbow);
                 }
             }
-            arm(parts.armR, parts.elbowR, v3b, -1, weight);
+            arm(parts.armR, parts.elbowR, v3b, -1, weight, hold.right);
             q1.copy(spineQ).multiply(parts.armR.quaternion).multiply(parts.elbowR.quaternion).invert().multiply(qa);
             if (q1.w < 0) {
                 q1.set(-q1.x, -q1.y, -q1.z, -q1.w);
@@ -1147,7 +1181,7 @@
             }
             parts.handR.quaternion.slerp(q1, weight);
             held.rotation.x = mix(toolRest[type], theta, weight);
-            slide = (slide || 0) * weight;
+            const slide = (Kind.slide || 0) * weight;
             held.position.y = -HAND - slide * Math.cos(held.rotation.x);
             held.position.z = -slide * Math.sin(held.rotation.x);
             if (!both) {
@@ -1160,7 +1194,26 @@
             parts.body.worldToLocal(v3b);
             v2.copy(v3b).sub(end.set(0.182, 1.30, 0)).normalize();
             v3b.addScaledVector(v2, -HAND * 0.8);
-            arm(parts.armL, parts.elbowL, v3b, 1, weight);
+            arm(parts.armL, parts.elbowL, v3b, 1, weight, hold.left);
+        }
+        /** Draws the string of a bow back to the hand, or lets it go (0), with the arrow on it. */
+        function pullString(/** @type {string} */ type, /** @type {number} */ pull) {
+            const string = parts.strings && parts.strings[type];
+            if (!string) {
+                return;
+            }
+            const half = string.up.position.y, long = Math.hypot(half, pull) / half, bent = Math.atan2(pull, half);
+            string.up.rotation.x = bent; string.down.rotation.x = -bent;
+            string.up.scale.y = string.down.scale.y = long;
+            string.nocked.position.z = string.rest - pull;
+        }
+        /** Raises or lowers the aimed weapon. @param {number} pitch radians, up @param {boolean} [swings] around the shoulders */
+        function pitchTool(pitch, swings) {
+            q3.setFromAxisAngle(v3.set(1, 0, 0), -pitch);
+            if (swings) {
+                tool.p.y -= AIM.turns; tool.p.applyQuaternion(q3); tool.p.y += AIM.turns;
+            }
+            tool.q.premultiply(q3);
         }
         const keepArm = new Q(), keepElbow = new Q();
 
@@ -1264,12 +1317,18 @@
 
             /* Tools are placed by the path of the tool itself. */
             const path = full && TOOL[played[0]];
-            let want = 0, both = null;
-            const type = input.carrying;
+            let want = 0, both = null, pull = 0;
+            const type = input.carrying, string = full && action.type === "shoot" && parts.strings && parts.strings[type];
             if (path && type) {
                 toolAt(path, played[1], tool.p, tool.q);
+                if (action.pitch) {
+                    pitchTool(action.pitch, (HOLDS[action.type] || {}).swings);
+                }
                 want = 1;
-                both = action.type === "chop" ? [0, -0.125, 0] : played[0] === "dig" ? [0, 0.58, 0]
+                if (string) {
+                    pull = AIM.pull * clamp((action.t - AIM.from) / (AIM.drawn - AIM.from), 0, 1);
+                }
+                both = string ? [0, 0, string.up.position.z - pull] : action.type === "chop" ? [0, -0.125, 0] : played[0] === "dig" ? [0, 0.58, 0]
                     : action.type === "hoe" ? [0, -0.20, 0] : action.type === "mow" ? [0, 0.34, 0] : null;
             } else if (full && action.type === "build" && type) {
                 toolAt(BUILD_TOOL, (action.t % 0.6), tool.p, tool.q);
@@ -1282,8 +1341,9 @@
                 both = input.reeling ? [0.06, -0.13 + Math.sin(t * 14) * 0.035, -0.075 + Math.cos(t * 14) * 0.035] : BESIDE_REEL;
             }
             tool.w += clamp(want - tool.w, -dt / 0.22, dt / 0.16);
+            pullString(type, pull);
             if (tool.w > 0 && type) {
-                holdTool(type, smooth(0, 1, tool.w), want ? both : null, InselAdventure.Tools.get(type).slide);
+                holdTool(type, smooth(0, 1, tool.w), want ? both : null, full && HOLDS[action.type] || {});
             } else if (type) {
                 parts.handTools[type].rotation.x = toolRest[type]; parts.handTools[type].position.set(0.022, -HAND, 0);
             }

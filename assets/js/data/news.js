@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Behoben", title: "Bogen und Speer richtig halten",
+            text: "Die Sehne des Bogens ist jetzt auf der Seite des Schützen, und beim Zielen wird sie sichtbar gespannt. Der Speer zeigt beim Ausholen nach vorn. Deine Figur steht dabei aufrecht, statt zu knien, und hält die Waffe so hoch, wie du zielst.",
+            en: { title: "Holding bow and spear the right way",
+                text: "The string of the bow is now on the archer's side, and you can see it being drawn as you aim. The spear points forward when you wind up. Your figure stands upright instead of kneeling and holds the weapon as high as you aim." } },
         { tag: "Verbessert", title: "Dem Pfeil nachschauen",
             text: "Hast du einen Pfeil abgeschossen oder einen Speer geworfen, bleibt die Kamera noch zwei Sekunden seitlich stehen. So siehst du besser, wo er landet. Außerdem lässt der Lederdialog in mittelgroßen Fenstern mehr von der Insel frei und nimmt erst in schmalen die ganze Breite ein.",
             en: { title: "Watching the arrow",

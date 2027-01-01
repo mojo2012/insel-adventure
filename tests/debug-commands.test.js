@@ -25,11 +25,11 @@ test("debug chat commands parse weather and time", () => {
 
 test("debug give takes the item from the catalogs and says so", () => {
     globalThis.InselAdventure.Catalogs = { items: { arrow: { label: "Pfeil", plural: "Pfeile" } } };
-    const said = [];
+    const /** @type {string[]} */ said = [];
     const game = {
-        S: { inv: {}, known: [], sleeping: false, hour: 8, day: 1 },
+        S: { inv: /** @type {Record<string, number>} */ ({}), known: [], sleeping: false, hour: 8, day: 1 },
         sky: {},
-        toast: (msg) => said.push(msg),
+        toast: (/** @type {string} */ msg) => said.push(msg),
         refreshHUD: () => {},
         debug: true
     };

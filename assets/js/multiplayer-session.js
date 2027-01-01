@@ -524,7 +524,7 @@
                     rest: s.rest ? { t: 99, leaving: false, asleep: s.lay === 1 ? 1 : 0, lay: s.lay || 0, on: s.bed ? "edge" : "ground" } : null, low: s.low,
                     action: s.aim > 0.02
                         ? { type: (InselAdventure.Tools.skill(s.tool, InselAdventure.ToolAbilities.Weapon) || { move: "shoot" }).move,
-                            t: 0.15 + s.aim * 0.45, walk: 0 }
+                            t: InselAdventure.PlayerAnimation.aimedAt(s.aim), pitch: s.pitch || 0, walk: 0 }
                         : s.act ? { type: s.act, t: tNow % 0.7, walk: 0 } : null,
                     fishing: false, reeling: false, bite: false
                 });
