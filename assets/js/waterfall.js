@@ -95,7 +95,7 @@
                     p[side].wide = p[side].open ? p[side].d : d;
                 });
                 const lake = p.lake;
-                p.share = lake && lake.share ? lake.share(p.x, p.z) : lake ? smooth(lake.r * 0.80, lake.r * 0.97, Math.hypot(p.x - lake.x, p.z - lake.z)) : p.pool === 0 ? smooth(0, 5, self.last - i) : 1;
+                p.share = lake && lake.share ? lake.share(p.x, p.z) : lake ? smooth(lake.r * 0.80, lake.r * 0.97, Math.hypot(p.x - lake.x, p.z - lake.z)) : p.pool === 0 ? smooth(0, 5, self.last - i) : p.ends === undefined ? 1 : p.ends;
             });
             for (i = 0; i <= this.last; i += 3) {
                 this.light[i] = daylight(ground, list[i].x, list[i].level, list[i].z);
@@ -224,7 +224,13 @@
                     }
                     this.ledge(i, twice ? 2 : 1);
                 } else {
-                    this.flow(STEP, CALM + Math.min(2.5, d * 7));
+                    /* A new course is narrow and winds through fresh ground: it needs finer rows. */
+                    const rows = this.world.rows || 1, fast = CALM + Math.min(2.5, d * 7);
+                    for (let n = 1; n < rows; n++) {
+                        const s = i - 1 + n / rows;
+                        this.flow(STEP / rows, fast); this.row(s, this.levelAt(s), 0); this.mesh.marks.push([s, this.mesh.index.length]);
+                    }
+                    this.flow(STEP / rows, fast);
                     const narrow = this.reach(i, "left") + this.reach(i, "right");
                     this.foam = Math.max(this.foam, clamp((d / STEP - 0.012) * 6, 0, 0.6), narrow < 5 ? 0.22 : 0);
                 }
@@ -697,7 +703,7 @@
     /**
      * options: { water (WaterMaterial.create), ground, quality(), reducedMotion,
      * wind (uniform { value: Vector2 }), rockMaterial, stream: over dug ground,
-     * which only options.ground knows }. Returns { group, plan, reveal(station):
+     * which only options.ground knows, above(x, z): level of the river it comes out of }. Returns { group, plan, reveal(station):
      * draw it only so far, update(seconds, camera, atmosphere), dispose() }.
      */
     function create(THREE, planned, options) {
@@ -707,9 +713,10 @@
         planned.meshes.forEach(function (data) {
             const values = { position: data.position, uv: data.uv, aFlow: data.aFlow, aSun: data.aSun }, sizes = { aFlow: 4, aSun: 2 };
             if (options.stream) {
-                values.aDepth = []; sizes.aDepth = 1;
+                values.aDepth = []; sizes.aDepth = 2;
                 for (let i = 0; i < data.position.length; i += 3) {
-                    values.aDepth.push(data.position[i + 1] - options.ground(data.position[i], data.position[i + 2]));
+                    const x = data.position[i], z = data.position[i + 2];
+                    values.aDepth.push(data.position[i + 1] - options.ground(x, z), options.above(x, z));
                 }
             }
             const mesh = new THREE.Mesh(geometryOf(THREE, values, data.index, sizes), options.stream ? options.water.stream : options.water.river);

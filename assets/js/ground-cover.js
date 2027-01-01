@@ -848,13 +848,26 @@
         });
         /* At most a few milliseconds per frame, nearest tiles first. */
         const until = global.performance.now() + 3;
-        let done = 0;
+        let done = 0, renewed = 0;
         while (done < missing.length && (all || !done || global.performance.now() < until)) {
             const m = missing[done++], fresh = this.free.pop() || this.createTile();
-            this.fill(fresh, m[1], m[2]);
+            this.fill(fresh, m[1], m[2]); fresh.stale = false;
             this.tiles[m[1] + "," + m[2]] = fresh;
         }
-        this.queued = done < missing.length;
+        /* Then those where the ground changed; until their turn comes they stay as they are. */
+        for (key in this.tiles) {
+            const tile = this.tiles[key];
+            if (!tile.stale) {
+                continue;
+            }
+            if (done + renewed && global.performance.now() >= until) {
+                break;
+            }
+            this.refill(tile, key); tile.stale = false; renewed++;
+        }
+        this.queued = done < missing.length || Object.values(this.tiles).some(function (/** @type {any} */ tile) {
+            return tile.stale;
+        });
         for (key in this.tiles) {
             const tile = this.tiles[key], dist = Math.hypot(tile.x - x, tile.z - z);
             tile.mesh.visible = tile.count > 0;
@@ -886,12 +899,28 @@
         this.queued = true;
     };
 
+    /** Plant a tile anew where it is. @param {any} tile @param {string} key its column and row */
+    Grass.prototype.refill = function (tile, key) {
+        const [column = 0, row = 0] = key.split(",").map(Number);
+        this.fill(tile, column, row);
+    };
+
+    /** Plant the tiles around a spot anew, one after the other: nothing blinks and no frame gets long. @param {number} x @param {number} z @param {number} r */
+    Grass.prototype.renew = function (x, z, r) {
+        Object.values(this.tiles).forEach((/** @type {any} */ tile) => {
+            if (Math.abs(tile.x - x) < r + this.tile / 2 && Math.abs(tile.z - z) < r + this.tile / 2) {
+                tile.stale = true;
+            }
+        });
+        this.queued = true;
+    };
+
     /** Plant the tiles around a spot anew right away, for example after cutting there. */
     Grass.prototype.replant = function (x, z, r) {
         for (const key in this.tiles) {
-            const tile = this.tiles[key], at = key.split(",");
+            const tile = this.tiles[key];
             if (Math.abs(tile.x - x) < r + this.tile / 2 && Math.abs(tile.z - z) < r + this.tile / 2) {
-                this.fill(tile, +at[0], +at[1]);
+                this.refill(tile, key);
             }
         }
         this.queued = true;

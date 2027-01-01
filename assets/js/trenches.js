@@ -43,7 +43,8 @@
     }
 
     class Trenches {
-    /** land: { heights, segments, size, water(x, z): natural level where water stands, else null } */
+    /** land: { heights, segments, size, water(x, z): natural level where water stands, else null,
+        drawn(x, z): level of a river course that draws the water of the trench along, else null } */
         constructor(land) {
             /** @type {Set<any>} */ this.open;
             /** @type {number} */ this.mine;
@@ -340,6 +341,16 @@
             this.expose(key, gx, gz);
             touched.add(key);
         }
+        /** How deep running water has washed out what cells. @returns {Map<number, Uint8Array>} */
+        beds() {
+            const out = new Map();
+            this.cells.forEach(function (/** @type {any} */ cell, /** @type {number} */ key) {
+                if (cell.bed) {
+                    out.set(key, cell.bed);
+                }
+            });
+            return out;
+        }
         /** All washed out beds are gone; returns their cells. */
         clearBeds() {
             const self = this, touched = new Set();
@@ -460,7 +471,11 @@
             /* The highest water runs on first, so every point gets the best it can. */
             while (heap.length) {
                 const next = pop(), p = next.point;
-                const level = Math.fround(p.own !== null ? next.level : Math.min(next.level, this.bank(p, at, natural)));   // as the cells keep it
+                if (p.drawn === undefined) {
+                    p.drawn = (this.land.drawn ? this.land.drawn(this.x(p.gx), this.x(p.gz)) : null) ?? Infinity;
+                }
+                const most = Math.min(next.level, p.drawn);
+                const level = Math.fround(p.own !== null ? most : Math.min(most, this.bank(p, at, natural)));   // as the cells keep it
                 if (level < p.floor + FILM || level <= p.found) {
                     continue;
                 }
@@ -924,6 +939,12 @@
         };
     }
     Trenches.view = view;
+    /** Middle and half the width of some grid cells, in metres. @param {any} trenches @param {Set<number>} keys */
+    Trenches.spread = function (trenches, keys) {
+        const s = trenches.land.segments, xs = Array.from(keys, (key) => key % s), zs = Array.from(keys, (key) => Math.floor(key / s));
+        const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs) + 1, Math.min(...zs), Math.max(...zs) + 1];
+        return { x: trenches.x((x0 + x1) / 2 * N), z: trenches.x((z0 + z1) / 2 * N), r: Math.max(x1 - x0, z1 - z0) / 2 * trenches.step };
+    };
     InselAdventure.Trenches = Trenches;
     if (typeof module !== "undefined" && module.exports) {
         module.exports = { Trenches: Trenches };

@@ -717,6 +717,10 @@
             rebuildLoaded() {
                 this.rebuild(Object.keys(this.chunks));
             }
+            /** Plants the chunks of these trees anew, only them. @param {{ x: number, z: number }[]} trees */
+            rebuildWith(trees) {
+                this.rebuild(Array.from(new Set(trees.map((tree) => Math.floor(tree.x / this.chunkSize) + "," + Math.floor(tree.z / this.chunkSize)))));
+            }
             addExclusion(x, z, r) {
                 this.exclusions.push({ x: x, z: z, r: r });
                 this.rebuildAround(x, z, r);

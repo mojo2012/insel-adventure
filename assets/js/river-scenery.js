@@ -7,6 +7,8 @@
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
+    const FINE_ROWS = 3, NO_RIVER = 0.3;     // rows of a new course between two stations; metres below the ground
+
     function create(THREE, game) {
         const {
             models, smooth, mulberry, reducedMotion, terrain, LAKES, RIVERS, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, riverInfo, waterLevelAt,
@@ -26,6 +28,9 @@
             heights: terrainHeights, segments: TERRAIN_SEG, size: TERRAIN_SIZE,
             water: function (x, z) {
                 return terrain.naturalWaterAt(x, z) || null;
+            },
+            drawn: function (/** @type {number} */ x, /** @type {number} */ z) {
+                return riverCourses.drawnTo(x, z);
             }
         });
         /* Rivers led away through a trench or held back by a dam (river-courses.js). */
@@ -153,13 +158,18 @@
                 reducedMotion: reducedMotion, wind: { value: new THREE.Vector2(1, 0.4) }, rockMaterial: nature.rockMaterial(0x6f6b62, 118, { mossScale: 0.45 })
             }, riverGroup = new THREE.Group();
         scene.add(riverGroup);
+        /** Level of the river that stands over a point anyway; just below the ground where there is none. @param {number} x @param {number} z */
+        function riverAbove(x, z) {
+            const level = riverCourses.levelBeside(x, z);
+            return level === null ? terrain.naturalHeightAt(x, z) - NO_RIVER : level;
+        }
         riverView = InselAdventure.RiverCourses.view(THREE, {
             courses: riverCourses, group: riverGroup,
             /* The stones lie where they are, also in a bed that fell dry; a new course has none yet. */
             build: function (stations, isNew) {
-                return InselAdventure.WaterCourse.create(THREE, InselAdventure.WaterCourse.plan([{ stations: stations }], isNew ? { ground: groundH, free: function () {
+                return InselAdventure.WaterCourse.create(THREE, InselAdventure.WaterCourse.plan([{ stations: stations }], isNew ? { ground: groundH, rows: FINE_ROWS, free: function () {
                     return false;
-                } } : riverStones), Object.assign({ stream: isNew }, riverLook));
+                } } : riverStones), Object.assign({ stream: isNew, above: riverAbove }, riverLook));
             }
         });
         riverCourses.arrange();

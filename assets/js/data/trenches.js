@@ -31,6 +31,20 @@
         water: { film: 0.02, freeboard: 0.06, rises: 0.5, passesOn: 0.25, rim: 4, deep: 0.1 },
         /* The bed a river has washed out: deepest; owns: from this depth on the water is the river's, loose: up to this all loose earth is gone. */
         bed: { deepest: 2.5, owns: 0.05, loose: 0.3 },
+        /* A river let out through a trench (river-courses.js). It is as wide as the trench at its narrowest: what is dug at least half as
+           deep as the middle (opens) counts, width: least and most. Width times depth of that opening in square metres is the amount of water;
+           everything else follows from it, as [with none, more for every square metre, most]:
+           reach: so far it runs over land nobody dug before the ground has swallowed it; climbs: so high a rim it fills a hollow to;
+           deep: its water; cut: how much deeper than that it digs itself in. A river dammed up below the trench goes all that way: whole.
+           sinks: share of its opening in that of the river, from which on the old river gets lower, in such steps, and most.
+           inside: the same in a trench, whose own banks are there. draws: a trench so many metres outside stands no higher than it. edge: the bank rises from its water to so many times half its width, flat: share of it that is level; beside: a trench so far
+           outside is filled by it too. seeps: over the last share of its way it gets that narrow. */
+        stream: {
+            opens: 0.5, width: [0.7, 9], reach: [0, 20, 320], climbs: [0.1, 0.25, 1.5], deep: [0.18, 0.12, 0.85], cut: 0.14, whole: 8,
+            sinks: { from: 0.1, most: 0.7, metres: 0.38 }, edge: 1.25, flat: 0.6, beside: 1.2, inside: 4, draws: 5, seeps: { last: 0.4, narrow: 0.35 },
+            /* Metres per second of the first water, and more for every metre it has run; it opens its bed in such pieces. */
+            runs: 5, faster: 0.03, piece: 6
+        },
 
         /* Looks. gives: seconds until the ground has given way to a stroke; steps: the water moves on so often, and never more at once. Colours
            are linear. dug: depth from which on, and in full, the ground looks dug up. */

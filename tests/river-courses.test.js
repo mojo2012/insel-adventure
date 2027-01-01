@@ -41,13 +41,17 @@ function island() {
     const courses = new RiverCourses({ surface, trenches, lakes: [] });
     return { trenches, surface, courses, ground, river: surface.natural[0] };
 }
-const lead = (land) => {
-    for (let z = 5; z < 34; z += 0.8) {
-        for (let k = 0; k < 4; k++) {
-            land.trenches.dig(0, z);
+/* A trench from the river to where the land falls away: rows of strokes side by side. */
+const lead = (/** @type {any} */ land, rows = 5, strokes = 4, to = 34) => {
+    for (let z = 5; z < to; z += 0.8) {
+        for (let n = 0; n < rows; n++) {
+            for (let k = 0; k < strokes; k++) {
+                land.trenches.dig((n - (rows - 1) / 2) * 0.8, z);
+            }
         }
     }
 };
+const across = (/** @type {any} */ p) => p.left.d + p.right.d;
 const dam = (land, x = 20, to = 12) => {
     for (let z = -12; z <= to; z += 1.2) {
         for (let k = 0; k < 4; k++) {
@@ -86,6 +90,52 @@ test("a trench through the bank leads water down to the sea in a bed of its own"
     assert.ok(wet > s.stations.length * 0.9, wet + " of " + s.stations.length + " wet");
 });
 
+test("the water runs only as wide as somebody dug", () => {
+    for (const { rows, dug } of [{ rows: 1, dug: 2.6 }, { rows: 3, dug: 4.2 }, { rows: 5, dug: 5.8 }]) {
+        const land = island();
+        lead(land, rows); done(land);
+        const [s] = land.courses.streams;
+        /* The first stations lie in the river itself. */
+        s.stations.slice(3).forEach((/** @type {any} */ p) => assert.ok(across(p) <= dug + 1.5, rows + " rows: " + across(p) + " m of water at " + p.z));
+        const p = s.stations.find((/** @type {any} */ q) => q.z > 40);
+        for (const side of [-1, 1]) {
+            assert.equal(land.surface.levelAt(p.x - p.tz * side * (dug / 2 + 2), p.z + p.tx * side * (dug / 2 + 2)), null, "dry land beside it");
+        }
+    }
+});
+
+test("a small trench lets out a rill that seeps away, a bigger one gets further", () => {
+    const lengths = [[1, 1], [1, 4], [5, 4]].map(([rows, strokes]) => {
+        const land = island();
+        lead(land, rows, strokes); done(land);
+        return land.courses.streams[0].length;
+    });
+    assert.ok(lengths[0] < lengths[1] && lengths[1] < lengths[2], lengths.join());
+    const small = island(), level = small.surface.levelAt(80, 0);
+    lead(small, 1, 1); done(small);
+    assert.ok(small.courses.streams[0].end.sink);
+    assert.ok(small.surface.levelAt(80, 0) > level - 0.1, "the river hardly notices");
+});
+
+test("one stroke beside the river is a puddle, not a new river", () => {
+    const land = island();
+    land.trenches.dig(0, 7.4); done(land);
+    assert.equal(land.courses.streams.length, 0);
+});
+
+test("a new course leaves the bed of the river alone and keeps the trench beside it free of other water", () => {
+    const land = island();
+    lead(land, 3); done(land);
+    const t = land.trenches, [s] = land.courses.streams;
+    t.dug.forEach((/** @type {any} */ p) => {
+        const near = s.path.some((/** @type {any} */ q) => Math.hypot(q.x - t.x(p.gx), q.z - t.x(p.gz)) < 1);
+        assert.ok(!near || t.level(p.gx, p.gz) === Trenches.DRY || land.courses.covered(p.gx, p.gz));
+    });
+    for (let z = 0; z < 5; z++) {
+        assert.ok(Math.abs(land.ground(0, z) - natural(0, z)) < 0.9, "bed at " + z);
+    }
+});
+
 test("the old river falls below the way out, but not above it", () => {
     const land = island(), above = land.surface.levelAt(-80, 0), below = land.surface.levelAt(80, 0);
     lead(land);
@@ -105,7 +155,7 @@ test("the water needs time to get there", () => {
     while (land.courses.moving && seconds < 300) {
         land.courses.flow(0.1); seconds += 0.1;
     }
-    assert.ok(seconds > 15 && seconds < 120, "took " + seconds);
+    assert.ok(seconds > 8 && seconds < 40, "took " + seconds);
     assert.ok(land.surface.levelAt(end.x, end.z) !== null);
 });
 
@@ -149,8 +199,8 @@ test("filling the trench in brings the river back", () => {
     const land = island(), level = land.surface.levelAt(80, 0);
     lead(land); done(land);
     for (let z = 4; z < 36; z += 0.6) {
-        for (let k = 0; k < 5; k++) {
-            land.trenches.fill(0, z);
+        for (let k = 0; k < 25; k++) {
+            land.trenches.fill((k % 5 - 2) * 0.8, z);
         }
     }
     done(land);

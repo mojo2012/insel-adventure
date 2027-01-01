@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Verbessert", title: "Flüsse sauber umleiten",
+            text: "Das Wasser läuft jetzt nur noch dort durch, wo du gegraben hast, und nur so breit wie dein Graben. Aus einem einzigen Spatenstich am Ufer wird höchstens ein Rinnsal, das bald versickert. Je breiter und tiefer du gräbst, desto mehr Wasser kommt durch und desto weiter fließt es. Es fließt auch schneller los, geht ohne Kante in den Fluss über, und die Wiese ringsum flackert dabei nicht mehr.",
+            en: { title: "Diverting rivers, done properly",
+                text: "Water now only runs where you have dug, and only as wide as your trench. A single stroke of the shovel on the bank gives you a rill at most, which soon seeps away. The wider and deeper you dig, the more water comes through and the farther it flows. It also gets going faster, blends into the river without an edge, and the meadow around it no longer flickers." } },
         { tag: "Neu", title: "Mehr Platz am Handy",
             text: "Die Werkzeugleiste zeigt am Handy nur noch das Werkzeug in der Hand. Tippe sie an, dann wird sie breit: Wische nach links oder rechts und tippe ein Werkzeug an, danach klappt sie wieder zu. Der Joystick sitzt weiter innen, damit ihn der Daumen gut erreicht.",
             en: { title: "More room on the phone",

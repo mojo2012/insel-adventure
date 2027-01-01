@@ -70,7 +70,7 @@
                 refreshGroundSet(set, px, pz, clearings, cover);
             });
         }
-        let groundQueue = null;
+        let groundQueue = null, groundChanged = false;
         const _softAt = {};
         /** The same spread over some frames, kind by kind: plants keep their places, so nobody sees it. */
         function followLocalGround(px, pz) {
@@ -78,7 +78,8 @@
             if (away > 40) {
                 refreshLocalGround(px, pz); return;
             }
-            if (!groundQueue && away > 7) {
+            if (!groundQueue && (away > 7 || groundChanged)) {
+                groundChanged = false;
                 lastGroundX = px; lastGroundZ = pz;
                 groundQueue = { sets: groundSets.slice(), x: px, z: pz, clearings: buildingClearings(), cover: {} };
             }
@@ -396,10 +397,9 @@
         });
 
         return {
-            plantCanvas, finishPlantTex, get lastGroundX() {
-                return lastGroundX;
-            }, set lastGroundX(value) {
-                lastGroundX = value;
+            plantCanvas, finishPlantTex, /** The ground changed somewhere near: the small plants follow over the next frames. */
+            renewGround: function () {
+                groundChanged = true;
             }, refreshLocalGround,
             followLocalGround, groundSkin, bankedGroundH, sampleGround, tallGrassAt, tallGrassDryness, tallGrass, updateGrass, grassClearings, grass,
             tallGrassView

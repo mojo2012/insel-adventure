@@ -11,6 +11,11 @@
  * Everything follows from the dug and the heaped earth alone, so nothing else
  * is saved and all players see the same. RiverCourses is pure logic;
  * view() draws the changed rivers with waterfall.js.
+ *
+ * The water only comes through where somebody dug, and only as wide: the
+ * narrowest place of the trench decides how much runs (opening()), and that how
+ * deep, how far and over what rim. A single stroke of the shovel lets out a
+ * rill that soon seeps away; a whole arm of the river needs a real channel.
  */
 (function (global) {
     "use strict";
@@ -19,17 +24,31 @@
     if (typeof require === "function" && !InselAdventure.LightestFirst) {
         require("./water-ways.js");
     }
+    if (typeof require === "function" && !InselAdventure.GameData.trenches) {
+        require("./data/trenches.js");
+    }
+    const RULE = InselAdventure.GameData.trenches.stream;
     const STEP = 3;                               // metres between stations, as in river-surface.js
     const BLOCK = 4;                              // small points of the trenches per step of the search
     const HEAD = 0.1, HOLLOW = 1.5, FAR = 40000;  // least fall, deepest hollow filled on the way, steps searched
-    const SPEED = 4, SINK = 0.12, EMPTY = 1.6;  // m/s of the first water, m/s a river falls, metres until it is gone
-    const MOST = 6;
+    const SINK = 0.12, EMPTY = 1.6;               // m/s a river falls, metres until it is gone
+    const MOST = 6, SHORTEST = 4;                 // new courses at once; metres, a shorter one only fills the trench
+    const ACROSS = [{ x: 1, z: 0 }, { x: 1, z: 1 }, { x: 0, z: 1 }, { x: -1, z: 1 }];   // four lines through a point
+    const ROUND = 2, STEPS = 10;                  // steps at both ends of a trench that are rounded off; a river sinks in tenths
+    const FADES = 3;                              // stations over which a course that seeps away fades
+    const COVERED = 0.35;                         // metres of water in the river: there it needs no bed from us, also once it has sunk
+    const INTO = { least: 0.35, step: 0.05, most: 0.9, points: 4 };   // shares of the way to the middle of the river; points of the line there
+    const OWNED = 0.06;                           // just enough bed for a trench to leave its water to the river
 
     function clamp(v, a, b) {
         return Math.min(b, Math.max(a, v));
     }
     function mix(a, b, t) {
         return a + (b - a) * t;
+    }
+    /** What an amount of water makes of a rule [with none, more for every square metre, most]. @param {number[]} rule @param {number} amount */
+    function grows([none = 0, more = 0, most = 0], amount) {
+        return Math.min(most, none + more * amount);
     }
     function smooth(a, b, x) {
         x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x);
@@ -43,6 +62,7 @@
             /** @type {any[]} */ this.dams;
             /** @type {Map<any, any>} */ this.dry;
             /** @type {Map<any, any>} */ this.levels;
+            /** @type {Map<any, any>} */ this.lowered;
             /** @type {any[]} */ this.pieces;
             this.land = land;
             this.at = new Map();      // small point -> where it lies in the rivers as they were
@@ -53,6 +73,7 @@
             this.pieces = [];         // rivers to draw: { key, stations, sink, goal, limit }
             this.dams = [];           // { river, at, held } held: the water has another way out
             this.dry = new Map();     // river -> stations without water
+            this.lowered = new Map(); // river -> its stations as they lie now, where they changed
             this.shown = "";
             this.land.trenches.clearBeds();
             this.land.surface.show(null);
@@ -84,7 +105,7 @@
 
         /** Works out all courses anew; returns the changed cells of the ground. */
         solve() {
-            const self = this, before = this.streams, touched = this.land.trenches.clearBeds();
+            const self = this, before = this.streams, beds = this.land.trenches.beds(), touched = this.land.trenches.clearBeds();
             this.streams = []; this.dams = [];
             this.levels = new Map();
             this.findDams();
@@ -111,6 +132,16 @@
                 });
             });
             this.arrange();
+            /* A bed that is still the same is not drawn again. */
+            const now = this.land.trenches.beds();
+            touched.forEach(function (/** @type {number} */ key) {
+                const was = beds.get(key), is = now.get(key);
+                if (was && is && was.every(function (/** @type {number} */ depth, /** @type {number} */ i) {
+                    return depth === is[i];
+                })) {
+                    touched.delete(key);
+                }
+            });
             return this.land.trenches.around(touched);
         }
 
@@ -160,9 +191,15 @@
                 self.dams.push({ river: span.river, crest: crest, at: Math.floor(crest) + 1, held: false });
             });
             /* Backed up, the water stands as high as the crest or the lower bank lets it. */
+            const half = t.land.size / 2;
+            /** With the dams, but without the trenches: water that runs into those does not make the river wider. @param {number} x @param {number} z */
+            function ground(x, z) {
+                const gx = clamp((x + half) / t.fine, 0, t.row - 1), gz = clamp((z + half) / t.fine, 0, t.row - 1);
+                return t.plain(gx, gz) + t.heapAt(Math.round(gx), Math.round(gz));
+            }
             this.dams.forEach(function (dam) {
                 if (!self.levels.has(dam.river)) {
-                    self.levels.set(dam.river, self.land.surface.trace(dam.river.source).stations);
+                    self.levels.set(dam.river, self.land.surface.trace(Object.assign({}, dam.river.source, { ground: ground })).stations);
                 }
             });
         }
@@ -221,19 +258,24 @@
             })) {
                 return;
             }
-            const /** @type {any} */ way = this.search(intake);
-            if (!way) {
+            const /** @type {any} */ free = this.search(intake);
+            if (!free) {
                 return;
             }
             const dam = this.dams.filter(function (d) {
-                return d.river === river && d.at >= i0 && (way.end.river !== river || way.end.i > d.at);
+                return d.river === river && d.at >= i0 && (free.end.river !== river || free.end.i > d.at);
             })[0] || null;
-            const level = intake.level, floor = way.nodes[0].h, share = dam ? 1 : clamp(0.2 + 0.4 * (level - floor), 0.25, 0.7);
-            const wide = river ? river.stations[Math.round(i0)].half : 4, half = clamp(wide * mix(0.22, 0.62, share), 1.4, 4.5);
-            const stream = { from: intake, end: way.end, dam: dam, share: share, half: half, sill: way.sill, front: 0 };
+            const open = this.opening(free, intake.level), amount = open.wide * open.deep, flow = dam ? Math.max(amount, RULE.whole) : amount;
+            const way = dam ? free : this.reached(free, flow);
+            if (!way) {
+                return;
+            }
+            const part = river ? amount / (2 * river.stations[Math.round(i0)].half) : 0, share = dam ? 1 : part < RULE.sinks.from ? 0 : Math.ceil(Math.min(part, RULE.sinks.most) * STEPS) / STEPS;
+            const half = open.wide / 2, /** @type {any} */ stream = { from: intake, end: way.end, dam: dam, share: share, into: share ? COVERED : OWNED, half: half, wide: half * RULE.edge, deep: grows(RULE.deep, flow), sill: way.sill, front: 0 };
             if (dam) {
                 dam.held = true;
             }
+            this.centre(way.nodes, stream.wide);
             stream.path = this.course(way, stream);
             stream.length = (stream.path.length - 1) * STEP;
             stream.path.forEach(function (p) {
@@ -241,12 +283,127 @@
             });
             this.carve(stream, 0, stream.length);
             this.streams.push(stream);
-            const half0 = stream.half;
-            stream.stations = this.land.surface.trace({ path: stream.path, halfAt: function () {
-                return half0 * 0.8;
+            stream.stations = this.land.surface.trace({ path: stream.path, deep: stream.deep, halfAt: function (/** @type {any} */ p) {
+                return half * p.wide;
+            }, wideAt: function (/** @type {any} */ p) {
+                /* In a trench its own banks hold the water, also where it is wider than at its narrowest. */
+                return stream.wide * p.wide + (self.height(self.step(p.x), self.step(p.z)).dug ? RULE.inside : RULE.beside);
             } }).stations;
             this.meet(stream);
+            this.ease(stream, way.nodes);
             this.land.trenches.clearBeds();
+        }
+        /**
+         * The trench at its narrowest, from the river to where the land lies lower: metres across and below the water.
+         * @param {any} way @param {number} level
+         */
+        opening(way, level) {
+            const t = this.land.trenches, self = this;
+            let last = 0;
+            while (last < way.nodes.length && way.nodes[last].dug) {
+                last++;
+            }
+            const run = way.nodes.slice(0, last), inner = run.length > 2 * ROUND ? run.slice(ROUND, -ROUND) : run, size = t.land.size / 2;
+            const widths = inner.map(function (/** @type {any} */ node) {
+                return self.across(Math.round((node.x + size) / t.fine), Math.round((node.z + size) / t.fine));
+            });
+            /* A single hole is as wide as its middle. */
+            const wide = (run.length > 2 * ROUND ? Math.min : Math.max).apply(null, widths.concat(widths.length ? [] : [0]));
+            const sill = run.reduce(function (/** @type {number} */ high, /** @type {any} */ node) {
+                return Math.max(high, node.h);
+            }, -Infinity);
+            return { wide: clamp(wide, RULE.width[0], RULE.width[1]), deep: run.length ? Math.max(0, level - sill) : 0 };
+        }
+        /** How wide somebody dug around a small point, across the trench. @param {number} gx @param {number} gz */
+        across(gx, gz) {
+            const t = this.land.trenches, far = Math.ceil(RULE.width[1] / t.fine);
+            let deepest = 0, x0 = gx, z0 = gz;
+            for (let dz = -BLOCK / 2; dz <= BLOCK / 2; dz++) {
+                for (let dx = -BLOCK / 2; dx <= BLOCK / 2; dx++) {
+                    const depth = t.dugAt(gx + dx, gz + dz);
+                    if (depth > deepest) {
+                        deepest = depth; x0 = gx + dx; z0 = gz + dz;
+                    }
+                }
+            }
+            return Math.min.apply(null, ACROSS.map(function (line) {
+                let points = 1;
+                for (let side = -1; side <= 1; side += 2) {
+                    for (let n = 1; n < far && t.dugAt(x0 + side * n * line.x, z0 + side * n * line.z) >= deepest * RULE.opens; n++) {
+                        points++;
+                    }
+                }
+                return points * t.fine * Math.hypot(line.x, line.z);
+            }));
+        }
+        /** Steps in a trench move to its middle, however the search came through. @param {any[]} nodes @param {number} wide */
+        centre(nodes, wide) {
+            const t = this.land.trenches;
+            nodes.forEach(function (node) {
+                let sum = 0, x = 0, z = 0;
+                if (node.dug) {
+                    t.inReach(node.x, node.z, wide, function (/** @type {number} */ gx, /** @type {number} */ gz) {
+                        const weight = Math.pow(t.dugAt(gx, gz), 2);
+                        sum += weight; x += t.x(gx) * weight; z += t.x(gz) * weight;
+                    });
+                }
+                if (sum) {
+                    node.x = x / sum; node.z = z / sum;
+                }
+            });
+        }
+        /** In the trench the water falls gently from the river to the first ground it digs itself, not all at the mouth. @param {any} stream @param {any[]} nodes */
+        ease(stream, nodes) {
+            const surface = this.land.surface, list = stream.stations;
+            const wild = nodes.findIndex(function (node) {
+                return !node.dug;
+            });
+            const last = Math.min(list.length - 1, Math.round((wild < 0 ? nodes.length : wild) * BLOCK * this.land.trenches.fine / STEP));
+            const from = list[0].level, to = list[last].level;
+            for (let i = 1; i < last; i++) {
+                const p = list[i];
+                p.level = Math.min(list[i - 1].level, Math.max(p.level, Math.min(p.brim, mix(from, to, i / last))));
+                p.left = surface.reach(p, -1, surface.world.ground); p.right = surface.reach(p, 1, surface.world.ground);
+            }
+        }
+        /** The level a course gives to the trench around it, or null. @param {number} x @param {number} z */
+        drawnTo(x, z) {
+            let level = null, least = Infinity;
+            this.streams.forEach(function (s) {
+                const far = s.wide + RULE.draws;
+                s.stations.forEach(function (/** @type {any} */ p, /** @type {number} */ i) {
+                    const d = Math.hypot(p.x - x, p.z - z);
+                    if (d < least && d < far && i * STEP <= s.front) {
+                        least = d; level = p.level;
+                    }
+                });
+            });
+            return level;
+        }
+        /** As far as so much water gets on its way: over land nobody dug the ground swallows it, and a high rim stops it. @param {any} way @param {number} flow */
+        reached(way, flow) {
+            const most = grows(RULE.reach, flow), climbs = grows(RULE.climbs, flow), size = BLOCK * this.land.trenches.fine, nodes = way.nodes;
+            let wild = 0, low = 0, n = 1;
+            for (; n < nodes.length; n++) {
+                wild += nodes[n].dug ? 0 : Math.hypot(nodes[n].x - nodes[n - 1].x, nodes[n].z - nodes[n - 1].z);
+                /* A trench fills to its rim, whatever its depth. */
+                if (nodes[n].dug || nodes[n - 1].dug || nodes[n].h < nodes[low].h) {
+                    low = n;
+                }
+                if (wild > most || !nodes[n].dug && nodes[n].h - nodes[low].h > climbs) {
+                    break;
+                }
+            }
+            if (n === nodes.length) {
+                return way;
+            }
+            const kept = nodes.slice(0, wild > most ? n : low + 1);
+            if (kept.length * size < SHORTEST) {
+                return null;
+            }
+            return { nodes: kept, end: { sink: true, level: kept[kept.length - 1].h }, sill: Math.max.apply(null, kept.map(function (/** @type {any} */ node) {
+                return node.h;
+            })) };
         }
         step(x) {
             const t = this.land.trenches; return Math.round((x + t.land.size / 2) / t.fine / BLOCK);
@@ -272,7 +429,8 @@
                 const g = self.height(i, j), long = from ? size * Math.hypot(i - from.i, j - from.j) : 0, /** @type {any} */ node = { i: i, j: j, h: g.h, dug: g.dug, from: from, long: from ? from.long + long : 0, wild: from ? from.wild + !g.dug : 0, into: null };
                 /* Always on at the lowest point: straight down, and out of a hollow over its lowest rim. */
                 node.f = g.h + 0.0005 * node.long;
-                node.low = from ? Math.min(from.low, g.h) : g.h;
+                /* A trench fills to its rim, however deep it is. */
+                node.low = from && !from.dug && !g.dug ? Math.min(from.low, g.h) : g.h;
                 if (g.h > limit || g.h - node.low > HOLLOW) {
                     return;
                 }
@@ -341,14 +499,21 @@
 
         /** A smooth line with a bed that only falls: [{ x, z, bed, prog }], a point every STEP metres. */
         course(way, stream) {
-            const nodes = way.nodes, intake = stream.from;
+            const nodes = way.nodes, intake = stream.from, flat = stream.end.sink ? RULE.seeps : null;
             let line = nodes.map(function (n) {
                 return { x: n.x, z: n.z, bed: 0 };
             });
             const end = way.end, self = this;
             if (intake.river) {
-                const s = intake.river.stations[Math.round(intake.i)];
-                line.unshift({ x: mix(line[0].x, s.x, 0.35), z: mix(line[0].z, s.z, 0.35), bed: 0 });
+                /* It begins where the river is deep enough, not on the shallows along its shore. */
+                const s = intake.river.stations[Math.round(intake.i)], first = line[0], half = this.land.trenches.land.size / 2, fine = this.land.trenches.fine;
+                let out = INTO.least, x = first.x, z = first.z;
+                do {
+                    x = mix(first.x, s.x, out); z = mix(first.z, s.z, out); out += INTO.step;
+                } while (out < INTO.most && !this.covered(Math.round((x + half) / fine), Math.round((z + half) / fine), stream.into));
+                for (let n = INTO.points; n > 0; n--) {
+                    line.unshift({ x: mix(x, first.x, (n - 1) / INTO.points), z: mix(z, first.z, (n - 1) / INTO.points), bed: 0 });
+                }
             }
             if (end.river) {
                 const into = end.river.stations[Math.min(end.river.stations.length - 1, Math.round(end.i) + 1)], tail = line[line.length - 1];
@@ -364,20 +529,24 @@
             if (path.length < 3 || Math.hypot(path[path.length - 1].x - last.x, path[path.length - 1].z - last.z) > 1) {
                 path.push({ x: last.x, z: last.z, bed: 0 });
             }
-            const cut = 0.55 + 0.3 * stream.share;
+            const cut = stream.deep + RULE.cut;
             let bed = Math.min(intake.level - 0.3, way.sill - 0.1), out = false;
             path.forEach(function (p, i) {
                 const g = self.height(self.step(p.x), self.step(p.z));
                 let gone = g.dug ? 0.1 : cut;
                 const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)];
                 /* The lower bank has to hold the water; on a slope the bed gets narrow. */
-                const l = Math.hypot(b.x - a.x, b.z - a.z) || 1, ox = -(b.z - a.z) / l, oz = (b.x - a.x) / l, wide = stream.half * 1.45 + 0.6, here = self.plainAt(p.x, p.z);
+                const l = Math.hypot(b.x - a.x, b.z - a.z) || 1, ox = -(b.z - a.z) / l, oz = (b.x - a.x) / l, wide = stream.wide, here = self.plainAt(p.x, p.z);
                 let low = here;
                 for (let k = 0.5; k <= 1; k += 0.25) {
                     low = Math.min(low, self.plainAt(p.x + ox * wide * k, p.z + oz * wide * k), self.plainAt(p.x - ox * wide * k, p.z - oz * wide * k));
                 }
                 p.wide = clamp(1.3 / Math.max(0.01, here - low), 0.4, 1);
                 low = here - (here - low) * p.wide;
+                /* Where it seeps away it gets narrower and narrower. */
+                if (flat) {
+                    p.wide *= mix(1, flat.narrow, smooth(1 - flat.last, 1, i / Math.max(1, path.length - 1)));
+                }
                 if (low - cut < g.h - gone) {
                     g.h = Math.min(g.h, low); gone = cut;
                 }
@@ -409,14 +578,19 @@
         }
         /** What the water takes away between two points of its path: [gx, gz, depth, ...]. */
         cut(stream, i) {
-            const self = this, t = this.land.trenches, path = stream.path, wide = stream.half * 1.45 + 0.6, out = [];
+            const self = this, t = this.land.trenches, path = stream.path, wide = stream.wide, out = /** @type {number[]} */ ([]), most = (wide + RULE.beside) / wide;
             const a = path[i], b = path[i + 1], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1, seep = stream.end.sink ? clamp((path.length - 1 - i) / 3, 0.35, 1) : 1;
-            t.inReach((a.x + b.x) / 2, (a.z + b.z) / 2, wide + STEP / 2, function (gx, gz) {
+            t.inReach((a.x + b.x) / 2, (a.z + b.z) / 2, wide + RULE.beside + STEP / 2, function (/** @type {number} */ gx, /** @type {number} */ gz) {
                 const x = t.x(gx) - a.x, z = t.x(gz) - a.z, k = clamp((x * dx + z * dz) / l2, 0, 1), d = Math.hypot(x - dx * k, z - dz * k) / (wide * mix(a.wide, b.wide, k));
-                if (d >= 1) {
+                /* The river keeps its own bed: the new one begins at its shore. */
+                if (d >= most || self.covered(gx, gz, stream.into)) {
                     return;
                 }
-                let depth = (t.plain(gx, gz) - mix(a.bed, b.bed, k)) * (1 - smooth(0.5, 1, d)) * seep;
+                let depth = d < 1 ? (t.plain(gx, gz) - mix(a.bed, b.bed, k)) * (1 - smooth(RULE.flat, 1, d)) * seep : 0;
+                /* One water, not two: what is dug right beside belongs to the course as well. */
+                if (depth < OWNED && t.dugAt(gx, gz) > OWNED) {
+                    out.push(gx, gz, OWNED); return;
+                }
                 if (depth > 0.02 && self.land.firm) {
                     depth *= 1 - self.land.firm(t.x(gx), t.x(gz));
                 }
@@ -425,6 +599,20 @@
                 }
             });
             return out;
+        }
+        /** Does a river or lake stand over this small point anyway, so deep? @param {number} gx @param {number} gz @param {number} deep */
+        covered(gx, gz, deep) {
+            const w = this.where(gx, gz);
+            return !!w && w.out <= 0 && this.land.trenches.plain(gx, gz) < w.level - deep;
+        }
+        /** Level of the river or lake that new water runs out of or into at a point, or null. @param {number} x @param {number} z */
+        levelBeside(x, z) {
+            const t = this.land.trenches, half = t.land.size / 2, w = this.where(Math.round((x + half) / t.fine), Math.round((z + half) / t.fine));
+            if (!w || !w.river || w.out > 1) {
+                return w && w.lake ? w.level : null;
+            }
+            const i = Math.round(w.i), dry = this.dry.get(w.river), now = this.lowered.get(w.river);
+            return dry && dry[i] ? null : now && now[i] ? now[i].level : w.level;
         }
         /** Where the new course reaches other water it takes over its level. */
         meet(stream) {
@@ -446,6 +634,12 @@
                 list[i].level = Math.max(list[i].level, Math.min(first, list[i + 1].level));
             }
             list[0].level = Math.max(list[0].level, Math.min(first, this.pool(stream)));
+            /* The last of it is gone in the ground. */
+            if (end.sink) {
+                for (i = 1; i <= Math.min(FADES, Math.ceil(list.length / FADES)); i++) {
+                    list[list.length - i].ends = (i - 1) / FADES;
+                }
+            }
         }
         /** How high the river has to stand at the way out. */
         pool(stream) {
@@ -455,11 +649,11 @@
         /* ---------- What lies where ---------- */
         /** Cuts the changed rivers into pieces that carry water and pieces that fall dry. */
         arrange() {
-            const self = this, surface = this.land.surface, old = this.pieces, pieces = [], dry = new Map(), was = this.dry;
+            const self = this, surface = this.land.surface, old = this.pieces, pieces = /** @type {any[]} */ ([]), dry = new Map(), lowered = new Map(), was = this.dry;
             surface.natural.forEach(function (river, r) {
                 let n = river.stations.length;
                 const streams = self.streams.filter(function (s) {
-                        return s.from.river === river;
+                        return s.from.river === river && s.share > 0;
                     }), dams = self.dams.filter(function (d) {
                         return d.river === river;
                     });
@@ -493,7 +687,7 @@
                         for (i = i0; i < Math.min(stop, n); i++) {
                             const p = stations[i], ease = Math.min(1, (i - i0) / 4, (stop - i) / 4);
                             if (p.pool === null) {
-                                p.level = Math.max(p.floor + 0.12, p.level - 0.38 * s.share * ease);
+                                p.level = Math.max(p.floor + 0.12, p.level - RULE.sinks.metres * s.share * ease);
                             }
                         }
                     }
@@ -507,6 +701,9 @@
                 }
                 if (state.some(Boolean)) {
                     dry.set(river, state);
+                }
+                if (stations !== river.stations) {
+                    lowered.set(river, stations);
                 }
                 if (!streams.length && !spilling && !before) {
                     pieces.push(self.keep(old, { key: "river" + r, stations: river.stations, natural: r, goal: 0 }, 0)); return;
@@ -542,6 +739,7 @@
             });
             this.pieces = pieces;
             this.dry = dry;
+            this.lowered = lowered;
             this.show();
         }
         /** The end of the water between two stations. */
@@ -612,10 +810,10 @@
                 if (s.front >= s.length) {
                     return;
                 }
-                const next = Math.min(s.length, s.front + (SPEED + s.front * 0.012) * dt);
+                const next = Math.min(s.length, s.front + (RULE.runs + s.front * RULE.faster) * dt);
                 /* The bed opens in front of the water, a few metres at a time. */
-                if (Math.floor(next / 9) !== Math.floor(s.front / 9) || !s.front || next === s.length) {
-                    self.carve(s, Math.max(0, s.front - STEP), Math.min(s.length, next + 12)).forEach(function (key) {
+                if (Math.floor(next / RULE.piece) !== Math.floor(s.front / RULE.piece) || !s.front || next === s.length) {
+                    self.carve(s, Math.max(0, s.front - STEP), Math.min(s.length, next + RULE.piece + STEP)).forEach(function (key) {
                         touched.add(key);
                     });
                 }
@@ -656,7 +854,7 @@
         /** Is this in the bed of a new course (with a margin)? */
         inStream(x, z, margin) {
             return this.streams.some(function (s) {
-                const wide = s.half * 1.2 + margin;
+                const wide = s.half + margin;
                 return s.path.some(function (p, i) {
                     return i * STEP <= s.front && Math.abs(p.x - x) < wide + STEP && Math.abs(p.z - z) < wide + STEP && Math.hypot(p.x - x, p.z - z) < wide + 0.7;
                 });

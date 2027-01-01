@@ -1494,11 +1494,7 @@
             collisionGrid: instancing.collisionGrid, addCollider: instancing.addCollider, forestStreamer: forest.forestStreamer, axisPoint: planting.axisPoint,
             qYawPitch: planting.qYawPitch, treeRegistry: planting.treeRegistry, isTreeFruit: planting.isTreeFruit, leafBall: planting.leafBall,
             boulders: stones.boulders, addTreeFade: fading.addTreeFade, registerFadeUniformTree: fading.registerFadeUniformTree,
-            get lastGroundX() {
-                return meadow.lastGroundX;
-            }, set lastGroundX(value) {
-                meadow.lastGroundX = value;
-            }, groundSkin: meadow.groundSkin,
+            renewGround: meadow.renewGround, groundSkin: meadow.groundSkin,
             grass: meadow.grass, tallGrassView: meadow.tallGrassView, forage, ITEMS: resources.ITEMS, nodeCovers: resources.nodeCovers, rockNear,
             trenches: riverside.trenches, riverCourses: riverside.riverCourses, get riverView() {
                 return riverside.riverView;

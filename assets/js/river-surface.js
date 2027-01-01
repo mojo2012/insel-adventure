@@ -17,11 +17,13 @@
     const clamp = InselAdventure.MathUtils.clamp, mix = InselAdventure.MathUtils.lerp, inLake = InselAdventure.MathUtils.inLake;
 
     const STEP = 3, DEPTH = 0.85, FILM = 0.14, CELL = 24;   // metres
+    const BESIDE = 9, COARSE = 0.5, FINE = 0.2;               // so far beside its bed a river looks for a bank, in such steps
     const ROW = 65536;   // cells between two rows in the number of a cell
     const STEEP = 0.07, FALL = 0.75;                        // slope from which pools form, height of one fall
 
     class RiverSurface {
-    /** world: ground(x, z), lakes [{ x, z, r, level }]; rivers: [{ path [{ x, z, bed }], dry, halfAt(point) }] */
+    /** world: ground(x, z), lakes [{ x, z, r, level }]; rivers: [{ path [{ x, z, bed }], dry, halfAt(point) }]. A river let out through a
+        trench also has deep: its water, and wideAt(point): past that it never spreads; ground: another one than that of the world. */
         constructor(rivers, world) {
             /** @type {Map<any, any>} */ this.grid;
             this.world = world;
@@ -41,7 +43,7 @@
 
         /** Stations every few metres with level and reach to both banks. */
         trace(river) {
-            const stations = RiverSurface.resample(river.path), ground = this.world.ground, self = this;
+            const stations = RiverSurface.resample(river.path), ground = river.ground || this.world.ground, deep = river.deep || DEPTH, self = this;
             let i;
             function next(i, by) {
                 return stations[clamp(i + by, 0, stations.length - 1)];
@@ -49,7 +51,7 @@
             stations.forEach(function (p, i) {
                 const a = next(i, -4), b = next(i, 4), l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
                 p.tx = (b.x - a.x) / l; p.tz = (b.z - a.z) / l;
-                p.half = river.halfAt(p);
+                p.half = river.halfAt(p); p.most = river.wideAt ? river.wideAt(p) : p.half + BESIDE;
                 p.floor = ground(p.x, p.z);
                 p.lake = self.lakeAt(p);
             });
@@ -60,8 +62,8 @@
                 /* On a steep reach the water is a thin sheet. */
                 p.steep = clamp((a.floor - b.floor) / (4 * STEP) * 3 - 0.2, 0, 1);
                 /* The lower of the two banks decides how high the water can stand. */
-                p.brim = Math.min(self.bankTop(p, -1), self.bankTop(p, 1)) - 0.1;
-                p.level = Math.max(Math.min(p.bed + DEPTH, p.brim, p.floor + mix(1.25, 0.3, p.steep)), p.floor + FILM);
+                p.brim = Math.min(self.bankTop(p, -1, ground), self.bankTop(p, 1, ground)) - 0.1;
+                p.level = Math.max(Math.min(p.bed + deep, p.brim, p.floor + mix(1.25, 0.3, p.steep)), p.floor + FILM);
                 p.pool = p.lake && p.floor < p.lake.level ? p.lake.level : p.floor < 0 ? 0 : null;
                 if (p.pool !== null) {
                     p.level = Math.max(p.pool, p.floor < p.pool - 0.4 ? p.pool : p.level);
@@ -69,7 +71,7 @@
             });
             RiverSurface.settle(stations);
             stations.forEach(function (p) {
-                p.left = self.reach(p, -1); p.right = self.reach(p, 1);
+                p.left = self.reach(p, -1, ground); p.right = self.reach(p, 1, ground);
             });
             for (i = 0; i < stations.length; i++) {
                 const up = stations[Math.max(0, i - 1)];
@@ -93,7 +95,7 @@
                 const a = path[i], b = path[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z);
                 for (; left < l; left += STEP) {
                     const t = left / l;
-                    out.push({ x: mix(a.x, b.x, t), z: mix(a.z, b.z, t), bed: mix(a.bed, b.bed, t), prog: mix(a.prog || 0, b.prog || 0, t) });
+                    out.push({ x: mix(a.x, b.x, t), z: mix(a.z, b.z, t), bed: mix(a.bed, b.bed, t), prog: mix(a.prog || 0, b.prog || 0, t), wide: mix(a.wide || 1, b.wide || 1, t) });
                 }
                 left -= l;
             }
@@ -104,39 +106,42 @@
                 return inLake(lake, p.x, p.z);
             })[0] || null;
         }
-        at(p, off) {
-            return this.world.ground(p.x - p.tz * off, p.z + p.tx * off);
+        /** Ground beside a station. @param {any} p @param {number} off @param {(x: number, z: number) => number} [ground] */
+        at(p, off, ground = this.world.ground) {
+            return ground(p.x - p.tz * off, p.z + p.tx * off);
         }
-        bankTop(p, side) {
-            let top = -1e9;
-            for (let d = 1; d <= p.half + 9; d++) {
-                top = Math.max(top, this.at(p, side * d));
+        /** Highest ground on one side. @param {any} p @param {number} side @param {(x: number, z: number) => number} ground */
+        bankTop(p, side, ground) {
+            let top = p.most < BESIDE ? this.at(p, side * p.most, ground) : -1e9;
+            for (let d = 1; d <= p.most; d++) {
+                top = Math.max(top, this.at(p, side * d, ground));
             }
             return top;
         }
-        /** Distance to the shore on one side: { d, open } - open where no bank holds the water. */
-        reach(p, side) {
-            let most = p.half + 9;
+        /** Distance to the shore on one side: { d, open } - open where no bank holds the water. @param {any} p @param {number} side @param {(x: number, z: number) => number} ground */
+        reach(p, side, ground) {
+            const step = p.most < BESIDE ? FINE : COARSE;
+            let most = p.most;
             const bound = side === p.inner && p.bend < most;
             if (bound) {
                 most = Math.max(p.bend, 1);
             }
-            for (let d = 0.5; d <= most; d += 0.5) {
-                const h = this.at(p, side * d);
+            for (let d = step; d <= most; d += step) {
+                const h = this.at(p, side * d, ground);
                 if (h > p.level) {
                     return { d: d, open: false };
                 }
                 /* No bank: the river runs over a rise and lies on the ground as a film. */
-                if (p.pool === null && d > 1.5 && h < p.level - 1.6 && !this.bankBeyond(p, side, d, most)) {
+                if (p.pool === null && d > 1.5 && h < p.level - 1.6 && !this.bankBeyond(p, side, d, most, ground)) {
                     return { d: Math.min(d, p.half), open: true };
                 }
             }
             return p.pool === null && !bound ? { d: p.half, open: true } : { d: most, open: false };
         }
-        /** A hole in the bed is full of water as long as a bank comes after it. @param {any} p @param {number} side @param {number} from @param {number} to */
-        bankBeyond(p, side, from, to) {
+        /** A hole in the bed is full of water as long as a bank comes after it. @param {any} p @param {number} side @param {number} from @param {number} to @param {(x: number, z: number) => number} ground */
+        bankBeyond(p, side, from, to, ground) {
             for (let d = from; d <= to; d += 0.5) {
-                if (this.at(p, side * d) > p.level) {
+                if (this.at(p, side * d, ground) > p.level) {
                     return true;
                 }
             }

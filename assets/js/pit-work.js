@@ -293,18 +293,22 @@
         }
         /** Forest trees in the way are carried off. */
         function clearStreamBeds() {
+            const standing = /** @type {any[]} */ ([]);
             riverCourses.streams.forEach(function (s) {
                 const step = InselAdventure.RiverCourses.STEP, from = s.cleared || 0, to = s.front >= s.length ? s.length : Math.floor(s.front / 45) * 45;
                 if (to <= from) {
                     return;
                 }
                 s.cleared = to;
-                if (to - from > 150) {
-                    forestStreamer.rebuildLoaded(); return;
+                for (let i = Math.floor(from / step); i <= Math.min(s.path.length - 1, Math.ceil(to / step)); i++) {
+                    forestStreamer.entriesNear(s.path[i].x, s.path[i].z, s.half + step).forEach(function (/** @type {any} */ tree) {
+                        if (riverCourses.inStream(tree.x, tree.z, 0.3)) {
+                            standing.push(tree);
+                        }
+                    });
                 }
-                const p = s.path[Math.min(s.path.length - 1, Math.round((from + to) / 2 / step))];
-                forestStreamer.rebuildAround(p.x, p.z, (to - from) / 2);
             });
+            forestStreamer.rebuildWith(standing);
         }
         /** What the shovel does; G, X or its key pressed again takes the next. */
         const SHOVEL_MODES = [
@@ -427,7 +431,10 @@
                 return;
             }
             if (riverCourses.streams.length > before) {
-                toast(phrase("pitWork.waterBreaksThroughFinds")); sfx.splash();
+                toast(riverCourses.streams.some(function (/** @type {any} */ s) {
+                    return s.share > 0;
+                }) ? phrase("pitWork.waterBreaksThroughFinds") : phrase("pitWork.rillRuns"));
+                sfx.splash();
             } else if (riverCourses.dams.length > dams) {
                 toast(riverCourses.dams.some(function (d) {
                     return d.held;
@@ -453,9 +460,11 @@
             if (everywhere) {
                 grass.refresh(); tallGrassView.refresh();
             } else {
-                grass.refresh(S.px, S.pz, 6); tallGrassView.refresh(S.px, S.pz, 6);
+                /* Only where the ground changed, and at once: nothing else may blink. */
+                const around = InselAdventure.Trenches.spread(trenches, keys);
+                grass.renew(around.x, around.z, around.r); tallGrassView.renew(around.x, around.z, around.r);
             }
-            game.lastGroundX = 1e9; forage.refresh();
+            game.renewGround(); forage.refresh();
         }
         function digTrench() {
             const spot = digSpot(), filling = shovelMode === 2, why = trenchBlockReason(spot, filling);
@@ -516,10 +525,7 @@
                     game.riverView.move();
                     if (opened.size) {
                         trenches.rivers.clear(); trenches.survey();
-                        showTrenches(opened, riverCourses.streams.some(function (s) {
-                            const p = s.path[Math.min(s.path.length - 1, Math.round(s.front / InselAdventure.RiverCourses.STEP))];
-                            return s.front < s.length && Math.hypot(p.x - S.px, p.z - S.pz) < 90;
-                        }));
+                        showTrenches(opened, false, true);
                         clearStreamBeds();
                     }
                     if (!riverCourses.moving) {

@@ -366,7 +366,12 @@ it stands on has to be painted.
   shared with other players. Not on the beach, on steep ground, under bridges
   or where something stands or lies.
 - **Diverting rivers** (`river-courses.js`): a trench that leads from a river
-  or lake to lower ground lets the water out. It runs down the lowest way,
+  or lake to lower ground lets the water out, only through that opening and
+  only as wide as it was dug. Width times depth at its narrowest is the amount
+  of water, and that decides how deep the new course is, how far it runs over
+  untouched land before it seeps away and how much the old river gets lower: a
+  single stroke gives a rill, an arm of the river needs a real channel (numbers
+  in `data/trenches.js`, `stream`). It runs down the lowest way,
   washes out its own bed a few metres at a time, falls over steps, goes around
   trees, rocks, old places and buildings, and ends in another river, a lake,
   the sea, or seeps away in a hollow; the old river gets lower. Earth heaped
