@@ -96,3 +96,32 @@ test("every kind finds a habitat and none lives in water or on cliffs", () => {
     assert.equal(LivesOnLand.at({ height: 30, shore: 300, forest: 0.6, slope: 0.1, water: true }, 0.1), null);
     assert.deepEqual([[5, 0.1], [5, 0.5], [3.5, 0.5], [5, 0.7], [5, 0.9]].map(([depth, roll]) => LivesInSea.at(/** @type {number} */ (depth), /** @type {number} */ (roll))), ["shark", "manta", "turtle", "turtle", null]);
 });
+
+test("keeping low and wind from the animal let one sneak closer, wind to it does not", () => {
+    const r = Animals.settings("deer", Roams);
+    /* Just inside the notice distance upright and calm: it looks up. */
+    const near = r.notice * 0.9;
+    const noticed = (/** @type {any} */ player) => {
+        const a = alive("deer", { seed: 3 });
+        Object.assign(a.player, { x: a.x + near, z: a.z, speed: 3 }, player);
+        a.live(0.05);
+        return a.state === "alert" || a.state === "flee";
+    };
+    assert.equal(noticed({ noise: 1 }), true, "upright is noticed");
+    assert.equal(noticed({ noise: 0.5 }), false, "crouched is not");
+    assert.equal(noticed({ noise: 0.3 }), false, "lying is not");
+    /* Player east of the deer: wind blowing east comes from the deer and carries the scent
+       away past the player, wind blowing west carries it from the player to the deer. */
+    assert.equal(noticed({ noise: 1, wind: { x: 1, z: 0, strength: 1 } }), false, "wind from the animal");
+    assert.equal(noticed({ noise: 1, wind: { x: -1, z: 0, strength: 1 } }), true, "wind to the animal");
+    /* Farther out, only the wind to the animal gives it away. */
+    const far = r.notice * 1.2;
+    const noticedFar = (/** @type {any} */ wind) => {
+        const a = alive("deer", { seed: 3 });
+        Object.assign(a.player, { x: a.x + far, z: a.z, speed: 3, noise: 1, wind });
+        a.live(0.05);
+        return a.state === "alert" || a.state === "flee";
+    };
+    assert.equal(noticedFar({ x: 0, z: 0, strength: 0 }), false, "calm and far");
+    assert.equal(noticedFar({ x: -1, z: 0, strength: 1 }), true, "scent carried to it");
+});

@@ -22,3 +22,24 @@ test("debug chat commands parse weather and time", () => {
     assert.equal(parse("hello"), null);
     assert.equal(parse("/debugger"), null);
 });
+
+test("debug give takes the item from the catalogs and says so", () => {
+    globalThis.InselAdventure.Catalogs = { items: { arrow: { label: "Pfeil", plural: "Pfeile" } } };
+    const said = [];
+    const game = {
+        S: { inv: {}, known: [], sleeping: false, hour: 8, day: 1 },
+        sky: {},
+        toast: (msg) => said.push(msg),
+        refreshHUD: () => {},
+        debug: true
+    };
+    const commands = DebugCommands.create(game);
+    assert.equal(commands.handle("/debug give=arrow:20"), true);
+    assert.equal(game.S.inv.arrow, 20);
+    assert.deepEqual(game.S.known, ["arrow"]);
+    assert.match(said[0], /20/);
+    assert.match(said[0], /Pfeile/);
+    assert.equal(commands.handle("/debug give=banana:5"), true);
+    assert.equal(game.S.inv.banana, undefined);
+    assert.match(said[1], /give=arrow:20/);
+});

@@ -2287,7 +2287,8 @@
                 waypointReached: "Waypoint reached"
             },
             debug: {
-                help: "Debug: /debug weather=sunny|fair|overcast|fog|drizzle|rain|storm|natural, /debug time=8:30, /debug day, /debug night"
+                help: "Debug: /debug weather=sunny|fair|overcast|fog|drizzle|rain|storm|natural, /debug time=8:30, /debug day, /debug night, /debug give=arrow:20",
+                given: "Debug: +{count} {item}"
             },
             multiplayer: {
                 chatNeedsRoom: "Chat is for multiplayer: host a game at the top right or join with a room code, then Enter opens the chat line.",
