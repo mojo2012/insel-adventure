@@ -49,3 +49,16 @@ test("every dialog and every page has its place in the table, and the page has a
         assert.equal(typeof display.pad[button], "number", button);
     }
 });
+
+test("on the map A sets the waypoint, X deletes it, Y jumps there only if allowed, and the sticks move the map", () => {
+    const /** @type {any[]} */ done = [], note = (/** @type {string} */ what) => (/** @type {number[]} */ ...numbers) => done.push([what, ...numbers.map(Math.round)]);
+    let may = false;
+    const map = { place: note("place"), remove: note("remove"), jump: note("jump"), move: note("move"), canJump: () => may };
+    const menu = { game: { map }, rules: padMenu }, still = { x: 0, y: 0, lookX: 0, lookY: 0 };
+    const press = (/** @type {string} */ button, sticks = {}) => PadMenu.prototype.point.call(menu, 0.1, { ...still, ...sticks, tapped: (/** @type {string} */ one) => one === button });
+    press("a"); press("x"); press("y");
+    may = true;
+    press("y"); press(""); press("", { x: 1 }); press("", { y: 0.5 }); press("", { lookX: -1 });
+    const far = padMenu.scroll * 0.1;
+    assert.deepEqual(done, [["place"], ["remove"], ["jump"], ["move", -far, -0], ["move", -0, Math.round(-far / 4)], ["move", far, -0]]);
+});

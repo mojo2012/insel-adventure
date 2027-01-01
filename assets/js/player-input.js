@@ -18,7 +18,7 @@
         const {
             holdState, holdPress, holdRelease, armHold, clamp, camera, renderer, isBound, gameSettings, atmosphere, hungerBy, updateChunkVisibility, refreshLocalGround, player, steerBy, places, S, parts,
             TOOLS, TOOL_ORDER, initAudio, noiseBurst, sfx, toggleHelp, captureBinding, toggleSettings, toggleInventory, toggleLogbook,
-            costText, inDeepWater, equipTool, toast, pickBuildEntry, runBuildEntry, stopPlacing, takeTool, drawMinimap, toggleMap, zoomMap, setWaypoint, mapClick, teleportToWaypoint, teleportTo,
+            costText, inDeepWater, equipTool, toast, pickBuildEntry, runBuildEntry, stopPlacing, takeTool, drawMinimap, toggleMap, zoomMap, mapClick, teleportToWaypoint, teleportTo,
             refreshHUD, bowAim, bowDrawing, cancelBowDraw,
             canAim, startAim, releaseClick, workAct, releaseAim, closeFind, findOpen, toggleTorch, endFishing,
             MOVES, toggleBuild, closeStorage, footing, choiceMenuOpen, openActionMenu, closeChoiceMenu, interact, collect, startGame, togglePerf, openRestartDialog,
@@ -625,8 +625,16 @@
             window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }));
         }
         /* The menus have their own way with it: pad-menu.js. */
-        const padMenu = new InselAdventure.PadMenu({ back: pressEscape, turnPage: (/** @type {number} */ step) => game.turnPage(step), zoomMap: (/** @type {number} */ factor) => zoomMap(factor),
-            moveMap: (/** @type {number} */ x, /** @type {number} */ y) => game.minimap.moveMap(x, y) });
+        const padMenu = new InselAdventure.PadMenu({ back: pressEscape, turnPage: (/** @type {number} */ step) => game.turnPage(step), map: {
+            steer: (/** @type {boolean} */ on) => game.minimap.steerByPad(on),
+            zoom: (/** @type {number} */ factor) => zoomMap(factor),
+            move: (/** @type {number} */ x, /** @type {number} */ y) => game.minimap.moveMap(x, y),
+            hasWaypoint: () => !!S.waypoint,
+            place: () => game.minimap.placeInMiddle(),
+            remove: () => game.minimap.removeWaypoint(),
+            canJump: () => !!S.waypoint && gameSettings.debug,
+            jump: () => teleportToWaypoint()
+        } });
         function pollGamepad(dt) {
             padVec.x = 0; padVec.y = 0;
             if (!navigator.getGamepads) {
@@ -819,22 +827,7 @@
             e.stopPropagation();
             toggleMap(false);
         });
-        $("btnMapIn").addEventListener("click", function (e) {
-            e.stopPropagation(); zoomMap(1.6);
-        });
-        $("btnMapOut").addEventListener("click", function (e) {
-            e.stopPropagation(); zoomMap(1 / 1.6);
-        });
-        /* Same test teleport as F12, for fingers: straight to the red cross.
-           Both only exist in the debug mode; the buttons hide without it,
-           and the handlers refuse as well. */
-        $("btnWaypointGo").addEventListener("click", function (e) {
-            e.stopPropagation();
-            if (gameSettings.debug) {
-                teleportToWaypoint();
-            }
-        });
-        /* Any place by its numbers. */
+        /* Any place by its numbers, filled in with those of the waypoint; only in the debug mode. */
         $("mapJump").addEventListener("submit", function (e) {
             e.preventDefault();
             if (!gameSettings.debug) {
@@ -854,8 +847,7 @@
         });
         $("btnWaypointClear").addEventListener("click", function (e) {
             e.stopPropagation();
-            setWaypoint(null);
-            toast(phrase("playerInput.waypointDeleted"));
+            game.minimap.removeWaypoint();
         });
 
         window.addEventListener("resize", function () {

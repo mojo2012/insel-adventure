@@ -87,11 +87,10 @@ test("F12 teleports to the waypoint and is kept from the browser", () => {
     assert.match(app, /toggleMap\(false\)/, "the map closes on arrival");
     assert.match(app, /saveGame\("action"\)/, "the new place is saved");
     assert.match(html, /F12/, "the help says so");
-    // Fingers have no F12: the map itself carries a "Zum Kreuz" button,
-    // shown only while a cross is set, wired to the same teleport.
-    assert.match(html, /id="btnWaypointGo"[^>]*hidden>Zum Kreuz</);
-    assert.match(app, /\$\("btnWaypointGo"\)\.hidden = !S\.waypoint/);
-    assert.match(app, /\$\("btnWaypointGo"\)\.addEventListener\("click"[\s\S]{0,200}teleportToWaypoint\(\)/);
+    // Fingers have no F12: the field "Ort" holds the numbers of the cross.
+    assert.match(html, /id="mapPlace"/);
+    assert.match(app, /\$\("mapPlace"\)\.value = S\.waypoint \? IA\.MapRules\.placeText\(S\.waypoint\) : ""/);
+    assert.ok(!/btnWaypointGo|btnMapIn|btnMapOut/.test(html + app), "no buttons for zoom and cross");
 });
 
 test("the test helpers on the map live in the debug mode only", () => {
@@ -101,11 +100,9 @@ test("the test helpers on the map live in the debug mode only", () => {
     // F12 belongs to the browser again while the debug mode is off: the
     // teleport, and with it preventDefault, only runs when it is on.
     assert.match(app, /e\.code === "F12" && gameSettings\.debug/);
-    // "Zum Kreuz" and the "Ort" field stay hidden without it, and their
-    // handlers refuse as well.
-    assert.match(app, /\$\("btnWaypointGo"\)\.hidden = !S\.waypoint \|\| !debugOn\(\)/);
+    // The "Ort" field stays hidden without it, and its handler refuses as well.
     assert.match(app, /\$\("mapJump"\)\.hidden = !debugOn\(\)/);
-    assert.match(app, /if \(gameSettings\.debug\) \{\s*teleportToWaypoint\(\)/);
+    assert.match(app, /canJump: \(\) => !!S\.waypoint && gameSettings\.debug/);
     assert.match(app, /if \(!gameSettings\.debug\) \{\s*return;/);
     assert.match(html, /<form id="mapJump"[^>]*hidden>/, "hidden from the start");
     assert.match(css, /#mapJump\[hidden\] \{ display: none; \}/);

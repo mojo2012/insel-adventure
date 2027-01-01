@@ -4,7 +4,9 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
-<link rel="icon" href="data:," />
+<link rel="icon" type="image/png" sizes="32x32" href="assets/ui/favicon-32.png" />
+<link rel="icon" type="image/png" sizes="64x64" href="assets/ui/favicon.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png" />
 <title>Insel Adventure</title>
 <link rel="preload" as="image" href="assets/ui/planks.webp" fetchpriority="high" />
 <link rel="preload" as="image" href="assets/ui/map.webp" fetchpriority="high" />
@@ -651,6 +653,7 @@
 
 <div id="minimap" role="button" data-text-label="page.enlargeIslandMap">
   <canvas id="mapCanvas" width="520" height="520"></canvas>
+  <i id="mapMiddle" aria-hidden="true"></i>
   <!-- On the leather ring (assets/ui/ring.webp): directions, and the arrow to the waypoint. Units are pixels of the wide layout. -->
   <svg id="mapRing" viewBox="-128 -127 256 256" aria-hidden="true">
     <radialGradient id="lookLight" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="92"><stop offset=".1" stop-color="#fff6d8" stop-opacity=".62"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0"/></radialGradient>
@@ -666,9 +669,6 @@
   <h2 id="mapTitle" data-text="page.map"></h2>
   <span class="maplbl" id="mapLabel">M</span>
   <button class="mapBtn cross" id="btnMapClose" type="button" data-text-label="page.closeMap">✕</button>
-  <button class="mapBtn" id="btnMapIn" type="button" data-text-label="page.zoom">+</button>
-  <button class="mapBtn" id="btnMapOut" type="button" data-text-label="page.zoomOut">−</button>
-  <button class="mapBtn" id="btnWaypointGo" type="button" hidden data-text="page.cross"></button>
   <button class="mapBtn" id="btnWaypointClear" type="button" hidden data-text="page.deleteWaypoint"></button>
   <form id="mapJump" autocomplete="off" hidden>
     <label for="mapPlace" data-text="page.place"></label><input id="mapPlace" type="text" maxlength="60" enterkeyhint="go" spellcheck="false"><button type="submit" data-text="page.go"></button>

@@ -1870,7 +1870,7 @@
             stopPlacing: building.stopPlacing, takeTool: building.takeTool, drawMinimap: minimap.drawMinimap, toggleMap: minimap.toggleMap,
             zoomMap: minimap.zoomMap, get minimap() {
                 return minimap;
-            }, setWaypoint: minimap.setWaypoint, mapClick: minimap.mapClick,
+            }, mapClick: minimap.mapClick,
             teleportToWaypoint: travel.teleportToWaypoint, teleportTo: travel.teleportTo,
             refreshHUD: hud.refreshHUD, bowAim: hunting.bowAim, bowDrawing: hunting.bowDrawing,
             cancelBowDraw: hunting.cancelBowDraw,

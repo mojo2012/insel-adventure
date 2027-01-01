@@ -100,6 +100,10 @@
 #minimap.expanded #mapNotes { display: block; position: absolute; pointer-events: none; transition: opacity .25s ease; }
 #minimap.expanded.zoomed canvas#mapCanvas { cursor: move; }
 #minimap.expanded.zoomed #mapNotes { opacity: 0; }
+/* The crossing of the folds in the middle of the paper: with a gamepad the waypoint goes there. */
+#mapMiddle { display: none; }
+#minimap.expanded.byPad #mapMiddle { display: block; position: absolute; z-index: 2; box-sizing: border-box; width: 10px; height: 10px; margin: -5px 0 0 -5px; border: 1.4px solid rgba(240,222,180,.9); border-radius: 50%; background: #d3301c; pointer-events: none;
+  left: calc((100% + var(--padL) - var(--padR)) / 2); top: calc((100% + var(--mapT) - var(--padB)) / 2); }
 #mapNotes > * { position: absolute; margin: 0; }
 #mapSigns { left: 5.7%; top: 42%; }
 #mapSigns h3 { margin: 0 0 4px; font-size: 23px; }
@@ -111,6 +115,8 @@
 #minimap.expanded .mapBtn:not(#btnMapClose) { display: grid; place-items: center; position: absolute; z-index: 2; min-width: 46px; min-height: 46px; padding: 2px 12px; border: 1.6px solid var(--ink); border-radius: var(--drawn); background: rgba(196,178,136,.86); color: var(--ink); font: 700 17px/1 var(--serif); cursor: pointer; }
 #minimap.expanded .mapBtn[hidden]:not(#btnMapClose) { display: none; }
 #minimap.expanded #mapJump { position: absolute; z-index: 2; left: calc(var(--padL) + 150px); top: calc(var(--padT) + 3px); display: flex; align-items: center; gap: 8px; font: 700 17px/1 var(--serif); color: var(--ink); cursor: default; }
+#mapJump label { color: rgba(240,220,174,.9); }
+#minimap.expanded:has(#mapJump:not([hidden])) .maplbl { max-width: min(48%, calc(100% - var(--padL) - var(--padR) - 500px)); }
 #mapJump :is(input, button) { min-height: 46px; box-sizing: border-box; border: 1.6px solid var(--ink); border-radius: var(--drawn); background: rgba(196,178,136,.86); color: var(--ink); font: inherit; }
 #mapJump input { width: 150px; padding: 2px 12px; font: 16px/1.2 var(--typed); user-select: text; }
 #mapJump input::placeholder { color: var(--ink); opacity: .55; }
@@ -120,11 +126,9 @@
 #mapCoords { position: absolute; z-index: 3; pointer-events: none; padding: 3px 9px; border: 1.6px solid var(--ink); border-radius: var(--drawn); background: rgba(196,178,136,.92); color: var(--ink); font: 16px/1.25 var(--typed); white-space: nowrap; }
 #mapCoords[hidden] { display: none; }
 #minimap.expanded { --atR: calc(var(--padR) + 22px); --atB: calc(var(--padB) + 22px); }
-#btnMapIn, #btnMapOut { right: var(--atR); font-size: 26px !important; }
-#btnMapIn, #btnWaypointGo { bottom: calc(var(--atB) + 54px); }
-#btnMapOut, #btnWaypointClear { bottom: var(--atB); }
-#btnWaypointClear, #btnWaypointGo { right: calc(var(--atR) + 58px); }
-#btnWaypointGo { color: var(--red) !important; }
+#btnWaypointClear { right: var(--atR); bottom: var(--atB); }
+/* With a gamepad the line at the lower edge says what can be done (pad-menu.js). */
+#minimap.expanded.byPad :is(.mapBtn#btnWaypointClear, .maplbl, #mapCoords) { display: none; }
 #minimap.expanded .maplbl { right: calc(var(--padR) + 66px); top: calc(var(--padT) + 26px); bottom: auto; max-width: 48%; padding: 0; transform: translateY(-50%); font: 15px/1.25 var(--serif); color: rgba(240,220,174,.72); background: none; text-align: right; }
 
 /* ---------- narrow windows ---------- */
