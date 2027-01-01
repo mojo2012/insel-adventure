@@ -245,7 +245,7 @@
         input.stance.low < 0.3 && sprintHeld();
             wadeThroughGrass(dt, ilen > WALK.least, wantSprint);
             sinkIn(dt, ilen > WALK.least);
-            const sprint = wantSprint && !S.resting && S.stamina > WALK.sprint.stamina && S.thirst > WALK.sprint.thirst && InselAdventure.TallGrass.canSprint(game.grassHold) && footing.canSprint;
+            const sprint = wantSprint && !S.resting && S.stamina > WALK.sprint.stamina && InselAdventure.TallGrass.canSprint(game.grassHold) && footing.canSprint;
             if (wantSprint && ilen > WALK.least && !sprint && S.stamina <= WALK.sprint.stamina && !S.announced.stamina) {
                 S.announced.stamina = true;
                 toast(phrase("playerMovement.exhaustedCantRunTake"));
@@ -265,8 +265,6 @@
             }
             if (S.stamina < WALK.tired.below) {
                 speed *= WALK.tired.pace;
-            } else if (S.thirst < WALK.thirsty.below) {
-                speed *= WALK.thirsty.pace;
             }
             if (S.swimming) {
                 speed *= S.diving ? SWIM.pace.diving : SWIM.pace.swimming;

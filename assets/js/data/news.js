@@ -13,6 +13,18 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Verbessert", title: "Dem Pfeil nachschauen",
+            text: "Hast du einen Pfeil abgeschossen oder einen Speer geworfen, bleibt die Kamera noch zwei Sekunden seitlich stehen. So siehst du besser, wo er landet. Außerdem lässt der Lederdialog in mittelgroßen Fenstern mehr von der Insel frei und nimmt erst in schmalen die ganze Breite ein.",
+            en: { title: "Watching the arrow",
+                text: "After you have shot an arrow or thrown a spear, the camera stays at the side for two more seconds, so that you see better where it lands. The leather dialog also leaves more of the island free in windows of medium size and takes the whole width only in narrow ones." } },
+        { tag: "Verbessert", title: "Rennen kostet nur Ausdauer",
+            text: "Ob und wie schnell du rennst, hängt jetzt nur noch von deiner Ausdauer ab, nicht mehr vom Durst. Bist du hungrig oder durstig, geht die Ausdauer dafür bei allem doppelt so schnell herunter. Das gilt, sobald einer der beiden Balken warnt.",
+            en: { title: "Running only takes stamina",
+                text: "Whether and how fast you run now depends on your stamina alone, no longer on thirst. When you are hungry or thirsty, however, everything you do takes twice as much stamina. That counts as soon as one of the two bars gives its warning." } },
+        { tag: "Steuerung", title: "Rennen mit dem Stick, Auswahl auf X",
+            text: "Am Handy rennst du jetzt, indem du den Finger über den Rand des Sticks hinausziehst; der Rand leuchtet dann auf. Am Gamepad rennst du mit LT, solange du die Taste hältst. Beides macht dich auch beim Schwimmen schneller. X ist dafür auf beiden gleich: Es öffnet die Auswahl, wenn an einer Stelle mehreres möglich ist, und bleibt sonst leer. Hinter den drei Punkten und View liegen nur noch Hinsetzen, Essen und Fackel. Gesammelt wird am Gamepad nur noch mit B.",
+            en: { title: "Running with the stick, options on X",
+                text: "On a phone you now run by pulling your finger beyond the rim of the stick; the rim then shines. On a gamepad you run with LT for as long as you hold it. Both also make you swim faster. In return X is the same on both: it opens the options where several things can be done, and otherwise stays empty. Behind the three dots and View there are only sit down, eat and torch now. Collecting on a gamepad is now done with B only." } },
         { tag: "Steuerung", title: "Alle Menüs mit dem Gamepad",
             text: "Du kannst jetzt auch die Menüs mit dem Gamepad bedienen, vom Startmenü bis zum Inventar. Ein heller Rahmen wandert mit dem linken Stick oder dem Steuerkreuz von Knopf zu Knopf, A wählt aus und B führt zurück. LB und RB wechseln die Seite, LT und RT den Reiter, und mit dem rechten Stick blätterst du durch lange Texte. Auf der Karte zoomst du mit LT und RT. Was die Tasten gerade tun, steht am unteren Rand.",
             en: { title: "All menus with the gamepad",

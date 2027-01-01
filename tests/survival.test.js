@@ -14,6 +14,21 @@ test("a full player walks for three quarters of an hour before food or water run
     assert.equal(s.health, 100);
 });
 
+test("hungry or thirsty every effort takes twice the stamina, but not four times", () => {
+    const { below, times } = /** @type {any} */ (globalThis).InselAdventure.GameData.needs.weak;
+    const strain = (/** @type {number} */ hunger, /** @type {number} */ thirst) => SurvivalSystem.strain({ hunger, thirst }, 10);
+    assert.equal(times, 2);
+    assert.equal(strain(below, below), 10 * SurvivalSystem.EFFORT);
+    assert.equal(strain(below - 1, 100), 2 * strain(100, 100));
+    assert.equal(strain(100, below - 1), 2 * strain(100, 100));
+    assert.equal(strain(0, 0), 2 * strain(100, 100));
+});
+
+test("running asks for stamina alone", () => {
+    const moves = require("node:fs").readFileSync(__dirname + "/../assets/js/player-movement.js", "utf8");
+    assert.doesNotMatch(moves, /S\.(thirst|hunger)/);
+});
+
 test("all effort of the game goes through one place", () => {
     const app = require("./app-source.js").appSource;
     assert.equal((app.match(/S\.stamina - /g) || []).length, 1);

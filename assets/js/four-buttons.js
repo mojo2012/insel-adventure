@@ -3,8 +3,7 @@
  *
  * Both press the same four places here. Which command stands on a place depends on what the
  * player is doing (situations in data/four-buttons.js); a fifth button, "…" on the screen and
- * View on the gamepad, puts what else can be done here and what is needed less often on the same
- * four places until one is chosen. Every choice (openChoiceMenu) shows its entries here, too.
+ * View on the gamepad, puts what is needed less often on the same four places until one is chosen. Every choice (openChoiceMenu) shows its entries here, too.
  *
  * A command: icon (a drawing of LeatherIcons), label, optionally can (does it do anything now?),
  * ready (it shines), press and release; both get the source, "touch" or "padKey".
@@ -30,10 +29,10 @@
         const { PickedInCrown, treeCan } = InselAdventure.WildAbilities, { Digs } = InselAdventure.ToolAbilities;
         const { GivesLight } = InselAdventure.ItemAbilities, { Shines } = InselAdventure.RelicAbilities, HoldAction = InselAdventure.HoldAction;
         const ICONS = InselAdventure.LeatherIcons;
-        /* page: of the open choice; fromDots: it was opened with "…", and the general page follows it. */
-        let page = 0, fromDots = false, more = false, diving = false, rising = false;
-        /* X: running, since when it is pressed (0: let go of), and whether one has moved since. */
-        let running = false, runPressed = 0, ran = false;
+        /* page: of the open choice; more: "…" put the general page on the places. */
+        let page = 0, more = false, diving = false, rising = false;
+        /* Is there more than one thing to choose from here? Looked up now and then (DATA.looks). */
+        let choices = false, looked = -Infinity;
         /** What each source keeps pressed, by source and place. @type {Map<string, any>} */
         const held = new Map();
 
@@ -121,18 +120,6 @@
                     }
                 }
             },
-            run: {
-                icon: () => "run", label: () => S.swimming ? phrase("fourButtons.faster") : phrase("fourButtons.run"), ready: () => running,
-                press: function () {
-                    running = !running; ran = false; runPressed = performance.now();
-                },
-                release: function () {
-                    if (performance.now() - runPressed > DATA.tap) {
-                        running = false;
-                    }
-                    runPressed = 0;
-                }
-            },
             jump: {
                 icon: () => "jump", label: () => stance.low > 0 ? phrase("fourButtons.getUp") : phrase("fourButtons.jump"),
                 press: () => game.jump()
@@ -182,7 +169,10 @@
             },
             eat: { icon: () => "eat", label: () => phrase("fourButtons.eat"), press: () => game.eat() },
             rest: { icon: () => "rest", label: () => phrase("fourButtons.sitDown"), press: () => game.toggleRest() },
-            choice: { icon: () => "choice", label: () => phrase("fourButtons.choice"), press: () => game.openActionMenu() }
+            choice: {
+                missing: () => !SITUATIONS.climbing() && !choices,
+                icon: () => "choice", label: () => phrase("fourButtons.choice"), press: () => game.openActionMenu()
+            }
         };
 
         /** The command on a place, or null. @param {string} place @returns {any} */
@@ -214,28 +204,13 @@
         function releaseAll(source) {
             PLACES.forEach((place) => release(place, source));
         }
-        /** "…": what else can be done here, page by page, then the general page, then the usual one. */
+        /** "…": the next page of an open choice, round in a circle; else the general page and back. */
         function turnPage() {
             if (game.buttonChoice) {
-                if (pageFollows()) {
-                    page++;
-                } else if (fromDots) {
-                    game.closeChoiceMenu(); more = true;
-                } else {
-                    page = 0;
-                }
-                return;
+                page = pageFollows() ? page + 1 : 0;
+            } else {
+                more = !more && !busy();
             }
-            if (more || busy()) {
-                more = false; return;
-            }
-            page = 0;
-            fromDots = !SITUATIONS.placing() && !SITUATIONS.siting() && game.actionsHere().length > 1;
-            if (fromDots) {
-                game.openActionMenu();
-            }
-            fromDots = !!game.buttonChoice;
-            more = !fromDots;
         }
         /** Aiming, climbing and sitting leave no room for anything else. */
         function busy() {
@@ -249,7 +224,10 @@
             const choosing = !!game.buttonChoice;
             more = more && !busy() && !choosing;
             if (!choosing) {
-                page = 0; fromDots = false;
+                page = 0;
+            }
+            if (performance.now() - looked > DATA.looks) {
+                looked = performance.now(); choices = game.actionsHere().length > 1;
             }
             buttons.forEach(function (button) {
                 const command = commandAt(button.place), can = !!command && (!command.can || command.can());
@@ -266,7 +244,7 @@
                 /** @type {HTMLElement} */ (button.el.querySelector(".says")).textContent = label;
             });
             const dark = S.torch <= 0 && (places.daylight() < DATA.dusk || game.isNight()) && hasLight();
-            const dots = choosing ? pageFollows() || page > 0 || fromDots ? "" : "empty" : busy() ? "empty" : more ? "open" : dark ? "ready" : "";
+            const dots = choosing ? pageFollows() || page > 0 ? "" : "empty" : busy() ? "empty" : more ? "open" : dark ? "ready" : "";
             if (moreButton.dataset.page !== dots) {
                 moreButton.dataset.page = dots;
                 moreButton.className = "fourBtn " + dots;
@@ -295,16 +273,6 @@
 
         return {
             press, release, releaseAll, turnPage, refresh, choiceText,
-            /** Every picture: who stands still again after running, stops running. @param {boolean} moving */
-            step: function (moving) {
-                if (!moving && ran && !runPressed) {
-                    running = false;
-                }
-                ran = running && (ran || moving);
-            },
-            get running() {
-                return running;
-            },
             get diving() {
                 return diving;
             }, get rising() {

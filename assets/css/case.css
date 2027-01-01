@@ -13,7 +13,7 @@ body {
   --leather: radial-gradient(120% 120% at 50% 35%, transparent 45%, rgba(0,0,0,.5)), url(../ui/leather.webp);
   --edge: 0 0 0 2px #140a05, inset 0 2px 1px rgba(255,220,170,.22), inset 0 -3px 5px rgba(0,0,0,.6), 0 22px 50px rgba(0,0,0,.65);
   --brass: linear-gradient(#f3cd88, #c48d45); --gold: #ffc24d; --cream: #f0dcae; --press: rgba(0,0,0,.33);
-  --caseW: min(1130px, calc(var(--W) - 110px)); --caseH: min(690px, calc(var(--H) - 40px));
+  --caseW: min(1130px, calc(var(--W) - 60px), max(560px, calc(var(--W) * .76))); --caseH: min(690px, calc(var(--H) - 40px));
   --tab: min(82px, calc((var(--caseH) - 34px) / 7));
   --caseX: calc((var(--W) - var(--caseW)) / 2 + var(--tab) * .28); --caseY: calc((var(--H) - var(--caseH)) / 2);
   /* On the body, not on :root: only there a turned phone has its --W and --H. The seam, and how far the writing stays away from the edge. */
@@ -419,9 +419,17 @@ body.menuOpen :is(#hudLeft) { visibility: hidden; }
   #minimap.expanded #btnMapClose { top: var(--padT); }
 }
 
-/* ---------- narrow windows: the parts below each other ---------- */
-@media (max-width: 860px) and (min-height: 521px) and (orientation: landscape), (min-width: 901px) and (max-aspect-ratio: 1/1) {
-  body { --caseW: calc(var(--W) - 60px); --caseH: min(900px, calc(var(--H) - 24px)); --tab: min(56px, calc((var(--caseH) - 34px) / 7)); --padR: 22px; }
+/* Windows of medium size: the tabs get a row of their own. */
+@media (max-width: 1400px) and (min-height: 521px) and (orientation: landscape) {
+  .dlgHead { flex-wrap: wrap; }
+  .tabs { order: 1; flex: 1 0 100%; }
+  #buildPanel .pageR, #invDetail { grid-template-columns: 72px minmax(0, 1fr); }
+  #buildDrawing, #invDetail .dIcon { width: 72px; height: 72px; }
+}
+
+/* ---------- narrow windows: the parts below each other. Only under 620px does the dialog take the whole width (--caseW above). ---------- */
+@media (max-width: 1050px) and (min-height: 521px) and (orientation: landscape), (min-width: 901px) and (max-aspect-ratio: 1/1) {
+  body { --caseH: min(900px, calc(var(--H) - 24px)); --tab: min(56px, calc((var(--caseH) - 34px) / 7)); --padR: 22px; }
   .case { padding: 26px; }
   .dlgHead { flex-wrap: wrap; }
   .dlgHead h2 { font-size: 26px; }
@@ -438,6 +446,8 @@ body.menuOpen :is(#hudLeft) { visibility: hidden; }
   .storageHead { display: none; }
   .storageRow { grid-template-columns: 1fr 1fr; gap: 4px 8px; }
   .storageItem { grid-column: 1 / -1; }
+}
+@media (max-width: 620px) and (min-height: 521px) and (orientation: landscape) {
   #menuOverlay { justify-items: center; padding-left: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .invSlot.bump { animation: none; } }

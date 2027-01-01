@@ -20,6 +20,8 @@
 
         hunger: { always: 0.045, walking: 0.024, sprinting: 0.085, climbing: 0.06, hanging: 0.02, jump: 0.25 },
         thirst: { always: 0.052, midday: { hours: [10, 16.5], more: 0.022 }, walking: 0.02, sprinting: 0.032 },
+        /* Hungry or thirsty: one of the two below this. The bar warns, and everything takes so many times the stamina. */
+        weak: { below: 22, times: 2 },
         /* Health lost while one of them is empty; again: above this the warning may come once more. */
         empty: { hunger: 1.1, thirst: 0.9, again: 35 },
         /* Stamina while standing still; thirsty: below this times so much. */

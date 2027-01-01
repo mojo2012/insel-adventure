@@ -203,7 +203,7 @@
             const code = boundCode(id); return !!(code && input.keys[code]);
         }
         function sprintHeld() {
-            if (input.four.running) {
+            if (input.runs) {
                 return true;
             }
             const code = boundCode("sprint");
@@ -230,7 +230,7 @@
         /* Everything that costs strength or makes hungry goes through these two;
            how much of it counts is set in SurvivalSystem. */
         function tire(amount) {
-            S.stamina = clamp(S.stamina - amount * IA.SurvivalSystem.EFFORT, 0, 100);
+            S.stamina = clamp(S.stamina - IA.SurvivalSystem.strain(S, amount), 0, 100);
         }
         function hungerBy(amount) {
             S.hunger = clamp(S.hunger - amount * IA.SurvivalSystem.NEED, 0, 100);
@@ -2215,7 +2215,6 @@
                 /* Pushing straight at a steep, continuous wall grabs hold instead
                    of walking; everything else walks, works and settles as before. */
                 moving = movement.walk(dt);
-                input.four.step(moving.wants);
                 work.stepAction(dt, moving.wants);
                 resting.stepResting(dt);
                 fatalFall = movement.settleBody(dt, tNow);

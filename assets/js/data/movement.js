@@ -24,8 +24,8 @@
         walk: {
             least: 0.05,         // of the joystick, less is standing still
             /* Below this one cannot run; again: above it the warning may come once more. */
-            sprint: { stamina: 16, thirst: 8, again: 42 },
-            tired: { below: 18, pace: 0.62 }, thirsty: { below: 12, pace: 0.85 },
+            sprint: { stamina: 16, again: 42 },
+            tired: { below: 18, pace: 0.62 },
             wading: 0.58, aiming: 0.35,          // pace
             bush: 0.68,          // share of the pace that the thickest bush takes
             tires: { walking: 0.55, sprinting: 2.7, uphill: 0.85 },

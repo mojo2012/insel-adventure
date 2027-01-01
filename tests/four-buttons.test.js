@@ -71,25 +71,15 @@ test("on land: A jumps, B acts and collects, Y ducks and then lies down", () => 
     assert.equal(does("b"), "interact:padKey");
 });
 
-test("X runs while it is held, and after a tap until one stands still", (/** @type {any} */ t) => {
-    const { four } = start({}), tap = all.GameData.fourButtons.tap;
-    let now = 1000;
-    t.mock.method(performance, "now", () => now);
-    const press = (/** @type {number} */ long) => {
-        four.press("x", "touch"); now += long; four.step(true); four.release("x", "touch");
-    };
-    four.press("x", "touch"); four.step(false);
-    assert.equal(four.running, true, "pressed before walking");
-    now += tap * 3; four.step(true); four.release("x", "touch");
-    assert.equal(four.running, false, "held");
-    press(tap / 2); four.step(true);
-    assert.equal(four.running, true, "tapped");
-    four.step(false);
-    assert.equal(four.running, false, "stood still");
-    press(tap / 2); press(tap / 2);
-    assert.equal(four.running, false, "tapped again");
-    now += tap; four.press("x", "touch"); four.release("x", "touch"); four.step(false); four.step(false);
-    assert.equal(four.running, true, "tapped while standing: waits for the first step");
+test("X is the choice where there is one, and else empty", () => {
+    const { four, does, page } = start({});
+    four.refresh();
+    assert.equal(page["four-x"].className, "fourBtn empty");
+    assert.equal(does("x"), "");
+    const tree = start({}, { actionsHere: () => [{}, {}] });
+    tree.four.refresh();
+    assert.equal(tree.page["four-x"].querySelector(".says").textContent, "fourButtons.choice");
+    assert.equal(tree.does("x"), "openActionMenu");
 });
 
 test("in the water Y dives and A surfaces for as long as they are held", () => {
@@ -169,7 +159,7 @@ function atTree(names, state) {
 
 test("a choice stands on A, X and Y, and B leaves it", () => {
     const { four, does, page, done, game } = atTree(["fell", "prune", "bark"]);
-    four.turnPage(); four.refresh();
+    four.refresh(); does("x"); four.refresh();
     assert.equal(page["four-x"].querySelector(".says").textContent, "prune");
     assert.equal(page["four-y"].className, "fourBtn off", "not possible now");
     assert.match(four.choiceText(), /Tree.*<b>A<\/b><span>why fell.*<b>X<\/b><span>why prune.*off"><b>Y<\/b><span>why bark/);
@@ -177,24 +167,25 @@ test("a choice stands on A, X and Y, and B leaves it", () => {
     assert.ok(game.buttonChoice, "what is not possible leaves the choice open");
     does("x");
     assert.deepEqual([done.join(), game.buttonChoice], ["prune", null]);
-    four.turnPage(); does("b");
+    does("x"); does("b");
     assert.deepEqual([done.join(), game.buttonChoice], ["prune", null]);
     assert.equal(four.choiceText(), "");
 });
 
-test("the dots turn the pages of a choice and end at the general page", () => {
+test("the dots turn the pages of a choice round in a circle", () => {
     const { four, does, page, done, game } = atTree(["fell", "prune", "bark", "climb"]);
-    four.turnPage(); four.turnPage(); four.refresh();
+    game.openActionMenu(); four.turnPage(); four.refresh();
     assert.equal(page["four-a"].querySelector(".says").textContent, "climb");
     assert.equal(page["four-x"].className, "fourBtn empty");
     four.turnPage(); four.refresh();
-    assert.equal(game.buttonChoice, null);
-    assert.equal(does("x"), "eat");
+    assert.equal(page["four-a"].querySelector(".says").textContent, "fell");
     four.turnPage(); does("a");
-    assert.equal(done.join(), "fell", "the next choice begins at its first page");
+    assert.equal(done.join(), "climb");
+    four.refresh(); game.openActionMenu(); does("a");
+    assert.equal(done.join(), "climb,fell", "the next choice begins at its first page");
 });
 
-test("a choice that B opened has no general page behind it", () => {
+test("a choice of one page needs no dots", () => {
     const { four, page, game } = atTree(["fell", "prune"]);
     game.openActionMenu(); four.refresh();
     assert.equal(page["four-more"].className, "fourBtn empty");

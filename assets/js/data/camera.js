@@ -23,8 +23,9 @@
         hides: 0.75,             // closer than this the figure is not drawn
 
         /* Aiming: back, to the right, high; ahead: point it looks at, looks: its height, more or less by aiming up or down;
-           nearest: beside a wall; ground: at least above it; seconds in and out. */
-        aiming: { back: 3.4, right: 2.9, high: 2.15, ahead: 8, looks: 1.30, tilt: 3.0, nearest: 0.7, ground: 0.55, in: 0.38, out: 0.30 },
+           nearest: beside a wall; ground: at least above it; seconds in and out;
+           watches: seconds it stays there after the shot, to see where it lands. */
+        aiming: { back: 3.4, right: 2.9, high: 2.15, ahead: 8, looks: 1.30, tilt: 3.0, nearest: 0.7, ground: 0.55, in: 0.38, out: 0.30, watches: 2 },
 
         /* The own eyes, chosen by themselves where there is no room: squeezed: with less room for the camera than this, roomy: until there is this much
            again; roof: lower than this. */

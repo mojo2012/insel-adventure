@@ -443,8 +443,8 @@
             }, 0);
         }
         /* ================= The left button does what E does =================
-           It interacts and never collects; collecting is F, the collect
-           button on touch and LT on a gamepad.
+           It interacts and never collects; collecting is F, and B of the
+           four buttons on touch and on a gamepad.
            Weapons draw and loose; everything else works from where the player
            stands (see act() in work-moves.js). While the mouse is captured the
            press counts at once. Otherwise the same button also looks around by
@@ -615,9 +615,10 @@
         /* What A, B, X and Y do, on the screen and on a gamepad: four-buttons.js. */
         const four = InselAdventure.FourButtons.create(Object.create(game, Object.getOwnPropertyDescriptors({ jump, lowerStance, stance })));
         /* Gamepad: left stick and the pad walk, right stick looks, A, B, X, Y and View are the
-           buttons of the screen, LT collects as well (F), RT aims, LB/RB cycle the tools, Start is Esc.
+           buttons of the screen, LT runs while it is held, RT aims, LB/RB cycle the tools, Start is Esc.
            Any gamepad activity switches to autofocus, like keys and touch. */
         const padVec = { x: 0, y: 0 };
+        let padRuns = false, joyRuns = false;   // the trigger is held, the joystick is pulled beyond its rim
         let padButtons = [];
         function pressEscape() {
             window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }));
@@ -639,7 +640,7 @@
                 }
             }
             if (!pad) {
-                four.releaseAll("padKey"); holdRelease("collectPad"); return;
+                four.releaseAll("padKey"); padRuns = false; return;
             }
             function axis(n) {
                 const v = pad.axes[n] || 0;
@@ -667,7 +668,7 @@
             const menuOpen = !!padMenu.open();
             padMenu.step(dt, { x, y, lookX: rx, lookY: ry, used, tapped: (/** @type {string} */ button) => tapped(PAD[button] ?? PAD.four[button]) });
             if (S.mode !== "playing" || menuOpen || padMenu.open()) {
-                four.releaseAll("padKey"); holdRelease("collectPad"); padButtons = pressed; return;
+                four.releaseAll("padKey"); padRuns = false; padButtons = pressed; return;
             }
             padVec.x = x; padVec.y = y;
             if (rx || ry) {
@@ -682,11 +683,7 @@
           bowAim.source === "pad") {
                 releaseAim();
             }
-            if (pressed[6]) {
-                holdPress("collectPad");
-            } else {
-                holdRelease("collectPad");
-            }
+            padRuns = !!pressed[PAD.run];
             if (tapped(PAD.more)) {
                 four.turnPage();
             }
@@ -698,9 +695,7 @@
                     four.release(place, "padKey");
                 }
             });
-            if (tapped(6)) {
-                collect(); armHold();
-            } else if (tapped(11)) {
+            if (tapped(11)) {
                 game.ownEyes.toggle();
             } else if (tapped(4) || tapped(5)) {
                 const owned = TOOL_ORDER.filter(function (t) {
@@ -731,6 +726,12 @@
             }
             knobEl.style.transform = "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px))";
             joyVec.x = dx / max; joyVec.y = dy / max;
+            const rules = InselAdventure.GameData.display.joystick;
+            joyRun(len > r.width / 2 * (joyRuns ? rules.walks : rules.runs));
+        }
+        /** The rim shines while one runs. @param {boolean} on */
+        function joyRun(on) {
+            joyRuns = on; joyEl.classList.toggle("runs", on);
         }
         joyEl.addEventListener("pointerdown", function (e) {
             setInputMode("touch");
@@ -748,7 +749,7 @@
             if (e.pointerId !== joyPointer) {
                 return;
             }
-            joyPointer = null; joyVec.x = 0; joyVec.y = 0;
+            joyPointer = null; joyVec.x = 0; joyVec.y = 0; joyRun(false);
             knobEl.style.transform = "translate(-50%,-50%)";
         }
         joyEl.addEventListener("pointerup", joyEnd);
@@ -876,10 +877,12 @@
             }, stance, getUp, stepStance, mouseFollowsDialogs, padVec, pollGamepad, followLook, joyVec,
             get joyPointer() {
                 return joyPointer;
-            }, four,
+            }, four, get runs() {
+                return padRuns || joyRuns;
+            },
             /** What turns the camera along behind the figure, or null: only with the gamepad, not while aiming or through the own eyes. */
             get chase() {
-                return steering === "gamepad" && !bowDrawing() && !game.ownEyes.on && !game.ownEyes.wanted ? chase : null;
+                return steering === "gamepad" && !bowDrawing() && !(bowAim && bowAim.watching > 0) && !game.ownEyes.on && !game.ownEyes.wanted ? chase : null;
             },
             /** Are the four buttons on the screen? The same condition as in the styles of index.html. */
             get fourShown() {

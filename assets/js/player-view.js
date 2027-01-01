@@ -79,9 +79,13 @@
             const room = places.inside(S.px, S.pz, S.py);
             return !!room && (!room.roof || room.roof - S.py < EYES.roof);
         }
+        /** Aiming bow or spear, or looking after the shot. */
+        function overShoulder() {
+            return !!hunting && (hunting.bowAim.draw.drawing || hunting.bowAim.watching > 0);
+        }
         function updateOwnEyes(dt) {
-            /* Nothing flips the view while bow or spear are aimed. */
-            if (hunting && hunting.bowAim.draw.drawing) {
+            /* Nothing flips the view while bow or spear are aimed, and until one has seen where the shot went. */
+            if (overShoulder()) {
                 return;
             }
             const tight = tightRoom();
@@ -177,7 +181,7 @@
             /* Aiming bow or spear is never through the eyes, even when the
                player chose that view: the camera slides over the shoulder
                instead (chaseCam), and the eyes return after the shot. */
-            if (hunting && hunting.bowAim.draw.drawing) {
+            if (overShoulder()) {
                 outside(); return;
             }
             if (slowOrbit || !ownEyes.share) {
@@ -269,8 +273,11 @@
             if (slowOrbit && !reducedMotion) {
                 S.yaw += dt * CAMERA.menu;
             }
-            const aiming = !slowOrbit && hunting && hunting.bowAim.draw.drawing &&
-        S.mode === "playing";
+            if (hunting) {
+                const over = climbing.climb || S.swimming || S.skid || S.resting || hunting.bowAim.draw.drawing;
+                hunting.bowAim.watching = over ? 0 : Math.max(0, hunting.bowAim.watching - dt);
+            }
+            const aiming = !slowOrbit && overShoulder() && S.mode === "playing";
             aimSide = clamp(aimSide + (aiming ? dt / AIMING.in : -dt / AIMING.out), 0, 1);
             const aimBlend = smooth(0, 1, aimSide);
             /* Inside a hut the camera moves closer; while diving it follows

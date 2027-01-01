@@ -20,7 +20,8 @@ fish, or dive down and search the bottom yourself.
 
 Watch your health, hunger, thirst and stamina. Hunger and thirst sink slowly and
 strength lasts long; both are set in one place (`SurvivalSystem.NEED` and
-`EFFORT` in `core.js`). Drink directly from
+`EFFORT` in `core.js`). Running depends on stamina alone; who is hungry or thirsty
+loses stamina twice as fast at everything (`weak` in `data/needs.js`). Drink directly from
 rivers, lakes, wells and seep pits you dug yourself (seawater does not help — the game only says
 so when you actually try to drink or fill your vessel in the sea,
 never just for approaching, wading, swimming or diving), carry water in a
@@ -928,7 +929,7 @@ shows the frame rate averaged over half-second windows.
 | Middle mouse button | Capture the mouse to look around without holding a button; again or Esc releases it. Dialogs release it while they are open |
 | Left click | Does what E does, from where the player stands (E steps up to the target); held it repeats the work, dragging looks around instead. Bow and spear: a click draws and looses, holding aims |
 | Mouse wheel | Camera distance (starts at 6.7 m, nearest 4 m); all the way in: first-person view |
-| Gamepad | Left stick move as seen from the camera, which turns along in curves (pulled back, the figure runs towards it); right stick look (goes before the turning along, which returns 3 s after the last use), A jump, B action and collect in one (E and F), X run (held, or tapped once until standing still), Y crouch; what they do in the water, climbing, building and aiming stands in `data/four-buttons.js`. a choice (G, a pit, a bed, a piece of the base) stands on A, X and Y instead of in its panel, B leaves it; View opens the choice, turns its pages and then puts sit down, eat and torch on the same four; LT collect, RT aim, LB/RB cycle tools; autofocuses like keys and touch. In menus: left stick or cross go from button to button, A chooses, B leads back, LB/RB pages, LT/RT tabs (on the map: zoom), right stick scrolls or moves the map; text fields and key bindings need a keyboard |
+| Gamepad | Left stick move as seen from the camera, which turns along in curves (pulled back, the figure runs towards it); right stick look (goes before the turning along, which returns 3 s after the last use), A jump, B action and collect in one (E and F), X the choice (G) where more than one thing is possible, Y crouch; what they do in the water, climbing, building and aiming stands in `data/four-buttons.js`. a choice (G, a pit, a bed, a piece of the base) stands on A, X and Y instead of in its panel, B leaves it; View turns its pages, and else puts sit down, eat and torch on the same four; LT run while held, RT aim, LB/RB cycle tools; autofocuses like keys and touch. In menus: left stick or cross go from button to button, A chooses, B leads back, LB/RB pages, LT/RT tabs (on the map: zoom), right stick scrolls or moves the map; text fields and key bindings need a keyboard |
 | E | Interact (collecting is F, see below): chop, dig, drink, open cabinet or chest, smash boulder, sleep (at a mat, bed, hut or house it opens the sleep-duration dialog, by day or night); at a dug hole it opens the pit menu (plant fruit / dig for water / fill the pit in / cancel, number keys choose, Esc leaves); cast/reel the fishing rod; mine a steep rock face with the hammer; draw and loose the bow and wind up and throw the spear (hold/release, white flight-path line with landing ring), thrust the spear at close game, cut reeds/tall grass with the sickle, prune branches or cut grass with the machete, small-dig with the trowel; cut birch bark with the knife at a birch; make birch glue at a campfire; fire bricks at a furnace; make charcoal at a kiln; smelt and forge at a forge; smoke fish, meat and crab at a smokehouse; boil salt at a salt pan; lay a fish trap in shallow water with an empty hand (emptying it is F); grill, fry in the pan or bake bread at a campfire (`E` asks when several dishes are possible); till and sow with the hoe, harvest grain and mow tall grass with the scythe; search the seabed while diving; on a palm it harvests coconuts in the crown and never slides down; at a lying trunk it cuts off one segment with the equipped axe or saw |
 | G | Choice menu where more than one action is possible; on a trunk it offers harvesting (palms), deliberately sliding down, leaning a ladder on or taking it down again (also at a rock face, stacked on high rock), and up in the crown tying or untying a rope |
 | S / arrow down (while climbing) | Climb down slowly; on a palm this, G, or the touch descend button is the way down, never E |
@@ -951,10 +952,10 @@ shows the frame rate averaged over half-second windows.
 | Shift | Sprint (uses stamina) |
 | Space | Jump; at walking pace you land on stones, stumps and lying trunks up to about 1.2 m, a sprint carries you across; in front of a ledge (up to about 2.9 m) you grab its edge and pull yourself up |
 
-On touch devices: virtual joystick (bottom left) to move, swipe to look
+On touch devices: virtual joystick (bottom left) to move, pulled beyond its rim to run (`joystick` in `data/display.js`), swipe to look
 around, tap the tool belt to equip hand/tools, use the icon rail beside the map
 for building, inventory and the plan panel, and the on-screen shortcut
-buttons (right) for jumping, the context action (which also collects), running and crouching;
+buttons (right) for jumping, the context action (which also collects), the choice and crouching;
 while swimming, extra "Tauchen"/"Auftauchen" buttons dive and rise, and
 while a building piece is chosen, "Bauen", "Drehen", "Anderes Teil" and
 "Fertig" take their place; while climbing a trunk a "Hinunterrutschen" button (plus "Auswahl")

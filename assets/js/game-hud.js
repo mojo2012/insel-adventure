@@ -43,10 +43,10 @@
             $("healthFill").style.width = clamp(S.health, 0, 100) + "%";
             $("hungerRow").style.setProperty("--level", String(clamp(S.hunger, 0, 100)));
             $("healthRow").classList.toggle("low", S.health < 30);
-            $("hungerRow").classList.toggle("low", S.hunger < 22);
+            $("hungerRow").classList.toggle("low", S.hunger < InselAdventure.GameData.needs.weak.below);
             $("thirstRow").style.setProperty("--level", String(clamp(S.thirst, 0, 100)));
             $("staminaFill").style.width = clamp(S.stamina, 0, 100) + "%";
-            $("thirstRow").classList.toggle("low", S.thirst < 22);
+            $("thirstRow").classList.toggle("low", S.thirst < InselAdventure.GameData.needs.weak.below);
             $("staminaRow").classList.toggle("low", S.stamina < 20);
             const breathRow = $("breathRow");
             if (breathRow) {

@@ -326,8 +326,8 @@
         let invVitalsShown = "";
         function updateInvVitals() {
             const values = [
-                ["invHealth", S.health, 30], ["invHunger", S.hunger, 22],
-                ["invThirst", S.thirst, 22], ["invStamina", S.stamina, 20]
+                ["invHealth", S.health, 30], ["invHunger", S.hunger, InselAdventure.GameData.needs.weak.below],
+                ["invThirst", S.thirst, InselAdventure.GameData.needs.weak.below], ["invStamina", S.stamina, 20]
             ];
             const sig = values.map(function (v) {
                 return Math.round(v[1]);

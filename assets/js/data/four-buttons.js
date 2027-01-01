@@ -2,7 +2,7 @@
  * Insel Adventure - data: the four buttons A, B, X and Y, the same on a gamepad and on the screen.
  *
  * Every place keeps its meaning: B does what is in front, also collecting; A leads up or out,
- * Y down, X is speed. What it does right now is named here as a command of four-buttons.js.
+ * Y down, X is what else can be done. What it does right now is named here as a command of four-buttons.js.
  */
 (function (global) {
     "use strict";
@@ -20,8 +20,8 @@
             { when: "more", a: "rest", b: "back", x: "eat", y: "torch" },
             { when: "placing", a: "done", b: "act", x: "turn", y: "otherPart" },
             { when: "siting", a: "cancel", b: "act" },
-            { when: "swimming", a: "rise", b: "act", x: "run", y: "dive" },
-            { when: "always", a: "jump", b: "act", x: "run", y: "duck" }
+            { when: "swimming", a: "rise", b: "act", y: "dive" },
+            { when: "always", a: "jump", b: "act", x: "choice", y: "duck" }
         ],
         /* Drawings (LeatherIcons in tool-icons.js) for B: by the kind of S.nearAction, else by the tool in hand, else the hand. */
         kinds: {
@@ -39,7 +39,7 @@
         notes: ["place", "site"],
         /* From this daylight down (0 deep in a cave, 1 outside) and at night "…" shines when there is a light to take out. */
         dusk: 0.4,
-        /* X let go of within so many milliseconds was a tap: one runs on until standing still or the next tap. Held longer, one runs while it is held. */
-        tap: 350
+        /* So many milliseconds pass before X looks again whether there is anything to choose from here. */
+        looks: 200
     };
 })(typeof window !== "undefined" ? window : globalThis);
