@@ -20,7 +20,7 @@
     }
     const MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
     const { stream: STREAM, schools: SCHOOLS, scuttles: SCUTTLES, places: PLACES, finds: FINDS, grab: GRAB } = InselAdventure.GameData.seaLife;
-    const { steer: STEER, flee: FLEE } = SCHOOLS;
+    const { steer: STEER, flee: FLEE, shallows: SHALLOWS } = SCHOOLS, WADING = Object.assign({}, STEER, SHALLOWS.steer);
 
     function create(THREE, opts) {
         const scene = opts.scene;
@@ -34,7 +34,7 @@
             return a + rnd() * (b - a);
         }
 
-        const Animals = InselAdventure.Animals, { Grabbed, Schools, Scuttles } = InselAdventure.AnimalAbilities;
+        const Animals = InselAdventure.Animals, { Grabbed, Netted, Schools, Scuttles } = InselAdventure.AnimalAbilities;
         const Wilds = InselAdventure.Wilds, { LiesAtShore, Gives, between } = InselAdventure.WildAbilities, SHORE = InselAdventure.GameData.finds.shore;
         /** A random number out of [from, to] of the data. */
         function within(pair) {
@@ -68,7 +68,7 @@
             mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
             mesh.frustumCulled = false;
             root.add(mesh);
-            return { kind: one.kind, set: one.ability.settings, grab: Animals.settings(one.kind, Grabbed), mesh: mesh, phase: phase, used: 0 };
+            return { kind: one.kind, set: one.ability.settings, grab: Animals.settings(one.kind, Grabbed), net: Animals.settings(one.kind, Netted), mesh: mesh, phase: phase, used: 0 };
         });
         let schools = [];
         /** So many are around the player. @param {any} set of a kind */
@@ -92,15 +92,15 @@
                 return depth >= minDepth && depth <= maxDepth ? { x: x, z: z, depth: depth } : null;
             });
         }
-        /** @param {any} shoal */
-        function makeSchool(shoal, cx, cz, single) {
-            const FISH = shoal.set;
+        /** @param {any} shoal @param {number} cx @param {number} cz @param {boolean} single @param {boolean} [shallow] stays where one can wade */
+        function makeSchool(shoal, cx, cz, single, shallow) {
+            const FISH = shoal.set, away = shallow ? SHALLOWS.away : FISH.away, deep = shallow ? SHALLOWS.depth : single ? [FISH.single, FISH.depth[1]] : FISH.depth;
             /* Schools need water under the whole orbit, not just the centre:
                a centre in a lake with dry bank inside the orbit radius put
                fish over the shore. */
-            const spot = pointNear(cx, cz, FISH.away[0], FISH.away[1], 42, function (x, z) {
+            let spot = pointNear(cx, cz, away[0], away[1], 42, function (x, z) {
                 const depth = waterDepthAt(x, z);
-                if (depth < (single ? FISH.single : FISH.depth[0]) || depth > FISH.depth[1]) {
+                if (depth < deep[0] || depth > deep[1]) {
                     return null;
                 }
                 if (!single) {
@@ -113,6 +113,10 @@
                 }
                 return { x: x, z: z, depth: depth };
             });
+            if (!spot && shallow) {
+                /* No shore here: it waits out of sight until the player comes to one, see update(). */
+                spot = { x: cx + STREAM.far * 2, z: cz, depth: 0 };
+            }
             if (!spot) {
                 return null;
             }
@@ -132,7 +136,7 @@
             return {
                 x: spot.x, z: spot.z, heading: rnd() * Math.PI * 2,
                 speed: within(FISH.speed), turnSeed: rnd() * 100,
-                fleeX: 0, fleeZ: 0, fleeUntil: 0, fish: fish, single: !!single, shoal: shoal
+                fleeX: 0, fleeZ: 0, fleeUntil: 0, fish: fish, single: !!single, shallow: !!shallow, shoal: shoal
             };
         }
         function rebuildSchools(cx, cz) {
@@ -142,6 +146,11 @@
                 let i, s;
                 for (i = 0; i < counts.schools; i++) {
                     s = makeSchool(shoal, cx, cz, false); if (s) {
+                        schools.push(s);
+                    }
+                }
+                for (i = 0; i < counts.shallows; i++) {
+                    s = makeSchool(shoal, cx, cz, false, true); if (s) {
                         schools.push(s);
                     }
                 }
@@ -411,9 +420,10 @@
 
         /* ---------- behaviour ---------- */
         let streamTimer = 0;
-        let lastPlayer = { x: spawn.x, z: spawn.z };
+        let lastPlayer = { x: spawn.x, z: spawn.z }, now = 0;   // now: seconds, of the last picture
 
         function steerSchool(school, dt, t, player) {
+            const WAY = school.shallow ? WADING : STEER;
             let fleeing = t < school.fleeUntil;
             let dx = school.x - school.fleeX, dz = school.z - school.fleeZ;
             const playerDist = Math.hypot(school.x - player.x, school.z - player.z);
@@ -434,21 +444,21 @@
                lake disc turns straight back to deep water, and a step that
                would beach the centre is never taken, fleeing or not. */
             school.depth = waterDepthAt(school.x, school.z);
-            const aheadX = school.x + Math.sin(desired) * STEER.ahead;
-            const aheadZ = school.z + Math.cos(desired) * STEER.ahead;
+            const aheadX = school.x + Math.sin(desired) * WAY.ahead;
+            const aheadZ = school.z + Math.cos(desired) * WAY.ahead;
             const aheadDepth = waterDepthAt(aheadX, aheadZ);
-            const beached = school.depth < STEER.beached;
-            if (beached || aheadDepth < STEER.depth[0] || aheadDepth > STEER.depth[1]) {
-                const look = beached ? STEER.out : STEER.look;
+            const beached = school.depth < WAY.beached;
+            if (beached || aheadDepth < WAY.depth[0] || aheadDepth > WAY.depth[1]) {
+                const look = beached ? WAY.out : WAY.look;
                 let best = null, bestScore = -Infinity;
-                for (let k = 0; k < STEER.headings; k++) {
-                    const h = k / STEER.headings * Math.PI * 2;
+                for (let k = 0; k < WAY.headings; k++) {
+                    const h = k / WAY.headings * Math.PI * 2;
                     const px = school.x + Math.sin(h) * look;
                     const pz = school.z + Math.cos(h) * look;
                     const d = waterDepthAt(px, pz);
-                    const score = beached ? d : -Math.abs(d - STEER.best) -
+                    const score = beached ? d : -Math.abs(d - WAY.best) -
             Math.abs(((h - desired + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * 0.4;
-                    if (d > STEER.way && score > bestScore) {
+                    if (d > WAY.way && score > bestScore) {
                         bestScore = score; best = h;
                     }
                 }
@@ -647,7 +657,7 @@
         }
 
         function update(dt, t, player) {
-            lastPlayer = player;
+            lastPlayer = player; now = t;
             /* Respawned static finds reappear without a cell change. */
             let anyExpired = false;
             Object.keys(collected).forEach(function (id) {
@@ -665,8 +675,8 @@
                 /* Keep life around the player: relocate far schools to water
                    near the player when there is any, drop them otherwise. */
                 schools.forEach(function (school) {
-                    if (Math.hypot(school.x - player.x, school.z - player.z) > STREAM.far) {
-                        const spot = waterPointNear(player.x, player.z, STREAM.away[0], STREAM.away[1], STREAM.depth[0], STREAM.depth[1]);
+                    if (Math.hypot(school.x - player.x, school.z - player.z) > (school.shallow ? SHALLOWS : STREAM).far) {
+                        const { away, depth } = school.shallow ? SHALLOWS : STREAM, spot = waterPointNear(player.x, player.z, away[0], away[1], depth[0], depth[1]);
                         if (spot) {
                             school.x = spot.x; school.z = spot.z;
                         }
@@ -822,6 +832,43 @@
             }
             return pickup.type;
         }
+        /* ---------- Catching with the landing net (gathering.js) ---------- */
+        /** Closest fish the net could reach, by the numbers of its kind; accept(x, z) may refuse a direction. @param {number} x @param {number} z @param {any} accept @param {"reach" | "hoop"} way */
+        function underNet(x, z, accept, way) {
+            let /** @type {any} */ best = null, least = Infinity;
+            schools.forEach(function (school) {
+                const net = school.shoal.net;
+                if (!net) {
+                    return;
+                }
+                school.fish.forEach(function (fish) {
+                    const d = Math.hypot(fish.x - x, fish.z - z);
+                    if (d >= Math.min(least, net[way]) || now < fish.hiddenUntil || waterDepthAt(fish.x, fish.z) < SCHOOLS.wet ||
+                        waterLevelAt(fish.x, fish.z) - fish.y > GRAB.net || accept && !accept(fish.x, fish.z)) {
+                        return;
+                    }
+                    least = d;
+                    best = { kind: school.shoal.kind, fish: fish, school: school, x: fish.x, y: fish.y, z: fish.z };
+                });
+            });
+            return best;
+        }
+        const swarm = {
+            /** @param {number} x @param {number} z @param {any} accept */
+            nearest: (x, z, accept) => underNet(x, z, accept, "reach"),
+            /** The net comes down at a place: the fish under it, or null. @param {number} x @param {number} z */
+            net(x, z) {
+                const got = underNet(x, z, null, "hoop");
+                if (got) {
+                    collect(got, nowHours, now);
+                }
+                return got;
+            },
+            /** @param {number} x @param {number} z @param {number} reach */
+            startle(x, z, reach) {
+                scatterFish(x, z, reach, false, now);
+            }
+        };
         /** Hidden seabed find type for a successful blind search. */
         function hiddenFindType(x, z) {
             const where = classifyFind(x, z) === "rocky" ? "rocky" : "elsewhere";
@@ -896,6 +943,7 @@
             scatterFish: scatterFish,
             nearestPickup: nearestPickup,
             collect: collect,
+            swarm: swarm,
             hiddenFindType: hiddenFindType,
             serializeCollected: serializeCollected,
             restoreCollected: restoreCollected,

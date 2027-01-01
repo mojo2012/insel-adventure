@@ -1125,6 +1125,8 @@
 
 <button id="updateNotice" type="button" hidden data-text="page.newVersionReload"></button>
 <div id="fade"></div>
+<!-- What the buttons of a gamepad do in the open menu (pad-menu.js). -->
+<div id="padHints" hidden></div>
 <div id="errBox"></div>
 
 <script src="assets/js/texts.js"></script>
@@ -1135,6 +1137,9 @@
 <script src="assets/js/data/news.js"></script>
 <script src="assets/js/changelog.js"></script>
 <script src="assets/js/settings.js"></script>
+<script src="assets/js/data/memory.js"></script>
+<script src="assets/js/load-guard.js"></script>
+<script src="assets/js/light-edition.js"></script>
 <script src="assets/js/claude-link.js"></script>
 <script src="assets/js/webgpu-start.js"></script>
 <script>document.write(InselAdventure.WebGpu.active ? '<script src="assets/three.webgpu.min.js"><\/script>' : '<script src="assets/three.min.js"><\/script>');</script>
@@ -1169,6 +1174,7 @@
 <script src="assets/js/data/camera.js"></script>
 <script src="assets/js/data/display.js"></script>
 <script src="assets/js/data/four-buttons.js"></script>
+<script src="assets/js/data/pad-menu.js"></script>
 <script src="assets/js/landscape.js"></script>
 <script src="assets/js/data/small-animals.js"></script>
 <script src="assets/js/entity.js"></script>
@@ -1315,12 +1321,11 @@
 <script src="assets/js/relics/aurora.js"></script>
 <script src="assets/js/catalogs.js"></script>
 <script src="assets/js/core.js"></script>
-<script src="assets/js/photo-textures.js"></script>
+<script>document.write(InselAdventure.LightEdition.photoTag());</script>
 <script src="assets/js/photo-scans.js"></script>
 <script src="assets/js/mesh-tools.js"></script>
 <script src="assets/gltf-loader.min.js"></script>
-<script src="assets/models/models.js"></script>
-<script src="assets/scenes/scenes.js"></script>
+<script>document.write(InselAdventure.LightEdition.tags());</script>
 <script src="assets/js/model-packing.js"></script>
 <script src="assets/js/far-shapes.js"></script>
 <script src="assets/js/model-store.js"></script>
@@ -1435,6 +1440,7 @@
 <script src="assets/js/smooth-look.js"></script>
 <script src="assets/js/chase-camera.js"></script>
 <script src="assets/js/four-buttons.js"></script>
+<script src="assets/js/pad-menu.js"></script>
 <script src="assets/js/player-input.js"></script>
 <script src="assets/js/save-game.js"></script>
 <script src="assets/js/action-menu.js"></script>

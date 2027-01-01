@@ -21,7 +21,7 @@
     /* ---------- The whole ---------- */
     /**
      * o: { terrain, scenes (files of assets/scenes by place), models (ModelStore), nature, sandMap, mossTop, quality, ground(x, z),
-     * shrubGeometry, doors (uniform for the ground shader),
+     * memory (see data/memory.js), shrubGeometry, doors (uniform for the ground shader),
      * tree: { geo, bark, leaves(colour), wind(material, strength, height) },
      * wind(): { blow, x, z } strength and direction right now }.
      */
@@ -68,16 +68,37 @@
             });
         });
 
-        function build(cave) {
-            cave.built = true;
-            const geometry = Parts.caveGeometry(THREE, cave.field, (low ? 0.6 : 0.36) * (cave.field.plan.large ? 1.25 : 1)), mesh = new THREE.Mesh(geometry, rock());
+        /** The rock of a cave and what is painted on it. */
+        function raiseWalls(/** @type {any} */ cave) {
+            const cell = (o.memory.caveCell || (low ? 0.6 : 0.36)) * (cave.field.plan.large ? 1.25 : 1);
+            const geometry = Parts.caveGeometry(THREE, cave.field, cell), mesh = new THREE.Mesh(geometry, rock());
             mesh.castShadow = mesh.receiveShadow = true;
             cave.root.add(mesh);
+            cave.walls = [mesh].concat(cave.scene.paintings.map(function (/** @type {any} */ p) {
+                const painting = Parts.decal(THREE, geometry, p.at, p.rot, p.width, p.height, Parts.paintingMaterial(THREE, p.picture));
+                painting.castShadow = false;
+                cave.inside.add(painting);
+                return painting;
+            }));
+        }
+        /** Gives the memory of the walls back. */
+        function dropWalls(/** @type {any} */ cave) {
+            cave.walls.forEach(function (/** @type {any} */ mesh, /** @type {number} */ i) {
+                mesh.removeFromParent();
+                mesh.geometry.dispose();
+                if (i) {   // the rock is the same material everywhere
+                    if (mesh.material.map) {
+                        mesh.material.map.dispose();
+                    }
+                    mesh.material.dispose();
+                }
+            });
+            cave.walls = null;
+        }
+        function build(cave) {
+            cave.built = true;
             const inside = cave.inside = new THREE.Group(), scene = cave.scene;
             inside.add(scene.group);
-            scene.paintings.forEach(function (p) {
-                inside.add(Parts.decal(THREE, geometry, p.at, p.rot, p.width, p.height, Parts.paintingMaterial(THREE, p.picture)));
-            });
             const field = cave.field, place = cave.place;
             scene.veins.forEach(function (/** @type {any} */ v) {
                 const p = field.toWorld(v.x, v.z), q = field.toWorld(v.x + v.nx, v.z + v.nz);
@@ -515,7 +536,12 @@
                 }
                 checked = { x: x, z: z };
                 caves.forEach(function (c) {
-                    const d = Math.hypot(c.place.x - x, c.place.z - z);
+                    const d = Math.hypot(c.place.x - x, c.place.z - z), within = o.memory.caves;
+                    if (within && c.built && !c.walls && d < within[0] + c.field.reach) {
+                        raiseWalls(c);
+                    } else if (within && c.walls && d > within[1] + c.field.reach) {
+                        dropWalls(c);
+                    }
                     c.root.visible = d < (low ? 260 : 900);
                     if (c.inside) {
                         c.inside.visible = d < (c.field.plan.large ? 130 : 80);
@@ -538,13 +564,17 @@
                     }
                 }
             },
-            /** Builds everything; called once while the game loads. */
-            buildAll: function () {
-                caves.forEach(function (c) {
+            /** Builds everything; called once while the game loads. pause: lets the browser clear away what the last cave left over, a few hundred megabytes in all. @param {() => Promise<void>} pause */
+            buildAll: async function (pause) {
+                for (const c of caves) {
                     if (!c.built) {
                         build(c);
+                        if (!o.memory.caves) {
+                            raiseWalls(c);
+                            await pause();
+                        }
                     }
-                });
+                }
                 const face = o.nature.rockMaterial(0x8d877b, o.mossTop, { object: false, mossScale: 0.45 });
                 face.vertexColors = true;
                 buildCliff(face);

@@ -75,7 +75,8 @@
             }
             const give = cmd.give;
             if (give) {
-                const items = (InselAdventure.GameData || {}).items || {};
+                /* The item classes and their names live in the catalogs, not in the game data. */
+                const items = (InselAdventure.Catalogs || {}).items || {};
                 const key = Object.keys(items).find(function (/** @type {string} */ k) {
                     return give && k.toLowerCase() === give.item;
                 });
@@ -86,6 +87,8 @@
                 if (Array.isArray(S.known) && S.known.indexOf(key) < 0) {
                     S.known.push(key);
                 }
+                const name = give.count === 1 ? items[key].label : items[key].plural;
+                toast(phrase("debug.given", { count: give.count, item: name || key }));
             }
             if (cmd.weather) {
                 sky.forced = cmd.weather === "natural" ? null : cmd.weather;

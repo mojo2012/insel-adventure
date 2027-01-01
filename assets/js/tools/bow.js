@@ -13,7 +13,7 @@
         static id = "bow";
         static model = "tools/bow";
         static reach = 20;
-        static grip = [-0.6, 1.2];
+        static grip = [-0.6, 1.9];
         static abilities = [
             new Craft({ cost: { branch: 3, reed: 2 }, craftTime: 4 }),
             new Shoots({ missile: "arrow", speed: [15, 36], range: 70, damage: 45, unaware: 1.7, stamina: 2, dots: 1, sound: 1500 })

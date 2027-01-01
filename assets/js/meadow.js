@@ -129,7 +129,8 @@
                                 share += cfg.soft[id] * smooth(0.25, 0.7, _softAt[id]);
                             }
                         }
-                        if ((i + 0.5) / set.items.length < share && Math.abs(groundH(wx + 1.2, wz) - h) < cfg.slope && !(game.oldPaths && game.oldPaths.cover(wx, wz) > 0.2) &&
+                        const { oldPaths } = game;
+                        if ((i + 0.5) / set.items.length < share && Math.abs(groundH(wx + 1.2, wz) - h) < cfg.slope && !(oldPaths && oldPaths.cover(wx, wz) > 0.2) &&
                 !clearings.some(function (c) {
                     return c.covers ? c.covers(wx, wz) : Math.hypot(c.x - wx, c.z - wz) < c.r;
                 })) {
@@ -225,9 +226,13 @@
             });
             return out;
         }
-        /** The ground with the banks of the old paths. */
+        /** @type {any} */
+        let paths = null;
+        /** The ground with the banks of the old paths. Asked for so often that the paths are kept: WebKit
+            at times reads undefined from the getter when it is asked that quickly. */
         function bankedGroundH(x, z) {
-            return game.oldPaths.groundAt(x, z);
+            paths = paths || game.oldPaths;
+            return paths.groundAt(x, z);
         }
         /* ================= Grass blades ================= */
         /** Ground colour and cover between the terrain vertices. */
@@ -245,7 +250,9 @@
             out.tall = smooth(-0.35, 0.6, vnoise(x * 0.045 + 3.1, z * 0.045 + 8.7));
             /* Marram grass in small clumps on the upper beach. */
             out.dune = 0;
-            if (waterDepthAt(x, z) > 0.02 || game.sights && game.sights.lava.plan.singed(x, z) || game.resources.nodeCells && game.resources.nodeCovers(x, z) || game.places && game.places.bare(x, z) || rockNear(x, z, -0.6) || game.cliffs.crags && game.cliffs.crags.covers(x, z, groundH(x, z), 0.15) || game.riverside.bridgeNear(x, z, 0.1)) {
+            /* What is not built yet is read once: Safari sometimes finds places at the first look and not at the second. */
+            const { sights, places, cliffs: { crags } } = game;
+            if (waterDepthAt(x, z) > 0.02 || sights && sights.lava.plan.singed(x, z) || game.resources.nodeCells && game.resources.nodeCovers(x, z) || places && places.bare(x, z) || rockNear(x, z, -0.6) || crags && crags.covers(x, z, groundH(x, z), 0.15) || game.riverside.bridgeNear(x, z, 0.1)) {
                 out.meadow = 0; return;
             }
             if (at(game.groundAttrs, 1) > 0.3 && out.meadow < 0.6) {

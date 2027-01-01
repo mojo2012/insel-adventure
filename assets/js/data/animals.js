@@ -60,6 +60,11 @@
            new way, turned: radians off it at which they first turn, back: seconds they step back out of a corner,
            slower: share of their walk then, nearly: metres to the water that will do when others stand in between. */
         around: { births: 24, ways: 9, ahead: 0.6, goes: 1.6, turned: 0.35, back: 1.5, slower: 0.5, nearly: 6 },
+        /* Sneaking up: how far an animal notices somebody also depends on stance (data/movement.js
+           noise: upright 1, crouched 0.5, lying 0.3) and on the wind carrying the scent.
+           scent: share added or taken off the notice distance at full wind (1 = gale, data/weather.js)
+           when it blows straight from the player to the animal, or straight the other way. */
+        sneaking: { scent: 0.5 },
         ponds: {
             square: 24, fresh: 0.35, shallow: [0.25, 0.45], deep: [2.2, 1.5], flow: [0.022, 0.008], bank: [9, 4],
             leaves: [10, 35], leaf: [0.15, 0.34], pink: 0.3, flowers: 0.24

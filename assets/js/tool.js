@@ -358,7 +358,8 @@
         }
     }
 
-    /** Shoots something else, an arrow. */
+    /** Shoots something else, an arrow. Its model has the lines "stringUp" and "stringDown", each from its end of the bow
+        to the middle, and the point "nocked" where the missile lies. */
     class Shoots extends Weapon {
     /** @override */
         static fields = Object.assign({}, Weapon.fields, { missile: f.text() });   // an item, and a model of that name in assets/models/tools

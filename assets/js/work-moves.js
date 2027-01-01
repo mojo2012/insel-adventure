@@ -80,7 +80,7 @@
             }
             return true;
         }
-        /* Holding E or F (the touch action button for E, gamepad A or LT) repeats the work
+        /* Holding E or F (the touch action button for E, gamepad B) repeats the work
            it started - sawing, chopping, hammering, gathering - once the running movement
            is free again, while the same kind of target stays in reach with
            the same tool. Release, tool switch, dialog and walking stop it;

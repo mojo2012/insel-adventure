@@ -81,7 +81,9 @@ test("every shared name is defined somewhere", () => {
 });
 
 test("every script of the game is loaded by index.html", () => {
-    const page = require("./page-source.js").html, dir = path.join(__dirname, "..", "assets/js");
+    const dir = path.join(__dirname, "..", "assets/js");
+    /* Which photographs are loaded says the light edition. */
+    const page = require("./page-source.js").html + fs.readFileSync(path.join(dir, "light-edition.js"), "utf8");
     const missing = fs.readdirSync(dir).filter((f) => f.endsWith(".js") && !page.includes("assets/js/" + f));
     assert.deepEqual(missing, []);
 });

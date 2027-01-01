@@ -106,8 +106,9 @@
         palm: [1.6, 3], pineBark: [1.2, 4]
     };
     /** The small scans as textures, made when first asked for. */
-    function Surfaces(pixels) {
-        this.pixels = pixels; this.made = {};
+    /** @param {any} pixels @param {number} size */
+    function Surfaces(pixels, size) {
+        this.pixels = pixels; this.size = size; this.made = {};
     }
     /** { map, bump, mean: linear mean colour } of a kind. */
     Surfaces.prototype.get = function (THREE, kind) {
@@ -123,7 +124,7 @@
             n++;
         }
         return (this.made[kind] = {
-            map: tools.dataTexture(THREE, data[0], SMALL, SMALL, true), bump: tools.dataTexture(THREE, data[1], SMALL, SMALL, false),
+            map: tools.dataTexture(THREE, data[0], this.size, this.size, true), bump: tools.dataTexture(THREE, data[1], this.size, this.size, false),
             mean: sum.map(function (v) {
                 return v / n;
             })
@@ -220,15 +221,17 @@
     }
     function pixels(url, size) {
         return draw(url, size, size).then(function (canvas) {
-            return /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d")).getImageData(0, 0, size, size).data;
+            const data = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d")).getImageData(0, 0, size, size).data;
+            canvas.width = canvas.height = 0;   // else a phone keeps its memory for a good while
+            return data;
         });
     }
-    const LARGE = ["meadow", "litter", "sand", "gravel", "rock", "bark"], SMALL = 512;
+    const LARGE = ["meadow", "litter", "sand", "gravel", "rock", "bark"];
     /**
      * Resolves to { size, leaves (LeafStamps), surfaces (Surfaces), meadow, litter, sand, gravel,
      * bark, barkHeight, rock, rockMask, mud (light in the colour, height in alpha; mudSize) } or null.
      */
-    function load(size) {
+    function load(size, things = size) {
         const data = InselAdventure.PhotoTextureData;
         if (!data) {
             return Promise.resolve(null);
@@ -237,15 +240,20 @@
             return name !== "leaves";
         });
         let sheet = null;
-        return draw(data.leaves[0], SHEET[0], SHEET[1]).then(function (canvas) {
+        return draw(data.leaves[0], SHEET[0], SHEET[1]).then(async function (canvas) {
             sheet = canvas;
-            return Promise.all(names.map(function (name) {
-                return Promise.all(data[name].map(function (url) {
-                    return pixels(url, LARGE.indexOf(name) < 0 ? SMALL : size);
-                }));
-            }));
+            /* One after the other: every picture is in memory three times until it is unpacked. */
+            const /** @type {Uint8ClampedArray[][]} */ pairs = [];
+            for (const name of names) {
+                const /** @type {Uint8ClampedArray[]} */ pair = [];
+                for (const url of data[name]) {
+                    pair.push(await pixels(url, LARGE.indexOf(name) < 0 ? things : size));
+                }
+                pairs.push(pair);
+            }
+            return pairs;
         }).then(function (pairs) {
-            const out = { size: size, leaves: new LeafStamps(sheet), mudSize: SMALL }, small = {};
+            const out = { size: size, leaves: new LeafStamps(sheet), mudSize: things }, small = {};
             names.forEach(function (name, i) {
                 if (LARGE.indexOf(name) < 0) {
                     small[name] = pairs[i].map(function (a) {
@@ -256,7 +264,7 @@
                 }
             });
             small.rock = [out.rock];
-            InselAdventure.PhotoScans.surfaces = out.surfaces = new Surfaces(small);
+            InselAdventure.PhotoScans.surfaces = out.surfaces = new Surfaces(small, things);
             out.mud = combine(small.mud[0], small.mud[1], 0);
             out.rockMask = rockMask(pairs[names.indexOf("rock")][1], size);
             out.barkHeight = new Uint8Array(pairs[names.indexOf("bark")][1]);

@@ -122,7 +122,7 @@
                 } else {
                     push(trunkPart, stands, turn, trunkW, trunkH, trunkW, trunkCol);
                 }
-                const byRock = !!game.cliffs && game.cliffs.crags.near(entry.x, entry.z, 3.2);
+                const { cliffs } = game, byRock = !!cliffs && cliffs.crags.near(entry.x, entry.z, 3.2);
                 const mound = game.moundAt(function (x, z) {
                     return self.terrain.groundHeightAt(x, z);
                 }, entry.x, entry.z, trunkW, byRock ? Infinity : 0);
@@ -193,13 +193,15 @@
                 return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
             }
             excluded(x, z) {
+                /* Read once, see sampleGround in meadow.js. */
+                const { oldPaths, cliffs } = game;
                 if (game.riverside.riverCourses && game.riverside.riverCourses.streams.length && game.riverside.riverCourses.inStream(x, z, 0.3)) {
                     return true;
                 }
-                if (typeof game.oldPaths !== "undefined" && game.oldPaths && game.oldPaths.keepsFree(x, z)) {
+                if (oldPaths && oldPaths.keepsFree(x, z)) {
                     return true;
                 }
-                if (game.cliffs && game.cliffs.crags.near(x, z, 1.4)) {
+                if (cliffs && cliffs.crags.near(x, z, 1.4)) {
                     return true;
                 }
                 /* The lava has swallowed what stood in it; on ash nothing grows. */
@@ -336,7 +338,7 @@
                         const timber = Wilds.settings(form.kind, Timber);
                         const hp = InselAdventure.TreeAgeRules.hitsFor(ageFactor, timber.hits);
                         /* Beside the lava only a charred trunk is left, and it burns. */
-                        const burnt = !!game.lava && game.lava.plan.edge(spot.x, spot.z) < InselAdventure.LavaContact.BURNS;
+                        const { lava } = game, burnt = !!lava && lava.plan.edge(spot.x, spot.z) < InselAdventure.LavaContact.BURNS;
                         if (burnt) {
                             form = InselAdventure.TreeSpecies.BARE;
                         }

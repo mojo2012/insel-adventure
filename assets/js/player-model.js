@@ -66,6 +66,8 @@
         /* Tools: equipped in the right hand, otherwise stowed. */
         parts.handTools = {};
         parts.beltTools = {};
+        const /** @type {Record<string, any>} */ strings = {};   // of what shoots
+        Object.assign(parts, { strings });
         file.traverse(function (o) {
             if (o.name.indexOf("hold-") !== 0) {
                 return;
@@ -81,6 +83,12 @@
             held.visible = stowed.visible = false;
             parts.handTools[type] = held;
             parts.beltTools[type] = stowed;
+            const shoots = InselAdventure.Tools.skill(type, InselAdventure.ToolAbilities.Shoots);
+            if (shoots) {
+                const nocked = tool.part("nocked");
+                nocked.add(options.models.piece("tools/" + shoots.missile).group);
+                strings[type] = { up: tool.part("stringUp"), down: tool.part("stringDown"), nocked: nocked, rest: nocked.position.z };
+            }
             if (InselAdventure.Tools.skill(type, InselAdventure.ToolAbilities.Fishes)) {
                 parts.rodTip = tool.part("tip");
                 parts.rodIdleLine = tool.part("idleLine");

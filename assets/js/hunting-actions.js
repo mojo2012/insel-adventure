@@ -85,7 +85,8 @@
            when game stands close in front (interaction-prompt). */
         const /** @type {any} */ bowAim = {
             draw: new InselAdventure.BowAim.Draw(), source: null, kind: null, weapon: null,
-            elevation: 0.05, releasedAt: 0, loose: false
+            elevation: 0.05, releasedAt: 0, loose: false,
+            watching: 0   // seconds the camera still looks after the shot (player-view.js)
         };
         function bowDrawing() {
             return bowAim.draw.drawing;
@@ -282,6 +283,7 @@
             }
             const kind = bowAim.kind, weapon = bowAim.weapon, itself = weapon.missile === kind;
             const shot = aimShot(performance.now() / 1000);
+            const drawn = bowAim.draw.power;
             bowAim.draw.release();
             bowAim.source = null;
             bowAim.kind = null;
@@ -296,9 +298,13 @@
                 tire(weapon.settings.loose);
                 beginAction("throw", { x: S.px + Math.sin(S.face),
                     z: S.pz + Math.cos(S.face), r: 0.4, stay: true }, null);
+                if (game.playerAction) {
+                    game.playerAction.t = InselAdventure.PlayerAnimation.aimedAt(drawn);   // the arm is back already
+                }
             }
             S.face = Math.atan2(shot.dir.x, shot.dir.z);
             noiseBurst(0.12, weapon.settings.sound + 300, 0.14);
+            bowAim.watching = InselAdventure.GameData.camera.aiming.watches;
             const p = launchProjectile(weapon.missile,
                 shot.speed, shot.velocity, shot.from);
             if (itself) {

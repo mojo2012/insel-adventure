@@ -44,7 +44,7 @@
     }
 
     /**
-     * game: scene, models, material, terrain, groundH(x, z), softGround(), clearings(x, z, r), colours(x, z, wet), few: draws a quarter.
+     * game: scene, models, material, terrain, groundH(x, z), softGround(), clearings(x, z, r), colours(x, z, wet), few: draws only half of them.
      * @param {any} THREE @param {any} game
      */
     function create(THREE, game) {

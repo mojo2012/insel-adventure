@@ -202,3 +202,12 @@ test("aiming slides the camera over the shoulder, easing both ways", () => {
     // Still never first person.
     assert.ok(!view.includes("bowAim.share"));
 });
+
+test("after the shot the camera stays at the side for two seconds, after giving up it does not", () => {
+    const read = (/** @type {string} */ f) => require("node:fs").readFileSync(__dirname + "/../" + f, "utf8");
+    const shots = read("assets/js/hunting-actions.js"), view = read("assets/js/player-view.js");
+    assert.match(read("assets/js/data/camera.js"), /watches: 2 /);
+    assert.equal(shots.split("bowAim.watching = ").length, 2, "only a shot starts it");
+    assert.match(shots.slice(shots.indexOf("function releaseAim")), /bowAim\.watching = [\s\S]*?launchProjectile/);
+    assert.match(view, /const aiming = !slowOrbit && overShoulder\(\)/);
+});

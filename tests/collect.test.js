@@ -1,6 +1,6 @@
 "use strict";
 /* Collecting is its own verb: F on the keyboard (rebindable, in the
-   settings), B of the four buttons on the screen and on a gamepad, and LT.
+   settings), and B of the four buttons on the screen and on a gamepad.
    No action has a touch button of its own (see four-buttons.test.js). */
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -17,7 +17,7 @@ test("no touch button of its own for any action", () => {
     }
     assert.ok(input.includes('isBound("collect", e.code)'), "its own key");
     assert.ok(!input.includes('isBound("eat"'), "no eat key any more");
-    assert.ok(input.includes("tapped(6)"), "LT collects on a gamepad");
+    assert.ok(!input.includes("tapped(6)"), "LT runs on a gamepad");
     const app = require("./app-source.js").appSource;
     assert.ok(app.includes("collect: actions.collect"), "the game hands collect to the input");
 });

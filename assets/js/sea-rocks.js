@@ -18,6 +18,7 @@
     /** Blocks, reefs and foam are only a few pixels beyond this distance (m). */
     const SMALL_FAR = 750;
     const SECTORS = 12;
+    const ROUND = 26, ROUND_SMALL = 14;   // corners of a ring of foam: around large rocks, around those on the beach
     const SURF = 4;   // metres of foam around a wreck
 
     /** How far a rock reaches at the height of the sea, y = 0: a function of the angle around it. */
@@ -170,8 +171,8 @@
         });
         const rocks = plan(options.world), matrix = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
 
-        function foamRing(sector, x, z, turn, width, edge) {
-            const soup = foams[sector] = foams[sector] || { pos: [], uv: [], col: [], nor: [], idx: [] }, n = 26, first = soup.pos.length / 3;
+        function foamRing(sector, x, z, turn, width, edge, /** @type {number} */ corners = ROUND) {
+            const soup = foams[sector] = foams[sector] || { pos: [], uv: [], col: [], nor: [], idx: [] }, n = corners, first = soup.pos.length / 3;
             for (let k = 0; k <= n; k++) {
                 const a = k / n * 6.28319, r = edge(a), c = Math.cos(a - turn), s = Math.sin(a - turn);
                 [[0.80, 1], [1.04, 0.95], [1 + width / r, 0]].forEach(function (band) {
@@ -246,9 +247,9 @@
         });
         /* Foam around other things out there: { x, z, turn, long, wide } (half axes), reach: how wide the foam is. */
         (options.surf || []).forEach(function (s) {
-            foamRing(Math.floor((Math.atan2(s.z, s.x) / 6.28319 + 0.5) * SECTORS) % SECTORS, s.x, s.z, s.turn, s.reach || SURF, function (a) {
+            foamRing(Math.floor((Math.atan2(s.z, s.x) / 6.28319 + 0.5) * SECTORS) % SECTORS, s.x, s.z, s.turn, s.reach || SURF, function (/** @type {number} */ a) {
                 return 1 / Math.hypot(Math.cos(a) / s.long, Math.sin(a) / s.wide);
-            });
+            }, s.reach ? ROUND_SMALL : ROUND);
         });
         Object.keys(buckets).forEach(function (key) {
             const bucket = buckets[key], mesh = new THREE.InstancedMesh(bucket.shape, material, bucket.list.length);
@@ -266,7 +267,10 @@
             group.add(mesh);
         });
         Object.keys(foams).forEach(function (key) {
-            const soup = foams[key], g = MeshTools.bufferGeometry(THREE, { position: soup.pos, normal: soup.nor, uv: soup.uv, color: soup.col }, soup.idx, { color: 4 });
+            const soup = foams[key];
+            /* The lists are large and would stay in memory as long as the sea. */
+            delete foams[key];
+            const g = MeshTools.bufferGeometry(THREE, { position: soup.pos, normal: soup.nor, uv: soup.uv, color: soup.col }, soup.idx, { color: 4 });
             const mesh = new THREE.Mesh(g, foamMaterial);
             mesh.renderOrder = 3;
             g.computeBoundingSphere();

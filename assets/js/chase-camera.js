@@ -1,10 +1,11 @@
 /**
- * Insel Adventure - with the gamepad the camera turns along and stays behind the figure.
+ * Insel Adventure - with the gamepad the camera turns along with the figure.
  *
- * The left stick is meant as seen from the camera. Aslant or to the side the figure walks a curve and
- * the camera comes round with it. Pulled back, the figure turns about: from then on the way counts as it
- * was seen before, so that it walks on straight while the camera swings behind it. Standing still the
- * camera arrives behind the figure, unless the right stick turns it; then it stays as it was put.
+ * The left stick is meant as seen from the camera, always. Aslant or to the side the figure walks a curve
+ * and the camera comes round with it; straight ahead and straight back it does not turn: pulled back, the
+ * figure runs towards the camera, which draws back before it. Who stands still for a while gets the camera
+ * behind the figure, gently. The right stick goes before all of that: as long as it is used, and a while
+ * after, the camera is the player's alone.
  */
 (function (global) {
     "use strict";
@@ -14,43 +15,32 @@
     const MathUtils = InselAdventure.MathUtils;
 
     class ChaseCamera {
-        /** @param {{ curve: number, about: number, sideways: number, rate: number, most: number, there: number }} rules data/camera.js */
+        /** @param {{ curve: number, hand: number, rest: number, rate: number, most: number, there: number }} rules data/camera.js */
         constructor(rules) {
             this.rules = rules;
-            /** Where the camera looked when the stick was pulled back. @type {number | null} */
-            this.before = null;
-            this.arriving = false;   // it still has to come behind the figure
+            this.hand = 0;           // seconds the camera still belongs to the player
+            this.rest = 0;           // seconds the figure still has to stand
+            this.due = false;        // the camera still has to come behind the figure
+            this.arriving = false;   // and is on its way there
         }
-        /** A piece of the way over there. @param {number} angle @param {number} dt */
-        towards(angle, dt) {
-            const most = this.rules.most * dt;
-            return MathUtils.clamp(angle * (1 - Math.exp(-dt * this.rules.rate)), -most, most);
-        }
-        /**
-         * The figure walks. from: the direction the stick is meant from; yaw: where the camera looks now.
-         * @param {number} dt seconds @param {number} yaw @param {number} right of the stick, -1 to 1 @param {number} ahead
-         */
-        walk(dt, yaw, right, ahead) {
-            const aside = Math.atan2(right, ahead), away = Math.abs(aside);
-            if (this.before === null && away > this.rules.about) {
-                this.before = yaw;
-            } else if (this.before !== null && away < this.rules.sideways) {
-                this.before = null;
-            }
-            const from = this.before === null ? yaw : this.before, left = MathUtils.turn(yaw, from - aside);
-            this.arriving = true;
-            return { from, yaw: yaw + (this.before === null ? left * this.rules.curve * Math.min(1, Math.hypot(right, ahead)) * dt : this.towards(left, dt)) };
+        /** The figure walks: where the camera looks now. @param {number} dt seconds @param {number} yaw @param {number} right of the stick, -1 to 1 */
+        walk(dt, yaw, right) {
+            this.hand = Math.max(0, this.hand - dt);
+            this.rest = this.rules.rest; this.due = true; this.arriving = false;
+            /* Only what points aside turns it, so that nothing tips over between ahead and back. */
+            return this.hand > 0 ? yaw : yaw - MathUtils.clamp(right, -1, 1) * this.rules.curve * dt;
         }
         /** The figure stands and looks to behind: where the camera looks now. @param {number} dt @param {number} yaw @param {number} behind */
         stand(dt, yaw, behind) {
-            this.before = null;
-            const left = MathUtils.turn(yaw, behind);
-            this.arriving = this.arriving && Math.abs(left) > this.rules.there;
-            return this.arriving ? yaw + this.towards(left, dt) : yaw;
+            this.hand = Math.max(0, this.hand - dt); this.rest = Math.max(0, this.rest - dt);
+            const left = MathUtils.turn(yaw, behind), most = this.rules.most * dt;
+            this.due = this.due && Math.abs(left) > this.rules.there;
+            this.arriving = this.due && this.hand <= 0 && this.rest <= 0;
+            return this.arriving ? yaw + MathUtils.clamp(left * (1 - Math.exp(-dt * this.rules.rate)), -most, most) : yaw;
         }
-        /** The player turns the camera: it stays there until the next step. */
+        /** The player uses the right stick: the camera is theirs, and for a while after. */
         looked() {
-            this.arriving = false;
+            this.hand = this.rules.hand; this.due = true; this.arriving = false;
         }
     }
 

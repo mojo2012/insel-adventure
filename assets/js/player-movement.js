@@ -245,7 +245,7 @@
         input.stance.low < 0.3 && sprintHeld();
             wadeThroughGrass(dt, ilen > WALK.least, wantSprint);
             sinkIn(dt, ilen > WALK.least);
-            const sprint = wantSprint && !S.resting && S.stamina > WALK.sprint.stamina && S.thirst > WALK.sprint.thirst && InselAdventure.TallGrass.canSprint(game.grassHold) && footing.canSprint;
+            const sprint = wantSprint && !S.resting && S.stamina > WALK.sprint.stamina && InselAdventure.TallGrass.canSprint(game.grassHold) && footing.canSprint;
             if (wantSprint && ilen > WALK.least && !sprint && S.stamina <= WALK.sprint.stamina && !S.announced.stamina) {
                 S.announced.stamina = true;
                 toast(phrase("playerMovement.exhaustedCantRunTake"));
@@ -265,8 +265,6 @@
             }
             if (S.stamina < WALK.tired.below) {
                 speed *= WALK.tired.pace;
-            } else if (S.thirst < WALK.thirsty.below) {
-                speed *= WALK.thirsty.pace;
             }
             if (S.swimming) {
                 speed *= S.diving ? SWIM.pace.diving : SWIM.pace.swimming;
@@ -284,9 +282,9 @@
             heading = null;
 
             if (ilen > WALK.least) {
-                let from = S.yaw;   // the direction the stick is meant from
+                const from = S.yaw;   // the direction the stick is meant from
                 if (input.chase) {
-                    ({ from, yaw: S.yaw } = input.chase.walk(dt, S.yaw, ix, iz));
+                    S.yaw = input.chase.walk(dt, S.yaw, ix);
                 }
                 const fwdX = -Math.sin(from), fwdZ = -Math.cos(from);
                 const rightX = Math.cos(from), rightZ = -Math.sin(from);

@@ -5,7 +5,7 @@
  * gets too close. Nothing here attacks. A Habit is something they do besides, like Drinks; an
  * animal can have several, one at a time.
  *
- * Of the surroundings (this.game) they need player { x, z, speed, noise } and
+ * Of the surroundings (this.game) they need player { x, z, speed, noise, wind } and
  * passable(x, z, animal, needs), which says whether it may step there.
  */
 (function (global) {
@@ -21,7 +21,7 @@
     }
     const { Nature, SolidBody } = InselAdventure.AnimalAbilities, f = InselAdventure.fields, TAU = Math.PI * 2;
     /** How it finds its way around what stands in it: data/animals.js. */
-    const AROUND = InselAdventure.GameData.animals.around;
+    const AROUND = InselAdventure.GameData.animals.around, SNEAKING = InselAdventure.GameData.animals.sneaking;
 
     /** The same angle between -PI and PI. @param {number} a */
     function wrap(a) {
@@ -109,8 +109,13 @@
         /** @param {number} dt @param {number} _t */
         act(dt, _t) {
             const r = this.settings, animal = this.entity, p = this.game.player, dx = p.x - animal.x, dz = p.z - animal.z, d = Math.hypot(dx, dz), self = this;
-            /* Runners are heard from afar, someone standing still is hardly noticed. */
-            const loud = (p.speed > 5 ? 1.3 : p.speed < 0.3 ? 0.6 : 1) * (p.noise == null ? 1 : p.noise);
+            /* Runners are heard from afar, someone standing still is hardly noticed. Keeping low
+               is quieter (noise, from the stance), and the wind carries the scent: blowing from
+               the player to the animal it is noticed sooner, the other way later. */
+            const wind = p.wind || { x: 0, z: 0, strength: 0 };
+            const scent = d > 0 ? ((animal.x - p.x) * wind.x + (animal.z - p.z) * wind.z) / d : 0;
+            const loud = (p.speed > 5 ? 1.3 : p.speed < 0.3 ? 0.6 : 1) * (p.noise == null ? 1 : p.noise) *
+                (1 + SNEAKING.scent * wind.strength * scent);
             let want = 0, face = animal.heading, turning = false;
             const calm = d >= r.notice * loud;
             this.timer -= dt;

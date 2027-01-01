@@ -20,7 +20,8 @@ fish, or dive down and search the bottom yourself.
 
 Watch your health, hunger, thirst and stamina. Hunger and thirst sink slowly and
 strength lasts long; both are set in one place (`SurvivalSystem.NEED` and
-`EFFORT` in `core.js`). Drink directly from
+`EFFORT` in `core.js`). Running depends on stamina alone; who is hungry or thirsty
+loses stamina twice as fast at everything (`weak` in `data/needs.js`). Drink directly from
 rivers, lakes, wells and seep pits you dug yourself (seawater does not help — the game only says
 so when you actually try to drink or fill your vessel in the sea,
 never just for approaching, wading, swimming or diving), carry water in a
@@ -134,7 +135,9 @@ pages of one leather dialog: each is a `.dlg.wide` (the map: `#minimap.expanded`
 in the same place, and the round buttons at its left edge (`#caseTabs`,
 `dialog-case.js`) open the others without closing it. Their list, with drawing
 and key, is `pages` in `assets/js/data/display.js`. The keys of the pages work
-inside the dialog as well; on the gamepad LB and RB turn the pages and B closes.
+inside the dialog as well. With a gamepad a frame goes from button to button in
+every menu (`pad-menu.js`, rules in `data/pad-menu.js`): it takes whatever buttons
+there are, so a new menu only needs its selector in that table.
 On the start screen only settings and help are there. Choices, finds, start menu,
 restart and end are small windows of the same leather (`.case`).
 
@@ -459,7 +462,9 @@ it stands on has to be painted.
 Everything at the shore is life-size and clearly smaller than a
 coconut: fish are 12–30 cm long, crabs 8–16 cm across the shell,
 starfish 8–15 cm and shells 3–9 cm. Fish swim in schools (plus
-singles) in the sea, lakes and deep river stretches, with tail
+singles) in the sea, lakes and deep river stretches, a few schools
+stay in the shallows where one can wade (`shallows` in
+`data/sea-life.js`), with tail
 undulation, banking turns, depth variation and fleeing from the
 player; they stay below the surface and out of the terrain. Crabs
 walk sideways on eight animated legs along the beach and in the
@@ -744,7 +749,7 @@ before, so the wood is finite.
 | Arrows (Pfeile) | 1 branch + 1 stone + 1 grass tuft, yields 3 | Ammunition for the bow |
 | Hoe (Hacke) | 2 wood, 2 stone | Via `Q`/inventory/belt; `E` tills a meadow cell into a field, `E` again sows one grain. Wild grain grows in meadow patches and grain also lies in old jars; a sown cell ripens over days and yields more grain than was sown. Fields, growth and wild-grain regrowth persist in the save; older saves receive hoe, scythe and grain once via the farming kit |
 | Scythe (Sense) | 3 wood, 2 stone | Via `Q`/inventory/belt; `E` harvests ripe grain over a wide sweep (several cells at once, the sickle takes fewer) and mows tall grass wider than sickle or machete |
-| Landing net (Kescher) | 2 branches, 3 grass tufts | Via `Q`/inventory/belt; `E` claps it over a frog or a butterfly within 2.6 m. Frogs live where water lilies float: calm, shallow fresh water near the bank of slow lowland rivers and lakes. They hop, swim and croak at dusk, notice whoever walks or runs up to them and dive away; crouching (`C`) gets close enough. A caught frog is food and comes back after a day; a caught butterfly joins the collection in the inventory and can be released there |
+| Landing net (Kescher) | 2 branches, 3 grass tufts | Via `Q`/inventory/belt; `E` claps it over a frog, a butterfly or a fish within 2.6 m. Fish are caught from the bank or wading, down to 1 m under the surface and without bait; every stroke drives the school off for a moment, and while swimming the net is put away like every tool. Frogs live where water lilies float: calm, shallow fresh water near the bank of slow lowland rivers and lakes. They hop, swim and croak at dusk, notice whoever walks or runs up to them and dive away; crouching (`C`) gets close enough. A caught frog is food and comes back after a day; a caught butterfly joins the collection in the inventory and can be released there |
 | Grain (Körner) | wild grain, fields, old jars | Seed for tilled fields (one grain per cell, several back at harvest); storable in a cabinet. Grind 3 grain into flour anywhere; bake bread from 2 flour at a campfire (hunger +45), storable in a cabinet |
 | Bandsaw (Bandsäge) | 3 wood, 2 branches, 2 iron ore | Via `Q`/inventory/belt; the only tool that fells ancient giant trees (see below) and the most efficient on lying trunks (+6 wood per segment, least stamina) |
 | Bricks (Ziegel) | 2 clay + 1 wood, charcoal or coal, at a furnace, yields 2 (3 with charcoal) | Fired in the Schmelzofen (wood is used before charcoal and rare coal); the job only progresses while you stay near the furnace, which glows while firing and stays hot for a while. Building material for stone-tier foundations and walls; hidden in the inventory until first fired, storable in a cabinet |
@@ -930,7 +935,7 @@ shows the frame rate averaged over half-second windows.
 | Middle mouse button | Capture the mouse to look around without holding a button; again or Esc releases it. Dialogs release it while they are open |
 | Left click | Does what E does, from where the player stands (E steps up to the target); held it repeats the work, dragging looks around instead. Bow and spear: a click draws and looses, holding aims |
 | Mouse wheel | Camera distance (starts at 6.7 m, nearest 4 m); all the way in: first-person view |
-| Gamepad | Left stick move, the camera turns along behind the figure; right stick look (standing it stays as it was turned), A jump, B action and collect in one (E and F), X run (held, or tapped once until standing still), Y crouch; what they do in the water, climbing, building and aiming stands in `data/four-buttons.js`. a choice (G, a pit, a bed, a piece of the base) stands on A, X and Y instead of in its panel, B leaves it; View opens the choice, turns its pages and then puts sit down, eat and torch on the same four; LT collect, RT aim, LB/RB cycle tools; autofocuses like keys and touch |
+| Gamepad | Left stick move as seen from the camera, which turns along in curves (pulled back, the figure runs towards it); right stick look (goes before the turning along, which returns 3 s after the last use), A jump, B action and collect in one (E and F), X the choice (G) where more than one thing is possible, Y crouch; what they do in the water, climbing, building and aiming stands in `data/four-buttons.js`. a choice (G, a pit, a bed, a piece of the base) stands on A, X and Y instead of in its panel, B leaves it; the left stick pressed turns its pages, and else puts sit down, eat and torch on the same four; Select (View) opens and closes the map; LT run while held, RT aim, LB/RB cycle tools; autofocuses like keys and touch. In menus: left stick or cross go from button to button, A chooses, B leads back, LB/RB pages, LT/RT tabs (on the map: zoom), right stick scrolls or moves the map; text fields and key bindings need a keyboard |
 | E | Interact (collecting is F, see below): chop, dig, drink, open cabinet or chest, smash boulder, sleep (at a mat, bed, hut or house it opens the sleep-duration dialog, by day or night); at a dug hole it opens the pit menu (plant fruit / dig for water / fill the pit in / cancel, number keys choose, Esc leaves); cast/reel the fishing rod; mine a steep rock face with the hammer; draw and loose the bow and wind up and throw the spear (hold/release, white flight-path line with landing ring), thrust the spear at close game, cut reeds/tall grass with the sickle, prune branches or cut grass with the machete, small-dig with the trowel; cut birch bark with the knife at a birch; make birch glue at a campfire; fire bricks at a furnace; make charcoal at a kiln; smelt and forge at a forge; smoke fish, meat and crab at a smokehouse; boil salt at a salt pan; lay a fish trap in shallow water with an empty hand (emptying it is F); grill, fry in the pan or bake bread at a campfire (`E` asks when several dishes are possible); till and sow with the hoe, harvest grain and mow tall grass with the scythe; search the seabed while diving; on a palm it harvests coconuts in the crown and never slides down; at a lying trunk it cuts off one segment with the equipped axe or saw |
 | G | Choice menu where more than one action is possible; on a trunk it offers harvesting (palms), deliberately sliding down, leaning a ladder on or taking it down again (also at a rock face, stacked on high rock), and up in the crown tying or untying a rope |
 | S / arrow down (while climbing) | Climb down slowly; on a palm this, G, or the touch descend button is the way down, never E |
@@ -953,10 +958,10 @@ shows the frame rate averaged over half-second windows.
 | Shift | Sprint (uses stamina) |
 | Space | Jump; at walking pace you land on stones, stumps and lying trunks up to about 1.2 m, a sprint carries you across; in front of a ledge (up to about 2.9 m) you grab its edge and pull yourself up |
 
-On touch devices: virtual joystick (bottom left) to move, swipe to look
+On touch devices: virtual joystick (bottom left) to move, pulled beyond its rim to run (`joystick` in `data/display.js`), swipe to look
 around, tap the tool belt to equip hand/tools, use the icon rail beside the map
 for building, inventory and the plan panel, and the on-screen shortcut
-buttons (right) for jumping, the context action (which also collects), running and crouching;
+buttons (right) for jumping, the context action (which also collects), the choice and crouching;
 while swimming, extra "Tauchen"/"Auftauchen" buttons dive and rise, and
 while a building piece is chosen, "Bauen", "Drehen", "Anderes Teil" and
 "Fertig" take their place; while climbing a trunk a "Hinunterrutschen" button (plus "Auswahl")
@@ -1525,8 +1530,10 @@ Three.js dependency and can be tested in Node.
   save-repository.js
 - `assets/js/smooth-look.js` — `SmoothLook`: the view follows mouse and finger softly, so that
   slow movements aslant are a line and no staircase, and a slow mouse turns it more finely; fast ones stay direct (`mouse` in `data/camera.js`)
-- `assets/js/chase-camera.js` — `ChaseCamera`: with the gamepad the camera turns along behind the
-  figure; standing still the right stick turns it (`chase` in `data/camera.js`)
+- `assets/js/chase-camera.js` — `ChaseCamera`: with the gamepad the camera turns along in curves and
+  comes behind a figure that stands; the right stick goes first, and for a while after (`chase` in `data/camera.js`)
+- `assets/js/pad-menu.js` — `PadMenu`: every menu with a gamepad, a frame that goes
+  from button to button (`data/pad-menu.js`)
 - `assets/js/player-input.js` — `PlayerInput`: keyboard, mouse, touch and
   gamepad, looking around, crouching and jumping, and the buttons of the page
 - `assets/js/four-buttons.js` — `FourButtons`: A, B, X and Y on the screen and on the
@@ -1645,6 +1652,14 @@ Three.js dependency and can be tested in Node.
 - `assets/js/player-view.js` — `PlayerView`: the animated figure and the camera. Through its own eyes the
   head lies on the layer `SunShadow.SHADOW_ONLY`: the picture leaves it out, the shadow does not. The camera of
   a mirror has to switch that layer on (`camera.layers.enable`), then the figure has its head there as well
+- `assets/js/load-guard.js` — `LoadGuard`: notices at the next start that a phone ended the game while it was loading
+  (too little memory, no error), says at which percent, and then it loads the light edition
+- `assets/js/light-edition.js` — `LightEdition`: what phones load: `models-light.js` and `scenes-light.js` (every shape
+  with the key `far` is that simpler shape, pictures of 512 pixels), `photo-textures-light.js`, read entry by entry while
+  the file arrives. `data/memory.js` says how large pictures and the shadow map are and how near cave walls are built.
+  Whoever picks medium or high graphics on a phone gets the whole game after a reload; `?light=1` and `?light=0` pin it.
+  The files are written by `tools/models/pack.js` (`light.js`) together with the whole ones; the small pictures by
+  `tools/light-pictures.py`, to be run after a picture in a model or a photo scan has changed
 - `assets/js/loading-screen.js` — `LoadingScreen`: the bar that moves with the real steps
 - `assets/js/rock-environment.js` — `RockEnvironment`: where rocks are damp, shaded or bare
 - `assets/js/ground-finish.js` — `GroundFinish`: last colours of the ground after planting

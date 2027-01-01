@@ -443,8 +443,8 @@
             }, 0);
         }
         /* ================= The left button does what E does =================
-           It interacts and never collects; collecting is F, the collect
-           button on touch and LT on a gamepad.
+           It interacts and never collects; collecting is F, and B of the
+           four buttons on touch and on a gamepad.
            Weapons draw and loose; everything else works from where the player
            stands (see act() in work-moves.js). While the mouse is captured the
            press counts at once. Otherwise the same button also looks around by
@@ -614,15 +614,23 @@
 
         /* What A, B, X and Y do, on the screen and on a gamepad: four-buttons.js. */
         const four = InselAdventure.FourButtons.create(Object.create(game, Object.getOwnPropertyDescriptors({ jump, lowerStance, stance })));
-        /* Gamepad: left stick and the pad walk, right stick looks, A, B, X, Y and View are the
-           buttons of the screen, LT collects as well (F), RT aims, LB/RB cycle the tools, Start is Esc.
+        /* Gamepad: left stick and the pad walk, right stick looks, A, B, X and Y are the
+           buttons of the screen, LT runs while it is held, RT aims, LB/RB cycle the tools, Select
+           opens the map, the left stick pressed is "…", Start is Esc.
            Any gamepad activity switches to autofocus, like keys and touch. */
         const padVec = { x: 0, y: 0 };
+        let padRuns = false, joyRuns = false;   // the trigger is held, the joystick is pulled beyond its rim
         let padButtons = [];
+        function pressEscape() {
+            window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }));
+        }
+        /* The menus have their own way with it: pad-menu.js. */
+        const padMenu = new InselAdventure.PadMenu({ back: pressEscape, turnPage: (/** @type {number} */ step) => game.turnPage(step), zoomMap: (/** @type {number} */ factor) => zoomMap(factor),
+            moveMap: (/** @type {number} */ x, /** @type {number} */ y) => game.minimap.moveMap(x, y) });
         function pollGamepad(dt) {
             padVec.x = 0; padVec.y = 0;
-            if (!navigator.getGamepads || S.mode !== "playing") {
-                four.releaseAll("padKey"); holdRelease("collectPad"); return;
+            if (!navigator.getGamepads) {
+                return;
             }
             let pad = null;
             /** @type {any} */
@@ -633,7 +641,7 @@
                 }
             }
             if (!pad) {
-                four.releaseAll("padKey"); holdRelease("collectPad"); return;
+                four.releaseAll("padKey"); padRuns = false; return;
             }
             function axis(n) {
                 const v = pad.axes[n] || 0;
@@ -643,7 +651,8 @@
             const pressed = pad.buttons.map(function (b) {
                 return !!(b && b.pressed);
             });
-            if (lx || ly || rx || ry || pressed.some(Boolean)) {
+            const used = !!(lx || ly || rx || ry) || pressed.some(Boolean);
+            if (used) {
                 setInputMode("gamepad");
             }
             const PAD = InselAdventure.GameData.display.pad;
@@ -653,25 +662,22 @@
             /* Start goes through the very same key handling as Esc: it
                closes what is open and otherwise opens the settings. */
             if (tapped(PAD.start)) {
-                window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }));
+                pressEscape();
             }
-            if (document.body.classList.contains("dialogOpen")) {
-                /* B closes, the shoulders turn the pages. */
-                if (tapped(PAD.four.b)) {
-                    window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }));
-                } else if (tapped(PAD.pageBack) || tapped(PAD.pageOn)) {
-                    game.turnPage(tapped(PAD.pageOn) ? 1 : -1);
-                }
-                four.releaseAll("padKey"); holdRelease("collectPad"); padButtons = pressed; return;
+            if (tapped(PAD.map) && S.mode === "playing" && !S.sleeping && !findOpen()) {
+                initAudio(); toggleMap();
             }
             /* The pad feeds the same vector as the left stick. */
-            padVec.x = clamp(lx + (pressed[PAD.right] ? 1 : 0) - (pressed[PAD.left] ? 1 : 0), -1, 1);
-            padVec.y = clamp(ly + (pressed[PAD.down] ? 1 : 0) - (pressed[PAD.up] ? 1 : 0), -1, 1);
+            const x = clamp(lx + (pressed[PAD.right] ? 1 : 0) - (pressed[PAD.left] ? 1 : 0), -1, 1), y = clamp(ly + (pressed[PAD.down] ? 1 : 0) - (pressed[PAD.up] ? 1 : 0), -1, 1);
+            const menuOpen = !!padMenu.open();
+            padMenu.step(dt, { x, y, lookX: rx, lookY: ry, used, tapped: (/** @type {string} */ button) => tapped(PAD[button] ?? PAD.four[button]) });
+            if (S.mode !== "playing" || menuOpen || padMenu.open()) {
+                four.releaseAll("padKey"); padRuns = false; padButtons = pressed; return;
+            }
+            padVec.x = x; padVec.y = y;
             if (rx || ry) {
                 look(rx * dt * 430, ry * dt * 300);
-                if (rx) {
-                    chase.looked();
-                }
+                chase.looked();
             }
             if (typeof bowAim !== "undefined" && pressed[7] && !bowDrawing() &&
           canAim(S.tools.equipped) &&
@@ -681,11 +687,7 @@
           bowAim.source === "pad") {
                 releaseAim();
             }
-            if (pressed[6]) {
-                holdPress("collectPad");
-            } else {
-                holdRelease("collectPad");
-            }
+            padRuns = !!pressed[PAD.run];
             if (tapped(PAD.more)) {
                 four.turnPage();
             }
@@ -697,9 +699,7 @@
                     four.release(place, "padKey");
                 }
             });
-            if (tapped(6)) {
-                collect(); armHold();
-            } else if (tapped(11)) {
+            if (tapped(11)) {
                 game.ownEyes.toggle();
             } else if (tapped(4) || tapped(5)) {
                 const owned = TOOL_ORDER.filter(function (t) {
@@ -730,6 +730,12 @@
             }
             knobEl.style.transform = "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px))";
             joyVec.x = dx / max; joyVec.y = dy / max;
+            const rules = InselAdventure.GameData.display.joystick;
+            joyRun(len > r.width / 2 * (joyRuns ? rules.walks : rules.runs));
+        }
+        /** The rim shines while one runs. @param {boolean} on */
+        function joyRun(on) {
+            joyRuns = on; joyEl.classList.toggle("runs", on);
         }
         joyEl.addEventListener("pointerdown", function (e) {
             setInputMode("touch");
@@ -747,7 +753,7 @@
             if (e.pointerId !== joyPointer) {
                 return;
             }
-            joyPointer = null; joyVec.x = 0; joyVec.y = 0;
+            joyPointer = null; joyVec.x = 0; joyVec.y = 0; joyRun(false);
             knobEl.style.transform = "translate(-50%,-50%)";
         }
         joyEl.addEventListener("pointerup", joyEnd);
@@ -875,10 +881,12 @@
             }, stance, getUp, stepStance, mouseFollowsDialogs, padVec, pollGamepad, followLook, joyVec,
             get joyPointer() {
                 return joyPointer;
-            }, four,
+            }, four, get runs() {
+                return padRuns || joyRuns;
+            },
             /** What turns the camera along behind the figure, or null: only with the gamepad, not while aiming or through the own eyes. */
             get chase() {
-                return steering === "gamepad" && !bowDrawing() && !game.ownEyes.on && !game.ownEyes.wanted ? chase : null;
+                return steering === "gamepad" && !bowDrawing() && !(bowAim && bowAim.watching > 0) && !game.ownEyes.on && !game.ownEyes.wanted ? chase : null;
             },
             /** Are the four buttons on the screen? The same condition as in the styles of index.html. */
             get fourShown() {

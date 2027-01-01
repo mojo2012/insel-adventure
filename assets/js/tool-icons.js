@@ -141,7 +141,6 @@
         part: onLeather('<path d="M6 26h16v15H6zM26 26h16v15H26zM16 8h16v15H16z"/>', "M10 33h8M30 33h8M20 15h8"),
         more: onLeather('<circle cx="10" cy="24" r="5"/><circle cx="24" cy="24" r="5"/><circle cx="38" cy="24" r="5"/>', ""),
         collect: lineOnLeather("M12 23C12 5 36 5 36 23", '<path d="M6 21h36l-5 21H11z"/>'),
-        run: lineOnLeather("M10 12l12 12-12 12M26 12l12 12-12 12"),
         jump: lineOnLeather("M12 25L24 13l12 12M13 38h22"),
         duck: lineOnLeather("M12 14l12 12 12-12M13 38h22"),
         rise: lineOnLeather("M14 21L24 10l10 11M24 12v16M8 38c4-5 7-5 11 0s7 5 11 0 7-5 10 0"),

@@ -115,8 +115,9 @@
         if (photos()) {
             /* The scan fills the painted, frayed outline. */
             const straw = document.createElement("canvas"), px = photos().pixels.thatch[0];
-            straw.width = straw.height = 512;
-            /** @type {CanvasRenderingContext2D} */ (straw.getContext("2d")).putImageData(new ImageData(new Uint8ClampedArray(px.buffer, px.byteOffset, px.length), 512, 512), 0, 0);
+            const edge = InselAdventure.PhotoScans.surfaces.size;
+            straw.width = straw.height = edge;
+            /** @type {CanvasRenderingContext2D} */ (straw.getContext("2d")).putImageData(new ImageData(new Uint8ClampedArray(px.buffer, px.byteOffset, px.length), edge, edge), 0, 0);
             g.globalCompositeOperation = "source-atop"; g.globalAlpha = 0.86;
             g.drawImage(straw, 0, 0, w, h);
         }

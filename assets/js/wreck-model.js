@@ -173,12 +173,12 @@
     }
     /** Sailcloth with seams, stains, holes and frayed edges. */
     function clothTexture(THREE, tools) {
-        const n = 512, data = new Uint8Array(n * n * 4), scan = photos() && photos().pixels.cloth[0];
+        const n = 512, data = new Uint8Array(n * n * 4), scan = photos() && photos().pixels.cloth[0], wide = scan ? photos().size : n;
         for (let y = 0; y < n; y++) {
             for (let x = 0; x < n; x++) {
                 const u = x / n, v = y / n, i = (y * n + x) * 4;
                 const stain = tools.tileFbm(u, v, 4, 4, 4, 401), rough = tools.tileFbm(u, v, 14, 14, 4, 411);
-                const weave = scan ? 0.25 + 1.05 * scan[(((y * 2) & 511) * 512 + ((x * 2) & 511)) * 4 + 1] / 255 : 0.94 + 0.06 * Math.sin(x * 1.6) * Math.sin(y * 1.6);
+                const weave = scan ? 0.25 + 1.05 * scan[(((y * 2) % wide) * wide + (x * 2) % wide) * 4 + 1] / 255 : 0.94 + 0.06 * Math.sin(x * 1.6) * Math.sin(y * 1.6);
                 const seam = Math.abs((u * 5) % 1 - 0.5) > 0.485 ? 0.80 : 1;
                 const tone = (0.62 + 0.34 * stain) * weave * seam;
                 const edge = Math.min(u, 1 - u, (1 - v) * 0.8);

@@ -17,6 +17,7 @@
     const clamp = InselAdventure.MathUtils.clamp, mix = InselAdventure.MathUtils.lerp, inLake = InselAdventure.MathUtils.inLake;
 
     const STEP = 3, DEPTH = 0.85, FILM = 0.14, CELL = 24;   // metres
+    const ROW = 65536;   // cells between two rows in the number of a cell
     const STEEP = 0.07, FALL = 0.75;                        // slope from which pools form, height of one fall
 
     class RiverSurface {
@@ -172,7 +173,7 @@
                     if (!i || i > river.limit) {
                         return;
                     }
-                    const key = Math.floor(p.x / CELL) + "," + Math.floor(p.z / CELL);
+                    const key = Math.floor(p.x / CELL) * ROW + Math.floor(p.z / CELL);
                     if (!grid.has(key)) {
                         grid.set(key, []);
                     }
@@ -194,7 +195,7 @@
             let best = null, least = 1e9;
             for (let gx = cx - 1; gx <= cx + 1; gx++) {
                 for (let gz = cz - 1; gz <= cz + 1; gz++) {
-                    const cell = grid.get(gx + "," + gz);
+                    const cell = grid.get(gx * ROW + gz);
                     for (let i = 0; cell && i < cell.length; i++) {
                         const a = cell[i].a, b = cell[i].b, dx = b.x - a.x, dz = b.z - a.z;
                         const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1);
@@ -219,7 +220,7 @@
             let best = null, least = 1e9;
             for (let gx = cx - 1; gx <= cx + 1; gx++) {
                 for (let gz = cz - 1; gz <= cz + 1; gz++) {
-                    const cell = this.grid.get(gx + "," + gz);
+                    const cell = this.grid.get(gx * ROW + gz);
                     for (let i = 0; cell && i < cell.length; i++) {
                         const a = cell[i].a, b = cell[i].b, dx = b.x - a.x, dz = b.z - a.z;
                         const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1);

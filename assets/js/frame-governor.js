@@ -42,7 +42,8 @@
         }
         /** Pixels drawn per CSS pixel on a screen of this density. */
         static pixelRatio(density, width, height) {
-            return Math.min(density || 1, 1.6, Math.max(1, Math.sqrt(PIXELS / Math.max(1, width * height))));
+            const { LightEdition } = InselAdventure, most = LightEdition ? LightEdition.amounts(false).pixels : 0;
+            return Math.min(density || 1, most || 1.6, Math.max(1, Math.sqrt(PIXELS / Math.max(1, width * height))));
         }
         /**
          * Width of the drawn picture as a share of the screen's, enlarged by

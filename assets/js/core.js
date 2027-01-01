@@ -672,6 +672,11 @@
             return NEEDS.share.effort;
         }
 
+        /** Stamina that an effort takes: twice as much from somebody hungry or thirsty. @param {{ hunger: number, thirst: number }} state @param {number} amount */
+        static strain(state, amount) {
+            return amount * SurvivalSystem.EFFORT * (Math.min(state.hunger, state.thirst) < NEEDS.weak.below ? NEEDS.weak.times : 1);
+        }
+
         static tick(state, dt, context) {
             const clamp = MathUtils.clamp;
             const flags = {};
