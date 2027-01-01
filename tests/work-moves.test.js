@@ -20,7 +20,7 @@ function setup(interact) {
         crafting: {}, buildMenu: {}, stopPlacing() {},
         hunting: { bowDrawing: () => false },
         findOpen: () => false,
-        actions: { interact: interact || (() => {}) },
+        actions: { use: interact || (() => {}) },
         resting: { endResting() {} },
         input: null,
         movement: { movePlayer: (x, z) => ({ x, z }) },
@@ -158,4 +158,18 @@ test("work begun without the mouse steps up again after a click", () => {
     made.work.beginAction("chop", { x: 0, z: 2.6, r: 0.3 }, null);
     run(made.work, 4);
     assert.ok(made.S.pz > 0.5);
+});
+
+test("once the blow has landed other work may begin, the same work is asked for again", () => {
+    const { work } = setup();
+    const swing = () => {
+        work.beginAction("chop", { x: 0, z: 1.1, r: 0.3 }, () => {}); work.playerAction.kind = "chop";
+    };
+    swing();
+    assert.equal(work.actionBusy("door"), true, "not in the middle of the swing");
+    work.playerAction.done = true;
+    assert.equal(work.actionBusy("chop"), true);
+    assert.equal(work.playerAction.again, true);
+    assert.equal(work.actionBusy("door"), false);
+    assert.equal(work.playerAction, null);
 });

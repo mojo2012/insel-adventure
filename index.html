@@ -216,7 +216,7 @@
   /* The room/chat panel and the debug meter step aside for every dialog. */
   body.dialogOpen #mpHud, body.dialogOpen #perfMeter { display: none; }
 
-  /* ---------- the four buttons A, B, X, Y (four-buttons.js): a diamond for the right thumb,
+  /* ---------- the buttons A, B, X, Y and the tool (four-buttons.js): a diamond for the right thumb with the large one beside it,
      shown for fingers and for a gamepad; mouse and keyboard do without ---------- */
   #actions {
     position: fixed; right: 8px; z-index: 6; width: 168px; height: 200px; pointer-events: none;
@@ -234,6 +234,7 @@
   #four-x { left: 0; bottom: 76px; }
   #four-y { left: 55px; bottom: 134px; }
   #four-more { right: 0; bottom: 158px; width: 38px; height: 38px; }
+  #four-use { left: -38px; bottom: 2px; width: 74px; height: 74px; }
 
   /* While a piece is being placed, its buttons take the place of the others. */
   #btnTurn, #btnPart, #btnPartDone { display: none; }
@@ -595,7 +596,7 @@
     #joy { width: 104px; height: 104px; bottom: 60px; }
     #actions { bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 4px); }
     #chatBar { width: min(520px, calc(var(--W) - 380px)); }
-    #toolbelt { gap: 4px; padding: 4px; left: calc(50% - 26px); max-width: calc(var(--W) - 312px); }
+    #toolbelt { gap: 4px; padding: 4px; left: calc(50% - 46px); max-width: calc(var(--W) - 352px); }
     .toolSlot { width: 42px; height: 42px; }
     .toolSlot svg { width: 26px; height: 26px; }
     #craftHome .craftQueue { display: none; }
@@ -831,6 +832,7 @@
   <button class="fourBtn" id="four-b" type="button"><span class="draw"></span><i>B</i><b class="says"></b></button>
   <button class="fourBtn" id="four-x" type="button"><span class="draw"></span><i>X</i><b class="says"></b></button>
   <button class="fourBtn" id="four-y" type="button"><span class="draw"></span><i>Y</i><b class="says"></b></button>
+  <button class="fourBtn" id="four-use" type="button"><span class="draw"></span><i>RT</i><b class="says"></b></button>
   <button class="fourBtn" id="four-more" type="button"></button>
 </div>
 
@@ -1158,6 +1160,7 @@
 <script src="assets/js/data/finds.js"></script>
 <script src="assets/js/data/animals.js"></script>
 <script src="assets/js/data/hunting.js"></script>
+<script src="assets/js/data/ranged.js"></script>
 <script src="assets/js/data/fishing.js"></script>
 <script src="assets/js/data/weather.js"></script>
 <script src="assets/js/data/light.js"></script>
@@ -1448,6 +1451,7 @@
 <script src="assets/js/felled-trees.js"></script>
 <script src="assets/js/fishing.js"></script>
 <script src="assets/js/apple-harvest.js"></script>
+<script src="assets/js/ranged.js"></script>
 <script src="assets/js/hunting-actions.js"></script>
 <script src="assets/js/tooltips.js"></script>
 <script src="assets/js/minimap.js"></script>

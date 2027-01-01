@@ -16,7 +16,7 @@
         static grip = [-0.6, 1.9];
         static abilities = [
             new Craft({ cost: { branch: 3, reed: 2 }, craftTime: 4 }),
-            new Shoots({ missile: "arrow", speed: [15, 36], range: 70, damage: 45, unaware: 1.7, stamina: 2, dots: 1, sound: 1500 })
+            new Shoots({ missile: "arrow", speed: [15, 36], range: 70, damage: 45, unaware: 1.7, stamina: 2, raise: 0.05, dots: 1, sound: 1500 })
         ];
     }
     InselAdventure.Tools.add(Bow);

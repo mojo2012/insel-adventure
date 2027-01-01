@@ -9,7 +9,7 @@
  *   the button there with some at hand and without; got: note after picking one up;
  *   eaten: note after a meal, or why it is refused; amount: name in a list of costs.
  * tools: made: line in the logbook, only for those that open up something new.
- * recipes: desc: in the building book; title, menu: entry in the choice menu (G);
+ * recipes: desc: in the building book; title, menu: entry in the choice menu (E);
  *   made: line in the logbook; start, queued, finished: notes; tooFew: instead of
  *   finished when it is not enough for what it leads to; material, need, extra,
  *   what it takes; fuelNeed: the sentence when there is no fuel.
@@ -266,7 +266,7 @@
             },
             fishTrap: {
                 label: "Fish trap", plural: "Fish traps", verb: "set", useText: "Set in shallow water", makeText: "Make",
-                desc: "A trap woven from branches and reeds. Set it in the shallows of the sea, a river or a lake — it catches fish all by itself (and crabs in the sea), and a float and pole mark the spot. Empty it with F, repair it or pack it up again with G. Can be stored in a cabinet."
+                desc: "A trap woven from branches and reeds. Set it in the shallows of the sea, a river or a lake — it catches fish all by itself (and crabs in the sea), and a float and pole mark the spot. Empty it with F, repair it or pack it up again with E. Can be stored in a cabinet."
             },
             salt: {
                 label: "Salt", plural: "Salt", verb: "boil", makeText: "Salt fish / meat",
@@ -289,7 +289,7 @@
             },
             worm: {
                 label: "Earthworm", plural: "Earthworms", verb: "dig up",
-                desc: "Dug up in a meadow with the shovel (or the trowel). Fishing bait: it goes on the hook automatically when you cast, and the fish that bites eats it. Without an earthworm no fish will bite — so dig in a meadow first, then fish from the bank and reel in with E when you get a bite. Can be stored in a cabinet."
+                desc: "Dug up in a meadow with the shovel (or the trowel). Fishing bait: it goes on the hook automatically when you cast, and the fish that bites eats it. Without an earthworm no fish will bite — so dig in a meadow first, then fish from the bank and reel in with a left click when you get a bite. Can be stored in a cabinet."
             },
             butterfly: {
                 label: "Butterfly", plural: "Butterflies", verb: "catch", useText: "Release",
@@ -344,7 +344,7 @@
             },
             ladder: {
                 label: "Ladder", plural: "Ladders", verb: "build", useText: "Lean against", makeText: "Make",
-                desc: "A good five meters long. Lean it against a tree or rock face to climb twice as fast, safely and with hardly any effort. If the rock is higher, add the next ladder at the top with G. Press G at the foot to take it with you again. Can be stored in a cabinet."
+                desc: "A good five meters long. Lean it against a tree or rock face to climb twice as fast, safely and with hardly any effort. If the rock is higher, add the next ladder at the top with G. Press E at the foot to take it with you again. Can be stored in a cabinet."
             }
         },
         tools: {
@@ -363,12 +363,12 @@
             shovel: {
                 label: "Shovel",
                 desc: "Dig holes, plant apples and dig up earthworms in meadows as fishing bait",
-                nextMode: "{told} Press key 2 again or tap: {name}."
+                nextMode: "{told} Switch with G or X: {name}."
             },
             hammer: {
                 label: "Hammer",
                 desc: "Needed for a bed, a cabinet, a well and your own house; smashes large rocks",
-                buildMore: "Hammer equipped. Press key 3 again or tap: choose parts.",
+                buildMore: "Hammer equipped. Choose parts with G or X.",
                 take: "Equip the hammer",
                 breakTake: "<b>3</b> — equip the hammer, then smash the rock",
                 breakPile: "<b>E</b> — smash the pile of stones with the hammer",
@@ -377,11 +377,15 @@
             },
             rod: {
                 label: "Fishing rod", made: "Fishing rod made",
-                desc: "Cast from the bank (key E), wait, and reel in with E when you get a bite — an earthworm goes on the hook automatically, and without bait no fish will bite. Dig up earthworms in meadows with the shovel; where you can see fish, they bite much more often"
+                desc: "Aim from the bank to cast (hold the left click and let go), wait, and reel in with a left click when you get a bite — an earthworm goes on the hook automatically, and without bait no fish will bite. Dig up earthworms in meadows with the shovel; where you can see fish, they bite much more often",
+                aim: "Cast",
+                loose: "Cast",
+                flight: "The white dots show where the float will fly. If the ring is red, there is no deep water there. Let go — cast · <b>Esc</b> — lower the rod",
+                tired: "Your arms are trembling — you lower the rod. Get some rest (key X)."
             },
             knife: {
                 label: "Knife", made: "Knife made",
-                desc: "Cut reeds on the bank and birch bark from living birches (key 5, then E)",
+                desc: "Cut reeds on the bank and birch bark from living birches (key 5, then left click)",
                 take: "Take the knife",
                 reedTake: "<b>5</b> — take the knife and cut reeds",
                 reedPrompt: "<b>E</b> — cut reeds",
@@ -390,7 +394,7 @@
             },
             saw: {
                 label: "Saw",
-                desc: "Saw fallen trunks into pieces (key 6, then E): more wood per piece and less tiring than the axe",
+                desc: "Saw fallen trunks into pieces (key 6, then left click): more wood per piece and less tiring than the axe",
                 take: "Equip the saw",
                 cutTake: "<b>6</b> — equip the saw (or the axe <b>1</b>), then cut up the fallen trunk",
                 cut: "Saw",
@@ -398,7 +402,7 @@
             },
             bow: {
                 label: "Bow",
-                desc: "Shoot arrows (key 7, then E): aim by looking, the arrow flies in an arc",
+                desc: "Shoot arrows (key 7, then left click): aim by looking, the arrow flies in an arc",
                 aim: "Aim",
                 holdPrompt: "Hold <b>E</b> — draw the bow: the camera moves to the side, white dots show where the arrow will hit (arrows: {arrows}). Release to shoot.",
                 loose: "Shoot",
@@ -408,7 +412,7 @@
             },
             spear: {
                 label: "Spear",
-                desc: "Thrust or throw it to hunt (key 8, then E): deer, wild boars and iguanas. Sneak up crouched (C) — a hit on an unsuspecting animal does more damage. Pick the spear up again and butcher your kill with the knife",
+                desc: "Thrust or throw it to hunt (key 8, then left click): deer, wild boars and iguanas. Sneak up crouched (C) — a hit on an unsuspecting animal does more damage. Pick the spear up again and butcher your kill with the knife",
                 aim: "Throw the spear",
                 holdPrompt: "Hold <b>E</b> — throw the spear (pick it up again afterward). The camera moves to the side, white dots show where it will hit; release to throw.",
                 holdAt: "Hold <b>E</b> — throw the spear: {animal}, {meters} m. The camera moves to the side, white dots show where it will hit; release to throw.",
@@ -425,7 +429,7 @@
             },
             sickle: {
                 label: "Sickle",
-                desc: "Cut reeds and grass quickly (key 9, then E): more yield, less stamina",
+                desc: "Cut reeds and grass quickly (key 9, then left click): more yield, less stamina",
                 take: "Take the sickle",
                 reedTake: "<b>9</b> — take the sickle and cut reeds",
                 reedPrompt: "<b>E</b> — cut reeds with the sickle (yields more)",
@@ -460,23 +464,23 @@
             },
             hoe: {
                 label: "Hoe",
-                desc: "Till a meadow into a field and sow grain (key Q or inventory, then E)"
+                desc: "Till a meadow into a field and sow grain (key Q or inventory, then left click)"
             },
             scythe: {
                 label: "Scythe",
-                desc: "Harvest ripe grain and mow grass (key Q or inventory, then E)",
+                desc: "Harvest ripe grain and mow grass (key Q or inventory, then left click)",
                 take: "Take the scythe",
                 reapTake: "<b>E</b> — take the scythe and harvest the grain",
                 grassPrompt: "<b>E</b> — cut the grass with the scythe (gives grass tufts, clears the way)"
             },
             net: {
                 label: "Net",
-                desc: "Catch frogs on quiet river banks and lakeshores, and butterflies in flower meadows, and in shallow water fish, too (key Q or inventory, then E). Sneak up crouched (C), or the frogs will jump into the water",
+                desc: "Catch frogs on quiet river banks and lakeshores, and butterflies in flower meadows, and in shallow water fish, too (key Q or inventory, then left click). Sneak up crouched (C), or the frogs will jump into the water",
                 take: "Take the net"
             },
             pickaxe: {
                 label: "Pickaxe",
-                desc: "Knocks ore out of veins, clears rubble and breaks rocks twice as fast as the hammer (key Q or inventory, then E)",
+                desc: "Knocks ore out of veins, clears rubble and breaks rocks twice as fast as the hammer (key Q or inventory, then left click)",
                 take: "Equip the pickaxe",
                 breakTake: "<b>Q</b> — equip the pickaxe, then smash the rock",
                 breakPile: "<b>E</b> — smash the pile of stones with the pickaxe",
@@ -494,7 +498,7 @@
             ladder: {
                 label: "Ladder", made: "Ladder built",
                 desc: "A good five meters long. Lean it against a tree or rock face (G once you're there) to climb twice as fast, safely and with hardly any effort. On high rock you can stack several. You can take it down again and carry it with you",
-                finished: "Ladder finished! Go to a tree or rock face and lean it there with G."
+                finished: "Ladder finished! Go to a tree or rock face and lean it there with E."
             },
             clayPot: {
                 label: "Clay pot", made: "Clay pot shaped",
@@ -578,7 +582,7 @@
             },
             fishTrap: {
                 label: "Fish trap", made: "Fish trap woven",
-                desc: "A trap woven from branches and reeds, with a float and pole. Set it in the shallows of the sea, a river or a lake (from the inventory, or with an empty hand and E) — it catches fish all by itself, and crabs in the sea, until you empty it with F. After a few hauls it wears out and can be repaired with 2 reeds and 1 branch (key G at the trap)",
+                desc: "A trap woven from branches and reeds, with a float and pole. Set it in the shallows of the sea, a river or a lake (from the inventory, or with an empty hand and E) — it catches fish all by itself, and crabs in the sea, until you empty it with F. After a few hauls it wears out and can be repaired with 2 reeds and 1 branch (key E at the trap)",
                 start: "Weaving the fish trap from branches and reeds … Set it in shallow water afterwards.",
                 finished: "Fish trap finished! Set it in the shallows of the sea, a river or a lake (inventory, or empty hand and E) — it then catches fish all by itself."
             },
@@ -687,7 +691,7 @@
             mat: {
                 label: "Reed mat", one: "a reed mat", built: "Reed mat bound",
                 desc: "A sleeping mat bound from reeds. Roll it up and take it with you — cut reeds with the knife along lakes and rivers",
-                finished: "Your mat is ready. Sleep with E, roll it up and take it with G.",
+                finished: "Your mat is ready. With E you sleep on it, or roll it up and take it along.",
                 prompt: "<b>E</b> — sleep on the mat: how long do you want to sleep?",
                 sleep: "Sleep on the mat",
                 sleeping: "You are sleeping on the mat.",
@@ -767,16 +771,16 @@
                 laidFish: "Fish trap set — you can see fish here, so it should pay off. A float and a pole mark the spot; empty it later with F.",
                 laidSea: "Fish trap set in the sea. It catches fish and crabs by itself — a float and a pole mark the spot, empty it later with F.",
                 empty: "Empty the trap",
-                emptyPrompt: "<b>F</b> — empty the fish trap ({count} {count|catch|catches} inside) · <b>G</b> — repair or pack up",
-                waitingPrompt: "<b>E</b> — fish trap: still empty, it goes on fishing. <b>G</b> — repair or pack up",
-                wornPrompt: "<b>E</b> — fish trap: the wickerwork is worn out and catches nothing more. <b>G</b> — repair with 2 reeds and 1 branch or pack up",
-                worn: "The trap is worn out and won't catch anything more — repair it with 2 reeds and 1 branch (key G).",
+                emptyPrompt: "<b>F</b> — empty the fish trap ({count} {count|catch|catches} inside) · Once it is empty you can repair it or pack it up",
+                waitingPrompt: "Fish trap: still empty, it goes on fishing. <b>E</b> — repair or pack up",
+                wornPrompt: "Fish trap: the wickerwork is worn out and catches nothing more. <b>E</b> — repair with 2 reeds and 1 branch or pack up",
+                worn: "The trap is worn out and won't catch anything more — repair it with 2 reeds and 1 branch (key E).",
                 stillEmpty: "The trap is still empty. Give it a few hours — it fills best overnight.",
                 emptied: "Trap emptied: {list}.",
                 fish: "+{fish} {fish|fish|fish}",
                 crab: "+{crab} {crab|crab|crabs}",
-                wornNow: "The wickerwork is worn out now — repair the trap with 2 reeds and 1 branch (key G), or it won't catch anything more.",
-                wearing: "The wickerwork is wearing thin (times it can still be emptied: {durability}) — repair it with 2 reeds and 1 branch (key G).",
+                wornNow: "The wickerwork is worn out now — repair the trap with 2 reeds and 1 branch (key E), or it won't catch anything more.",
+                wearing: "The wickerwork is wearing thin (times it can still be emptied: {durability}) — repair it with 2 reeds and 1 branch (key E).",
                 goesOn: "It goes right on fishing.",
                 repair: "Repair the fish trap",
                 repairFine: "The wickerwork is still in good shape.",
@@ -872,7 +876,7 @@
                 need: "<b>E</b> — boil salt at the salt pan — for this you need 1 wood or 1 charcoal",
                 needSea: "<b>E</b> — boil salt at the salt pan — there is no seawater here, the pan has to stand close to the sea",
                 stillHot: "The pan is still steaming.",
-                alsoHere: "<b>G</b> — cure fish and meat"
+                alsoHere: "Here you can also cure fish and meat"
             }
         },
         wilds: {
@@ -1081,7 +1085,7 @@
         gear: {
             ladder: {
                 climb: "Climb the ladder",
-                put: "The ladder is leaning against the tree. Climb it with an empty hand and E.",
+                put: "The ladder is leaning against the tree. Climb it with E.",
                 taken: "Ladder taken down.",
                 gone: "The tree is gone — you have your ladder back.",
                 lean: "Lean ladder",
@@ -1207,7 +1211,7 @@
                 text: "Weave a fish trap (4 branches, 4 reeds — key B, Supplies), set it in the shallows and empty it later with F; build a salt pan near the sea (6 stone, 4 clay, 2 wood) and boil salt to cure fish and meat"
             },
             field: {
-                text: "Start a field: choose the hoe with Q, till with E, sow grain and harvest it with the scythe (Q) when it is ripe"
+                text: "Start a field: choose the hoe with Q, till with a left click, sow grain and harvest it with the scythe (Q) when it is ripe"
             },
             house: {
                 text: "Build your own house from parts: foundation, walls and a roof (needs a hammer, key B, Parts)"
@@ -1357,7 +1361,7 @@
             },
             pickaxe: {
                 title: "Pickaxe",
-                text: "The blacksmith had just sharpened it and then left it behind. It gets you at ore veins and through rubble: take it in your hand (key Q or inventory) and strike with E."
+                text: "The blacksmith had just sharpened it and then left it behind. It gets you at ore veins and through rubble: take it in your hand (key Q or inventory) and strike with a left click."
             },
             carbide: {
                 title: "Carbide lamp",
@@ -1608,10 +1612,6 @@
                 needAxeKey: "For this you need an axe (key B).",
                 ancientGiantTooThickAxe: "This ancient giant is too thick for axe, saw and machete. Make a band saw (3 wood, 2 branches, 2 iron ore).",
                 chooseHowLongNext: "Choose how long in the next step.",
-                closeDoor: "Close the door",
-                openDoor: "Open the door",
-                partMakeChanges: "{part}: make changes",
-                upgradeTearDownHammer: "Upgrade it or tear it down with the hammer.",
                 listYieldServingsHunger: "{list} for {yield} servings · Hunger +{hunger}.",
                 listHungerHunger: "{list} · Hunger +{hunger}.",
                 safeAlmostEffortless: "Safe and almost effortless.",
@@ -1619,20 +1619,12 @@
                 climbRockFace: "Climb the rock face",
                 vinesHoldWellAlso: "The vines hold well. It also works by itself: just push against the wall.",
                 gripSmootherSlowerClimb: "Here: {grip}. The smoother it is, the slower you climb and the sooner you slip. It also works by itself: just push against the wall.",
-                clearRubble: "Clear the rubble",
-                mineOreVein: "Mine the ore vein",
-                mineRock: "Mine the rock",
                 openUpCollapsedTunnel: "Open up the collapsed tunnel with the pickaxe.",
                 breakOreOutVein: "Break ore out of the vein with the pickaxe.",
-                cutOffBranches: "Cut off branches",
-                treeHasBeenPruned: "This tree has been pruned — the branches grow back.",
-                clearTallGrass: "Clear the grass",
-                cutPathSickleMachete: "Cut a path with the sickle or machete and collect grass tufts.",
-                digHole: "Dig a hole",
-                shovelCostsStamina: "With the shovel. Costs stamina.",
+                takeTool: "Take the {tool}",
+                noOtherMode: "Only what can do several kinds of work can be switched: the shovel and the hammer.",
                 nothingChooseRightNow: "There is nothing to choose from here right now.",
                 campfire: "At the campfire",
-                appleTree: "Your apple tree",
                 chooseAction: "Choose an action",
                 whatWouldLikeDo: "What would you like to do?",
                 cancel: "Cancel",
@@ -1931,14 +1923,14 @@
                 justMissedAnimalDarted: "Just missed — the animal darted away. Try again!",
                 findNothingBottomSearching: "You find nothing on the bottom here. Searching pays off more where you can see shells or starfish.",
                 noFishBitesWithout: "No fish bites without bait. Dig for earthworms in a meadow with the shovel.",
-                cantFishStandBank: "You can't fish here. Stand on the bank, on a rock or by the boat and look at the water.",
+                noDeepWaterThere: "The float can't lie there: it has to fall into deep water. Stand on the bank and aim further out.",
                 lineCastButNo: "Line cast, but no fish bites without bait. Dig for earthworms in a meadow with the shovel.",
                 lineCastEarthwormHook: "Line cast, earthworm on the hook — there are fish in the water!",
                 lineCastEarthwormHookQuiet: "Line cast, earthworm on the hook. Quiet water here …",
                 lineReeledNothingEarthworm: "Line reeled in — nothing on it, the earthworm is still on the hook. Cast where you can see fish.",
                 lineReeledNothingNo: "Line reeled in — nothing on it. {NO_BAIT}",
                 lineReeled: "Line reeled in.",
-                biteFloatDancingQuick: "A bite! The float is dancing — quick, reel it in with E!",
+                biteFloatDancingQuick: "A bite! The float is dancing — quick, reel it in with a left click!",
                 tooLateFishGone: "Too late — the fish is gone and so is the earthworm ({worms} left). Wait for the next bite or cast again.",
                 tooLateFishGoneLast: "Too late — the fish is gone and so is your last earthworm. {NO_BAIT}"
             },
@@ -2062,6 +2054,8 @@
                 eat: "Eat",
                 sitDown: "Sit down",
                 choice: "Options",
+                interact: "Interact",
+                parts: "Parts",
                 more: "More actions",
                 back: "Back"
             },
@@ -2138,8 +2132,8 @@
                 mineRock: "Mine the rock",
                 breakLabelOutVein: "<b>E</b> — break {label} out of the vein (almost empty, recovers in a few days)",
                 breakLabelOutVein2: "<b>E</b> — break {label} out of the vein",
-                mineRockSpotExhausted: "<b>E</b> — mine the rock (this spot is exhausted and takes a few days to recover) · <b>G</b> — other action",
-                mineRockStoneRare: "<b>E</b> — mine the rock: stone and rare finds from the rock face · <b>G</b> — other action",
+                mineRockSpotExhausted: "<b>E</b> — mine the rock (this spot is exhausted and takes a few days to recover)",
+                mineRockStoneRare: "<b>E</b> — mine the rock: stone and rare finds from the rock face",
                 sleep: "Sleep",
                 buildingPart: "Building part",
                 partUpgradeTearDown: "<b>E</b> — {part}: upgrade or tear down · <b>3</b> — keep building",
@@ -2150,7 +2144,6 @@
                 climbUp2: "Climb up",
                 applesLeftOwnLeft: "Apples left: {ownLeft}. They hang too tight to be shaken down — <b>E</b> — climb up and pick them all",
                 chooseAction: "Choose an action",
-                applesLeftOwnLeftThey: "Apples left: {ownLeft}. They hang too tight to be shaken down — <b>G</b> — climb up and pick them all",
                 appleTree: "Your apple tree",
                 appleTreeHasNo: "Your apple tree has no apples right now — they grow back over the next few days.",
                 appleTreeHasNoApples: "Your apple tree has no apples right now. Picked apples grow back over the next few days.",
@@ -2177,7 +2170,7 @@
                 ownLabelGrowingWill: "{ownLabel} is growing and will bear its first {plural} in {days} {days|day|days}.",
                 shakeAppleTreeHanging: "<b>E</b> — shake the apple tree ({hangingLeft} {hangingLeft|apple|apples} still up there, a few will fall)",
                 applesLeftHangingLeft: "Apples left: {hangingLeft}. They hang too tight to be shaken down — <b>E</b> — climb up and pick them all",
-                applesLeftHangingLeftThey: "Apples left: {hangingLeft}. They hang too tight to be shaken down — <b>G</b> — climb up and pick them all",
+                applesTooTight: "Apples left: {left}. They hang too tight to be shaken down — you can only pick them up in the crown.",
                 cutOffBranches: "Cut off branches",
                 labelHasBeenPruned: "{label} has been pruned — the branches grow back in a few days.",
                 treeHasBeenPruned: "This tree has been pruned. The branches grow back in a few days.",
@@ -2187,7 +2180,6 @@
                 birchHasBeenStripped: "This birch has been stripped. The bark grows back in a few days.",
                 labelAncientGiantFar: "{label} is an ancient giant — far too thick for the {tool}. Only the band saw gets through (<b>Q</b> to switch). <b>E</b> for details.",
                 labelClimbTitle: "<b>E</b> — {label}: {climbTitle}",
-                climbLabel: "<b>E</b> — climb {label}",
                 labelChooseAction: "<b>E</b> — {label}: choose an action",
                 makeAxe: "Make an axe",
                 treeNeedAxeKey: "For this tree you need an axe (key <b>B</b>).",
@@ -2201,10 +2193,9 @@
                 makeBirchGlueCampfire: "<b>E</b> — make birch glue at the campfire (2 birch bark in the clay pot)",
                 makeBirchGlueCampfireNeed: "<b>E</b> — make birch glue at the campfire — for this you need a clay pot made of 3 clay",
                 makeBirchGlueCampfireNeed2: "<b>E</b> — make birch glue at the campfire — for this you need 2 birch bark",
-                castLine: "Cast the line",
-                castFishingRodBut: "<b>E</b> — cast the fishing rod. But no fish bites without bait: first dig for earthworms in a meadow with the shovel.",
-                castFishingRodEarthworm: "<b>E</b> — cast the fishing rod (earthworm as bait, you have {worms}). There are fish in the water — a good spot!",
-                castFishingRodEarthwormBait: "<b>E</b> — cast the fishing rod (earthworm as bait, you have {worms}). No fish in sight — they bite less often here.",
+                castFishingRodBut: "Hold <b>E</b> — cast the fishing rod: white dots show where the float will land, let go to cast. But no fish bites without bait: first dig for earthworms in a meadow with the shovel.",
+                castFishingRodEarthworm: "Hold <b>E</b> — cast the fishing rod (earthworm as bait, you have {worms}). Let go to cast. There are fish in the water — a good spot!",
+                castFishingRodEarthwormBait: "Hold <b>E</b> — cast the fishing rod (earthworm as bait, you have {worms}). Let go to cast. No fish in sight — they bite less often here.",
                 fillVessel: "Fill the vessel",
                 drink: "Drink",
                 fillDrinkingVessel: "<b>R</b> — fill the drinking vessel",
@@ -2214,12 +2205,12 @@
                 holdDiveWatchAir: "Hold C to dive. Watch your air!",
                 digLittle: "Dig a little",
                 dig: "Dig",
-                digHoleDigTrench: "<b>E</b> — dig a hole · <b>2</b> — dig a trench",
+                digHoleDigTrench: "<b>E</b> — dig a hole · <b>G</b> — dig a trench",
                 makeKnife: "Make a knife",
                 cutGrass: "Cut grass",
-                otherAction: "<b>G</b> — other action",
+                chooseHere: "<b>E</b> — choose an action",
                 action: "Action",
-                collectStonePile: "<b>F</b> — collect stone"
+                leftClick: "Left click"
             },
             inventoryPanel: {
                 keyIdx: "Key {idx}",
@@ -2440,7 +2431,7 @@
                 riverBacksUpTrickles: "The river backs up and trickles over the dam. Dig a trench upstream to divert it.",
                 everythingAlreadyFilled: "Everything is already filled in here.",
                 keepDiggingBitBit: "Keep digging bit by bit. Where the trench meets a river or lake and lies lower than the water, it fills up.",
-                name: "<b>2</b> — {name}",
+                name: "<b>G</b> — {name}",
                 name2: "<b>E</b> — {name}",
                 foundEarthworm1Earthworm: "Found an earthworm! +1 earthworm as fishing bait (you have {worms}).",
                 foundSomeEarthwormsCount: "Found some earthworms! +{count} earthworms as fishing bait (you have {worms}).",
@@ -2566,7 +2557,7 @@
                 firstPersonThirdPerson: "First-person / third-person view",
                 actionGatherBuildSleep: "Action (fell, build, sleep …)",
                 actions: "Actions",
-                optionsMenu: "Options menu",
+                optionsMenu: "Switch what the tool does",
                 collect: "Collect (pick up, gather …)",
                 drinkFillVesselRotate: "Drink / fill vessel / rotate part",
                 lightPutOutTorch: "Light / put out torch",
@@ -2752,27 +2743,27 @@
                 closeHelp: "Close help",
                 movingLookingAround: "Moving and looking around",
                 walkAroundArrowKeys: "[W A S D|move] walk around (arrow keys work too)",
-                sameButStayWhere: "[Left click] = the same as [E|interact], but you stay where you are; hold it to repeat the work, bow and spear shoot · drag the [mouse] = look around, mouse wheel = camera distance · [V|view] or zooming all the way in = see through the character's eyes, again or zooming out = back to the view from behind · [Middle click] = capture the mouse and look around without holding a button, again or [Esc] releases it. When you play with the mouse, a small white dot in the middle of the screen shows where [E|interact] takes effect",
-                leftStickWalkRight: "[Gamepad] left stick = walk, the camera turns along in curves, and pulled back the figure runs towards you; right stick = look around, and the camera follows by itself again only three seconds after you let go; [A] = jump and surface, [B] = action and collect, [X] = options when several things can be done here, [Y] = crouch and dive; while building, climbing and aiming their meaning changes, the bottom right always shows what they do right now. [Press the left stick] = sit down, eat and torch, all on the same four buttons; [B] leads back. [LT] = run and swim faster for as long as you hold it, [RT] = aim, [LB/RB] = switch tool, press the right stick = switch view, [Select/View] = map open and shut. In every menu a bright frame goes from button to button with the left stick or the directional pad: [A] = choose, [B] = back, [LB/RB] = next page, [LT/RT] = next tab, right stick = scroll the text; on a slider left and right change the value. On the map both sticks move the island under the red dot in the middle: [A] = set the waypoint there, [X] = delete the waypoint, [LT/RT] = zoom",
+                sameButStayWhere: "[Left click] = use the tool: fell, dig, hammer, cut, fish; hold it to repeat the work; with bow, spear and fishing rod you aim for as long as you hold, and let go to shoot, throw or cast. With an empty hand it does the same as [E|interact] · drag the [mouse] = look around, mouse wheel = camera distance · [V|view] or zooming all the way in = see through the character's eyes, again or zooming out = back to the view from behind · [Middle click] = capture the mouse and look around without holding a button, again or [Esc] releases it. When you play with the mouse, a small white dot in the middle of the screen shows what you aim at",
+                leftStickWalkRight: "[Gamepad] left stick = walk, the camera turns along in curves, and pulled back the figure runs towards you; right stick = look around, and the camera follows by itself again only three seconds after you let go; [A] = jump and surface, [B] = interact and collect; when there are several things to do here, a choice opens, [X] = switch what the tool does (shovel, hammer), [Y] = crouch and dive; while building, climbing and aiming their meaning changes, the bottom right always shows what they do right now. [Press the left stick] = sit down, eat and torch, all on the same four buttons; [B] leads back. [LT] = run and swim faster for as long as you hold it, [RT] = use the tool; with bow, spear and fishing rod hold it to aim and let go to shoot, throw or cast, [LB/RB] = switch tool, press the right stick = switch view, [Select/View] = map open and shut. In every menu a bright frame goes from button to button with the left stick or the directional pad: [A] = choose, [B] = back, [LB/RB] = next page, [LT/RT] = next tab, right stick = scroll the text; on a slider left and right change the value. On the map both sticks move the island under the red dot in the middle: [A] = set the waypoint there, [X] = delete the waypoint, [LT/RT] = zoom",
                 keysGamepadTouchTarget: "With keys, gamepad or touch, the target in front of you is selected automatically and subtly highlighted; the controls you used last decide whether the dot or the highlight applies",
                 runCostsStaminaJump: "[Shift|sprint] run (costs stamina) · [␣|jump] jump; when walking you land on stones, stumps and logs, when running you leap over them. In front of a ledge, a wall or a large rock (up to just under three meters) you grab the edge as you jump and pull yourself up. In mud and mire, jumps stay as low as the ground makes you slow; in a bog your feet are stuck and jumping does not work at all",
                 crouchSneakLieDown: "[C|crouch] crouch and sneak · [H|prone] lie down and crawl · press again or [␣|jump] = stand up. When you crouch, animals notice you much later, and later still in grass and on your belly — that is how you get close to deer, wild boars and iguanas",
                 waterHoldDiveSurface: "In the water: hold [C|crouch] = dive · [␣|jump] = surface (watch your air!)",
                 steepUnbrokenRockFace: "On a steep, unbroken rock face you grab hold by yourself when you press against it (or with [E|interact]): [W]/[S] climb, [A]/[D] sideways, [E|interact] let go. Vines, moss and cracks hold well; smooth rock is slow, costs more stamina and you slip easily — even more so when tired or in the rain. A low ledge is still a matter of jumping: jump in front of it and you pull yourself up by the edge",
                 climbTrunkTopPalm: "[W S|climb] climb a trunk; at the top of a palm [E|interact] picks the coconuts, at the top of an apple tree all the apples still hanging there — [E|interact] never makes you slide down; you go down on purpose with [S] or the options [G|choice]",
-                treeLeanLadderAgainst: "[G|choice] at a tree: lean a ladder against it or take it down again (3 wood, 4 branches, 2 ropes) — you climb twice as fast with it. This works on rock faces too: if it doesn't reach the edge, add the next one at its top end with [G|choice]. Up in the crown, [G|choice] ties a rope (4 grass tufts or 3 reeds): with it you can get up and down quickly at any time",
-                appleTreeShakeTrunk: "[E|interact] at an apple tree: shake the trunk, and a few apples drop for you to pick up off the ground with [F|collect]. You can do this several times, with fewer falling each time — you never get them all from the ground, as the rest hang too tight. For those, climb up with an empty hand or through the options [G|choice] and pick all the remaining apples at the top with [E|interact]. Every apple tree bears 10 to 20 apples, and picked ones grow back over the next few days — on an apple tree you planted yourself, too",
+                treeLeanLadderAgainst: "[E|interact] at a tree: lean a ladder against it or take it down again (3 wood, 4 branches, 2 ropes) — you climb twice as fast with it. This works on rock faces too: if it doesn't reach the edge, add the next one at its top end with [G|choice]. Up in the crown, [G|choice] ties a rope (4 grass tufts or 3 reeds): with it you can get up and down quickly at any time",
+                appleTreeShakeTrunk: "[E|interact] at an apple tree: shake the trunk from the choice, and a few apples drop for you to pick up off the ground with [F|collect]. You can do this several times, with fewer falling each time — you never get them all from the ground, as the rest hang too tight. For those, climb up, which is in the choice of [E|interact], too, and pick all the remaining apples at the top with [E|interact]. Every apple tree bears 10 to 20 apples, and picked ones grow back over the next few days — on an apple tree you planted yourself, too",
                 anotherFruitNutTree: "[F|collect] at another fruit or nut tree (pear, plum, cherry, orange, walnut, chestnut, hazelnut): pick the fruit — only the fruit disappears, the tree stays. You can eat every kind, store it and plant it in a pit",
-                chooseHandAxeShovel: "[0–9] choose hand / axe / shovel / hammer / fishing rod / knife / saw / bow / spear / sickle; [Q|toolCycle] cycles through all tools and so also reaches the trowel, machete, band saw, hoe, scythe and net (or tap them in the inventory) — when you swim or dive, the tool is put away automatically and equipped again on land. [E|interact] and [F|collect] only work in a sector in front of you, as far as the tool in your hand reaches — if there is no valid target in it, the tool swings at thin air, never at something behind you",
+                chooseHandAxeShovel: "[0–9] choose hand / axe / shovel / hammer / fishing rod / knife / saw / bow / spear / sickle; [Q|toolCycle] cycles through all tools and so also reaches the trowel, machete, band saw, hoe, scythe and net (or tap them in the inventory) — when you swim or dive, the tool is put away automatically and equipped again on land. [Left click], [E|interact] and [F|collect] only work in a sector in front of you, as far as the tool in your hand reaches — if there is no valid target in it, the tool swings at thin air, never at something behind you",
                 actions: "Actions",
-                gatherFellDigOpen: "Collecting and interacting are separate: [F|collect] only picks up what lies around — wood, stone, coconuts and berries on the ground, mushrooms, flowers and herbs, shells, starfish, crabs and fish at the shore, fallen apples, arrows and the spear taken back, finds and relics taken along, and emptying the fish trap. [E|interact] interacts: fell / dig / open a cabinet or chest (you can also store tools and weapons there and take them out again — while stored they are not on your belt) / smash rocks / sleep; at a hole, E opens the options menu (plant a fruit and cover it, dig for water or fill in the pit). Holding [E|interact] or [F|collect] (B on a phone and a gamepad) repeats the work — sawing, chopping, hammering, gathering — as long as a suitable target is within reach and your stamina lasts; letting go, switching tools or a dialog ends the repeating",
-                shoreFishingRodCast: "[E|interact] on the shore with the fishing rod: cast, and reel in when a fish bites — you need earthworms as bait for this, which you dig up in a meadow with the shovel; a worm goes on the hook automatically, the fish nibble at it and the float wobbles, and when one bites it dances and you reel in with E; without bait no fish will bite; on the beach you pick up a shell, starfish or crab with [F|collect], and pick flowers and mushrooms; on calm shores with water lilies: catch frogs with the net (sneak up crouched), and fish in shallow water, too, without any bait, and in flower meadows catch butterflies with the net (easiest when they sit on a blossom; set them free again in the inventory); with a knife at a birch: cut birch bark; at the campfire: grill fish, meat, crabs and frogs on a stick or fry them two at a time in the pan (pan: 1 iron bar + 1 branch at the forge), make birch glue; at the furnace: fire bricks (2 clay + 1 wood, 1 charcoal or 1 coal = 2 bricks, 3 with charcoal); at the charcoal kiln: make charcoal (3 wood = 2 charcoal); at the forge: smelt ore into bars and forge metal parts; at the smokehouse: smoke fish, meat and crabs; at the salt pan: boil salt; with an empty hand in shallow water: set a fish trap, at the trap you empty the catch with [F|collect]; at the campfire with 2 flour: bake bread",
-                trunkGroundFelledBlown: "[E|interact] at a trunk on the ground (felled, blown over or old deadwood): cut it up piece by piece with the saw (6) or axe (1) — each piece gives wood and the trunk gets visibly shorter; the saw gives more wood per piece",
-                hammer3StonesStone: "[E|interact] with the hammer (3) at stones, stone piles and large rocks: smash them and get stone; at a steep rock face: mine rock — stone and rare bonus materials (coal, quartz, ores, sulfur, very rarely gold). Cracks stay in the face; a worn-out spot gives hardly anything more and recovers over several days. Smashed rocks also yield such finds now and then",
-                holdBow7Spear: "Hold [E|interact] with the bow (7) or spear (8): the camera moves to the side over your shoulder, and white dots show the flight path, with a ring where the arrow or spear will hit. Aim with the mouse, arrow keys, gamepad (right stick, right trigger draws) or a finger — up/down raises and lowers the shot —, and let go to shoot or throw; the camera stays for two more seconds so that you see where the shot lands: the longer you hold, the faster and flatter it flies. [Esc] or the right mouse button lowers the weapon without a shot; you can't aim in the water, while climbing or lying down. Arrows stick in the ground and in trees and can be picked up again with [F|collect] (arrows are made from a branch, a stone and a grass tuft, key B). With the spear you stab at an animal that is very close instead of throwing; after a throw, pick it up again with [F|collect]. Deer, wild boars and iguanas stay on the ground as game: butcher them with [E|interact] (knife needed) to get raw meat — the campfire turns it into a roast, the smokehouse into smoked meat. A hit does more damage to unsuspecting animals, so sneak up crouched ([C|crouch]). You can hit fish in the water, too",
-                sickle9CutReeds: "[E|interact] with the sickle (9): cut reeds and grass quickly. Grass slows you down until you clear it with a sickle or machete. With the machete ([Q|toolCycle]) at a tree: cut off branches without felling it. With the trowel ([Q|toolCycle]): dig small and look for clay — a large hole and a well need the shovel (2)",
+                gatherFellDigOpen: "The tool, interacting and collecting are separate: [Left click] uses the tool in your hand (fell, dig, smash rocks, mow, fish); [F|collect] only picks up what lies around — wood, stone, coconuts and berries on the ground, mushrooms, flowers and herbs, shells, starfish, crabs and fish at the shore, fallen apples, arrows and the spear taken back, finds and relics taken along, and emptying the fish trap. [E|interact] interacts with what is there: doors / climb / drink / cook / open a cabinet or chest (you can also store tools and weapons there and take them out again — while stored they are not on your belt) / sleep. When there are several things to do, at a tree for example, a choice opens; when there is nothing, [E|interact] uses the tool, too; at a hole, E opens the options menu (plant a fruit and cover it, dig for water or fill in the pit). Holding [Left click], [E|interact] or [F|collect] (the tool button or B on a phone, RT or B on a gamepad) repeats the work — sawing, chopping, hammering, gathering — as long as a suitable target is within reach and your stamina lasts; letting go, switching tools or a dialog ends the repeating",
+                shoreFishingRodCast: "[Left click] on the shore with the fishing rod: hold to aim, let go to cast, and reel in with one click when a fish bites — you need earthworms as bait for this, which you dig up in a meadow with the shovel; a worm goes on the hook automatically, the fish nibble at it and the float wobbles, and when one bites it dances and you reel in with a left click; without bait no fish will bite; on the beach you pick up a shell, starfish or crab with [F|collect], and pick flowers and mushrooms; on calm shores with water lilies: catch frogs with the net (sneak up crouched), and fish in shallow water, too, without any bait, and in flower meadows catch butterflies with the net (easiest when they sit on a blossom; set them free again in the inventory); with a knife at a birch: cut birch bark; with [E|interact] at the campfire: grill fish, meat, crabs and frogs on a stick or fry them two at a time in the pan (pan: 1 iron bar + 1 branch at the forge), make birch glue; at the furnace: fire bricks (2 clay + 1 wood, 1 charcoal or 1 coal = 2 bricks, 3 with charcoal); at the charcoal kiln: make charcoal (3 wood = 2 charcoal); at the forge: smelt ore into bars and forge metal parts; at the smokehouse: smoke fish, meat and crabs; at the salt pan: boil salt; with an empty hand in shallow water: set a fish trap, at the trap you empty the catch with [F|collect]; at the campfire with 2 flour: bake bread",
+                trunkGroundFelledBlown: "[Left click] at a trunk on the ground (felled, blown over or old deadwood): cut it up piece by piece with the saw (6) or axe (1) — each piece gives wood and the trunk gets visibly shorter; the saw gives more wood per piece",
+                hammer3StonesStone: "[Left click] with the hammer (3) at stones, stone piles and large rocks: smash them and get stone; at a steep rock face: mine rock — stone and rare bonus materials (coal, quartz, ores, sulfur, very rarely gold). Cracks stay in the face; a worn-out spot gives hardly anything more and recovers over several days. Smashed rocks also yield such finds now and then",
+                holdBow7Spear: "Hold [Left click] with the bow (7), spear (8) or fishing rod (4): the camera moves to the side over your shoulder, and white dots show the flight path, with a ring where arrow, spear or float will land; with the rod it is red where there is no deep water. Aim with the mouse, arrow keys, gamepad (right stick, RT draws) or a finger — up/down raises and lowers the shot —, and let go to shoot, throw or cast; the camera stays for two more seconds so that you see where the shot lands: the longer you hold, the faster and flatter it flies. [Esc] or the right mouse button lowers the weapon without a shot; you can't aim in the water, while climbing or lying down. Arrows stick in the ground and in trees and can be picked up again with [F|collect] (arrows are made from a branch, a stone and a grass tuft, key B). With the spear you stab at an animal that is very close instead of throwing; after a throw, pick it up again with [F|collect]. Deer, wild boars and iguanas stay on the ground as game: butcher them with [E|interact] (knife needed) to get raw meat — the campfire turns it into a roast, the smokehouse into smoked meat. A hit does more damage to unsuspecting animals, so sneak up crouched ([C|crouch]). You can hit fish in the water, too",
+                sickle9CutReeds: "[Left click] with the sickle (9): cut reeds and grass quickly. Grass slows you down until you clear it with a sickle or machete. With the machete ([Q|toolCycle]) at a tree: cut off branches without felling it. With the trowel ([Q|toolCycle]): dig small and look for clay — a large hole and a well need the shovel (2)",
                 veryLargeAncientGiant: "The very large, ancient giant trees are too thick for an axe, an ordinary saw or a machete — only the <b>band saw</b> (cycle with [Q|toolCycle], craft it from 3 wood, 2 branches and 2 iron ore) fells them, pass by pass with a visible notch. It also gets the most wood out of a giant trunk on the ground.",
-                optionsMenuWhenMore: "[G|choice] options menu when more than one action is possible (for example climbing or mining rock)",
+                optionsMenuWhenMore: "[G|choice] switch what the tool does: the shovel between digging a hole, digging a trench and piling up earth (the dots on the belt show which one is on), the hammer opens the parts. Up on a tree or a ladder [G|choice] opens the options",
                 collectAndEat: "[F|collect] collect (see above); eating happens in the inventory ([I|inventory]), or on a phone and gamepad with “Eat” among the more actions",
                 drinkFillDrinkingVessel: "[R|drink] drink / fill drinking vessel",
                 lightPutOutCrafted: "[T|torch] light / put out a crafted torch (uses up 1 torch, burns for five minutes; 1 birch glue + 1 wood = 2 torches, key B, Supplies)",
@@ -2781,8 +2772,8 @@
                 menusMap: "Menus and map",
                 openCloseInventoryTabs: "[I|inventory] open / close the inventory, with tabs: All, Food, Materials, Tools, Building materials, Other. Rare finds only appear once you have found them for the first time",
                 buildCraftIconLeft: "[B|build] build & craft (or the icon on the left); number keys 1–7 build in the menu",
-                chooseHoeTillsField: "[Q|toolCycle] choose the hoe: [E|interact] tills a field, [E|interact] again sows a grain; [Q|toolCycle] choose the scythe: harvest ripe grain and mow grass. You find grain in wild cereals and old clay jars",
-                hammerChoosePartsPlaces: "[3 3] with the hammer: choose parts; [E|interact] places the part, [R|drink] rotates it, [Esc] ends building; [E|interact] on a finished part: upgrade it or tear it down",
+                chooseHoeTillsField: "[Q|toolCycle] choose the hoe: [Left click] tills a field, [E|interact] sows a grain; [Q|toolCycle] choose the scythe: harvest ripe grain and mow grass. You find grain in wild cereals and old clay jars",
+                hammerChoosePartsPlaces: "[G|choice] with the hammer: choose parts; [Left click] places the part, [G|choice] or [R|drink] rotates it, [Esc] ends building; [Left click] on a finished part: upgrade it or tear it down",
                 openCloseLogbookTasks: "[L|logbook] open / close the logbook: tasks with progress, discoveries and your own notes, which are saved with your game",
                 enlargeCloseIslandMap: "[M|map] enlarge / close the island map; clicking on the large map sets a waypoint (clicking again moves it, the marker or “Delete waypoint” removes it) — at the top an arrow and the distance in meters show the way to the waypoint. Only in debug mode (settings), [F12] takes you straight to the red cross for testing, at ground level (in deep water you swim there); without a cross nothing happens. The top left then also shows the “Place” field, where two numbers such as 979 / −183 and the button beside it take you straight there; when you set a waypoint, its numbers are already in it. The mouse shows the coordinates of the spot below it, and all places and ruins that can be found are on the map, the undiscovered ones written in red with a label and coordinates",
                 performanceDisplayOffThen: "[Shift + P] performance display on / off, [P] then measures what takes the most time",
@@ -2793,9 +2784,9 @@
                 bottomLeftWalkAround: "[Joystick] bottom left = walk around; pull your finger beyond its rim and you run and swim faster, and the rim shines",
                 acrossScreenLookAround: "[Swipe] across the screen = look around",
                 tapBottomChooseHand: "Tap the [tool belt] at the bottom = choose hand / tool; in the water the tool is put away and equipped again on land",
-                tapTwiceChooseParts: "Tap the [hammer] twice = choose parts; then “Build”, “Rotate” and “Done” on the right",
+                tapTwiceChooseParts: "Tap the [hammer] twice or press [X] = choose parts; then “Build”, “Rotate” and “Done” on the right",
                 buildInventoryLogbookTasks: "[Leather buttons] on the left, on a phone beside the map: build, inventory, logbook (tasks, discoveries, notes)",
-                rightActionAlsoCast: "[Four buttons on the right], the same as on a gamepad: [A] = jump, [B] = action (also cast/reel in the fishing rod and collect what lies around), [X] = options when several things can be done here, [Y] = crouch, once more = lie down; in the water [Y] dives and [A] surfaces. While building, climbing and aiming their meaning changes, it is always written there; what is not possible right now is pale. [Button with the dots] = sit down, eat and torch, all on the same four buttons; [B] leads back. At the top of a palm [B] picks coconuts, at an apple tree [B] shakes the trunk from below and picks all the remaining apples at the top, [Y] slides down the palm",
+                rightActionAlsoCast: "[Large button on the right] = use the tool that is shown on it; holding it repeats the work, with bow, spear and fishing rod you aim for as long as you hold, and shoot, throw or cast when you let go. [Four buttons beside it], the same as on a gamepad: [A] = jump, [B] = interact and collect what lies around; when there are several things to do, the choice stands on the buttons, [X] = switch what the tool does (shovel, hammer), [Y] = crouch, once more = lie down; in the water [Y] dives and [A] surfaces. While building, climbing and aiming their meaning changes, it is always written there; what is not possible right now is pale. [Button with the dots] = sit down, eat and torch, all on the same four buttons; [B] leads back. At the top of a palm [B] picks coconuts, at an apple tree [B] shakes the trunk from below and picks all the remaining apples at the top, [Y] slides down the palm",
                 tapViewLargeTapping: "Tap the [map] = view it large; tapping on the large map sets a waypoint, tapping the marker or “Delete waypoint” removes it, only in debug mode (settings) the button beside the “Place” field takes you straight there for testing, ✕ closes the map; the arrow and the distance in meters at the top show the way",
                 topRightHelpGear: "[?] = this help; you also find it behind the round button with the question mark at the edge of every dialog, on a phone for example after a tap on the gear at the top right",
                 goodKnow: "Good to know",
@@ -2805,7 +2796,7 @@
                 buildFurnace10Stone: "Build a furnace from 10 stone and 2 clay (hammer needed, key B, Supplies). In it, E fires bricks from 2 clay and 1 wood, 1 charcoal or 1 coal (makes 2, or 3 with charcoal) — the building material for stone foundations and walls among the parts. The furnace glows while firing and stays hot for a while.",
                 charcoalKiln8Wood: "In the charcoal kiln (8 wood, 4 stone, 2 clay) wood slowly turns into charcoal — the kiln smokes as it does. At the forge (8 stone, 6 wood, 4 clay) you use charcoal or coal to smelt iron ore and copper ore into bars, and on the anvil you forge metal parts for doors, floors and stone stairs. Wood alone doesn't get hot enough for smelting.",
                 buildSmokehouse6Stone: "Build a smokehouse from 6 stone, 6 wood and 3 clay (hammer needed, key B, Supplies). In its smoke chamber, E hangs 2 raw fish, 2 raw meat or 2 raw crabs at a time in the smoke over 1 wood or 1 charcoal — stay close until it is done. Smoked food is much more filling than raw and can be stored in the cabinet as a supply. While it smokes, smoke rises from the chimney and the fireplace glows.",
-                weaveFishTrap4: "Weave a fish trap from 4 branches and 4 reeds (key B, Supplies) and set it in the shallow water of the sea, a river or a lake — from the inventory, or with an empty hand and E while looking at the water. It catches fish by itself, and in the sea crabs too, best of all where you see fish; a float and a pole mark the spot, on the map as well. Empty it with F; with G you repair the weave (2 reeds, 1 branch) or pack it up again. After being emptied a few times it is worn out and catches nothing until you repair it.",
+                weaveFishTrap4: "Weave a fish trap from 4 branches and 4 reeds (key B, Supplies) and set it in the shallow water of the sea, a river or a lake — from the inventory, or with an empty hand and E while looking at the water. It catches fish by itself, and in the sea crabs too, best of all where you see fish; a float and a pole mark the spot, on the map as well. Empty it with F; with E you repair the weave (2 reeds, 1 branch) or pack it up again. After being emptied a few times it is worn out and catches nothing until you repair it.",
                 buildSaltPan6: "Build a salt pan from 6 stone, 4 clay and 2 wood (hammer needed, key B, Supplies) — close to the sea, because it boils seawater: with E you boil it down over 1 wood or 1 charcoal to get 2 salt; stay close until it is done. 1 salt cures 2 fish or 2 raw meat; salted food is much more filling than raw and keeps as a supply in the cabinet, but it makes you thirsty.",
                 grind3GrainInto: "Grind 3 grain into flour (key B, Supplies); at the campfire, bake a loaf of bread from 2 flour — stay close until it is done. Bread is really filling and can be stored in the cabinet as a supply.",
                 palmsOnlyGrowBeach: "Palms only grow on the beach, and coconuts lie right beneath them. Mushrooms only grow in dense forest — the red fly agaric is poisonous!",

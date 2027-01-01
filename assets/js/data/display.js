@@ -14,7 +14,7 @@
            pageBack and pageOn are the shoulders: in the dialog they turn its pages,
            tabBack and tabOn the triggers: there they turn the pages within a page,
            run is the left trigger while one plays. */
-        pad: { four: { a: 0, b: 1, x: 2, y: 3 }, map: 8, start: 9, more: 10, pageBack: 4, pageOn: 5, tabBack: 6, tabOn: 7, run: 6, up: 12, down: 13, left: 14, right: 15 },
+        pad: { four: { a: 0, b: 1, x: 2, y: 3 }, map: 8, start: 9, more: 10, use: 7, pageBack: 4, pageOn: 5, tabBack: 6, tabOn: 7, run: 6, up: 12, down: 13, left: 14, right: 15 },
         /* The joystick on the screen: the finger this far from its middle (1: at its rim) runs, and back within walks it walks again. */
         joystick: { runs: 1.18, walks: 1.02 },
         /* The pages of the one dialog, as round buttons at its edge from top to bottom: icon is a drawing of

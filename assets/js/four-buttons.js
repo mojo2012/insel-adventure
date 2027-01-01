@@ -1,7 +1,7 @@
 /**
- * Insel Adventure - the four buttons A, B, X and Y, on the gamepad and as a diamond on the screen.
+ * Insel Adventure - the buttons A, B, X and Y and the one of the tool, on the gamepad (RT) and on the screen.
  *
- * Both press the same four places here. Which command stands on a place depends on what the
+ * Both press the same places here. Which command stands on a place depends on what the
  * player is doing (situations in data/four-buttons.js); a fifth button, "…" on the screen and
  * the left stick pressed on the gamepad, puts what is needed less often on the same four places until one is chosen. Every choice (openChoiceMenu) shows its entries here, too.
  *
@@ -13,7 +13,7 @@
 
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-    const PLACES = ["a", "b", "x", "y"];
+    const PLACES = ["a", "b", "x", "y", "use"];
 
     /** The situation that counts now. @param {any[]} situations @param {(name: string) => boolean} holds */
     function choose(situations, holds) {
@@ -24,15 +24,13 @@
 
     /** @param {any} game the parts of the running game and what player-input.js can do */
     function create(game) {
-        const { S, parts, places, stance, bowAim } = game, phrase = InselAdventure.phrase;
+        const { S, parts, places, stance, aim } = game, phrase = InselAdventure.phrase;
         const DATA = InselAdventure.GameData.fourButtons;
-        const { PickedInCrown, treeCan } = InselAdventure.WildAbilities, { Digs } = InselAdventure.ToolAbilities;
+        const { PickedInCrown, treeCan } = InselAdventure.WildAbilities;
         const { GivesLight } = InselAdventure.ItemAbilities, { Shines } = InselAdventure.RelicAbilities, HoldAction = InselAdventure.HoldAction;
         const ICONS = InselAdventure.LeatherIcons;
         /* page: of the open choice; more: "…" put the general page on the places. */
         let page = 0, more = false, diving = false, rising = false;
-        /* Is there more than one thing to choose from here? Looked up now and then (DATA.looks). */
-        let choices = false, looked = -Infinity;
         /** What each source keeps pressed, by source and place. @type {Map<string, any>} */
         const held = new Map();
 
@@ -75,7 +73,7 @@
 
         const SITUATIONS = {
             choosing: () => !!game.buttonChoice,
-            aiming: () => game.bowDrawing(),
+            aiming: () => game.isAiming(),
             climbing: () => !!game.climbing.climb,
             resting: () => !!S.resting,
             more: () => more,
@@ -91,31 +89,40 @@
             third: pick(2),
             leave: { icon: () => "cancel", label: () => phrase("fourButtons.back"), press: () => game.closeChoiceMenu() },
             back: { icon: () => "cancel", label: () => phrase("fourButtons.back"), press: () => {} },
+            /* The world: E and F in one, for only one thing is in front at a time. */
             act: {
-                icon: function () {
-                    const act = S.nearAction;
-                    return collectable() ? "collect" : act ? DATA.kinds[act.kind] || "action" : DATA.tools[S.tools.equipped] || "action";
-                },
-                label: function () {
-                    return S.nearAction ? S.nearAction.label : InselAdventure.Tools.held(S, Digs) ? phrase("prompt.dig") : phrase("prompt.action");
-                },
+                icon: () => collectable() ? "collect" : S.nearAction && DATA.kinds[S.nearAction.kind] || "action",
+                label: () => S.nearAction ? S.nearAction.label : phrase("fourButtons.interact"),
                 ready: () => !!S.nearAction,
-                /* E and F in one: only one thing is in front at a time. */
                 press: function (/** @type {string} */ source) {
+                    game.holdPress(source + "World");
                     if (collectable()) {
-                        game.holdPress(source + "Collect"); game.collect(); game.armHold(); return;
+                        game.collect();
+                    } else {
+                        game.interact(source);
                     }
+                    game.armHold();   // keeping the button down repeats the work
+                },
+                release: (/** @type {string} */ source) => game.holdRelease(source + "World")
+            },
+            /* The tool in the hand; the empty hand has nothing to use. */
+            use: {
+                missing: () => !S.toolAction && (S.tools.equipped === "hand" || !!S.swimming),
+                icon: () => S.toolAction && DATA.atWork.includes(S.toolAction.kind) ? DATA.kinds[S.toolAction.kind] : game.ICONS[S.tools.equipped],
+                label: () => S.toolAction ? S.toolAction.label : InselAdventure.Catalogs.tools[S.tools.equipped].label,
+                ready: () => !!S.toolAction,
+                press: function (/** @type {string} */ source) {
                     game.holdPress(source);
-                    game.interact(source);   // bow and spear: hold to aim, release to loose
-                    if (game.bowDrawing()) {
+                    game.useTool(source);   // bow, spear and rod: hold to aim, release to loose
+                    if (game.isAiming()) {
                         HoldAction.stop(game.holdState);
                     } else {
                         game.armHold();   // keeping the button down repeats the work
                     }
                 },
                 release: function (/** @type {string} */ source) {
-                    game.holdRelease(source); game.holdRelease(source + "Collect");
-                    if (game.bowDrawing() && bowAim.source === source) {
+                    game.holdRelease(source);
+                    if (game.isAiming() && aim.source === source) {
                         game.releaseAim();
                     }
                 }
@@ -153,7 +160,7 @@
                 can: () => treeCan(game.climbing.climb.tree, PickedInCrown),
                 press: () => game.climbing.descendTree()
             },
-            lower: { icon: () => "cancel", label: () => phrase("fourButtons.lower"), press: () => game.cancelBowDraw() },
+            lower: { icon: () => "cancel", label: () => phrase("fourButtons.lower"), press: () => game.cancelAim() },
             turn: { icon: () => "turn", label: () => phrase("fourButtons.turn"), press: () => parts.turn() },
             otherPart: { icon: () => "part", label: () => phrase("fourButtons.otherPart"), press: () => game.openBuildTab("parts") },
             done: { icon: () => "done", label: () => phrase("fourButtons.done"), press: () => game.stopPlacing() },
@@ -170,8 +177,11 @@
             eat: { icon: () => "eat", label: () => phrase("fourButtons.eat"), press: () => game.eat() },
             rest: { icon: () => "rest", label: () => phrase("fourButtons.sitDown"), press: () => game.toggleRest() },
             choice: {
-                missing: () => !SITUATIONS.climbing() && !choices,
                 icon: () => "choice", label: () => phrase("fourButtons.choice"), press: () => game.openActionMenu()
+            },
+            mode: {
+                missing: () => !game.toolModes(),
+                icon: () => "turn", label: () => game.toolModes().next, press: () => game.switchMode()
             }
         };
 
@@ -225,9 +235,6 @@
             more = more && !busy() && !choosing;
             if (!choosing) {
                 page = 0;
-            }
-            if (performance.now() - looked > DATA.looks) {
-                looked = performance.now(); choices = game.actionsHere().length > 1;
             }
             buttons.forEach(function (button) {
                 const command = commandAt(button.place), can = !!command && (!command.can || command.can());

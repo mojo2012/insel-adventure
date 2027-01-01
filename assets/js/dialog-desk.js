@@ -369,8 +369,8 @@
             game.saving.saveGame("action");
             toggleSettings(false);
             closeOtherDialogs("none");
-            if (game.hunting) {
-                game.hunting.cancelBowDraw(true);
+            if (game.ranged) {
+                game.ranged.cancelAim(true);
             }
             Object.keys(game.input.keys).forEach(function (k) {
                 game.input.keys[k] = false;

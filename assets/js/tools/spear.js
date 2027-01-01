@@ -17,7 +17,7 @@
         static abilities = [
             new Craft({ cost: { branch: 2, stone: 1 }, craftTime: 3.5 }),
             new Throws({
-                speed: [13, 27], range: 30, damage: 62, unaware: 1.7, stamina: 3, loose: 2, dots: 0.7, sees: 24, sound: 1100,
+                speed: [13, 27], range: 30, damage: 62, unaware: 1.7, stamina: 3, raise: 0.05, loose: 2, dots: 0.7, sees: 24, sound: 1100,
                 thrust: { damage: 30, unaware: 1, stamina: 1.6, reach: 2.8, hits: 3.2 }
             })
         ];

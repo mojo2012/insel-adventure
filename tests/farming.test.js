@@ -105,8 +105,9 @@ test("older saves get hoe, scythe and grain exactly once", () => {
     const app = require("./app-source.js").appSource;
     assert.match(app, /farmingKit: true/, "flag saved");
     assert.match(app, /migrateFarming\(S, !!d\.farmingKit\)/, "flag loaded");
-    assert.match(app, /function buildSmokehouse|function fieldAction/, "farming wired");
-    assert.match(app, /act = huntAction\(\) \|\| fieldAction\(act\) \|\| act/, "field action offered");
+    assert.match(app, /function buildSmokehouse|function fieldTool/, "farming wired");
+    assert.match(app, /woodPrompt, fieldTool, grassPrompt/, "the tool works the field");
+    assert.match(app, /reedHint\(fieldHere\(first\(/, "and the field itself is offered");
     const html = require("./page-source.js").html;
     assert.match(html, /farming\.js/, "farming script loaded");
     assert.match(html, /Hacke wählen/, "help explains the hoe via Q");

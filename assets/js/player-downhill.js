@@ -15,7 +15,7 @@
     function create(game) {
         const {
             S, terrain, groundH, groundSkin, softGround, collisionGrid, forestStreamer, home, movePlayer, waterDepthAt, noiseBurst, sfx, toast,
-            refreshHUD, chipBurst, input, hunting
+            refreshHUD, chipBurst, input, ranged
         } = game;
         const { downhill: DOWN, walk: WALK, body: BODY } = InselAdventure.GameData.movement;
         const rules = InselAdventure.Downhill, clamp = InselAdventure.MathUtils.clamp;
@@ -87,8 +87,8 @@
         /** The feet go away; vx, vz: speed of the body. */
         function slip(vx, vz, steep) {
             v.x = vx; v.z = vz; lost = 0; slow = 0; hitAgain = 0;
-            if (hunting) {
-                hunting.cancelAim(true);
+            if (ranged) {
+                ranged.cancelAim(true);
             }
             game.angling.endFishing();
             game.playerAction = null;

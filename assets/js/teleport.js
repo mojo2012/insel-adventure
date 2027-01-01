@@ -10,7 +10,7 @@
 
     function create(game) {
         const {
-            S, terrain, hunting, angling, work, home, minimap, forest, felling, instancing, meadow, hud, saving, freeBody, syncSwimTool
+            S, terrain, ranged, angling, work, home, minimap, forest, felling, instancing, meadow, hud, saving, freeBody, syncSwimTool
         } = game;
 
         /**
@@ -40,8 +40,8 @@
             if (!wp) {
                 return false;
             }
-            if (hunting) {
-                hunting.cancelAim(true);
+            if (ranged) {
+                ranged.cancelAim(true);
             }
             angling.endFishing();
             work.playerAction = null;

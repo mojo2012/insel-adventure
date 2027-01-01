@@ -169,7 +169,7 @@ test("every weapon and its missile are things of the game", () => {
     }
     assert.ok(hunting.draw.tap < 1 && hunting.draw.click < hunting.draw.full);
     const { rod, worms, trap, dive } = fishing;
-    for (const range of [rod.cast.away, ...Object.values(rod.wait), worms.height, worms.moist, worms.chance, trap.depth]) {
+    for (const range of [rod.cast.ahead, ...Object.values(rod.wait), worms.height, worms.moist, worms.chance, trap.depth]) {
         assert.ok(up(range), String(range));
     }
     for (const rule of [rod.chance, trap.seen]) {

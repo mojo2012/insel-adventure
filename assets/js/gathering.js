@@ -235,37 +235,41 @@
         /* ================= Small animals and the net =================
            Each of swarms looks after its animals: nearest(x, z, accept) one the net could reach { kind, x, y, z,
            rests, aloft: in the air }, net(x, z) the one under it, startle(x, z, reach), and maybe cry(animal), release(item, x, z). */
-        /** Catch what is within reach of the net, or a hint what one needs for it. @param {any} act what E would do else @param {any} forward */
-        function netAction(act, forward) {
-            if (S.swimming || S.diving || game.climbing.climb) {
-                return act;
-            }
-            return swarms.reduce(function (/** @type {any} */ now, /** @type {any} */ swarm) {
-                return netOne(swarm, now, forward) || now;
-            }, act);
+        function noNetting() {
+            return S.swimming || S.diving || game.climbing.climb;
         }
-        /** @param {any} swarm @param {any} act @param {any} forward @returns {any} */
-        function netOne(swarm, act, forward) {
-            const animal = swarm.nearest(S.px, S.pz, forward);
-            if (!animal) {
+        /** Where the marker lies for a small animal. @param {any} animal */
+        function markAt(animal) {
+            return { x: animal.x, y: animal.aloft ? animal.y : null, z: animal.z, markerScale: Animals.trait(animal.kind, Netted).settings.marker };
+        }
+        /** The animal the net in the hand would catch, or null. @param {any} forward @returns {any} */
+        function netTool(forward) {
+            if (noNetting() || !Tools.held(S, Nets)) {
                 return null;
             }
-            const small = Animals.trait(animal.kind, Netted), nets = Tools.held(S, Nets), stowed = nets || Tools.choose(S, Nets);
-            const here = { x: animal.x, y: animal.aloft ? animal.y : null, z: animal.z, markerScale: small.settings.marker };
-            if (nets) {
-                return Object.assign({ kind: "netAnimal", animal: animal, swarm: swarm, label: small.says("catch"), prompt: small.says(animal.rests && small.words.netResting ? "netResting" : "netPrompt") }, here);
-            }
-            /* Without the net in hand it only speaks up when nothing else does, or beside the water. */
-            if (act) {
-                if (!small.beside(act.kind)) {
-                    return null;
-                }
-                act.prompt = InselAdventure.hints(act.prompt, small.says(stowed ? "netSwitch" : "needNet"));
+            return swarms.reduce(function (/** @type {any} */ now, /** @type {any} */ swarm) {
+                const animal = swarm.nearest(S.px, S.pz, forward), small = animal && Animals.trait(animal.kind, Netted);
+                return animal ? Object.assign({ kind: "netAnimal", animal: animal, swarm: swarm, label: small.says("catch"), prompt: small.says(animal.rests && small.words.netResting ? "netResting" : "netPrompt") }, markAt(animal)) : now;
+            }, null);
+        }
+        /** Without the net in hand it only speaks up when nothing else does, or beside the water. @param {any} act what else there is @param {any} forward @returns {any} */
+        function netHint(act, forward) {
+            if (noNetting() || Tools.held(S, Nets)) {
                 return act;
             }
-            return Object.assign(here, stowed
-                ? { kind: "equip", tool: stowed.tool, label: stowed.says("take"), prompt: small.says("netTake") }
-                : { kind: "craft", label: phrase("gathering.makeNet"), prompt: small.says("needNet") });
+            const stowed = Tools.choose(S, Nets);
+            return swarms.reduce(function (/** @type {any} */ now, /** @type {any} */ swarm) {
+                const animal = swarm.nearest(S.px, S.pz, forward), small = animal && Animals.trait(animal.kind, Netted);
+                if (!animal) {
+                    return now;
+                }
+                if (now) {
+                    return small.beside(now.kind) ? Object.assign(now, { prompt: InselAdventure.hints(now.prompt, small.says(stowed ? "netSwitch" : "needNet")) }) : now;
+                }
+                return Object.assign(markAt(animal), stowed
+                    ? { kind: "equip", tool: stowed.tool, label: stowed.says("take"), prompt: small.says("netTake") }
+                    : { kind: "craft", label: phrase("gathering.makeNet"), prompt: small.says("needNet") });
+            }, act);
         }
         /** @param {{ animal: any, swarm: any }} act */
         function netAnimal(act) {
@@ -363,7 +367,7 @@
         }
 
         return {
-            trowelDig, collect, smashStonePile, gainItem, palmNuts, crownLeft, showNuts, pickInCrown, eat, collectSea, pickupSea, netAction,
+            trowelDig, collect, smashStonePile, gainItem, palmNuts, crownLeft, showNuts, pickInCrown, eat, collectSea, pickupSea, netTool, netHint,
             netAnimal, release, pickupForage
         };
     }

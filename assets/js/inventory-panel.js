@@ -179,7 +179,7 @@
                 b.type = "button";
                 b.className = "toolSlot";
                 b.id = "tool-" + type;
-                b.innerHTML = '<span class="tkey">' + (idx < 9 ? idx + 1 : "Q") + "</span>" + ICONS[type];
+                b.innerHTML = '<span class="tkey">' + (idx < 9 ? idx + 1 : "Q") + "</span>" + ICONS[type] + '<span class="modes"></span>';
                 const swallow = attachToolTip(b, type);
                 b.addEventListener("click", function () {
                     if (swallow()) {
@@ -198,6 +198,14 @@
                 toolSlots[type] = b;
             });
         })();
+        /** A dot for every kind of work the tool can do, the one that is on now lit. @param {HTMLElement} el @param {{ at: number, of: number } | null | false} modes */
+        function showModes(el, modes) {
+            const dots = modes && modes.of > 1 ? Array.from({ length: modes.of }, (_, at) => at === modes.at ? '<i class="on"></i>' : "<i></i>").join("") : "";
+            const place = /** @type {HTMLElement} */ (el.querySelector(".modes"));
+            if (place.innerHTML !== dots) {
+                place.innerHTML = dots;
+            }
+        }
         function refreshToolBelt() {
             if (handSlot) {
                 handSlot.classList.toggle("equipped", S.tools.equipped === "hand");
@@ -214,6 +222,7 @@
                 el.classList.toggle("locked", !S.tools[type]);
                 /* Stored away: off the belt, so no slot for it there. */
                 el.style.display = !S.tools[type] && storedTool(type) ? "none" : "";
+                showModes(el, S.tools.equipped === type && game.building.toolModes());
                 const tip = toolTip(type);
                 el.title = phrase("inventoryPanel.titleText", { title: tip.title, text: tip.text });
                 el.setAttribute("aria-label", el.title);

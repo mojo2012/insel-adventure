@@ -78,7 +78,7 @@ function catching(kind, holds, animal) {
 test("the net catches every small animal, and each says its own words", () => {
     for (const kind of kindsWith(A.Netted)) {
         const words = IA.Catalogs.animals[kind], { item, always } = Animals.settings(kind, A.Netted);
-        const { bag, S, said, scared } = catching(kind, true), act = bag.netAction(null);
+        const { bag, S, said, scared } = catching(kind, true), act = bag.netTool();
         assert.equal(act.kind, "netAnimal");
         assert.equal(act.label, words.catch);
         bag.netAnimal(act);
@@ -86,12 +86,13 @@ test("the net catches every small animal, and each says its own words", () => {
         assert.equal(said[0], IA.fillText(words.caught, { count: 1 }));
         assert.equal(scared.length, always ? 1 : 0);
         const missed = catching(kind, true, { away: true });
-        missed.bag.netAnimal(missed.bag.netAction(null));
+        missed.bag.netAnimal(missed.bag.netTool());
         assert.deepEqual([missed.said[0], missed.scared.length, missed.S.inv[item]], [words.missed, 1, undefined]);
         const bare = catching(kind, false);
-        assert.equal(bare.bag.netAction(null).prompt, words.netTake);
-        assert.equal(bare.bag.netAction({ kind: "chop", prompt: "x" }).prompt, "x", "no word while there is something else to do");
-        assert.equal(bare.bag.netAction({ kind: "drink", prompt: "x" }).prompt !== "x", !!words.netSwitch);
+        assert.equal(bare.bag.netTool(), null);
+        assert.equal(bare.bag.netHint(null).prompt, words.netTake);
+        assert.equal(bare.bag.netHint({ kind: "chop", prompt: "x" }).prompt, "x", "no word while there is something else to do");
+        assert.equal(bare.bag.netHint({ kind: "drink", prompt: "x" }).prompt !== "x", !!words.netSwitch);
     }
     const { bag, S, said } = catching("butterfly", true);
     S.inv.butterfly = 2;

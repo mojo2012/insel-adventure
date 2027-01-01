@@ -20,7 +20,7 @@
             models, clamp, lerp, smooth, config, waterDepthAt, groundH, scene, tire, hungerBy, TRUNK_SHAPES, trunkBend, trunkRadius, placedTrunk, forestStreamer, treeRegistry,
             player, vineRocks, raisedFloorAt, controlHeading, places, S, standingHeight, noiseBurst, sfx, ICONS, syncSwimTool, toast, refreshHUD, bumpChip,
             crownLeft, pickInCrown, isPlantedAppleHole, plantedAppleTree, appleKeyOf, absHours, felledKey, treePartsOf,
-            choiceMenuOpen, openChoiceMenu, menuChoiceButton, saveGame, movePlayer, wishedDirection, hunting, input
+            choiceMenuOpen, openChoiceMenu, menuChoiceButton, saveGame, movePlayer, wishedDirection, ranged, input
         } = game;
         const { Wilds, WildAbilities: { BearsFruit, PickedInCrown, treeCan } } = InselAdventure;
         const Capsule = InselAdventure.Capsule || require("./capsule.js");
@@ -103,7 +103,7 @@
                 S.announced.autoClimbTired = false;
             }
             const wish = wishedDirection(), len = Math.hypot(wish.x, wish.z);
-            const busy = !!game.playerAction || !!(hunting && hunting.bowAim.draw.drawing) ||
+            const busy = !!game.playerAction || !!(ranged && ranged.aim.draw.drawing) ||
         !!(input && input.stance.low > 0.3) || S.sleeping || S.inventoryOpen || S.logbookOpen || choiceMenuOpen();
             if (len < AUTO.stick || busy || !S.grounded || S.swimming || S.diving || S.resting) {
                 autoDwell = 0; autoSpot = null; return false;

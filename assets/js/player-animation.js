@@ -379,16 +379,18 @@
     /* Aiming plays the movement from the first to the second time, by how far the weapon is drawn. pull: metres the string
        comes back; turns: the height of the shoulders, around which arms and weapon go up and down with the aim. */
     const AIM = { from: 0.15, drawn: 0.60, pull: 0.42, turns: 1.42 };
-    /** Where in its movement an aimed weapon is. @param {number} power 0 to 1 */
-    function aimedAt(power) {
-        return AIM.from + power * (AIM.drawn - AIM.from);
+    /** Where in its movement whatever is aimed is. @param {number} power 0 to 1 @param {string} [type] the movement */
+    function aimedAt(power, type) {
+        return AIM.from + power * (((type && HOLDS[type]) || {}).drawn || AIM.drawn) - power * AIM.from;
     }
     /* How the arms hold what is aimed. turned: otherwise round in the fist than when carried, for overhand the thumb points to
        the back end; left, right: where the elbow points, if not down: of whoever draws a bow it is level with the arrow;
-       swings: the arms go up and down with the aim, otherwise only the weapon tilts in the hand. */
-    const /** @type {Record<string, { swings?: boolean, turned?: number[], left?: number[], right?: number[] }>} */ HOLDS = {
+       swings: the arms go up and down with the aim, otherwise only the weapon tilts in the hand, or with still nothing at all;
+       drawn: when it is drawn fully, if not at AIM.drawn. */
+    const /** @type {Record<string, { swings?: boolean, still?: boolean, drawn?: number, turned?: number[], left?: number[], right?: number[] }>} */ HOLDS = {
         shoot: { swings: true, left: [1, 0.1, -0.5] },
-        throw: { turned: [-2.4, -0.8], right: [-0.25, -0.8, 0.5] }
+        throw: { turned: [-2.4, -0.8], right: [-0.25, -0.8, 0.5] },
+        cast: { still: true, drawn: 0.52 }
     };
     /* What the rest of the body does meanwhile. */
     const STANCE = { lx: 0.17, lz: 0.20, rx: -0.17, rz: -0.20, rt: 0.45, hy: 0.905 };
@@ -1321,7 +1323,7 @@
             const type = input.carrying, string = full && action.type === "shoot" && parts.strings && parts.strings[type];
             if (path && type) {
                 toolAt(path, played[1], tool.p, tool.q);
-                if (action.pitch) {
+                if (action.pitch && !(HOLDS[action.type] || {}).still) {
                     pitchTool(action.pitch, (HOLDS[action.type] || {}).swings);
                 }
                 want = 1;
@@ -1333,7 +1335,7 @@
             } else if (full && action.type === "build" && type) {
                 toolAt(BUILD_TOOL, (action.t % 0.6), tool.p, tool.q);
                 want = 1;
-            } else if (input.fishing && InselAdventure.Tools.skill(type, InselAdventure.ToolAbilities.Fishes) && state === "walk") {
+            } else if (input.fishing && InselAdventure.Tools.skill(type, InselAdventure.ToolAbilities.CastsLine) && state === "walk") {
                 tool.p.set(-0.12, 1.02 + Math.sin(t * 1.3) * 0.006, 0.34);
                 const lift = input.reeling ? 0.95 + Math.sin(t * 5) * 0.10 : input.bite ? 0.70 + Math.sin(t * 21) * 0.03 : 0.52;
                 frame([0, 0, [0.04, Math.sin(lift), Math.cos(lift)], [0, -Math.cos(lift), Math.sin(lift)]], tool.q);

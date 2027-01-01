@@ -178,37 +178,54 @@
         });
         scene.add(farmView.group);
         /** What can be done with the ground or grain ahead; act: what E would do otherwise. */
-        function fieldAction(act) {
-            if (S.swimming || game.climbing.climb || S.resting || !S.grounded) {
-                return null;
+        function noFieldWork() {
+            return S.swimming || game.climbing.climb || S.resting || !S.grounded;
+        }
+        /** Metres in front of the feet where a field is worked. */
+        const AHEAD = 1.35;
+        function spotAhead() {
+            const heading = controlHeading();
+            return farm.spotAt(S.px + Math.sin(heading) * AHEAD, S.pz + Math.cos(heading) * AHEAD);
+        }
+        /** How large the marker of one patch of a field is. */
+        const PATCH = 0.9;
+        /** What the tool in the hand would do to the field: reap or till; undefined when it does neither. @returns {any} */
+        function fieldTool() {
+            const reaps = Tools.held(S, Reaps), tills = Tools.held(S, Tills), heading = controlHeading();
+            if (noFieldWork()) {
+                return undefined;
             }
-            const now = absHours(), reaps = Tools.held(S, Reaps), tills = Tools.held(S, Tills);
-            const yields = ["choose", "climb", "info", "cutGrass", "drink", "fill", "saltDrink"];
-            if (reaps || tills) {
-                yields.push("foragePickup");
-            }   // flowers are ploughed in or mown
-            if (act && !act.aside && yields.indexOf(act.kind) < 0) {
-                return null;
-            }
-            const heading = controlHeading(), fx = Math.sin(heading), fz = Math.cos(heading);
-            let found;
             if (reaps) {
-                const radius = reaps.settings.radius, d = 0.4 + radius;
-                found = farm.ripeNear(S.px + fx * d, S.pz + fz * d, radius, now);
+                const radius = reaps.settings.radius, d = 0.4 + radius, x = S.px + Math.sin(heading) * d, z = S.pz + Math.cos(heading) * d;
+                const found = farm.ripeNear(x, z, radius, absHours());
                 if (found) {
-                    return { kind: "reap", found: found, label: phrase("fieldWork.harvest"), prompt: Wilds.says(found.kind, "reapPrompt"), x: S.px + fx * d, z: S.pz + fz * d, markerScale: radius };
+                    return { kind: "reap", found: found, label: phrase("fieldWork.harvest"), prompt: Wilds.says(found.kind, "reapPrompt"), x, z, markerScale: radius };
                 }
             }
-            const spot = farm.spotAt(S.px + fx * 1.35, S.pz + fz * 1.35), info = { kind: "info", x: spot.x, z: spot.z, markerScale: 0.9 };
-            function tell(label, text) {
-                info.label = label; info.prompt = info.info = text; return info;
+            const spot = spotAhead();
+            if (!tills || spot.cell) {
+                return undefined;
+            }
+            const why = tillBlockReason(spot), label = phrase("fieldWork.till");
+            return Object.assign({ label, x: spot.x, z: spot.z, markerScale: PATCH }, why
+                ? { kind: "info", prompt: why, info: why }
+                : { kind: "till", spot: spot, prompt: phrase("fieldWork.tillSoil") });
+        }
+        /** What a field in front offers, whatever is in the hand: sowing, or how far it is. act: what else there is. @param {any} act @returns {any} */
+        function fieldHere(act) {
+            if (noFieldWork() || act && ["choose", "entry", "equip", "craft", "climb", "info", "drink", "fill", "saltDrink"].indexOf(act.kind) < 0) {
+                return act;
+            }
+            const now = absHours(), spot = spotAhead(), info = { kind: "info", x: spot.x, z: spot.z, markerScale: PATCH };
+            function tell(/** @type {string} */ label, /** @type {string} */ text) {
+                return Object.assign(info, { label, prompt: text, info: text });
             }
             if (spot.cell) {
                 const grown = InselAdventure.Farm.growth(spot.cell, now);
                 if (grown === null) {
                     const seed = Items.carried(S, Seed);
                     return seed
-                        ? { kind: "sow", spot: spot, label: phrase("fieldWork.sow"), prompt: Wilds.says(seed.settings.grows, "sowPrompt", { have: S.inv[seed.item] }), x: spot.x, z: spot.z, markerScale: 0.9 }
+                        ? { kind: "sow", spot: spot, label: phrase("fieldWork.sow"), prompt: Wilds.says(seed.settings.grows, "sowPrompt", { have: S.inv[seed.item] }), x: spot.x, z: spot.z, markerScale: PATCH }
                         : tell(phrase("fieldWork.field"), phrase("fieldWork.tilledSowNeedGrain"));
                 }
                 if (grown < 1) {
@@ -216,21 +233,14 @@
                     return tell(Wilds.says(spot.cell.crop, "name"), left > 24 ? Wilds.says(spot.cell.crop, "growsDays", { decimal: InselAdventure.decimal(Math.round(left / 24 * 2) / 2) }) : Wilds.says(spot.cell.crop, "growsHours", { left }));
                 }
             }
-            if (!reaps && (found = farm.ripeNear(S.px + fx, S.pz + fz, 1.2, now))) {
-                if (act && act.kind !== "info") {
-                    return null;
-                }
-                const stowed = Tools.choose(S, Reaps);
-                return Object.assign({ x: found.x, z: found.z, markerScale: 0.9 }, stowed
-                    ? { kind: "equip", tool: stowed.tool, label: stowed.says("take"), prompt: stowed.says("reapTake") }
-                    : { kind: "info", label: Wilds.says(found.kind, "ripe"), prompt: Wilds.says(found.kind, "needsToolHint"), info: Wilds.says(found.kind, "needsTool") });
+            const heading = controlHeading(), found = !Tools.held(S, Reaps) && (!act || act.kind === "info") && farm.ripeNear(S.px + Math.sin(heading), S.pz + Math.cos(heading), 1.2, now);
+            if (!found) {
+                return act;
             }
-            if (!tills) {
-                return null;
-            }
-            const why = tillBlockReason(spot);
-            return why ? tell(phrase("fieldWork.till"), why)
-                : { kind: "till", spot: spot, label: phrase("fieldWork.till"), prompt: phrase("fieldWork.tillSoil"), x: spot.x, z: spot.z, markerScale: 0.9 };
+            const stowed = Tools.choose(S, Reaps);
+            return Object.assign({ x: found.x, z: found.z, markerScale: PATCH }, stowed
+                ? { kind: "equip", tool: stowed.tool, label: stowed.says("take"), prompt: stowed.says("reapTake") }
+                : { kind: "info", label: Wilds.says(found.kind, "ripe"), prompt: Wilds.says(found.kind, "needsToolHint"), info: Wilds.says(found.kind, "needsTool") });
         }
         function tillBlockReason(spot) {
             if (places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null) {
@@ -416,7 +426,7 @@
         }
 
         return {
-            showReeds, cutReed, tallGrassAhead, cutTallGrass, farm, farmView, fieldAction, tooTiredFor, tillField, sowField, reapGrain,
+            showReeds, cutReed, tallGrassAhead, cutTallGrass, farm, farmView, fieldTool, fieldHere, tooTiredFor, tillField, sowField, reapGrain,
             get grassHold() {
                 return grassHold;
             }, wadeThroughGrass, footing, sinkIn, regrowTallGrass

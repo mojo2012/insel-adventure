@@ -99,6 +99,11 @@
                 skill.taken(game);
             });
         }
+        /** What G and X change about the tool in the hand, or null. */
+        function toolModes() {
+            const tool = S.tools[S.tools.equipped] && Tools.tool(S.tools.equipped);
+            return tool ? tool.abilities.map((/** @type {any} */ skill) => skill.modes(game)).find(Boolean) || null : null;
+        }
         const sightLine = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, reach: 6.5 };
         /** Preview and aimed piece follow the line of sight. */
         function lookAtParts(dt) {
@@ -239,7 +244,7 @@
             }, partIcon, partName, fillPartTiers, choosePart, stopPlacing, get siting() {
                 return siting;
             }, chooseSite,
-            sitingAction, takeTool, lookAtParts, placingAction, placePart, toggleDoor, openPartMenu
+            sitingAction, takeTool, toolModes, lookAtParts, placingAction, placePart, toggleDoor, openPartMenu
         };
     }
 

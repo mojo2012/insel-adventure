@@ -13,6 +13,14 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Neu", title: "Mit der Angel zielen",
+            text: "Die Angel wirfst du jetzt aus wie den Speer: Halte die Taste fürs Werkzeug, die Kamera rückt zur Seite, und weiße Punkte zeigen, wo der Schwimmer landet. Je länger du hältst, desto weiter fliegt er, beim Loslassen wirfst du aus. Ist der Ring rot, ist das Wasser dort nicht tief genug. So triffst du genau die Stelle, an der die Fische stehen.",
+            en: { title: "Aiming with the fishing rod",
+                text: "You now cast the fishing rod the way you throw the spear: hold the button for the tool, the camera moves to the side, and white dots show where the float will land. The longer you hold, the farther it flies, and letting go casts it. If the ring is red, the water there is not deep enough. That way you hit the very spot where the fish are." } },
+        { tag: "Neu", title: "Ein Knopf fürs Werkzeug",
+            text: "Werkzeug und Umgebung haben jetzt getrennte Tasten. Das Werkzeug in der Hand benutzt du mit Linksklick, am Gamepad mit RT und am Handy mit dem großen neuen Knopf. Mit E (B) interagierst du: Gibt es mehreres zu tun, etwa an einem Baum, öffnet sich eine Auswahl. Und mit G (X) schaltest du die Schaufel zwischen Loch, Graben und Aufschütten um oder öffnest mit dem Hammer die Bauteile. Wo es nichts zu interagieren gibt, benutzt auch E das Werkzeug.",
+            en: { title: "A button for the tool",
+                text: "The tool and the world around you now have separate buttons. You use the tool in your hand with a left click, with RT on a gamepad and with the large new button on a phone. E (B) interacts: when there are several things to do, at a tree for example, a choice opens. And G (X) switches the shovel between hole, trench and piling up, or opens the parts with the hammer. Where there is nothing to interact with, E uses the tool, too." } },
         { tag: "Steuerung", title: "Wegpunkte mit dem Gamepad",
             text: "Auf der Karte verschiebst du die Insel jetzt mit dem Stick unter dem roten Punkt in der Mitte: A setzt dort den Wegpunkt, X löscht ihn wieder, LT und RT holen die Karte näher oder weiter weg. Die Knöpfe + und − sind weg, mit Mausrad oder zwei Fingern geht das ohnehin.",
             en: { title: "Waypoints with the gamepad",

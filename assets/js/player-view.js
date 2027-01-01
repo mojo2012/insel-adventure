@@ -14,7 +14,7 @@
     function create(THREE, game) {
         const {
             clamp, lerp, smooth, reducedMotion, waterLevelAt, groundH, camera, fading, player, pParts, vineRocks, rockArches, places,
-            S, parts, home, hunting, angling, footing, input, climbing
+            S, parts, home, ranged, angling, footing, input, climbing
         } = game;
 
 
@@ -38,9 +38,9 @@
                 carrying: !climbing.climb && S.tools.equipped !== "hand" && S.tools[S.tools.equipped] ? S.tools.equipped : null,
                 skid: S.skid, brake: game.downhill.brake, wobble: game.downhill.lost,
                 ground: groundBelow, rest: S.resting && !(game.restMove && game.restMove.walk) ? game.restMove : null, low: input.stance.low,
-                action: hunting && hunting.bowAim.draw.drawing
-                    ? { type: hunting.bowAim.weapon.move,
-                        t: InselAdventure.PlayerAnimation.aimedAt(hunting.bowAim.draw.power), pitch: hunting.bowAim.elevation, walk: 0 }
+                action: ranged && ranged.aim.draw.drawing
+                    ? { type: ranged.aim.skill.move,
+                        t: InselAdventure.PlayerAnimation.aimedAt(ranged.aim.draw.power, ranged.aim.skill.move), pitch: ranged.aim.elevation, walk: 0 }
                     : game.playerAction && (game.playerAction.t > 0 || !game.playerAction.walk) ? game.playerAction : null,
                 fishing: angling.fishing.phase !== "idle", reeling: angling.fishing.phase === "reeling", bite: angling.fishing.phase === "bite"
             });
@@ -81,7 +81,7 @@
         }
         /** Aiming bow or spear, or looking after the shot. */
         function overShoulder() {
-            return !!hunting && (hunting.bowAim.draw.drawing || hunting.bowAim.watching > 0);
+            return !!ranged && (ranged.aim.draw.drawing || ranged.aim.watching > 0);
         }
         function updateOwnEyes(dt) {
             /* Nothing flips the view while bow or spear are aimed, and until one has seen where the shot went. */
@@ -273,9 +273,9 @@
             if (slowOrbit && !reducedMotion) {
                 S.yaw += dt * CAMERA.menu;
             }
-            if (hunting) {
-                const over = climbing.climb || S.swimming || S.skid || S.resting || hunting.bowAim.draw.drawing;
-                hunting.bowAim.watching = over ? 0 : Math.max(0, hunting.bowAim.watching - dt);
+            if (ranged) {
+                const over = climbing.climb || S.swimming || S.skid || S.resting || ranged.aim.draw.drawing;
+                ranged.aim.watching = over ? 0 : Math.max(0, ranged.aim.watching - dt);
             }
             const aiming = !slowOrbit && overShoulder() && S.mode === "playing";
             aimSide = clamp(aimSide + (aiming ? dt / AIMING.in : -dt / AIMING.out), 0, 1);
@@ -367,7 +367,7 @@
                     ax = S.px + wx * pull; ay = eyeY2 + wy * pull; az = S.pz + wz * pull;
                 }
                 ay = Math.max(ay, Math.max(groundH(ax, az), waterLevelAt(ax, az)) + AIMING.ground);
-                const elevation = hunting.bowAim.elevation || 0;
+                const elevation = ranged.aim.elevation || 0;
                 cx = lerp(cx, ax, aimBlend);
                 cy = lerp(cy, ay, aimBlend);
                 cz = lerp(cz, az, aimBlend);

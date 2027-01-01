@@ -1,6 +1,6 @@
 /**
- * Insel Adventure - the choice menu (G) and the pit menu: everything that can be
- * done at this spot.
+ * Insel Adventure - the choice menu (E, B) and the pit menu: everything the world offers
+ * at this spot. What the tool in the hand does is not in it; another tool can be taken here.
  */
 (function (global) {
     "use strict";
@@ -11,12 +11,10 @@
 
     function create(game) {
         const {
-            palmHabitatAt, tallGrass, ITEMS, S, parts, craftContext,
+            palmHabitatAt, ITEMS, S, parts, craftContext,
             initAudio, ICONS, closeOtherDialogs, dialogsChanged, costText,
-            equipTool, nearCampfire, craftItem, fuelText, toast, openBuildTab, partName, toggleDoor, openPartMenu, rockFaceHere, mineRock, pruneLeft,
-            pruneBranches, isPlantedAppleHole, plantedAppleTree, applesLeft, appleReserve, shakeAppleTree, fishing, actionBusy, absHours,
-            barkStripsLeft, cutReed, tallGrassAhead, cutTallGrass, cutBark, isGiantTree, chopTree, digSpot,
-            digBlockReason, digHole, pitSite, plantFruit, digForWater, fillInPit, openSleepMenu, drinkDirect, fillVessel
+            equipTool, nearCampfire, craftItem, fuelText, toast, openBuildTab, rockFaceHere, pruneLeft,
+            isPlantedAppleHole, plantedAppleTree, applesLeft, appleReserve, shakeAppleTree, fishing, actionBusy,             barkStripsLeft, isGiantTree,             pitSite, plantFruit, digForWater, fillInPit, openSleepMenu, drinkDirect, fillVessel
         } = game;
         const { WildAbilities: { Peels, Shaken, treeCan } } = InselAdventure;
         const $ = function (id) {
@@ -24,15 +22,15 @@
         };
 
         /* ================= Choice menu =================
-           Several things to do in one place: at a dug pit, at a tree or, with G,
-           wherever there is more than one action. While it is open
+           Several things to do in one place: at a dug pit, at a tree, wherever E or B
+           find more than one action. While it is open
            the player stands still: movement keys are ignored, Esc/E, the
            close button, tapping outside or "Abbrechen" leave everything as
            it is, and number keys pick an enabled choice on desktop. */
         let choiceMenuIsOpen = false;
         let menuChoices = [];
-        /* All entries of the open choice but the one that only leaves; with a finger or a
-           gamepad they stand on the four buttons (four-buttons.js) and no panel opens. */
+        /* All entries of the open choice but the one that only leaves; with a finger
+           they stand on the four buttons (four-buttons.js) and no panel opens. */
         let /** @type {any[]} */ entries = [], onButtons = false;
         /** Making one thing here as a choice, or what is missing for it. */
         function recipeChoice(type) {
@@ -73,7 +71,7 @@
             game.input.joyVec.x = 0; game.input.joyVec.y = 0;
             S.face = Math.atan2(at.x - S.px, at.z - S.pz);
             menuChoices = []; entries = [];
-            onButtons = game.input.fourShown;
+            onButtons = game.input.choiceOnFour;
             $("pitOptions").innerHTML = "";
             fill($("pitOptions"));
             $("pitPanel").setAttribute("aria-label", $("pitTitle").textContent);
@@ -101,8 +99,14 @@
                     shakeAppleTree(target);
                 } };
         }
-        const Tools = InselAdventure.Tools, { Breaks, CutsGrass, CutsReed, Digs, Fells, Prunes, TakesBark } = InselAdventure.ToolAbilities;
-        /** Everything that can be done right here, whatever is in the hand. */
+        const Tools = InselAdventure.Tools, { Breaks, CutsReed, Digs, Fells, Prunes, TakesBark } = InselAdventure.ToolAbilities;
+        /** Takes the tool that is needed here; using it is another button. @param {any} skill @param {string} desc */
+        function takeChoice(skill, desc) {
+            return { icon: ICONS[skill.tool], title: phrase("actionMenu.takeTool", { tool: skill.words.label }), desc, enabled: true, run: function () {
+                equipTool(skill.tool, true);
+            } };
+        }
+        /** Everything the world offers right here; the tool in the hand has its own button. @returns {any[]} */
         function actionsHere() {
             let list = [];
             const node = S.nearNode, tree = S.nearTree;
@@ -137,58 +141,32 @@
                     } });
                 }
                 list.push.apply(list, game.climbing.gearChoices(tree, spot));
-                if (treeCan(tree, Peels)) {
+                if (treeCan(tree, Peels) && !Tools.held(S, TakesBark)) {
                     const strips = barkStripsLeft(tree), peels = Tools.choose(S, TakesBark);
-                    list.push({ icon: ICONS[Tools.needed(S, TakesBark).tool], title: phrase("actionMenu.cutBirchBark"),
-                        desc: !peels ? phrase("actionMenu.needKnife1Wood")
-                            : strips < 1 ? phrase("actionMenu.birchHasBeenStripped")
-                                : S.stamina < 3 ? phrase("actionMenu.tooExhausted")
-                                    : phrase("actionMenu.peelOffStripBark", { strips }),
-                        enabled: !!peels && strips >= 1 && S.stamina >= 3,
-                        run: function () {
-                            equipTool(peels.tool, false); cutBark(tree);
-                        } });
+                    list.push(peels && strips > 0 ? takeChoice(peels, phrase("actionMenu.peelOffStripBark", { strips }))
+                        : { icon: ICONS[Tools.needed(S, TakesBark).tool], title: phrase("actionMenu.cutBirchBark"), enabled: false, run: function () {},
+                            desc: peels ? phrase("actionMenu.birchHasBeenStripped") : phrase("actionMenu.needKnife1Wood") });
                 }
                 /* Ancient giants are far too thick for the axe: with every tree comes the tool that fells it. */
                 const fits = function (/** @type {any} */ skill) {
                         return skill.can(tree);
-                    }, fells = Tools.choose(S, Fells, fits), asked = Tools.needed(S, Fells, fits);
-                list.push({ icon: ICONS[asked.tool], title: asked.says("fell"),
-                    desc: !fells ? (isGiantTree(tree) ? phrase("actionMenu.ancientGiantTooThickAxe") : phrase("actionMenu.needAxeKey"))
-                        : S.stamina < fells.settings.needs ? phrase("actionMenu.tooExhausted") : fells.says("fellDesc", { blows: fells.left(tree) }),
-                    enabled: !!fells && S.stamina >= fells.settings.needs,
-                    run: function () {
-                        equipTool(fells.tool, false); chopTree(tree);
-                    } });
+                    }, fells = Tools.choose(S, Fells, fits), held = Tools.held(S, Fells), asked = Tools.needed(S, Fells, fits);
+                if (!held || !held.can(tree)) {
+                    list.push(fells ? takeChoice(fells, fells.says("fellDesc", { blows: fells.left(tree) }))
+                        : { icon: ICONS[asked.tool], title: asked.says("fell"), enabled: false, run: function () {},
+                            desc: isGiantTree(tree) ? phrase("actionMenu.ancientGiantTooThickAxe") : phrase("actionMenu.needAxeKey") });
+                }
             }
-            if (S.nearReed) {
-                const clump = S.nearReed, cuts = Tools.choose(S, CutsReed);
-                list.push({ icon: ICONS[InselAdventure.Wilds.settings(clump.kind, InselAdventure.WildAbilities.Gives).item], title: InselAdventure.Wilds.says(clump.kind, "cut"),
-                    desc: !cuts ? phrase("actionMenu.needKnife1Wood")
-                        : S.stamina < 2 ? phrase("actionMenu.tooExhausted") : cuts.says("reedDesc"),
-                    enabled: !!cuts && S.stamina >= 2, run: function () {
-                        cutReed(clump);
-                    } });
+            const reeds = S.nearReed && !Tools.held(S, CutsReed) && Tools.choose(S, CutsReed);
+            if (reeds) {
+                list.push(takeChoice(reeds, reeds.says("reedDesc")));
             }
             if (S.nearSleep) {
-                const sleepSpot = S.nearSleep, more = sleepSpot.ref.actions();
-                if (more.length || parts.aimed) {
-                    list.push({ icon: ICONS[sleepSpot.kind] || ICONS.bed, title: InselAdventure.Catalogs.buildings[sleepSpot.kind].sleep, desc: phrase("actionMenu.chooseHowLongNext"), enabled: true, run: function () {
-                        openSleepMenu(sleepSpot);
-                    } });
-                }
-                list = list.concat(more);
-            }
-            if (parts.aimed) {
-                const hit = parts.aimed, near = parts.nearestDoor(S.px, S.py, S.pz, S.face);
-                if (near) {
-                    list.push({ icon: "", title: near.piece.get(InselAdventure.PieceAbilities.Swings).open ? phrase("actionMenu.closeDoor") : phrase("actionMenu.openDoor"), desc: "", enabled: true, run: function () {
-                        toggleDoor(near);
-                    } });
-                }
-                list.push({ icon: ICONS.hammer, title: phrase("actionMenu.partMakeChanges", { part: partName(hit.piece) }), desc: phrase("actionMenu.upgradeTearDownHammer"), enabled: true, run: function () {
-                    openPartMenu(hit);
+                const sleepSpot = S.nearSleep;
+                list.push({ icon: ICONS[sleepSpot.kind] || ICONS.bed, title: InselAdventure.Catalogs.buildings[sleepSpot.kind].sleep, desc: phrase("actionMenu.chooseHowLongNext"), enabled: true, run: function () {
+                    openSleepMenu(sleepSpot);
                 } });
+                list = list.concat(sleepSpot.ref.actions());
             }
             if (nearCampfire()) {
                 InselAdventure.CookRules.possible(S.inv).forEach(function (/** @type {string} */ type) {
@@ -247,54 +225,17 @@
             const breaks = Tools.owned(S, Breaks).sort(function (/** @type {any} */ a, /** @type {any} */ b) {
                     return b.settings.blows - a.settings.blows;
                 })[0], faceHere = breaks && rockFaceHere(breaks);
-            if (faceHere) {
-                list.push({ icon: ICONS[breaks.tool], title: faceHere.clears ? phrase("actionMenu.clearRubble") : faceHere.ore ? phrase("actionMenu.mineOreVein") : phrase("actionMenu.mineRock"),
-                    desc: faceHere.clears ? phrase("actionMenu.openUpCollapsedTunnel") : faceHere.ore ? phrase("actionMenu.breakOreOutVein") : breaks.says("breakFace"),
-                    enabled: S.stamina >= 4,
-                    run: function () {
-                        equipTool(breaks.tool, false); mineRock(faceHere);
-                    } });
+            if (faceHere && !Tools.held(S, Breaks)) {
+                list.push(takeChoice(breaks, faceHere.clears ? phrase("actionMenu.openUpCollapsedTunnel") : faceHere.ore ? phrase("actionMenu.breakOreOutVein") : breaks.says("breakFace")));
             }
-            const prunes = tree && Tools.choose(S, Prunes);
-            if (prunes) {
-                const pruneN2 = pruneLeft(tree);
-                list.push({ icon: ICONS[prunes.tool], title: phrase("actionMenu.cutOffBranches"),
-                    desc: pruneN2 < 1 ? phrase("actionMenu.treeHasBeenPruned") : prunes.says("pruneDesc", { pruneN: pruneN2 }),
-                    enabled: pruneN2 >= 1 && S.stamina >= 3,
-                    run: function () {
-                        equipTool(prunes.tool, false); pruneBranches(tree);
-                    } });
-            }
-            const clears = Tools.owned(S, CutsGrass, function (/** @type {any} */ skill) {
-                return skill.settings.paths;
-            })[0];
-            if (clears && tallGrass.stands(S.px + Math.sin(S.face) * 1.6, S.pz + Math.cos(S.face) * 1.6, absHours())) {
-                list.push({ icon: ICONS.grassTuft, title: phrase("actionMenu.clearTallGrass"),
-                    desc: phrase("actionMenu.cutPathSickleMachete"),
-                    enabled: S.stamina >= 3,
-                    run: function () {
-                        equipTool(clears.tool, false);
-                        const spot = tallGrassAhead();
-                        if (spot) {
-                            cutTallGrass(spot);
-                        }
-                    } });
-            }
-            const digs = Tools.choose(S, Digs);
-            if (digs && !tree && !S.nearHole) {
-                const digReason = digBlockReason(digSpot());
-                list.push({ icon: ICONS[digs.tool], title: phrase("actionMenu.digHole"),
-                    desc: digReason || (S.stamina < 8
-                        ? phrase("actionMenu.tooExhausted") : phrase("actionMenu.shovelCostsStamina")),
-                    enabled: !digReason && S.stamina >= 8,
-                    run: function () {
-                        equipTool(digs.tool, false); digHole();
-                    } });
+            const prunes = tree && !Tools.held(S, Prunes) && Tools.choose(S, Prunes), branches = prunes ? pruneLeft(tree) : 0;
+            if (branches > 0) {
+                list.push(takeChoice(prunes, prunes.says("pruneDesc", { pruneN: branches })));
             }
             return list;
         }
-        /** The choice of actions; with only one or none there is nothing to choose. */
-        function openActionMenu() {
+        /** The choice of what the world offers; on a tree or wall what can be done up there. @param {{ title: string, run: () => void } | null} [first] something more, before all else */
+        function openActionMenu(first) {
             if (S.mode !== "playing" || S.sleeping || actionBusy()) {
                 return;
             }
@@ -304,18 +245,32 @@
             if (S.nearAction && S.nearAction.kind === "pitMenu") {
                 openPitMenu(S.nearAction.hole); return;
             }
-            const list = actionsHere(), at = S.nearTree || S.nearNode || S.nearHole;
-            if (list.length < 2) {
+            const list = (first ? [{ icon: "", desc: "", enabled: true, ...first }] : []).concat(actionsHere()), at = S.nearTree || S.nearNode || S.nearHole;
+            if (!list.length) {
                 toast(phrase("actionMenu.nothingChooseRightNow")); return;
             }
             openChoiceMenu(at || { x: S.px + Math.sin(S.face), z: S.pz + Math.cos(S.face) }, function (wrap) {
-                $("pitTitle").textContent = S.nearAction && S.nearAction.cooking ? phrase("actionMenu.campfire") : S.nearTree ? S.nearTree.label
-                    : isPlantedAppleHole(S.nearHole) ? phrase("actionMenu.appleTree") : phrase("actionMenu.chooseAction");
+                $("pitTitle").textContent = S.nearAction && S.nearAction.title || phrase("actionMenu.chooseAction");
                 $("pitSub").textContent = phrase("actionMenu.whatWouldLikeDo");
-                list.concat({ title: phrase("actionMenu.cancel"), desc: phrase("actionMenu.noneTheseAfterAll"), enabled: true, leaves: true, run: function () {} }).forEach(function (choice) {
+                list.concat(/** @type {any} */ ({ title: phrase("actionMenu.cancel"), desc: phrase("actionMenu.noneTheseAfterAll"), enabled: true, leaves: true, run: function () {} })).forEach(function (choice) {
                     wrap.appendChild(menuChoiceButton(choice));
                 });
             });
+        }
+        /** G, X: the tool in the hand takes up its next kind of work; while placing it turns the piece, up on a tree it opens the choice. */
+        function switchMode() {
+            if (S.mode !== "playing" || S.sleeping || S.resting) {
+                return;
+            }
+            if (game.climbing.climb) {
+                openActionMenu();
+            } else if (parts.chosen) {
+                parts.turn();
+            } else if (!game.toolModes()) {
+                toast(phrase("actionMenu.noOtherMode"));
+            } else {
+                game.takeTool(S.tools.equipped);
+            }
         }
         function closeChoiceMenu() {
             if (!choiceMenuIsOpen) {
@@ -473,7 +428,7 @@
             /** What there is to choose on the four buttons, or null while nothing is or the panel shows it. */
             get buttonChoice() {
                 return onButtons ? { title: $("pitTitle").textContent, entries } : null;
-            }, choiceMenuOpen, openChoiceMenu, openPitMenu, actionsHere, openActionMenu, closeChoiceMenu,
+            }, choiceMenuOpen, openChoiceMenu, openPitMenu, actionsHere, openActionMenu, switchMode, closeChoiceMenu,
             menuChoiceButton
         };
     }

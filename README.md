@@ -480,7 +480,9 @@ hours (persisted in the autosave).
 The **fishing rod** ("Angel", 4 wood, tool-belt key `4`) is crafted
 like the other tools and held with line guides, reel, line, bobber
 and hook. Standing at a shore, rock or wreck edge facing water, the
-context action casts the bobber out with an arc, splash and ripples.
+tool is aimed like bow and spear: held, white dots show where the bobber
+will land (the ring is red where the water is not deep enough), and letting
+go casts it out along them, with splash and ripples.
 Fish only bite on bait: digging with the shovel (or the trowel) in a
 meadow sometimes turns up **earthworms** ("Regenwürmer", hidden in the
 inventory until first found, storable in a cabinet), one hangs on the
@@ -731,7 +733,7 @@ before, so the wood is finite.
 | Shovel | 2 wood, 3 stone | Dig holes, or trenches after pressing `2` again (see **Trenches**). At a hole the action key opens a menu: put a fruit in and cover it (any tree fruit or nut grows into its own tree and bears after 3 to 6 days, berry bush after 2, palm on the beach after 6), dig deeper for groundwater — a small seep (max. 3 sips, slow refill) where the site is low and moist; beach seeps are salty, high dry ground usually stays dry — or fill the pit in again with the shovel ("Grube zuschütten", also for a seep, whose water is then lost). Digging is blocked where the pit footprint would overlap a stump, a lying trunk or deadwood, a standing trunk, a building, a rock or another pit, with the reason shown ("Hier ist ein Baumstumpf im Weg."); only re-digging right on a brown filled-in patch is allowed and replaces it. A pit from an old save that overlaps a stump becomes the brown patch on load. A filled-in pit leaves a permanent brown patch of loose earth with clods where it was: saved like a pit, no grass grows through it, and digging there again replaces the patch with a new pit. Planted pits can never be filled in |
 | Hammer | 4 wood, 3 stone | Required for complex builds (bed, cabinet, well, building pieces); smashes large boulders (random 1–3 stone per hit, finite material by size) |
 | Drinking vessel | 1 coconut, no tools | Fill at rivers, lakes, wells or seep pits (3 sips), drink on the go |
-| Fishing rod (Angel) | 4 wood | Tool-belt key `4`; cast from a shore facing water with an earthworm as bait (dig meadows with the shovel), reel in with `E` when the bobber dances — without bait nothing bites, visible fish near the bobber raise the bite chance |
+| Fishing rod (Angel) | 4 wood | Tool-belt key `4`; hold the tool button on a shore to aim (white dots, ring where the bobber lands), release to cast, with an earthworm as bait (dig meadows with the shovel), reel in with `E` when the bobber dances — without bait nothing bites, visible fish near the bobber raise the bite chance |
 | Saw (Säge) | 1 wood, 2 stone | Tool-belt key `6`; cut lying trunks (felled, storm-fallen, deadwood) into segments, three extra wood per segment over the axe and less stamina |
 | Knife (Messer) | 1 wood, 1 stone | Tool-belt key `5`; cut reeds along lakes and rivers (2 per clump, grows back after three days, a building material) and birch bark from living birches (white trunks with black marks, in groves on moist forest edges and near rivers and lakes). A birch gives a few strips depending on its age, the stripped patch shows on the trunk and regrows over three days; felling a birch yields only the bark still on it |
 | Clay (Lehm) | found while digging | Digging a new pit or deepening one can turn up clay, most often in moist low ground near a river or lake, rarely on dry, steep or salty beach ground |
@@ -933,11 +935,11 @@ shows the frame rate averaged over half-second windows.
 | W A S D / arrow keys | Move |
 | Drag mouse | Look around |
 | Middle mouse button | Capture the mouse to look around without holding a button; again or Esc releases it. Dialogs release it while they are open |
-| Left click | Does what E does, from where the player stands (E steps up to the target); held it repeats the work, dragging looks around instead. Bow and spear: a click draws and looses, holding aims |
+| Left click | Uses the tool in the hand (`S.toolAction`), from where the player stands: fell, dig, smash, mine, cut, mow, till, cast and reel in, place a part; with an empty hand it does what E does. Held it repeats the work, dragging looks around instead. Bow and spear: a click draws and looses, holding aims |
 | Mouse wheel | Camera distance (starts at 6.7 m, nearest 4 m); all the way in: first-person view |
-| Gamepad | Left stick move as seen from the camera, which turns along in curves (pulled back, the figure runs towards it); right stick look (goes before the turning along, which returns 3 s after the last use), A jump, B action and collect in one (E and F), X the choice (G) where more than one thing is possible, Y crouch; what they do in the water, climbing, building and aiming stands in `data/four-buttons.js`. a choice (G, a pit, a bed, a piece of the base) stands on A, X and Y instead of in its panel, B leaves it; the left stick pressed turns its pages, and else puts sit down, eat and torch on the same four; Select (View) opens and closes the map; LT run while held, RT aim, LB/RB cycle tools; autofocuses like keys and touch. In menus: left stick or cross go from button to button, A chooses, B leads back, LB/RB pages, LT/RT tabs, right stick scrolls; on the map both sticks move it under the red dot in the middle, A sets the waypoint there, X deletes it, LT/RT zoom, Y jumps to the waypoint (debug mode); text fields and key bindings need a keyboard |
-| E | Interact (collecting is F, see below): chop, dig, drink, open cabinet or chest, smash boulder, sleep (at a mat, bed, hut or house it opens the sleep-duration dialog, by day or night); at a dug hole it opens the pit menu (plant fruit / dig for water / fill the pit in / cancel, number keys choose, Esc leaves); cast/reel the fishing rod; mine a steep rock face with the hammer; draw and loose the bow and wind up and throw the spear (hold/release, white flight-path line with landing ring), thrust the spear at close game, cut reeds/tall grass with the sickle, prune branches or cut grass with the machete, small-dig with the trowel; cut birch bark with the knife at a birch; make birch glue at a campfire; fire bricks at a furnace; make charcoal at a kiln; smelt and forge at a forge; smoke fish, meat and crab at a smokehouse; boil salt at a salt pan; lay a fish trap in shallow water with an empty hand (emptying it is F); grill, fry in the pan or bake bread at a campfire (`E` asks when several dishes are possible); till and sow with the hoe, harvest grain and mow tall grass with the scythe; search the seabed while diving; on a palm it harvests coconuts in the crown and never slides down; at a lying trunk it cuts off one segment with the equipped axe or saw |
-| G | Choice menu where more than one action is possible; on a trunk it offers harvesting (palms), deliberately sliding down, leaning a ladder on or taking it down again (also at a rock face, stacked on high rock), and up in the crown tying or untying a rope |
+| Gamepad | Left stick move as seen from the camera, which turns along in curves (pulled back, the figure runs towards it); right stick look (goes before the turning along, which returns 3 s after the last use), A jump, B interact and collect in one (E and F), X changes what the tool does (G), Y crouch; what they do in the water, climbing, building and aiming stands in `data/four-buttons.js`. On a phone a choice (a tree, a pit, a bed, a piece of the base) stands on A, X and Y instead of in its panel, B leaves it and the dots turn its pages; with a gamepad it is the leather panel. The left stick pressed puts sit down, eat and torch on the same four; Select (View) opens and closes the map; LT run while held, RT use the tool (bow, spear and rod: hold to aim, let go to loose), LB/RB cycle tools; autofocuses like keys and touch. In menus: left stick or cross go from button to button, A chooses, B leads back, LB/RB pages, LT/RT tabs, right stick scrolls; on the map both sticks move it under the red dot in the middle, A sets the waypoint there, X deletes it, LT/RT zoom, Y jumps to the waypoint (debug mode); text fields and key bindings need a keyboard |
+| E | Interact with what is there (`S.nearAction`; collecting is F, see below), stepping up to it: drink, open doors, cabinet or chest, climb, shake an apple tree, sleep (at a mat, bed, hut or house it opens the sleep-duration dialog, by day or night), cook, craft at furnace, kiln, forge, smokehouse and salt pan, sow, butcher, lay a fish trap in shallow water with an empty hand, search the seabed while diving; on a palm it harvests coconuts in the crown and never slides down. One thing to do is done at once, more open a choice (number keys choose, Esc leaves): at a tree climb, shake, lean a ladder, take the axe; at a dug hole the pit menu. Where the world offers nothing, E uses the tool, so that one can play without a mouse; at the water line and net go before drinking (`PlayerActions.yieldsTo`) |
+| G | Changes what the tool does: the shovel goes on from hole to trench to heap of earth (dots on the belt), the hammer opens the parts; while placing it turns the part. Up on a tree, rope or ladder it opens the choice: harvesting (palms), deliberately sliding down, the next ladder, tying or untying a rope. A tool says so itself with `modes()` and `again()` in `tool.js` |
 | S / arrow down (while climbing) | Climb down slowly; on a palm this, G, or the touch descend button is the way down, never E |
 | F | Collect, apart from interacting: pick up what lies around — ground wood, stone, coconuts and berries, mushrooms, flowers and herbs, shells, starfish, crabs and fish at the shore, fallen apples, arrows and the spear taken back, finds and relics taken along, and empty a fish trap that caught something. E and the left mouse button never collect, F never interacts; both keys are rebindable in the settings. Eating happens in the inventory, or with "Eat" among the more actions of touch and gamepad |
 | T | Light or put out a crafted torch (consumes 1 torch from the inventory, burns five minutes; torches are made from 1 birch glue + 1 wood = 2 torches) |
@@ -1065,7 +1067,7 @@ Three.js dependency and can be tested in Node.
   `tool-icons.js` and its texts under `tools.<id>`
 - `assets/js/tool.js` — `Tool`, an `Entity` for the hand, and what tools can do: `Craft` (what it costs), `Fells`,
   `CutsLogs`, `Prunes`, `TakesBark`, `Breaks`, `Mines`, `Builds`, `Digs`, `DigsLittle`, `Tills`, `Reaps`, `CutsGrass`,
-  `CutsReed`, `Nets`, `Butchers`, `Fishes`, `Shoots`, `Throws`. The game never asks for the axe, but
+  `CutsReed`, `Nets`, `Butchers`, `CastsLine`, `Shoots`, `Throws`. The game never asks for the axe, but
   `Tools.held(S, Fells)`: what is in the hand that fells trees; `Tools.choose` also looks on the belt
 - `assets/js/animals/` — the same for the animals: `iguana.js`, `boar.js`, `monkey.js`, `deer.js`, `horse.js`,
   `macaw.js`, `shark.js`, `manta.js`, `turtle.js`. How many live together, where, how fast and shy they are, how they
@@ -1127,7 +1129,8 @@ Three.js dependency and can be tested in Node.
   trunks that fell long ago, shells and starfish: how many, how large and where
 - `assets/js/data/animals.js` — the animals of the island: who is always there, how the map is
   divided among them, where flower meadows and water lilies are
-- `assets/js/data/hunting.js` — how bow and spear are drawn and fly (their own numbers are in `tools/`)
+- `assets/js/data/hunting.js` — how bow, spear and rod are drawn and fly (their own numbers are in `tools/`)
+- `assets/js/data/ranged.js` — aiming them: how far up and down, arrow keys, colours of the ring
 - `assets/js/data/fishing.js` — rod, fish trap, worms for bait and diving for finds
 - `assets/js/data/light.js` — the look of the light: colours of the finished picture, haze towards the sun, light under trees and through leaves
 - `assets/js/data/weather.js` — kinds of weather, what follows what in every season, fog, wetness, snow, wind and lightning
@@ -1323,8 +1326,8 @@ Three.js dependency and can be tested in Node.
   `player-animation.js`
 - `assets/js/hunting.js` — `Hunt`: flight of a weapon, which animal is meant, and the
   recovery of herds, by the numbers of `data/hunting.js`
-- `assets/js/bow-aim.js` — `BowAim`: the bow draw (power curve, stamina,
-  sway), the centre-marker direction and gravity drop
+- `assets/js/bow-aim.js` — `BowAim`: how whatever is aimed flies: power curve,
+  stamina and sway of holding it, direction and gravity drop
 - `assets/js/farming.js` — `Farm`: tilled cells, sowing, ripening, wild grain;
   `Farming` draws furrows and stalks around the player. A tool harvests with the
   ability `Reaps`
@@ -1510,8 +1513,11 @@ Three.js dependency and can be tested in Node.
   and the details of the chosen entry
 - `assets/js/minimap.js` — `Minimap`: the small and the large map (drawn by
   paper-map.js), their marks, zooming and the waypoint
-- `assets/js/hunting-actions.js` — `HuntingActions`: bow and spear: aiming,
-  projectiles, game and its meat
+- `assets/js/hunting-actions.js` — `HuntingActions`: what flies from bow and
+  spear, game and its meat
+- `assets/js/ranged.js` — `Ranged`: hold to aim, white dots, let go, for every tool
+  with an ability of the kind `Aimed` (tool.js): bow, spear and fishing rod. Another
+  one extends `Aimed` and says in `loosed()` what happens
 - `assets/js/apple-harvest.js` — `AppleHarvest`: apples on wild and planted
   trees: showing, shaking, picking and the ones lying in the grass
 - `assets/js/fishing.js` — `Fishing`: fishing with the rod and searching the sea

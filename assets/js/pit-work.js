@@ -306,7 +306,7 @@
                 forestStreamer.rebuildAround(p.x, p.z, (to - from) / 2);
             });
         }
-        /** What the shovel does; pressing its key again takes the next. */
+        /** What the shovel does; G, X or its key pressed again takes the next. */
         const SHOVEL_MODES = [
             { name: phrase("pitWork.digHole"), told: phrase("pitWork.shovelDigHole") },
             { name: phrase("pitWork.digTrench"), told: phrase("pitWork.shovelDigTrenchWater") },
@@ -496,11 +496,8 @@
             });
         }
         /** With the shovel set to trenches, digging goes before drinking and fishing. */
-        function trenchAction(act) {
+        function trenchAction() {
             if (!shovelMode || !Tools.held(S, Digs) || S.swimming || game.climbing.climb || S.resting) {
-                return null;
-            }
-            if (act && ["fill", "drink", "saltDrink", "dig", "info", "climb", "placeFishTrap", "cutGrass"].indexOf(act.kind) < 0) {
                 return null;
             }
             const spot = digSpot(), why = trenchBlockReason(spot, shovelMode === 2), mode = SHOVEL_MODES[shovelMode], hint = phrase("pitWork.name", { name: SHOVEL_MODES[(shovelMode + 1) % 3].name });

@@ -2323,7 +2323,7 @@
                 // inventory above holds five of every stackable item.
                 tools: tools,
 
-                nearNode: null, nearHut: null, nearAction: null, nearTree: null,
+                nearNode: null, nearHut: null, nearAction: null, toolAction: null, nearTree: null,
                 nearHole: null, nearSleep: null, nearCabinet: null, nearBoulder: null,
                 buildOpen: false, sleeping: false,
                 inventoryOpen: false, logbookOpen: false, notes: "", discoveries: [], waypoint: null,

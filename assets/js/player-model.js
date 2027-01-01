@@ -89,7 +89,7 @@
                 nocked.add(options.models.piece("tools/" + shoots.missile).group);
                 strings[type] = { up: tool.part("stringUp"), down: tool.part("stringDown"), nocked: nocked, rest: nocked.position.z };
             }
-            if (InselAdventure.Tools.skill(type, InselAdventure.ToolAbilities.Fishes)) {
+            if (InselAdventure.Tools.skill(type, InselAdventure.ToolAbilities.CastsLine)) {
                 parts.rodTip = tool.part("tip");
                 parts.rodIdleLine = tool.part("idleLine");
             }

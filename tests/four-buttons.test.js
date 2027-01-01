@@ -1,5 +1,5 @@
 "use strict";
-/* A, B, X and Y are the same on the screen and on a gamepad: one table says what they do. */
+/* A, B, X, Y and the button of the tool are the same on the screen and on a gamepad: one table says what they do. */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 ["core", "data/display", "data/four-buttons", "tool-icons", "hold-action", "four-buttons"].forEach((name) => require("../assets/js/" + name + ".js"));
@@ -19,15 +19,15 @@ function start(state, more) {
     all.phrase = (/** @type {string} */ key) => key;
     all.WildAbilities = { PickedInCrown: "crown", treeCan: (/** @type {any} */ tree, /** @type {string} */ what) => !!tree && tree.can === what };
     all.ToolAbilities = { Digs: "digs" }; all.ItemAbilities = { GivesLight: "light" }; all.RelicAbilities = { Shines: "shines" };
-    all.Items = { count: () => 1 }; all.Tools = { held: () => false };
+    all.Items = { count: () => 1 };
     all.PlayerActions = { isCollect: (/** @type {any} */ act) => !!act && act.kind === "foragePickup" };
     const note = (/** @type {string} */ name) => (/** @type {any} */ value) => log.push(value === undefined ? name : name + ":" + value);
     const game = Object.assign({
-        S: Object.assign({ mode: "playing", tools: { equipped: "axe" }, nearAction: null, torch: 0 }, state),
-        parts: { chosen: null, turn: note("turn") }, places: { log: { can: () => false }, daylight: () => 1 }, stance: { want: 0, low: 0 }, bowAim: {},
-        climbing: { climb: null, descendTree: note("slide") }, holdState: all.HoldAction.create(), isNight: () => false, actionsHere: () => [], buttonChoice: null, bowDrawing: () => false
+        S: Object.assign({ mode: "playing", tools: { equipped: "axe" }, nearAction: null, toolAction: null, torch: 0 }, state),
+        parts: { chosen: null, turn: note("turn") }, places: { log: { can: () => false }, daylight: () => 1 }, stance: { want: 0, low: 0 }, aim: {},
+        climbing: { climb: null, descendTree: note("slide") }, holdState: all.HoldAction.create(), isNight: () => false, ICONS: { axe: "an axe" }, toolModes: () => null, buttonChoice: null, isAiming: () => false
     }, more);
-    for (const name of ["initAudio", "holdPress", "holdRelease", "armHold", "interact", "collect", "jump", "lowerStance", "openBuildTab", "stopPlacing", "cancelBowDraw", "toggleTorch", "eat", "toggleRest", "openActionMenu", "releaseAim", "closeChoiceMenu"]) {
+    for (const name of ["initAudio", "holdPress", "holdRelease", "armHold", "interact", "useTool", "switchMode", "collect", "jump", "lowerStance", "openBuildTab", "stopPlacing", "cancelAim", "toggleTorch", "eat", "toggleRest", "openActionMenu", "releaseAim", "closeChoiceMenu"]) {
         game[name] = game[name] || note(name);
     }
     const four = all.FourButtons.create(game);
@@ -41,7 +41,7 @@ function start(state, more) {
 
 test("every command, condition and drawing of the table exists", () => {
     const { page } = start({});
-    assert.ok(page["four-a"] && page["four-b"] && page["four-x"] && page["four-y"] && page["four-more"]);
+    assert.ok(page["four-a"] && page["four-b"] && page["four-x"] && page["four-y"] && page["four-use"] && page["four-more"]);
     const data = all.GameData.fourButtons, source = require("node:fs").readFileSync(__dirname + "/../assets/js/four-buttons.js", "utf8");
     for (const situation of data.situations) {
         assert.match(source, new RegExp("\\n {12}" + situation.when + ": \\(\\) =>"), situation.when);
@@ -49,7 +49,7 @@ test("every command, condition and drawing of the table exists", () => {
             assert.ok(!situation[place] || new RegExp("\\n {12}" + situation[place] + ": ").test(source), situation[place]);
         }
     }
-    for (const icon of [...Object.values(data.kinds), ...Object.values(data.tools)]) {
+    for (const icon of [...Object.values(data.kinds)]) {
         assert.ok(all.LeatherIcons[/** @type {string} */ (icon)], String(icon));
     }
     for (const [, icon] of source.matchAll(/icon: \(\) => "(\w+)"/g)) {
@@ -67,19 +67,32 @@ test("on land: A jumps, B acts and collects, Y ducks and then lies down", () => 
     assert.equal(does("y"), "lowerStance:2");
     game.stance.want = 2;
     assert.equal(does("y"), "", "lower than lying is nothing");
-    game.S.nearAction = { kind: "chop", label: "Fällen" };
+    game.S.nearAction = { kind: "door", label: "Öffnen" };
     assert.equal(does("b"), "interact:padKey");
 });
 
-test("X is the choice where there is one, and else empty", () => {
+test("the tool has a button of its own, which shows it and says what it would do", () => {
+    const { four, does, page, game } = start({ nearAction: { kind: "door", label: "Öffnen" }, toolAction: { kind: "chop", label: "Fällen" } });
+    four.refresh();
+    const says = () => page["four-use"].querySelector(".says").textContent;
+    assert.deepEqual([page["four-use"].className, page["four-use"].querySelector(".draw").innerHTML, says()], ["fourBtn ready", "an axe", "Fällen"]);
+    assert.equal(does("use"), "useTool:padKey");
+    game.S.toolAction = null; four.refresh();
+    assert.deepEqual([page["four-use"].className, says()], ["fourBtn ", all.Catalogs.tools.axe.label], "it can still swing into the air");
+    game.S.tools.equipped = "hand"; four.refresh();
+    assert.equal(page["four-use"].className, "fourBtn empty");
+    assert.equal(does("use"), "", "the empty hand has nothing to use");
+});
+
+test("X changes what the tool does, and is empty where there is nothing to change", () => {
     const { four, does, page } = start({});
     four.refresh();
     assert.equal(page["four-x"].className, "fourBtn empty");
     assert.equal(does("x"), "");
-    const tree = start({}, { actionsHere: () => [{}, {}] });
-    tree.four.refresh();
-    assert.equal(tree.page["four-x"].querySelector(".says").textContent, "fourButtons.choice");
-    assert.equal(tree.does("x"), "openActionMenu");
+    const shovel = start({}, { toolModes: () => ({ at: 0, of: 3, next: "trench" }) });
+    shovel.four.refresh();
+    assert.equal(shovel.page["four-x"].querySelector(".says").textContent, "trench");
+    assert.equal(shovel.does("x"), "switchMode");
 });
 
 test("in the water Y dives and A surfaces for as long as they are held", () => {
@@ -105,17 +118,21 @@ test("building, climbing and aiming change the places", () => {
     const { does, game } = start({});
     game.parts.chosen = { type: "wall" };
     assert.equal(["a", "x", "y"].map(does).join(), "stopPlacing,turn,openBuildTab:parts");
+    assert.equal(does("b"), "interact:padKey", "both buttons place the piece");
+    game.S.toolAction = { kind: "place", label: "Bauen" };
+    assert.equal(does("use"), "useTool:padKey");
     game.climbing.climb = { tree: { can: "crown" } };
     assert.equal(["a", "x", "y"].map(does).join(), ",openActionMenu,slide");
-    game.bowDrawing = () => true;
-    assert.equal(["a", "x", "y"].map(does).join(), "cancelBowDraw,,");
+    game.isAiming = () => true;
+    assert.equal(["a", "x", "y"].map(does).join(), "cancelAim,,");
 });
 
-test("letting go of B looses the arrow only for the button that drew it", () => {
-    const { does, game } = start({}, { bowDrawing: () => true, bowAim: { source: "touch" } });
-    assert.equal(does("b"), "interact:padKey");
-    game.bowAim.source = "padKey";
-    assert.equal(does("b"), "interact:padKey releaseAim");
+test("letting go of the tool looses the arrow only for the button that drew it", () => {
+    const { does, game } = start({}, { isAiming: () => true, aim: { source: "touch" } });
+    assert.equal(does("use"), "useTool:padKey");
+    game.aim.source = "padKey";
+    assert.equal(does("use"), "useTool:padKey releaseAim");
+    assert.equal(does("b"), "", "the world has to wait");
 });
 
 test("the dots put the rare things on the same four, for one choice", () => {
@@ -146,7 +163,7 @@ function atTree(names, state) {
     /** @type {string[]} */
     const done = [];
     const entries = names.map((name) => ({ title: name, desc: "why " + name, icon: "", enabled: name !== "bark", run: () => done.push(name) }));
-    const /** @type {any} */ table = { actionsHere: () => entries, buttonChoice: null };
+    const /** @type {any} */ table = { buttonChoice: null };
     const all = start(state || {}, table);
     all.game.openActionMenu = () => {
         all.game.buttonChoice = { title: "Tree", entries };
@@ -159,7 +176,7 @@ function atTree(names, state) {
 
 test("a choice stands on A, X and Y, and B leaves it", () => {
     const { four, does, page, done, game } = atTree(["fell", "prune", "bark"]);
-    four.refresh(); does("x"); four.refresh();
+    four.refresh(); game.openActionMenu(); four.refresh();
     assert.equal(page["four-x"].querySelector(".says").textContent, "prune");
     assert.equal(page["four-y"].className, "fourBtn off", "not possible now");
     assert.match(four.choiceText(), /Tree.*<b>A<\/b><span>why fell.*<b>X<\/b><span>why prune.*off"><b>Y<\/b><span>why bark/);
@@ -167,7 +184,7 @@ test("a choice stands on A, X and Y, and B leaves it", () => {
     assert.ok(game.buttonChoice, "what is not possible leaves the choice open");
     does("x");
     assert.deepEqual([done.join(), game.buttonChoice], ["prune", null]);
-    does("x"); does("b");
+    game.openActionMenu(); does("b");
     assert.deepEqual([done.join(), game.buttonChoice], ["prune", null]);
     assert.equal(four.choiceText(), "");
 });

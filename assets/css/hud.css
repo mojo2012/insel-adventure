@@ -95,6 +95,10 @@
 .toolSlot .tkey, .railBtn .tkey { padding: 2px 4px 0; border: 0; border-radius: 1px; background: #cdbb90; color: var(--ink); font: 11px/1 var(--typed); }
 .toolSlot .tkey { top: 1px; left: 1px; }
 .toolSlot.equipped .tkey { background: var(--red); color: var(--light); }
+/* What kinds of work the tool can do; G or X goes on to the next. */
+.toolSlot .modes { position: absolute; left: 0; right: 0; bottom: 5px; display: flex; justify-content: center; gap: 3px; pointer-events: none; }
+.toolSlot .modes i { width: 5px; height: 5px; border: 1px solid var(--ink); border-radius: 50%; background: #cdbb90; }
+.toolSlot .modes i.on { background: var(--red); }
 
 /* ---------- round leather buttons like the ring of the map: build, inventory, logbook, action, settings ---------- */
 :is(.railBtn, .fourBtn, #btnSettings) {
@@ -118,6 +122,12 @@
 #four-b i { background: #b2432f; }
 #four-x i { background: #3f78a8; }
 #four-y i { background: #a8761a; }
+/* The tool in the hand, larger than the others; the letters only mean something on a gamepad. */
+#four-use .draw svg:not(.onLeather) { width: 50px; height: 50px; }
+#four-use .onLeather { width: 44px; height: 44px; }
+#four-use i { width: 24px; border-radius: 9px; background: #5a3a20; }
+body:not(.padInput) #four-use i { display: none; }
+#four-use .says { bottom: 1px; }
 .fourBtn .says { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); width: max-content; max-width: 104px; padding: 0 6px; border-radius: 7px; overflow: hidden; background: rgba(29,15,7,.82); color: #f0dcae; font: 700 11px/14px var(--serif); text-align: center; line-clamp: 2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; pointer-events: none; }
 /* B stands at the edge of the screen: its words grow to the left. */
 #four-b .says { left: auto; right: 0; transform: none; }

@@ -64,7 +64,12 @@
         get targets() {
             return [];
         }
-        /** What E does with nothing in front: a kind of action from player-actions.js, or null. @param {any} _game @returns {string | null} */
+        /** What G and X change about it: at: which kind of work is on now, of: how many there are, next: what they bring; null when there is nothing to change.
+            @param {any} _game @returns {{ at: number, of: number, next: string } | null} */
+        modes(_game) {
+            return null;
+        }
+        /** What it does with nothing in front: a kind of action from player-actions.js, or null. @param {any} _game @returns {string | null} */
         use(_game) {
             return null;
         }
@@ -170,6 +175,10 @@
         get targets() {
             return ["building"];
         }
+        /** @override */
+        modes() {
+            return { at: 0, of: 1, next: InselAdventure.phrase("fourButtons.parts") };
+        }
         /** @param {any} game @override */
         again(game) {
             if (game.S.mode !== "playing") {
@@ -200,6 +209,11 @@
         /** @param {any} game @override */
         use(game) {
             return game.pits.shovelMode ? "trench" : "dig";
+        }
+        /** @param {any} game @override */
+        modes(game) {
+            const all = game.pits.SHOVEL_MODES, at = game.pits.shovelMode;
+            return { at, of: all.length, next: all[(at + 1) % all.length].name };
         }
         /** @param {any} game @override */
         again(game) {
@@ -316,45 +330,104 @@
         }
     }
 
-    /** Is cast into the water; numbers in data/fishing.js. Its model has the parts "tip" and "idleLine". */
-    class Fishes extends Skill {
-    /** @override */
+    /* ----- From afar ----- */
+    /** Held to aim, let go to fly: what ranged.js does with the tool in the hand. Whoever wants another tool of this kind extends
+        this, gives it its numbers and says in loosed() what happens then. */
+    class Aimed extends Skill {
+        static fields = {
+            speed: f.each(f.number(1, 200), 2),   // metres per second of a tap and of a full draw
+            range: f.metres(1, 500),              // after so many it is spent and falls
+            stamina: f.number(0, 50),             // needed to begin
+            raise: f.optional(f.number(-1, 1), 0),   // radians it points up to begin with
+            dots: f.metres(0.1, 10),              // between the white dots
+            sound: f.number(100, 8000)            // pitch of drawing it
+        };
+        /* aim: name of the work; loose, flight: while aiming; tired: the arms give way. */
+        static texts = ["aim", "loose", "flight", "tired"];
+        /** The movement of the figure, player-animation.js. */
+        get move() {
+            return "throw";
+        }
+        /** The kind of action that begins to aim, player-actions.js. @returns {string} */
+        get action() {
+            throw new Error("Aimed.action: say which kind of action it is");
+        }
+        /** @param {any} game @override @returns {string | null} */
+        use(game) {
+            return this.away(game) ? null : this.action;
+        }
+        /** What is missing to begin, as a text. @param {any} _game @returns {string} "" when nothing is */
+        lacks(_game) {
+            return "";
+        }
+        /** Is it out already, so there is nothing to aim? @param {any} _game @returns {boolean} */
+        away(_game) {
+            return false;
+        }
+        /** What of its own ends the flight at this point. @param {any} _game @param {{ x: number, y: number, z: number }} _point @returns {string | null} */
+        stops(_game, _point) {
+            return null;
+        }
+        /** Would it achieve something where it ends? @param {any} _game @param {any} _path @returns {boolean} */
+        lands(_game, _path) {
+            return true;
+        }
+        /** What is said while aiming. @param {any} _game @returns {string} */
+        telling(_game) {
+            return this.says("flight");
+        }
+        /** It is let go. @param {any} _game @param {any} _shot see ranged.js */
+        loosed(_game, _shot) {}
+    }
+
+    /** Is cast into the water; more numbers in data/fishing.js. Its model has the parts "tip" and "idleLine". */
+    class CastsLine extends Aimed {
+        /** @override */
         get targets() {
             return ["water"];
         }
         /** @override */
-        use() {
+        get move() {
             return "cast";
+        }
+        /** @override */
+        get action() {
+            return "cast";
+        }
+        /** @param {any} game @override */
+        away(game) {
+            return game.angling.fishing.phase !== "idle";
+        }
+        /** @param {any} game @param {any} path @override */
+        lands(game, path) {
+            return path.hit === "water" && game.angling.fishable(path.impact.x, path.impact.z);
+        }
+        /** @param {any} game @param {any} shot @override */
+        loosed(game, shot) {
+            game.angling.cast(this, shot);
         }
     }
 
-    /** Hits from afar: held to aim, let go to loose it. */
-    class Weapon extends Skill {
-        static fields = {
-            speed: f.each(f.number(1, 200), 2),   // metres per second of a tap and of a full draw
-            range: f.metres(1, 500),              // after so many the shot is spent and falls
-            damage: f.number(0, 1000), unaware: f.number(1, 20),   // times this on game that has noticed nothing
-            stamina: f.number(0, 50),             // needed to begin
-            dots: f.metres(0.1, 10),              // between the white dots
-            sound: f.number(100, 8000)            // pitch of drawing it
-        };
-        /* aim: name of the work, holdPrompt with E; loose, flight: while aiming; tired: the arms give way. */
-        static texts = ["aim", "holdPrompt", "loose", "flight", "tired"];
+    /** Hits from afar. */
+    class Weapon extends Aimed {
+        /** @override */
+        static fields = Object.assign({}, Aimed.fields, {
+            damage: f.number(0, 1000), unaware: f.number(1, 20)   // times this on game that has noticed nothing
+        });
+        /* holdPrompt with E. */
+        /** @override */
+        static texts = Aimed.texts.concat("holdPrompt");
         /** @override */
         get targets() {
             return ["animal"];
         }
-        /** The movement of the figure, player-animation.js. */
-        get move() {
-            return "shoot";
-        }
-        /** The kind of action that begins to aim, player-actions.js. */
-        get action() {
-            return "shoot";
-        }
         /** What flies: a model in assets/models/tools. @returns {string} */
         get missile() {
             return this.entity.kind;
+        }
+        /** @param {any} game @param {{ x: number, y: number, z: number }} point @override */
+        stops(game, point) {
+            return game.hunting.animalAt(point) ? "animal" : null;
         }
     }
 
@@ -370,8 +443,25 @@
             return this.settings.missile;
         }
         /** @override */
-        use() {
-            return this.action;
+        get move() {
+            return "shoot";
+        }
+        /** @override */
+        get action() {
+            return "shoot";
+        }
+        /** @param {any} game @override */
+        lacks(game) {
+            return game.S.inv[this.missile] > 0 ? "" : this.says("empty");
+        }
+        /** @param {any} game @override */
+        telling(game) {
+            return this.says("flight", { arrows: game.S.inv[this.missile] || 0 });
+        }
+        /** @param {any} game @param {any} shot @override */
+        loosed(game, shot) {
+            game.S.inv[this.missile] -= 1;
+            game.hunting.launch(this, shot);
         }
     }
 
@@ -387,16 +477,19 @@
         /** @override */
         static texts = Weapon.texts.concat(["holdAt", "thrust", "thrustPrompt", "stuck", "pickUp", "pickUpPrompt", "pickedUp", "stillOut"]);
         /** @override */
-        get move() {
-            return "throw";
-        }
-        /** @override */
         get action() {
             return "throwSpear";
         }
         /** @param {any} game @override */
-        use(game) {
-            return game.hunting.thrownSpear ? null : this.action;
+        away(game) {
+            return !!game.hunting.thrownSpear;
+        }
+        /** @param {any} game @param {any} shot @override */
+        loosed(game, shot) {
+            game.tire(this.settings.loose);
+            game.ranged.swing(this, shot, null);
+            game.hunting.thrownSpear = game.hunting.launch(this, shot);
+            game.refreshToolVisibility();
         }
     }
 
@@ -472,7 +565,7 @@
     InselAdventure.ToolAbilities = {
         Skill: Skill, Craft: Craft, Fells: Fells, CutsLogs: CutsLogs, Prunes: Prunes, TakesBark: TakesBark, Breaks: Breaks, Mines: Mines, Builds: Builds,
         Digs: Digs, DigsLittle: DigsLittle, Tills: Tills, Reaps: Reaps, CutsGrass: CutsGrass, CutsReed: CutsReed, ReapsReed: ReapsReed,
-        Nets: Nets, Butchers: Butchers, Fishes: Fishes, Weapon: Weapon, Shoots: Shoots, Throws: Throws
+        Nets: Nets, Butchers: Butchers, Aimed: Aimed, CastsLine: CastsLine, Weapon: Weapon, Shoots: Shoots, Throws: Throws
     };
     if (typeof module !== "undefined" && module.exports) {
         module.exports = { Tool: Tool, Tools: Tools, ToolAbilities: InselAdventure.ToolAbilities };

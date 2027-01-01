@@ -16,7 +16,7 @@
         const {
             clamp, terrain, WALK_SPEED, SPRINT_SPEED, coastRadius, waterLevelAt, waterDepthAt, groundH, held, sprintHeld, tire, hungerBy, collisionGrid,
             forestStreamer, vineRocks, rockArches, logBridges, raisedFloorAt, stoneFloorAt, places, S, home, noiseBurst, sfx, syncSwimTool, toast,
-            refreshHUD, hunting, findOpen, MOVES, stepAction, wadeThroughGrass, footing, sinkIn, menus, input, windDir, updateSwimState, standUp
+            refreshHUD, ranged, findOpen, MOVES, stepAction, wadeThroughGrass, footing, sinkIn, menus, input, windDir, updateSwimState, standUp
         } = game;
 
         const Capsule = InselAdventure.Capsule || require("./capsule.js");
@@ -111,7 +111,7 @@
             let x = 0, z = 0;
             if (!S.sleeping && !game.openCabinet && !S.inventoryOpen && !S.logbookOpen && !findOpen() && !menus.choiceMenuOpen()) {
                 /* While aiming bow or spear the arrow keys aim instead. */
-                const aiming = hunting && hunting.bowAim.draw.drawing;
+                const aiming = ranged && ranged.aim.draw.drawing;
                 if (held("forward") || (!aiming && input.keys.ArrowUp)) {
                     z += 1;
                 }
@@ -241,7 +241,7 @@
             if (input.stance.want === 1 && ilen > WALK.least && sprintHeld()) {
                 input.getUp();
             }
-            const wantSprint = !(hunting && hunting.bowAim.draw.drawing) &&
+            const wantSprint = !(ranged && ranged.aim.draw.drawing) &&
         input.stance.low < 0.3 && sprintHeld();
             wadeThroughGrass(dt, ilen > WALK.least, wantSprint);
             sinkIn(dt, ilen > WALK.least);
@@ -274,7 +274,7 @@
             /* The grass holds back in proportion to how thick it stands; mown paths are free. */
             speed *= InselAdventure.TallGrass.pace(game.grassHold) * input.stance.pace * footing.pace;
             /* A drawn bow or wound-up spear is carried slowly and carefully. */
-            if (hunting && hunting.bowAim.draw.drawing) {
+            if (ranged && ranged.aim.draw.drawing) {
                 speed *= WALK.aiming;
             }
             const force = S.resting ? 0 : windHold();

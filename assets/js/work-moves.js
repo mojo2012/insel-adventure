@@ -9,7 +9,7 @@
 
     function create(game) {
         const {
-            terrain, S, parts, sfx, closeOtherDialogs, dialogsChanged, refreshRail, crafting, buildMenu, stopPlacing, hunting, findOpen
+            terrain, S, parts, sfx, closeOtherDialogs, dialogsChanged, refreshRail, crafting, buildMenu, stopPlacing, ranged, findOpen
         } = game;
         const $ = function (id) {
             return document.getElementById(id);
@@ -29,21 +29,28 @@
         let playerAction = null;
         /* A click works from where the player stands; E steps up to the target. */
         let stay = false;
-        /** One press of E; source "mouse" never moves the player. */
-        function act(source) {
+        /** One press; source "mouse" never moves the player. @param {string} [source] @param {"use" | "interact" | "pressKey"} [way] the tool, the world, or the key E for both */
+        function act(source, way = "use") {
             stay = source === "mouse";
             try {
-                game.actions.interact(source);
+                game.actions[way](source);
             } finally {
                 stay = false;
             }
         }
-        /** Repeat the held work through its own button: F collects, E interacts. */
-        function repeatAct(source) {
-            if (game.actions.isCollect(S.nearAction) ||
-          (S.nearAction && S.nearAction.kind === "smashStonePile" &&
-            holdState.kind === "collect")) {
-                game.actions.collect(source);
+        /** What can be done now that is work of this kind: with the tool or with what is there; null when neither fits. @param {string | null} kind @returns {any} */
+        function sameWork(kind) {
+            return [S.toolAction, S.nearAction].find((/** @type {any} */ one) => one && one.kind === kind) || null;
+        }
+        /** Repeat work of this kind through its own verb: collecting, interacting or using the tool. @param {string | null} kind @param {string} [source] */
+        function repeatAct(kind, source) {
+            const now = sameWork(kind);
+            if (now && now === S.nearAction && now !== S.toolAction) {
+                if (game.actions.isCollect(now)) {
+                    game.actions.collect(source);
+                } else {
+                    act(source, "interact");
+                }
             } else {
                 act(source);
             }
@@ -67,12 +74,15 @@
                 height: target && target.height, hitX: target ? target.x : S.px, hitZ: target ? target.z : S.pz
             };
         }
-        /** A movement that has to be finished first; asks for one more of the kind. */
-        function actionBusy() {
+        /** A movement that has to be finished first; asks for one more of the kind. Other work (kind) may begin as soon as the blow has landed. @param {string} [kind] */
+        function actionBusy(kind) {
             if (!playerAction || MOVES[playerAction.type].upper) {
                 return false;
             }
             if (playerAction.type === "build") {
+                playerAction = null; return false;
+            }
+            if (playerAction.done && kind && playerAction.kind !== kind) {
                 playerAction = null; return false;
             }
             if (playerAction.done) {
@@ -106,7 +116,7 @@
             const blocked = S.mode !== "playing" || S.sleeping || !!game.climbing.climb || !!S.skid || S.resting ||
         document.body.classList.contains("dialogOpen") || game.menus.choiceMenuOpen() ||
         !!game.storage.openCabinet || findOpen() || wanting ||
-        hunting.bowDrawing();
+        ranged.isAiming();
             if (blocked || S.tools.equipped !== holdState.tool) {
                 InselAdventure.HoldAction.stop(holdState);
                 return;
@@ -122,10 +132,9 @@
                 playerAction = null;
                 game.prompt.nearestInteract();
             }
-            /* Collecting from a stone pile keeps its kind under the hammer. */
-            const nearKind = S.nearAction && S.nearAction.kind === "smashStonePile" &&
-        holdState.kind === "collect" ? "collect"
-                : S.nearAction && S.nearAction.kind;
+            /* Work on open ground goes on whatever the world offers beside it. */
+            const same = sameWork(holdState.kind), other = InselAdventure.HoldAction.groundWork(holdState.kind) ? S.toolAction : S.toolAction || S.nearAction;
+            const nearKind = same ? same.kind : other && other.kind;
             if (!InselAdventure.HoldAction.canRepeat(holdState, {
                 kind: nearKind, tool: S.tools.equipped,
                 busy: false, blocked: false
@@ -133,7 +142,7 @@
                 InselAdventure.HoldAction.stop(holdState); return;
             }
             const kind = holdState.kind;
-            repeatAct(holdState.sources.mouse ? "mouse" : undefined);
+            repeatAct(kind, holdState.sources.mouse ? "mouse" : undefined);
             /* Denied (stamina, target spent) or turned into something else:
                stop instead of retrying every frame. */
             if (!playerAction || playerAction.kind !== kind) {
@@ -233,8 +242,8 @@
             if (a.type === "build" && a.t >= 0.6 && (crafting.activeBuild || parts.job)) {
                 a.t -= 0.6; a.done = false;
             } else if (a.again && a.t >= move.free) {
-                playerAction = null; game.prompt.nearestInteract(); if (S.nearAction && (S.nearAction.kind === a.kind || S.nearAction.kind === "smashStonePile" && a.kind === "collect")) {
-                    repeatAct(a.source);
+                playerAction = null; game.prompt.nearestInteract(); if (sameWork(a.kind)) {
+                    repeatAct(a.kind, a.source);
                 }
             } else if (a.t >= move.duration) {
                 playerAction = null;

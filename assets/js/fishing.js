@@ -10,8 +10,8 @@
 
     function create(THREE, game) {
         const {
-            clamp, lerp, models, riverInfo, waterLevelAt, waterDepthAt, coastDist, inLake, scene, tire, pParts, seaLife, riverCourses, controlHeading, S, tone,
-            noiseBurst, sfx, toast, refreshHUD, collectSea, pickupSea, beginAction, chipBurst
+            clamp, lerp, models, waterLevelAt, waterDepthAt, scene, tire, pParts, seaLife, controlHeading, S, tone,
+            noiseBurst, sfx, toast, refreshHUD, collectSea, pickupSea, chipBurst
         } = game;
         const Items = InselAdventure.Items, { Bait } = InselAdventure.ItemAbilities;
 
@@ -46,11 +46,12 @@
             refreshHUD();
         }
 
-        const fishing = {
+        const /** @type {any} */ fishing = {
             phase: "idle",        // idle | casting | waiting | bite | reeling
             x: 0, z: 0, wl: 0, castX: 0, castZ: 0,
             timer: 0, window: 0, fromX: 0, fromY: 0, fromZ: 0, caught: false,
-            bait: false, nibble: 0
+            bait: false, nibble: 0,
+            path: null, lands: false   // its flight, and whether that ends in water to fish in
         };
         /* Earthworms are the bait: one hangs on the hook by itself
            when you cast, and the fish that bites eats it. Without a
@@ -92,37 +93,23 @@
             r.mesh.position.set(x, y + 0.03, z);
             r.mesh.visible = true;
         }
-        const Tools = InselAdventure.Tools, { Fishes } = InselAdventure.ToolAbilities;
-        /** Water spot the rod can cast into from here, or null. */
-        function castSpot() {
-            if (!Tools.held(S, Fishes) || S.swimming || S.resting) {
-                return null;
+        const Tools = InselAdventure.Tools, { CastsLine } = InselAdventure.ToolAbilities;
+        /** Is the water there deep enough, and not too far below? @param {number} x @param {number} z */
+        function fishable(x, z) {
+            return waterDepthAt(x, z) >= ROD.cast.depth && S.py - waterLevelAt(x, z) <= ROD.cast.bank;
+        }
+        /** Is there water in front to cast into with the rod in the hand? */
+        function waterAhead() {
+            if (!Tools.held(S, CastsLine) || S.swimming || S.resting) {
+                return false;
             }
-            const cast = ROD.cast;
-            if (coastDist(S.px, S.pz) < cast.coast && !inLake(S.px, S.pz, cast.lake)) {
-                const ri = riverInfo(S.px, S.pz);
-                if ((!ri || ri.dry || ri.dist > cast.river) && !riverCourses.inStream(S.px, S.pz, cast.stream)) {
-                    return null;
-                }
-            }
-            const heading = controlHeading(), fx = Math.sin(heading), fz = Math.cos(heading);
-            let best = null;
-            for (let d = cast.away[0]; d <= cast.away[1]; d += 1) {
-                const x = S.px + fx * d, z = S.pz + fz * d;
-                const depth = waterDepthAt(x, z);
-                if (depth < cast.depth) {
-                    continue;
-                }
-                const wl = waterLevelAt(x, z);
-                if (S.py - wl > cast.bank || S.py < wl - 0.6) {
-                    return null;
-                }
-                const score = Math.abs(d - cast.best) - Math.min(depth, 3) * 0.7;
-                if (!best || score < best.score) {
-                    best = { x: x, z: z, wl: wl, depth: depth, score: score };
+            const heading = controlHeading(), [near, far] = ROD.cast.ahead;
+            for (let d = near; d <= far; d++) {
+                if (fishable(S.px + Math.sin(heading) * d, S.pz + Math.cos(heading) * d)) {
+                    return true;
                 }
             }
-            return best;
+            return false;
         }
         function rodTipWorld(out) {
             if (pParts.rodTip) {
@@ -130,36 +117,44 @@
             }
             return out.set(S.px + Math.sin(S.face), S.py + 1.6, S.pz + Math.cos(S.face));
         }
-        function startCast() {
-            const /** @type {any} */ spot = castSpot();
-            if (!spot) {
-                toast(phrase("fishing.cantFishStandBank"));
-                sfx.denied();
-                return;
-            }
-            beginAction("cast", { x: spot.x, z: spot.z, stay: true }, function () {
-                const tip = rodTipWorld(new THREE.Vector3());
-                fishing.phase = "casting";
-                fishing.timer = 0;
-                fishing.x = spot.x; fishing.z = spot.z; fishing.wl = spot.wl;
-                fishing.castX = S.px; fishing.castZ = S.pz;
-                fishing.fromX = tip.x; fishing.fromY = tip.y; fishing.fromZ = tip.z;
-                fishing.caught = false;
-                fishing.bait = worms() > 0;
-                fishing.nibble = 0;
+        /** The line flies along the white dots, see ranged.js. @param {any} skill @param {any} shot */
+        function cast(skill, shot) {
+            game.ranged.swing(skill, shot, function () {
+                const tip = rodTipWorld(new THREE.Vector3()), start = shot.path.points[0], end = shot.path.impact;
+                Object.assign(fishing, {
+                    phase: "casting", timer: 0, path: shot.path, lands: shot.lands, x: end.x, z: end.z, wl: waterLevelAt(end.x, end.z),
+                    castX: S.px, castZ: S.pz, fromX: tip.x - start.x, fromY: tip.y - start.y, fromZ: tip.z - start.z, caught: false, bait: worms() > 0, nibble: 0
+                });
                 bobber.visible = true;
                 fishLine.visible = true;
                 if (pParts.rodIdleLine) {
                     pParts.rodIdleLine.visible = false;
                 }
                 noiseBurst(0.18, 2400, 0.10);
-                const seen = seaLife.visibleFishNear(spot.x, spot.z, RULES.seen);
-                toast(!fishing.bait
-                    ? phrase("fishing.lineCastButNo")
-                    : seen.count > 0
-                        ? phrase("fishing.lineCastEarthwormHook")
-                        : phrase("fishing.lineCastEarthwormHookQuiet"));
             });
+        }
+        /** The float on its way. From the tip of the rod it soon comes onto the path, which begins at the shoulder. @param {number} tNow */
+        function fly(tNow) {
+            const { points, every } = fishing.path, last = points.length - 1, at = Math.min(fishing.timer / every, last), i = Math.min(Math.floor(at), last - 1);
+            const a = points[i], b = points[i + 1], off = Math.max(0, 1 - fishing.timer / ROD.cast.joins);
+            bobber.position.set(lerp(a.x, b.x, at - i) + fishing.fromX * off, lerp(a.y, b.y, at - i) + fishing.fromY * off, lerp(a.z, b.z, at - i) + fishing.fromZ * off);
+            if (at < last) {
+                return;
+            }
+            if (!fishing.lands) {
+                endFishing();
+                toast(phrase("fishing.noDeepWaterThere"));
+                sfx.denied();
+                return;
+            }
+            fishing.phase = "waiting";
+            fishing.timer = 0;
+            fishing.window = between(ROD.wait.first);
+            sfx.splash();
+            spawnRipple(fishing.x, fishing.wl, fishing.z, true);
+            toast(!fishing.bait ? phrase("fishing.lineCastButNo")
+                : seaLife.visibleFishNear(fishing.x, fishing.z, RULES.seen).count > 0 ? phrase("fishing.lineCastEarthwormHook") : phrase("fishing.lineCastEarthwormHookQuiet"));
+            seaLife.scatterFish(fishing.x, fishing.z, 2.2, false, tNow);
         }
         function endFishing() {
             fishing.phase = "idle";
@@ -202,7 +197,7 @@
             if (fishing.phase === "idle") {
                 return;
             }
-            if (S.swimming || !Tools.held(S, Fishes) ||
+            if (S.swimming || !Tools.held(S, CastsLine) ||
           Math.hypot(S.px - fishing.castX, S.pz - fishing.castZ) > ROD.cast.leave) {
                 endFishing();
                 toast(phrase("fishing.lineReeled"));
@@ -210,18 +205,9 @@
             }
             fishing.timer += dt;
             if (fishing.phase === "casting") {
-                const cf = clamp(fishing.timer / 0.75, 0, 1);
-                bobber.position.set(
-                    lerp(fishing.fromX, fishing.x, cf),
-                    lerp(fishing.fromY, fishing.wl, cf) + Math.sin(cf * Math.PI) * 2.6,
-                    lerp(fishing.fromZ, fishing.z, cf));
-                if (cf >= 1) {
-                    fishing.phase = "waiting";
-                    fishing.timer = 0;
-                    fishing.window = between(ROD.wait.first);
-                    sfx.splash();
-                    spawnRipple(fishing.x, fishing.wl, fishing.z, true);
-                    seaLife.scatterFish(fishing.x, fishing.z, 2.2, false, tNow);
+                fly(tNow);
+                if (fishing.phase === "idle") {
+                    return;
                 }
             } else if (fishing.phase === "waiting") {
                 /* With bait on the hook the fish come and nibble: the
@@ -310,7 +296,7 @@
         }
 
         return {
-            diveSearch, fishing, castSpot, startCast, endFishing, reelIn, updateFishing
+            diveSearch, fishing, fishable, waterAhead, cast, endFishing, reelIn, updateFishing
         };
     }
 

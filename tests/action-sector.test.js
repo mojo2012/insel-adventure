@@ -139,7 +139,7 @@ test("the sector is wired into the game, quiet and round-cornered", () => {
     const html = require("./page-source.js").html;
     assert.ok(html.includes('<script src="assets/js/action-sector.js"></script>'));
     assert.ok(app.includes("function updateActionSector("));
-    assert.ok(app.includes("updateActionSector(act, windfall);"));
+    assert.ok(app.includes("updateActionSector(tool, windfall);"));
     assert.ok(app.includes("hideActionSector();"));
     // Near-invisible fill, terrain-following, green/red states.
     assert.match(app, /sectorFill[\s\S]*?opacity: 0\.02/);

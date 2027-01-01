@@ -1,16 +1,9 @@
 /**
- * Insel Adventure - bow and spear aiming (pure logic, no DOM/Three.js).
+ * Insel Adventure - how whatever is aimed and let go flies (pure logic, no DOM/Three.js).
  *
- * Holding the action draws the bow or winds up the spear throw;
- * the camera slides to the side (over the shoulder) so the arc of
- * the flight can be judged, and white dots show the flight path
- * with gravity drop and a marker where the arrow or spear will
- * land. The longer the hold, the faster (and flatter) it flies.
- * Neither flies forever: past its range the shot is spent and
- * drops, and the dots end there.
- * Letting go looses it along that line, cancelling lowers the weapon
- * without spending anything. Holding a full draw costs stamina and
- * the aim starts to sway, so nobody holds forever.
+ * Bow, spear and fishing rod alike: the longer the hold, the faster (and flatter) it
+ * flies; past its range it is spent and drops. Holding costs stamina and a long full
+ * hold sways, so nobody holds forever. Who aims and what is drawn is in ranged.js.
  *
  * Yaw/pitch follow the camera convention of game-app.js: the view
  * direction is (-sin yaw * cos pitch, -sin pitch, -cos yaw * cos
@@ -61,10 +54,10 @@
      * is also the impact. `range` caps the horizontal flight: past it
      * the shot is spent and the path ends with hit "range" where it
      * starts to fall. Without a hit it ends after the projectile's
-     * lifetime. Points are spaced for drawing the dots.
+     * lifetime. Points are spaced for drawing the dots, `every` seconds apart.
      */
     function trajectory(from, vel, stop, range) {
-        const dt = 1 / 240, p = { x: from.x, y: from.y, z: from.z,
+        const dt = 1 / 240, kept = 3, p = { x: from.x, y: from.y, z: from.z,
             vx: vel.x, vy: vel.y, vz: vel.z };
         const points = [{ x: p.x, y: p.y, z: p.z }];
         let hit = null;
@@ -76,14 +69,14 @@
           Math.hypot(p.x - from.x, p.z - from.z) >= range) {
                 hit = "range";
             }
-            if (hit || step % 3 === 0) {
+            if (hit || step % kept === 0) {
                 points.push({ x: p.x, y: p.y, z: p.z });
             }
             if (hit) {
                 break;
             }
         }
-        return { points: points, impact: points[points.length - 1], hit: hit };
+        return { points: points, impact: points[points.length - 1], hit: hit, every: kept * dt };
     }
 
     /** Velocity of a shot along the marker for the given draw power. */

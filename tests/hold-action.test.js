@@ -80,12 +80,12 @@ test("a denied first press latches off until release", () => {
         "holding on does not retry every frame");
 });
 
-test("the game wires key, touch button and gamepad B to the hold", () => {
+test("the game wires key, touch buttons and gamepad to the hold", () => {
     const app = require("./app-source.js").appSource;
-    assert.match(app, /holdPress\("key"\); interact\(\); armHold\(\);/);
+    assert.match(app, /holdPress\("key"\); pressKey\(\); armHold\(\);/);
     assert.match(app, /holdRelease\("key"\)/);
     /* The finger and the gamepad press the same command: four-buttons.test.js. */
-    assert.match(app, /holdPress\(source\);\s*interact\(source\);/);
+    assert.match(app, /holdPress\(source\);\s*useTool\(source\);/);
     assert.match(app, /holdRelease\(source\);/);
     assert.match(app, /stepHoldAction\(moving\.wants\)/);
     assert.match(app, /playerAction\.t < move\.free/,
@@ -93,5 +93,5 @@ test("the game wires key, touch button and gamepad B to the hold", () => {
     assert.match(app, /IA\.HoldAction\.stop\(holdState\);   \/\/ switching tools/);
     assert.match(app, /a dialog ends a held repeat/);
     assert.match(require("./page-source.js").html, /assets\/js\/hold-action\.js/);
-    assert.match(require("./page-source.js").html, /gedrückt halten \(am Handy und am Gamepad B\)/);
+    assert.match(require("./page-source.js").html, /gedrückt halten \(am Handy der Werkzeugknopf oder B, am Gamepad RT oder B\)/);
 });

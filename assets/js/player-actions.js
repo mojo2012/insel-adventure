@@ -1,11 +1,11 @@
 /**
- * Insel Adventure - what E and F do.
+ * Insel Adventure - what the tool, E and F do.
  *
- * interaction-prompt.js finds out what is meant and leaves it in S.nearAction as
- * { kind, ...what it is about }. ACTIONS says what to do for every kind, TOOL_USES what
- * a tool does with nothing in front. Collecting and interacting are separate:
- * what only lies there to be picked up (COLLECT_KINDS) is taken with the collect
- * button (F) and never with E, everything else is E and never F. Something new
+ * interaction-prompt.js finds out what is meant and leaves it in S.toolAction (the tool in the hand)
+ * and S.nearAction (the world) as { kind, ...what it is about }. ACTIONS says what to do for every
+ * kind. Three verbs: use() works with the tool (left click, RT), interact() is for the world (E, B),
+ * collect() picks up what only lies there (COLLECT_KINDS; F, on the buttons also B). The key E
+ * also uses the tool where the world has nothing to offer, see pressKey(). Something new
  * to do needs a prompt there and a line here; tests/player-actions.test.js
  * finds a kind without one.
  */
@@ -25,6 +25,13 @@
         collect: true, seaPickup: true, foragePickup: true, fallenApple: true,
         retrieveArrow: true, retrieveSpear: true, find: true, fishTrap: true
     };
+    /* On the key E these leave the first place to the tool: taking another one, a mere notice, and at
+       the water drinking, when line or net are just about to go into it. */
+    const ASIDE = ["equip", "craft", "info", "saltDrink"], AT_WATER = ["drink", "fill"], INTO_WATER = ["cast", "netAnimal"];
+    /** Does E go to the tool although the world offers act? @param {any} act @param {any} tool what the tool would do */
+    function yieldsTo(act, tool) {
+        return !!tool && (isCollect(act) || ASIDE.includes(act.kind) || AT_WATER.includes(act.kind) && INTO_WATER.includes(tool.kind));
+    }
     /** Is this prompt a collectible, taken with F instead of E? */
     function isCollect(act) {
         if (!act || !COLLECT_KINDS[act.kind]) {
@@ -44,7 +51,7 @@
 
     function create(game) {
         const {
-            S, controlHeading, noiseBurst, toast, equipTool, crafting, buildMenu, building, placing, hunting, gathering, apples, finds, angling, mining,
+            S, controlHeading, noiseBurst, toast, equipTool, crafting, buildMenu, building, placing, hunting, ranged, gathering, apples, finds, angling, mining,
             storage, felling, fields, treeWork, pits, menus, sleeping, work
         } = game;
         const { WildAbilities: { PickedInCrown, treeCan } } = InselAdventure;
@@ -90,8 +97,8 @@
             netAnimal: function (act) {
                 gathering.netAnimal(act);
             },
-            cast: function () {
-                angling.startCast();
+            cast: function (_act, source) {
+                ranged.holdAim(source);
             },
             reel: function () {
                 angling.reelIn();
@@ -100,13 +107,13 @@
                 angling.diveSearch();
             },
             shoot: function (_act, source) {
-                hunting.startBowDraw(source);
+                ranged.holdAim(source);
             },
             retrieveArrow: function (act) {
                 hunting.retrieveArrow(act.arrow);
             },
             throwSpear: function (_act, source) {
-                hunting.startBowDraw(source);
+                ranged.holdAim(source);
             },
             thrustSpear: function (act) {
                 hunting.thrustSpear(act.animal);
@@ -210,15 +217,20 @@
             workshop: function (act) {
                 act.workshop.use();
             },
-            choose: function () {
-                menus.openActionMenu();
+            /* first: what stands in the choice besides what actionsHere() knows. */
+            choose: function (/** @type {any} */ act) {
+                const first = act.first;
+                menus.openActionMenu(first && { title: first.label, run: () => carryOut(first) });
+            },
+            entry: function (/** @type {any} */ act) {
+                act.entry.run();
             },
             info: function (act) {
                 toast(act.info);
             }
         };
 
-        /** What E means with nothing in front: use the tool, cut the grass, or null. */
+        /** What the tool does with nothing in front: its own work, cut the grass, or null. */
         function openGround() {
             const tool = S.tools[S.tools.equipped] && InselAdventure.Tools.tool(S.tools.equipped);
             /** @type {string | null} */
@@ -265,6 +277,45 @@
             }
         }
 
+        /** Does what act says; the work carries its kind, so holding the button can repeat it. @param {any} act @param {string} [source] */
+        function carryOut(act, source) {
+            const run = /** @type {Record<string, (act: any, source?: string) => void>} */ (ACTIONS)[act.kind];
+            if (run) {
+                run(act, source);
+            }
+            if (work.playerAction && !work.playerAction.kind) {
+                work.playerAction.kind = act.kind;
+            }
+        }
+        /** Is something open or going on that takes every button first? */
+        function busy() {
+            return menus.choiceMenuOpen() || !!storage.openCabinet || !!S.resting || !!game.climbing.climb;
+        }
+        /** Left click, RT: the tool in the hand does its work, in the air if need be. The empty hand does what E does. @param {string} [source] */
+        function use(source) {
+            if (busy() || S.tools.equipped === "hand" && !S.toolAction) {
+                interact(source); return;
+            }
+            if (S.mode !== "playing" || S.sleeping || S.skid || work.actionBusy()) {
+                return;
+            }
+            const act = S.toolAction || openGround();
+            if (act) {
+                carryOut(act, source);
+            } else {
+                emptySwing();
+            }
+        }
+        /** The key E: the world first, and the tool where there is nothing for E. @param {string} [source] */
+        function pressKey(source) {
+            const act = S.nearAction;
+            if (busy() || act && !yieldsTo(act, S.toolAction)) {
+                interact(source);
+            } else {
+                use(source);
+            }
+        }
+        /** E, B: what the world offers, never the tool. @param {string} [source] */
         function interact(source) {
             if (S.mode !== "playing" || S.sleeping || S.skid) {
                 return;
@@ -281,24 +332,12 @@
             if (game.climbing.climb) {
                 whileClimbing(); return;
             }
-            if (work.actionBusy()) {
+            if (work.actionBusy(S.nearAction ? S.nearAction.kind : "none")) {
                 return;
             }
-            /* What only lies there to be picked up is F's business: E neither
-               collects it nor swings a tool at it. The prompt says so. */
-            if (isCollect(S.nearAction)) {
-                return;
-            }
-            const act = S.nearAction || openGround();
-            if (!act) {
-                emptySwing(); return;
-            }
-            if (ACTIONS[act.kind]) {
-                ACTIONS[act.kind](act, source);
-            }
-            /* The work carries its kind, so holding E can repeat it. */
-            if (work.playerAction && !work.playerAction.kind) {
-                work.playerAction.kind = act.kind;
+            /* What only lies there to be picked up is the business of collect(). The prompt says so. */
+            if (S.nearAction && !isCollect(S.nearAction)) {
+                carryOut(S.nearAction, source);
             }
         }
 
@@ -311,33 +350,20 @@
           game.climbing.climb) {
                 return;
             }
-            if (work.actionBusy()) {
+            if (work.actionBusy(S.nearAction ? S.nearAction.kind : "none")) {
                 return;
             }
-            let act = S.nearAction;
-            /* A stone pile under the hammer is smashed with E, but the stones
-               lying there are still collected with F. */
-            if (act && act.kind === "smashStonePile") {
-                act = { kind: "collect", node: act.node };
-            }
-            if (!isCollect(act)) {
-                return;
-            }
-            if (ACTIONS[act.kind]) {
-                ACTIONS[act.kind](act, source);
-            }
-            /* The work carries its kind, so holding F can repeat it. */
-            if (work.playerAction && !work.playerAction.kind) {
-                work.playerAction.kind = act.kind;
+            if (isCollect(S.nearAction)) {
+                carryOut(S.nearAction, source);
             }
         }
 
         return {
-            ACTIONS, interact, collect, isCollect, COLLECT_KINDS
+            ACTIONS, use, pressKey, interact, collect, isCollect, COLLECT_KINDS
         };
     }
 
-    InselAdventure.PlayerActions = { create: create, isCollect: isCollect, COLLECT_KINDS: COLLECT_KINDS };
+    InselAdventure.PlayerActions = { create: create, isCollect: isCollect, yieldsTo: yieldsTo, COLLECT_KINDS: COLLECT_KINDS };
     if (typeof module !== "undefined" && module.exports) {
         module.exports = InselAdventure.PlayerActions;
     }

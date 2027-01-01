@@ -227,9 +227,6 @@
             atmosphere.applyScale();
         }
 
-        function mat(color, rough, flat) {
-            return new THREE.MeshStandardMaterial({ color: color, roughness: rough == null ? 0.9 : rough, metalness: 0, flatShading: !!flat });
-        }
 
         /* Everything that costs strength or makes hungry goes through these two;
            how much of it counts is set in SurvivalSystem. */
@@ -277,6 +274,7 @@
         /** @type {ReturnType<typeof IA.BuildingMode.create>} */ let parts;
         /** @type {ReturnType<typeof IA.Minimap.create>} */ let minimap;
         /** @type {ReturnType<typeof IA.HuntingActions.create>} */ let hunting;
+        /** @type {ReturnType<typeof IA.Ranged.create>} */ let ranged;
         /** @type {ReturnType<typeof IA.Fishing.create>} */ let angling;
         /** @type {ReturnType<typeof IA.PlayerInput.create>} */ let input;
         /** @type {ReturnType<typeof IA.Resting.create>} */ let resting;
@@ -286,7 +284,7 @@
            constant wherever a getter is read often, and while the game waits it may throw this function's
            code away; the code it makes anew no longer tells those getters that the variable changes. They would
            say "undefined" for good, and the game would stop while loading, mostly on phones. */
-        [S, forest, sights, vineRocks, rockArches, cliffs, places, oldPaths, entities, parts, minimap, hunting, angling, input, resting, mineCart, session] = /** @type {any} */ (new Array(17).fill(null));
+        [S, forest, sights, vineRocks, rockArches, cliffs, places, oldPaths, entities, parts, minimap, hunting, ranged, angling, input, resting, mineCart, session] = /** @type {any} */ (new Array(17).fill(null));
 
         /* Shared tree and rock parts with their textures (nature-models.js). */
         const memory = IA.LightEdition.amounts(softwareRenderer || atmosphere.quality === "low");
@@ -733,6 +731,8 @@
             },
             get hunting() {
                 return hunting;
+            }, get ranged() {
+                return ranged;
             }, get angling() {
                 return angling;
             }, get fields() {
@@ -1029,8 +1029,8 @@
             }, get minimap() {
                 return minimap;
             },
-            get hunting() {
-                return hunting;
+            get ranged() {
+                return ranged;
             }, get finds() {
                 return finds;
             }, get work() {
@@ -1094,8 +1094,8 @@
             return !!(S.swimming || S.diving);
         }
         function equipTool(type, announce) {
-            if (hunting && hunting.bowAim.kind !== type) {
-                hunting.cancelAim(true);
+            if (ranged && ranged.aim.kind !== type) {
+                ranged.cancelAim(true);
             }
             /* In deep water no tool is held or usable: a deliberate choice is
                only remembered and takes effect back on land (see ToolBelt). */
@@ -1242,33 +1242,42 @@
             }
         });
 
-        hunting = IA.HuntingActions.create(THREE, {
-            clamp, models, waterLevelAt, groundH, scene, camera, mat, tire, forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry,
-            boulders: stones.boulders, refreshToolVisibility, seaLife, ITEMS: resources.ITEMS, get inputMode() {
+        ranged = IA.Ranged.create(THREE, {
+            S, clamp, scene, camera, tire, toast: hud.toast, sfx: sound.sfx, noiseBurst: sound.noiseBurst, waterLevelAt, groundH,
+            forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry, boulders: stones.boulders, refreshToolVisibility,
+            beginAction: (...args) => work.beginAction(...args), get inputMode() {
                 return aiming.inputMode;
-            },
-            controlHeading: aiming.controlHeading, S, hunt, wildlife, noiseBurst: sound.noiseBurst, sfx: sound.sfx, discoverItem: bag.discoverItem,
-            recordDiscovery: logbook.recordDiscovery, happened: logbook.happened, reached: logbook.reached, equipTool, toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip,
-            get MOVES() {
+            }, get MOVES() {
                 return work.MOVES;
             }, get playerAction() {
                 return work.playerAction;
             }, set playerAction(value) {
                 work.playerAction = value;
-            },
-            beginAction: (...args) => work.beginAction(...args), get openCabinet() {
+            }, get openCabinet() {
                 return storage.openCabinet;
-            }, absHours, chipBurst: puffs.chipBurst,
-            get footing() {
+            }, get footing() {
                 return fields.footing;
             }, get menus() {
                 return menus;
-            }, get saving() {
-                return saving;
             }, get input() {
                 return input;
-            },
-            get climbing() {
+            }, get climbing() {
+                return climbing;
+            }, get hunting() {
+                return hunting;
+            }, get angling() {
+                return angling;
+            }, get ranged() {
+                return ranged;
+            }
+        });
+        hunting = IA.HuntingActions.create(THREE, {
+            models, waterLevelAt, groundH, scene, tire, refreshToolVisibility, seaLife, ITEMS: resources.ITEMS, ranged,
+            controlHeading: aiming.controlHeading, S, hunt, wildlife, noiseBurst: sound.noiseBurst, sfx: sound.sfx, discoverItem: bag.discoverItem,
+            happened: logbook.happened, equipTool, toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip,
+            beginAction: (...args) => work.beginAction(...args), absHours, chipBurst: puffs.chipBurst, get saving() {
+                return saving;
+            }, get climbing() {
                 return climbing;
             }, get session() {
                 return session;
@@ -1329,9 +1338,9 @@
             }, isNight, equipTool
         });
         angling = IA.Fishing.create(THREE, {
-            clamp, lerp, models, riverInfo, waterLevelAt, waterDepthAt, coastDist, inLake, scene, tire, pParts, seaLife, riverCourses: riverside.riverCourses,
+            clamp, lerp, models, waterLevelAt, waterDepthAt, scene, tire, pParts, seaLife, ranged,
             controlHeading: aiming.controlHeading, S, tone: sound.tone, noiseBurst: sound.noiseBurst, sfx: sound.sfx, toast: hud.toast,
-            refreshHUD: hud.refreshHUD, collectSea: gathering.collectSea, pickupSea: gathering.pickupSea, beginAction: (...args) => work.beginAction(...args),
+            refreshHUD: hud.refreshHUD, collectSea: gathering.collectSea, pickupSea: gathering.pickupSea,
             chipBurst: puffs.chipBurst, get saving() {
                 return saving;
             }
@@ -1359,7 +1368,7 @@
         });
         const work = IA.WorkMoves.create({
             terrain, S, parts, sfx: sound.sfx, closeOtherDialogs: dialogs.closeOtherDialogs, dialogsChanged: dialogs.dialogsChanged,
-            refreshRail: logbook.refreshRail, crafting, buildMenu, stopPlacing: building.stopPlacing, hunting, findOpen: finds.findOpen,
+            refreshRail: logbook.refreshRail, crafting, buildMenu, stopPlacing: building.stopPlacing, ranged, findOpen: finds.findOpen,
             get storage() {
                 return storage;
             }, get menus() {
@@ -1514,21 +1523,20 @@
             }
         });
         const menus = IA.ActionMenu.create({
-            entities, palmHabitatAt, isTreeFruit: planting.isTreeFruit, tallGrass: meadow.tallGrass, ITEMS: resources.ITEMS, S,
+            entities, palmHabitatAt, isTreeFruit: planting.isTreeFruit, ITEMS: resources.ITEMS, S,
             parts, craftContext: home.craftContext,
             initAudio: sound.initAudio, ICONS: bag.ICONS, closeOtherDialogs: dialogs.closeOtherDialogs,
             dialogsChanged: dialogs.dialogsChanged, costText, canAfford, equipTool, nearCampfire: crafting.nearCampfire, craftItem: crafting.craftItem,
-            fuelText: crafting.fuelText, toast: hud.toast, openBuildTab: buildMenu.openBuildTab, partName: building.partName,
-            toggleDoor: building.toggleDoor, openPartMenu: building.openPartMenu, rockFaceHere: mining.rockFaceHere, mineRock: mining.mineRock,
-            pruneLeft: mining.pruneLeft, pruneBranches: mining.pruneBranches, collect: gathering.collect, isPlantedAppleHole: apples.isPlantedAppleHole,
+            fuelText: crafting.fuelText, toast: hud.toast, openBuildTab: buildMenu.openBuildTab,
+            takeTool: building.takeTool, toolModes: building.toolModes, rockFaceHere: mining.rockFaceHere,
+            pruneLeft: mining.pruneLeft, collect: gathering.collect, isPlantedAppleHole: apples.isPlantedAppleHole,
             plantedAppleTree: apples.plantedAppleTree, applesLeft: apples.applesLeft, appleReserve: apples.appleReserve, shakeAppleTree: apples.shakeAppleTree,
             fishing: angling.fishing, actionBusy: work.actionBusy, get openCabinet() {
                 return storage.openCabinet;
-            }, absHours,
-            barkStripsLeft: felling.barkStripsLeft, cutReed: fields.cutReed, tallGrassAhead: fields.tallGrassAhead, cutTallGrass: fields.cutTallGrass,
-            cutBark: treeWork.cutBark, isGiantTree: treeWork.isGiantTree, chopTree: treeWork.chopTree,
-            digSpot: pits.digSpot, digBlockReason: pits.digBlockReason,
-            digHole: pits.digHole, pitSite: pits.pitSite, plantFruit: pits.plantFruit, digForWater: pits.digForWater, fillInPit: pits.fillInPit,
+            },
+            barkStripsLeft: felling.barkStripsLeft,
+            isGiantTree: treeWork.isGiantTree,
+            pitSite: pits.pitSite, plantFruit: pits.plantFruit, digForWater: pits.digForWater, fillInPit: pits.fillInPit,
             openSleepMenu: (...args) => sleeping.openSleepMenu(...args), get input() {
                 return input;
             },
@@ -1556,7 +1564,7 @@
 
         const actions = IA.PlayerActions.create({
             S, controlHeading: aiming.controlHeading, noiseBurst: sound.noiseBurst, toast: hud.toast, equipTool, crafting, buildMenu, building, placing,
-            hunting, gathering, apples, finds, angling, mining, storage, felling, fields, treeWork, pits, home, menus, sleeping, work,
+            hunting, ranged, gathering, apples, finds, angling, mining, storage, felling, fields, treeWork, pits, home, menus, sleeping, work,
             get mineCart() {
                 return mineCart;
             }, get drinking() {
@@ -1821,7 +1829,7 @@
             }
         });
         const travel = IA.Teleport.create({
-            S, terrain, hunting, angling, work, home, minimap, forest, felling, instancing, meadow, hud, saving, freeBody: round.freeBody, syncSwimTool,
+            S, terrain, ranged, angling, work, home, minimap, forest, felling, instancing, meadow, hud, saving, freeBody: round.freeBody, syncSwimTool,
             get drinking() {
                 return drinking;
             }
@@ -1872,9 +1880,8 @@
                 return minimap;
             }, mapClick: minimap.mapClick,
             teleportToWaypoint: travel.teleportToWaypoint, teleportTo: travel.teleportTo,
-            refreshHUD: hud.refreshHUD, bowAim: hunting.bowAim, bowDrawing: hunting.bowDrawing,
-            cancelBowDraw: hunting.cancelBowDraw,
-            canAim: hunting.canAim, startAim: hunting.startAim, releaseAim: hunting.releaseAim, releaseClick: hunting.releaseClick, eat: gathering.eat,
+            refreshHUD: hud.refreshHUD, aim: ranged.aim, isAiming: ranged.isAiming, cancelAim: ranged.cancelAim, tilt: ranged.tilt,
+            canAim: ranged.canAim, startAim: ranged.startAim, releaseAim: ranged.releaseAim, releaseClick: ranged.releaseClick, eat: gathering.eat,
             closeFind: finds.closeFind, findOpen: finds.findOpen, toggleTorch: finds.toggleTorch, endFishing: angling.endFishing, MOVES: work.MOVES,
             get playerAction() {
                 return work.playerAction;
@@ -1888,8 +1895,8 @@
                 return menus.menuChoices;
             }, get buttonChoice() {
                 return menus.buttonChoice;
-            }, actionsHere: menus.actionsHere, choiceMenuOpen: menus.choiceMenuOpen, openActionMenu: menus.openActionMenu,
-            closeChoiceMenu: menus.closeChoiceMenu, interact: actions.interact, collect: actions.collect, startGame, togglePerf: (...args) => picture.togglePerf(...args), get restartDialogOpen() {
+            }, ICONS: bag.ICONS, toolModes: building.toolModes, choiceMenuOpen: menus.choiceMenuOpen, openActionMenu: menus.openActionMenu, switchMode: menus.switchMode,
+            closeChoiceMenu: menus.closeChoiceMenu, pressKey: actions.pressKey, useTool: actions.use, interact: actions.interact, collect: actions.collect, startGame, togglePerf: (...args) => picture.togglePerf(...args), get restartDialogOpen() {
                 return restart.restartDialogOpen;
             },
             openRestartDialog: restart.openRestartDialog, closeRestartDialog: restart.closeRestartDialog, get camDist() {
@@ -1967,16 +1974,16 @@
             }, rockFaceHere: mining.rockFaceHere, pruneLeft: mining.pruneLeft,
             get thrownSpear() {
                 return hunting.thrownSpear;
-            }, bowAim: hunting.bowAim, nearestAnimal: hunting.nearestAnimal, nameOf: hunting.nameOf,
+            }, aim: ranged.aim, nearestAnimal: hunting.nearestAnimal, nameOf: hunting.nameOf,
             gameAround: hunting.gameAround, huntAction: hunting.huntAction, stuckArrowNear: hunting.stuckArrowNear, crownLeft: gathering.crownLeft,
             isPlantedAppleHole: apples.isPlantedAppleHole, plantedAppleTree: apples.plantedAppleTree, applesLeft: apples.applesLeft,
-            appleReserve: apples.appleReserve, nearestFallenApple: apples.nearestFallenApple, netAction: gathering.netAction,
+            appleReserve: apples.appleReserve, nearestFallenApple: apples.nearestFallenApple, netTool: gathering.netTool, netHint: gathering.netHint,
             fishing: angling.fishing,
-            castSpot: angling.castSpot, get openCabinet() {
+            waterAhead: angling.waterAhead, get openCabinet() {
                 return storage.openCabinet;
             }, nearestCabinet: storage.nearestCabinet, absHours,
             nearestWindfall: felling.nearestWindfall, nearestBoulder: felling.nearestBoulder, barkStripsLeft: felling.barkStripsLeft,
-            tallGrassAhead: fields.tallGrassAhead, fieldAction: fields.fieldAction, isGiantTree: treeWork.isGiantTree,
+            tallGrassAhead: fields.tallGrassAhead, fieldTool: fields.fieldTool, fieldHere: fields.fieldHere, isGiantTree: treeWork.isGiantTree,
             digSpot: pits.digSpot,
             digBlockReason: pits.digBlockReason, trenchAction: pits.trenchAction, choiceMenuOpen: menus.choiceMenuOpen, actionsHere: menus.actionsHere,
             nearestSleepSpot: sleeping.nearestSleepSpot, freshWaterNear: drinking.freshWaterNear, drinkContext: drinking.drinkContext,
@@ -1995,7 +2002,7 @@
             raisedFloorAt: riverside.raisedFloorAt, stoneFloorAt: riverside.stoneFloorAt, get crags() {
                 return cliffs.crags;
             }, places, S, home,
-            noiseBurst: sound.noiseBurst, sfx: sound.sfx, syncSwimTool, toast: hud.toast, refreshHUD: hud.refreshHUD, hunting, findOpen: finds.findOpen,
+            noiseBurst: sound.noiseBurst, sfx: sound.sfx, syncSwimTool, toast: hud.toast, refreshHUD: hud.refreshHUD, ranged, findOpen: finds.findOpen,
             MOVES: work.MOVES, get playerAction() {
                 return work.playerAction;
             }, stepAction: work.stepAction,
@@ -2028,7 +2035,7 @@
         const downhill = IA.PlayerDownhill.create({
             S, terrain, groundH, groundSkin: meadow.groundSkin, softGround: shore.softGround, collisionGrid: instancing.collisionGrid,
             forestStreamer: forest.forestStreamer, home, movePlayer: movement.movePlayer, waterDepthAt, noiseBurst: sound.noiseBurst, sfx: sound.sfx,
-            toast: hud.toast, refreshHUD: hud.refreshHUD, chipBurst: puffs.chipBurst, input, hunting, holdState: work.holdState, angling,
+            toast: hud.toast, refreshHUD: hud.refreshHUD, chipBurst: puffs.chipBurst, input, ranged, holdState: work.holdState, angling,
             set playerAction(value) {
                 work.playerAction = value;
             }, get weatherNow() {
@@ -2137,7 +2144,7 @@
             get weatherNow() {
                 return sky.weatherNow;
             }, movePlayer: movement.movePlayer, wishedDirection: movement.wishedDirection,
-            hunting, input,
+            ranged, input,
             get landedWith() {
                 return playerView.landedWith;
             }, set landedWith(value) {
@@ -2175,7 +2182,7 @@
             }
             felling.updateStorm(dt);
             felling.updateFelledTrees(dt);
-            hunting.updateBowAim(dt, tNow);
+            ranged.updateAim(dt, tNow);
             hunting.updateProjectiles(dt);
             motion.updateBushes(dt, tNow);
             puffs.updateBursts(dt);
@@ -2306,7 +2313,7 @@
             clamp, lerp, smooth, reducedMotion, waterLevelAt, groundH, camera, fading,
             player, pParts, vineRocks, rockArches, get crags() {
                 return cliffs.crags;
-            }, places, S, parts, home, hunting, angling,
+            }, places, S, parts, home, ranged, angling,
             get playerAction() {
                 return work.playerAction;
             }, footing: fields.footing, input, get camDist() {
@@ -2338,7 +2345,7 @@
             },
             entities,
             parts, initAudio: sound.initAudio,
-            refreshToolBelt: bag.refreshToolBelt, toast: hud.toast, refreshHUD: hud.refreshHUD, bowAim: hunting.bowAim, bowDrawing: hunting.bowDrawing,
+            refreshToolBelt: bag.refreshToolBelt, toast: hud.toast, refreshHUD: hud.refreshHUD, aim: ranged.aim, isAiming: ranged.isAiming,
             remoteShot: hunting.remoteShot, palmNuts: gathering.palmNuts, showNuts: gathering.showNuts, appleCrop: apples.appleCrop,
             isPlantedAppleHole: apples.isPlantedAppleHole, plantedAppleTree: apples.plantedAppleTree, showApples: apples.showApples,
             showAllWildApples: apples.showAllWildApples, get playerAction() {
@@ -2656,25 +2663,19 @@
             get multiplayer() {
                 return session.mp;
             },
-            get bowAim() {
-                return hunting.bowAim;
-            },
+            aim: ranged.aim,
             get projectiles() {
                 return hunting.projectiles;
             },
-            startBowDraw: hunting.startBowDraw,
-            releaseBowDraw: hunting.releaseBowDraw,
-            cancelBowDraw: hunting.cancelBowDraw,
-            startAim: hunting.startAim,
-            releaseAim: hunting.releaseAim,
-            cancelAim: hunting.cancelAim,
+            startAim: ranged.startAim,
+            releaseAim: ranged.releaseAim,
+            cancelAim: ranged.cancelAim,
             shoreDistance: shoreDistance,
             palmHabitatAt: palmHabitatAt,
             groundH: groundH,
             get fishing() {
                 return angling.fishing;
             },
-            castRod: angling.startCast,
             reelRod: angling.reelIn,
             interact: actions.interact,
             toggleBuild: work.toggleBuild,

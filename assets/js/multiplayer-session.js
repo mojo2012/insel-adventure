@@ -15,7 +15,7 @@
             showLoading, reducedMotion, config, models, terrain, groundH, scene, hammerRocks, updateHammerRock, forestStreamer,
             reedBeds, boulders, updateBoulderVisual, tallGrass, tallGrassView, pParts, refreshToolVisibility, seaLife, pondLife, forage, nodes,
             emptyNode, palmTrees, trenches, S, parts, entities,
-            initAudio, refreshToolBelt, toast, refreshHUD, bowAim, bowDrawing, remoteShot, palmNuts, showNuts, appleCrop, isPlantedAppleHole,
+            initAudio, refreshToolBelt, toast, refreshHUD, aim, isAiming, remoteShot, palmNuts, showNuts, appleCrop, isPlantedAppleHole,
             plantedAppleTree, showApples, showAllWildApples, absHours, deadwood, restoreFelled, showReeds, farm,
             leadRivers, showTrenches, startGame, saveGame, saveNum, applySave, stance, gearBook, tracks
         } = game;
@@ -372,10 +372,10 @@
                 swim: S.swimming, dive: S.diving, rest: S.resting && !(game.restMove && game.restMove.walk),
                 bed: (InselAdventure.Abilities.SleepingPlace.of(S.restingOn) || {}).pose === "edge", lay: S.resting && game.restMove ? game.restMove.lay : 0,
                 ground: S.grounded, skid: S.skid, climb: game.climbing.shown(game.player.rotation.x),
-                act: bowDrawing() ? bowAim.weapon.move
+                act: isAiming() ? aim.skill.move
                     : game.playerAction && game.playerAction.t > 0 ? game.playerAction.type : null,
-                aim: bowDrawing() ? bowAim.draw.power : 0,
-                pitch: bowDrawing() ? bowAim.elevation : 0
+                aim: isAiming() ? aim.draw.power : 0,
+                pitch: isAiming() ? aim.elevation : 0
             });
         }
         function mpQueueWorld() {
@@ -524,7 +524,7 @@
                     rest: s.rest ? { t: 99, leaving: false, asleep: s.lay === 1 ? 1 : 0, lay: s.lay || 0, on: s.bed ? "edge" : "ground" } : null, low: s.low,
                     action: s.aim > 0.02
                         ? { type: (InselAdventure.Tools.skill(s.tool, InselAdventure.ToolAbilities.Weapon) || { move: "shoot" }).move,
-                            t: InselAdventure.PlayerAnimation.aimedAt(s.aim), pitch: s.pitch || 0, walk: 0 }
+                            t: InselAdventure.PlayerAnimation.aimedAt(s.aim, s.act), pitch: s.pitch || 0, walk: 0 }
                         : s.act ? { type: s.act, t: tNow % 0.7, walk: 0 } : null,
                     fishing: false, reeling: false, bite: false
                 });

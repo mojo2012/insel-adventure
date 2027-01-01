@@ -9,7 +9,7 @@
  *   the button there with some at hand and without; got: note after picking one up;
  *   eaten: note after a meal, or why it is refused; amount: name in a list of costs.
  * tools: made: line in the logbook, only for those that open up something new.
- * recipes: desc: in the building book; title, menu: entry in the choice menu (G);
+ * recipes: desc: in the building book; title, menu: entry in the choice menu (E);
  *   made: line in the logbook; start, queued, finished: notes; tooFew: instead of
  *   finished when it is not enough for what it leads to; material, need, extra,
  *   what it takes; fuelNeed: the sentence when there is no fuel.
@@ -266,7 +266,7 @@
             },
             fishTrap: {
                 label: "Fischreuse", plural: "Fischreusen", verb: "auslegen", useText: "Im Flachwasser auslegen", makeText: "Herstellen",
-                desc: "Geflochtene Reuse aus Ästen und Schilf. Im Flachwasser von Meer, Fluss oder See auslegen — sie fängt von selbst Fische (im Meer auch Krebse), Schwimmer und Stange markieren die Stelle. Mit F leeren, mit G reparieren oder wieder einpacken. Im Schrank einlagerbar."
+                desc: "Geflochtene Reuse aus Ästen und Schilf. Im Flachwasser von Meer, Fluss oder See auslegen — sie fängt von selbst Fische (im Meer auch Krebse), Schwimmer und Stange markieren die Stelle. Mit F leeren, mit E reparieren oder wieder einpacken. Im Schrank einlagerbar."
             },
             salt: {
                 label: "Salz", plural: "Salz", verb: "sieden", makeText: "Fisch / Fleisch salzen",
@@ -289,7 +289,7 @@
             },
             worm: {
                 label: "Regenwurm", plural: "Regenwürmer", verb: "ausgraben",
-                desc: "Auf einer Wiese mit der Schaufel (oder der Handschaufel) ausgegraben. Angelköder: Beim Auswerfen hängt er automatisch am Haken, und der Fisch, der beißt, frisst ihn. Ohne Regenwurm beißt kein Fisch — grabe also erst auf der Wiese, dann angle am Ufer und hole beim Biss mit E ein. Im Schrank einlagerbar."
+                desc: "Auf einer Wiese mit der Schaufel (oder der Handschaufel) ausgegraben. Angelköder: Beim Auswerfen hängt er automatisch am Haken, und der Fisch, der beißt, frisst ihn. Ohne Regenwurm beißt kein Fisch — grabe also erst auf der Wiese, dann angle am Ufer und hole beim Biss mit Linksklick ein. Im Schrank einlagerbar."
             },
             butterfly: {
                 label: "Schmetterling", plural: "Schmetterlinge", verb: "fangen", useText: "Freilassen",
@@ -344,7 +344,7 @@
             },
             ladder: {
                 label: "Leiter", plural: "Leitern", verb: "bauen", useText: "Anlehnen", makeText: "Herstellen",
-                desc: "Gut fünf Meter lang. An einen Baum oder eine Felswand anlehnen, dann steigst du doppelt so schnell hinauf, sicher und fast ohne Anstrengung. Ist der Fels höher, setzt du oben mit G die nächste Leiter an. Mit G am Fuß nimmst du sie wieder mit. Im Schrank einlagerbar."
+                desc: "Gut fünf Meter lang. An einen Baum oder eine Felswand anlehnen, dann steigst du doppelt so schnell hinauf, sicher und fast ohne Anstrengung. Ist der Fels höher, setzt du oben mit G die nächste Leiter an. Mit E am Fuß nimmst du sie wieder mit. Im Schrank einlagerbar."
             }
         },
         tools: {
@@ -363,12 +363,12 @@
             shovel: {
                 label: "Schaufel",
                 desc: "Löcher graben, Äpfel pflanzen und auf Wiesen Regenwürmer als Angelköder ausgraben",
-                nextMode: "{told} Noch einmal Taste 2 oder antippen: {name}."
+                nextMode: "{told} Umschalten mit G oder X: {name}."
             },
             hammer: {
                 label: "Hammer",
                 desc: "Nötig für Bett, Schrank, Brunnen und dein eigenes Haus; zertrümmert große Felsen",
-                buildMore: "Hammer ausgerüstet. Noch einmal Taste 3 oder antippen: Bauteile wählen.",
+                buildMore: "Hammer ausgerüstet. Bauteile wählst du mit G oder X.",
                 take: "Hammer ausrüsten",
                 breakTake: "<b>3</b> — Hammer ausrüsten, dann den Felsen zertrümmern",
                 breakPile: "<b>E</b> — Steinhaufen mit dem Hammer zertrümmern",
@@ -377,11 +377,15 @@
             },
             rod: {
                 label: "Angel", made: "Angel hergestellt",
-                desc: "Am Ufer auswerfen (Taste E), warten und beim Biss mit E einholen — ein Regenwurm hängt automatisch als Köder am Haken, ohne Köder beißt kein Fisch. Regenwürmer gräbst du mit der Schaufel auf Wiesen aus; wo Fische sichtbar sind, beißt es viel öfter"
+                desc: "Am Ufer zum Auswerfen zielen (Linksklick halten und loslassen), warten und beim Biss mit Linksklick einholen — ein Regenwurm hängt automatisch als Köder am Haken, ohne Köder beißt kein Fisch. Regenwürmer gräbst du mit der Schaufel auf Wiesen aus; wo Fische sichtbar sind, beißt es viel öfter",
+                aim: "Auswerfen",
+                loose: "Auswerfen",
+                flight: "Die weißen Punkte zeigen, wohin der Schwimmer fliegt. Ist der Ring rot, ist dort kein tiefes Wasser. Loslassen — auswerfen · <b>Esc</b> — Angel senken",
+                tired: "Die Arme zittern — du senkst die Angel. Ruhe dich aus (Taste X)."
             },
             knife: {
                 label: "Messer", made: "Messer hergestellt",
-                desc: "Schilf am Ufer und Birkenrinde von lebenden Birken schneiden (Taste 5, dann E)",
+                desc: "Schilf am Ufer und Birkenrinde von lebenden Birken schneiden (Taste 5, dann Linksklick)",
                 take: "Messer nehmen",
                 reedTake: "<b>5</b> — Messer nehmen und Schilf schneiden",
                 reedPrompt: "<b>E</b> — Schilf schneiden",
@@ -390,7 +394,7 @@
             },
             saw: {
                 label: "Säge",
-                desc: "Liegende Stämme in Stücke sägen (Taste 6, dann E): mehr Holz je Stück und weniger anstrengend als die Axt",
+                desc: "Liegende Stämme in Stücke sägen (Taste 6, dann Linksklick): mehr Holz je Stück und weniger anstrengend als die Axt",
                 take: "Säge ausrüsten",
                 cutTake: "<b>6</b> — Säge ausrüsten (oder Axt <b>1</b>), dann den liegenden Stamm zerlegen",
                 cut: "Sägen",
@@ -398,7 +402,7 @@
             },
             bow: {
                 label: "Bogen",
-                desc: "Mit Pfeilen schießen (Taste 7, dann E): ziele mit der Blickrichtung, der Pfeil fliegt im Bogen",
+                desc: "Mit Pfeilen schießen (Taste 7, dann Linksklick): ziele mit der Blickrichtung, der Pfeil fliegt im Bogen",
                 aim: "Zielen",
                 holdPrompt: "<b>E</b> halten — Bogen spannen: die Kamera rückt zur Seite, weiße Punkte zeigen, wo der Pfeil einschlägt ({arrows} Pfeile). Loslassen schießt.",
                 loose: "Schießen",
@@ -408,7 +412,7 @@
             },
             spear: {
                 label: "Speer",
-                desc: "Zum Jagen stoßen oder werfen (Taste 8, dann E): Hirsche, Wildschweine und Leguane. Schleich dich geduckt an (C) — bei ahnungslosen Tieren wirkt ein Treffer stärker. Den Speer wieder aufheben, die Beute mit dem Messer zerlegen",
+                desc: "Zum Jagen stoßen oder werfen (Taste 8, dann Linksklick): Hirsche, Wildschweine und Leguane. Schleich dich geduckt an (C) — bei ahnungslosen Tieren wirkt ein Treffer stärker. Den Speer wieder aufheben, die Beute mit dem Messer zerlegen",
                 aim: "Speer werfen",
                 holdPrompt: "<b>E</b> halten — Speer werfen (danach wieder aufheben). Die Kamera rückt zur Seite, weiße Punkte zeigen, wo er einschlägt; Loslassen wirft.",
                 holdAt: "<b>E</b> halten — Speer werfen: {animal}, {meters} m. Die Kamera rückt zur Seite, weiße Punkte zeigen, wo er einschlägt; Loslassen wirft.",
@@ -425,7 +429,7 @@
             },
             sickle: {
                 label: "Sichel",
-                desc: "Schilf und Gras schnell schneiden (Taste 9, dann E): mehr Ertrag, weniger Ausdauer",
+                desc: "Schilf und Gras schnell schneiden (Taste 9, dann Linksklick): mehr Ertrag, weniger Ausdauer",
                 take: "Sichel nehmen",
                 reedTake: "<b>9</b> — Sichel nehmen und Schilf schneiden",
                 reedPrompt: "<b>E</b> — Schilf mit der Sichel schneiden (mehr Ertrag)",
@@ -460,23 +464,23 @@
             },
             hoe: {
                 label: "Hacke",
-                desc: "Wiese zu einem Feld umackern und Körner säen (Taste Q oder Inventar, dann E)"
+                desc: "Wiese zu einem Feld umackern und Körner säen (Taste Q oder Inventar, dann Linksklick)"
             },
             scythe: {
                 label: "Sense",
-                desc: "Reifes Getreide ernten und Gras mähen (Taste Q oder Inventar, dann E)",
+                desc: "Reifes Getreide ernten und Gras mähen (Taste Q oder Inventar, dann Linksklick)",
                 take: "Sense nehmen",
                 reapTake: "<b>E</b> — Sense nehmen und Getreide ernten",
                 grassPrompt: "<b>E</b> — Gras mit der Sense schneiden (Grasbüschel sammeln, Weg wird frei)"
             },
             net: {
                 label: "Kescher",
-                desc: "Frösche an ruhigen Fluss- und Seeufern und Schmetterlinge auf Blumenwiesen fangen, im flachen Wasser auch Fische (Taste Q oder Inventar, dann E). Schleich dich geduckt an (C), sonst springen die Frösche ins Wasser",
+                desc: "Frösche an ruhigen Fluss- und Seeufern und Schmetterlinge auf Blumenwiesen fangen, im flachen Wasser auch Fische (Taste Q oder Inventar, dann Linksklick). Schleich dich geduckt an (C), sonst springen die Frösche ins Wasser",
                 take: "Kescher nehmen"
             },
             pickaxe: {
                 label: "Spitzhacke",
-                desc: "Schlägt Erz aus Adern, räumt Geröll weg und bricht Felsen doppelt so schnell wie der Hammer (Taste Q oder Inventar, dann E)",
+                desc: "Schlägt Erz aus Adern, räumt Geröll weg und bricht Felsen doppelt so schnell wie der Hammer (Taste Q oder Inventar, dann Linksklick)",
                 take: "Spitzhacke ausrüsten",
                 breakTake: "<b>Q</b> — Spitzhacke ausrüsten, dann den Felsen zertrümmern",
                 breakPile: "<b>E</b> — Steinhaufen mit der Spitzhacke zertrümmern",
@@ -493,8 +497,8 @@
             },
             ladder: {
                 label: "Leiter", made: "Leiter gebaut",
-                desc: "Gut fünf Meter lang. An einen Baum oder eine Felswand anlehnen (dort G): So steigst du doppelt so schnell, sicher und fast ohne Anstrengung hinauf. An hohem Fels setzt du mehrere aufeinander. Du kannst sie wieder abnehmen und mitnehmen",
-                finished: "Leiter fertig! Geh zu einem Baum oder einer Felswand und lehne sie mit G an."
+                desc: "Gut fünf Meter lang. An einen Baum oder eine Felswand anlehnen (dort E): So steigst du doppelt so schnell, sicher und fast ohne Anstrengung hinauf. An hohem Fels setzt du mehrere aufeinander. Du kannst sie wieder abnehmen und mitnehmen",
+                finished: "Leiter fertig! Geh zu einem Baum oder einer Felswand und lehne sie mit E an."
             },
             clayPot: {
                 label: "Tongefäß", made: "Tongefäß geformt",
@@ -687,7 +691,7 @@
             mat: {
                 label: "Schilfmatte", one: "eine Schilfmatte", built: "Schilfmatte gebunden",
                 desc: "Aus Schilf gebundene Schlafmatte. Lässt sich einrollen und mitnehmen — Schilf schneidest du mit dem Messer an Seen und Flüssen",
-                finished: "Matte liegt bereit. Schlafen mit E, einrollen und mitnehmen mit G.",
+                finished: "Matte liegt bereit. Mit E schläfst du darauf oder rollst sie ein und nimmst sie mit.",
                 prompt: "<b>E</b> — auf der Matte schlafen: Wie lange möchtest du schlafen?",
                 sleep: "Auf der Matte schlafen",
                 sleeping: "Du schläfst auf der Matte.",
@@ -767,16 +771,16 @@
                 laidFish: "Fischreuse ausgelegt — hier sind Fische zu sehen, das wird sich lohnen. Schwimmer und Stange markieren die Stelle; mit F leerst du sie später.",
                 laidSea: "Fischreuse im Meer ausgelegt. Sie fängt von selbst Fische und Krebse — Schwimmer und Stange markieren die Stelle, mit F leerst du sie später.",
                 empty: "Reuse leeren",
-                emptyPrompt: "<b>F</b> — Fischreuse leeren ({count} {count|Stück drin|Stück drin}) · <b>G</b> — reparieren oder einpacken",
-                waitingPrompt: "<b>E</b> — Fischreuse: noch leer, sie fischt weiter. <b>G</b> — reparieren oder einpacken",
-                wornPrompt: "<b>E</b> — Fischreuse: Das Geflecht ist abgenutzt und fängt nichts mehr. <b>G</b> — mit 2 Schilf und 1 Ast reparieren oder einpacken",
-                worn: "Die Reuse ist abgenutzt und fängt nichts mehr — repariere sie mit 2 Schilf und 1 Ast (Taste G).",
+                emptyPrompt: "<b>F</b> — Fischreuse leeren ({count} {count|Stück drin|Stück drin}) · Ist sie leer, kannst du sie reparieren oder einpacken",
+                waitingPrompt: "Fischreuse: noch leer, sie fischt weiter. <b>E</b> — reparieren oder einpacken",
+                wornPrompt: "Fischreuse: Das Geflecht ist abgenutzt und fängt nichts mehr. <b>E</b> — mit 2 Schilf und 1 Ast reparieren oder einpacken",
+                worn: "Die Reuse ist abgenutzt und fängt nichts mehr — repariere sie mit 2 Schilf und 1 Ast (Taste E).",
                 stillEmpty: "Die Reuse ist noch leer. Lass ihr ein paar Stunden Zeit — über Nacht füllt sie sich am besten.",
                 emptied: "Reuse geleert: {list}.",
                 fish: "+{fish} {fish|Fisch|Fische}",
                 crab: "+{crab} {crab|Krebs|Krebse}",
-                wornNow: "Das Geflecht ist jetzt abgenutzt — repariere die Reuse mit 2 Schilf und 1 Ast (Taste G), sonst fängt sie nichts mehr.",
-                wearing: "Das Geflecht wird dünn (noch {durability} Leerungen) — reparieren geht mit 2 Schilf und 1 Ast (Taste G).",
+                wornNow: "Das Geflecht ist jetzt abgenutzt — repariere die Reuse mit 2 Schilf und 1 Ast (Taste E), sonst fängt sie nichts mehr.",
+                wearing: "Das Geflecht wird dünn (noch {durability} Leerungen) — reparieren geht mit 2 Schilf und 1 Ast (Taste E).",
                 goesOn: "Sie fischt gleich weiter.",
                 repair: "Fischreuse reparieren",
                 repairFine: "Das Geflecht ist noch ganz in Ordnung.",
@@ -872,7 +876,7 @@
                 need: "<b>E</b> — An der Salzsiedepfanne Salz sieden — dafür brauchst du 1 Holz oder 1 Holzkohle",
                 needSea: "<b>E</b> — An der Salzsiedepfanne Salz sieden — hier gibt es kein Meerwasser, die Pfanne muss nahe am Meer stehen",
                 stillHot: "Die Pfanne dampft noch.",
-                alsoHere: "<b>G</b> — Fisch und Fleisch salzen"
+                alsoHere: "Hier salzt du auch Fisch und Fleisch"
             }
         },
         wilds: {
@@ -1207,7 +1211,7 @@
                 text: "Flechte eine Fischreuse (4 Äste, 4 Schilf — Taste B, Versorgung), lege sie im Flachwasser aus und leere sie später mit F; baue nahe am Meer eine Salzsiedepfanne (6 Stein, 4 Lehm, 2 Holz) und siede Salz, um Fisch und Fleisch zu salzen"
             },
             field: {
-                text: "Lege ein Feld an: Hacke mit Q wählen, mit E umackern, Körner säen und reifes Getreide mit der Sense (Q) ernten"
+                text: "Lege ein Feld an: Hacke mit Q wählen, mit Linksklick umackern, Körner säen und reifes Getreide mit der Sense (Q) ernten"
             },
             house: {
                 text: "Baue dein eigenes Haus aus Bauteilen: Fundament, Wände und ein Dach (Hammer nötig, Taste B, Bauen)"
@@ -1357,7 +1361,7 @@
             },
             pickaxe: {
                 title: "Spitzhacke",
-                text: "Der Schmied hat sie frisch geschärft und dann liegen lassen. Damit kommst du an Erzadern und durch Geröll: nimm sie in die Hand (Taste Q oder Inventar) und schlag mit E zu."
+                text: "Der Schmied hat sie frisch geschärft und dann liegen lassen. Damit kommst du an Erzadern und durch Geröll: nimm sie in die Hand (Taste Q oder Inventar) und schlag mit Linksklick zu."
             },
             carbide: {
                 title: "Karbidlampe",
@@ -1608,10 +1612,6 @@
                 needAxeKey: "Dafür brauchst du eine Axt (Taste B).",
                 ancientGiantTooThickAxe: "Dieser uralte Riese ist zu dick für Axt, Säge und Machete. Stelle eine Bandsäge her (3 Holz, 2 Äste, 2 Eisenerz).",
                 chooseHowLongNext: "Dauer im nächsten Schritt wählen.",
-                closeDoor: "Tür schließen",
-                openDoor: "Tür öffnen",
-                partMakeChanges: "{part} bearbeiten",
-                upgradeTearDownHammer: "Mit dem Hammer ausbauen oder abreißen.",
                 listYieldServingsHunger: "{list} für {yield} Portionen · Hunger +{hunger}.",
                 listHungerHunger: "{list} · Hunger +{hunger}.",
                 safeAlmostEffortless: "Sicher und fast ohne Anstrengung.",
@@ -1619,20 +1619,12 @@
                 climbRockFace: "Felswand hochklettern",
                 vinesHoldWellAlso: "Die Ranken halten gut. Geht auch von selbst: einfach gegen die Wand drücken.",
                 gripSmootherSlowerClimb: "Hier: {grip}. Je glatter, desto langsamer und desto eher rutschst du ab. Geht auch von selbst: einfach gegen die Wand drücken.",
-                clearRubble: "Geröll wegräumen",
-                mineOreVein: "Erzader abbauen",
-                mineRock: "Felsen abbauen",
                 openUpCollapsedTunnel: "Mit der Spitzhacke den eingestürzten Stollen öffnen.",
                 breakOreOutVein: "Mit der Spitzhacke Erz aus der Ader schlagen.",
-                cutOffBranches: "Äste abschneiden",
-                treeHasBeenPruned: "Dieser Baum ist ausgelichtet — die Äste wachsen nach.",
-                clearTallGrass: "Gras freischneiden",
-                cutPathSickleMachete: "Mit Sichel oder Machete einen Weg freischneiden und Grasbüschel sammeln.",
-                digHole: "Loch graben",
-                shovelCostsStamina: "Mit der Schaufel. Kostet Ausdauer.",
+                takeTool: "{tool} nehmen",
+                noOtherMode: "Umschalten lässt sich nur, was mehrere Arbeiten kann: die Schaufel und der Hammer.",
                 nothingChooseRightNow: "Hier gibt es gerade nichts auszuwählen.",
                 campfire: "Am Lagerfeuer",
-                appleTree: "Dein Apfelbaum",
                 chooseAction: "Aktion wählen",
                 whatWouldLikeDo: "Was möchtest du tun?",
                 cancel: "Abbrechen",
@@ -1931,14 +1923,14 @@
                 justMissedAnimalDarted: "Knapp daneben — das Tier ist weggeflitzt. Noch einmal versuchen!",
                 findNothingBottomSearching: "Hier am Grund findest du nichts. Wo Muscheln oder Seesterne sichtbar sind, lohnt sich das Suchen mehr.",
                 noFishBitesWithout: "Ohne Köder beißt kein Fisch. Grabe mit der Schaufel auf einer Wiese nach Regenwürmern.",
-                cantFishStandBank: "Hier kannst du nicht angeln. Stelle dich ans Ufer, auf einen Felsen oder ans Boot und schaue aufs Wasser.",
+                noDeepWaterThere: "Dort kann der Schwimmer nicht liegen: Er muss in tiefes Wasser fallen. Stelle dich ans Ufer und ziele weiter hinaus.",
                 lineCastButNo: "Angel ausgeworfen, aber ohne Köder beißt kein Fisch. Grabe mit der Schaufel auf einer Wiese nach Regenwürmern.",
                 lineCastEarthwormHook: "Angel ausgeworfen, Regenwurm als Köder am Haken — da sind Fische im Wasser!",
                 lineCastEarthwormHookQuiet: "Angel ausgeworfen, Regenwurm als Köder am Haken. Ruhiges Wasser hier …",
                 lineReeledNothingEarthworm: "Angel eingeholt — nichts dran, der Regenwurm hängt noch am Haken. Wirf sie dort aus, wo Fische sichtbar sind.",
                 lineReeledNothingNo: "Angel eingeholt — nichts dran. {NO_BAIT}",
                 lineReeled: "Angel eingeholt.",
-                biteFloatDancingQuick: "Es beißt! Der Schwimmer tanzt — jetzt schnell mit E einholen!",
+                biteFloatDancingQuick: "Es beißt! Der Schwimmer tanzt — jetzt schnell mit Linksklick einholen!",
                 tooLateFishGone: "Zu spät — der Fisch ist mit dem Regenwurm weg ({worms} übrig). Warte auf den nächsten Biss oder wirf neu aus.",
                 tooLateFishGoneLast: "Zu spät — der Fisch ist mit dem letzten Regenwurm weg. {NO_BAIT}"
             },
@@ -2062,6 +2054,8 @@
                 eat: "Essen",
                 sitDown: "Hinsetzen",
                 choice: "Auswahl",
+                interact: "Interagieren",
+                parts: "Bauteile",
                 more: "Weitere Aktionen",
                 back: "Zurück"
             },
@@ -2138,8 +2132,8 @@
                 mineRock: "Felsen abbauen",
                 breakLabelOutVein: "<b>E</b> — {label} aus der Ader schlagen (fast leer, erholt sich in ein paar Tagen)",
                 breakLabelOutVein2: "<b>E</b> — {label} aus der Ader schlagen",
-                mineRockSpotExhausted: "<b>E</b> — Felsen abbauen (diese Stelle ist ausgelaugt und erholt sich erst in ein paar Tagen) · <b>G</b> — andere Aktion",
-                mineRockStoneRare: "<b>E</b> — Felsen abbauen: Stein und seltene Funde aus der Felswand · <b>G</b> — andere Aktion",
+                mineRockSpotExhausted: "<b>E</b> — Felsen abbauen (diese Stelle ist ausgelaugt und erholt sich erst in ein paar Tagen)",
+                mineRockStoneRare: "<b>E</b> — Felsen abbauen: Stein und seltene Funde aus der Felswand",
                 sleep: "Schlafen",
                 buildingPart: "Bauteil",
                 partUpgradeTearDown: "<b>E</b> — {part}: ausbauen oder abreißen · <b>3</b> — weiterbauen",
@@ -2150,7 +2144,6 @@
                 climbUp2: "Hochklettern",
                 applesLeftOwnLeft: "Die restlichen {ownLeft} Äpfel sitzen zu fest zum Schütteln — <b>E</b> — hochklettern und oben alle ernten",
                 chooseAction: "Aktion wählen",
-                applesLeftOwnLeftThey: "Die restlichen {ownLeft} Äpfel sitzen zu fest zum Schütteln — <b>G</b> — hochklettern und oben alle ernten",
                 appleTree: "Dein Apfelbaum",
                 appleTreeHasNo: "Dein Apfelbaum trägt gerade keine Äpfel — sie wachsen über die nächsten Tage nach.",
                 appleTreeHasNoApples: "Dein Apfelbaum trägt gerade keine Äpfel. Gepflückte Äpfel wachsen über die nächsten Tage nach.",
@@ -2177,7 +2170,7 @@
                 ownLabelGrowingWill: "{ownLabel} wächst und trägt in {days} {days|Tag|Tagen} die ersten {plural}.",
                 shakeAppleTreeHanging: "<b>E</b> — Apfelbaum schütteln (noch {hangingLeft} Äpfel oben, ein paar fallen herunter)",
                 applesLeftHangingLeft: "Die restlichen {hangingLeft} Äpfel sitzen zu fest zum Schütteln — <b>E</b> — hochklettern und oben alle ernten",
-                applesLeftHangingLeftThey: "Die restlichen {hangingLeft} Äpfel sitzen zu fest zum Schütteln — <b>G</b> — hochklettern und oben alle ernten",
+                applesTooTight: "Die restlichen {left} Äpfel sitzen zu fest zum Schütteln — ernten kannst du sie nur oben in der Krone.",
                 cutOffBranches: "Äste abschneiden",
                 labelHasBeenPruned: "{label} ist ausgelichtet — die Äste wachsen in ein paar Tagen nach.",
                 treeHasBeenPruned: "Dieser Baum ist ausgelichtet. Die Äste wachsen in ein paar Tagen nach.",
@@ -2187,7 +2180,6 @@
                 birchHasBeenStripped: "Diese Birke ist abgeschält. Die Rinde wächst in wenigen Tagen nach.",
                 labelAncientGiantFar: "{label} ist ein uralter Riese — viel zu dick für {tool}. Nur die Bandsäge kommt durch (<b>Q</b> durchwechseln). <b>E</b> für Details.",
                 labelClimbTitle: "<b>E</b> — {label}: {climbTitle}",
-                climbLabel: "<b>E</b> — {label} hochklettern",
                 labelChooseAction: "<b>E</b> — {label}: Aktion wählen",
                 makeAxe: "Axt herstellen",
                 treeNeedAxeKey: "Für diesen Baum brauchst du eine Axt (Taste <b>B</b>).",
@@ -2201,10 +2193,9 @@
                 makeBirchGlueCampfire: "<b>E</b> — Am Lagerfeuer Birkenkleber herstellen (2 Birkenrinde im Tongefäß)",
                 makeBirchGlueCampfireNeed: "<b>E</b> — Am Lagerfeuer Birkenkleber herstellen — dafür brauchst du ein Tongefäß aus 3 Lehm",
                 makeBirchGlueCampfireNeed2: "<b>E</b> — Am Lagerfeuer Birkenkleber herstellen — dafür brauchst du 2 Birkenrinde",
-                castLine: "Angel auswerfen",
-                castFishingRodBut: "<b>E</b> — Angel auswerfen. Aber ohne Köder beißt kein Fisch: Grabe erst mit der Schaufel auf einer Wiese nach Regenwürmern.",
-                castFishingRodEarthworm: "<b>E</b> — Angel auswerfen (Regenwurm als Köder, {worms} dabei). Da sind Fische im Wasser — gute Stelle!",
-                castFishingRodEarthwormBait: "<b>E</b> — Angel auswerfen (Regenwurm als Köder, {worms} dabei). Keine Fische zu sehen — hier beißt es seltener.",
+                castFishingRodBut: "<b>E</b> halten — Angel auswerfen: Weiße Punkte zeigen, wo der Schwimmer landet, Loslassen wirft. Aber ohne Köder beißt kein Fisch: Grabe erst mit der Schaufel auf einer Wiese nach Regenwürmern.",
+                castFishingRodEarthworm: "<b>E</b> halten — Angel auswerfen (Regenwurm als Köder, {worms} dabei). Loslassen wirft. Da sind Fische im Wasser — gute Stelle!",
+                castFishingRodEarthwormBait: "<b>E</b> halten — Angel auswerfen (Regenwurm als Köder, {worms} dabei). Loslassen wirft. Keine Fische zu sehen — hier beißt es seltener.",
                 fillVessel: "Gefäß füllen",
                 drink: "Trinken",
                 fillDrinkingVessel: "<b>R</b> — Trinkgefäß füllen",
@@ -2214,12 +2205,12 @@
                 holdDiveWatchAir: "Halte C gedrückt, um zu tauchen. Achte auf deine Luft!",
                 digLittle: "Klein graben",
                 dig: "Graben",
-                digHoleDigTrench: "<b>E</b> — Loch graben · <b>2</b> — Graben ziehen",
+                digHoleDigTrench: "<b>E</b> — Loch graben · <b>G</b> — Graben ziehen",
                 makeKnife: "Messer herstellen",
                 cutGrass: "Gras schneiden",
-                otherAction: "<b>G</b> — andere Aktion",
+                chooseHere: "<b>E</b> — Aktion wählen",
                 action: "Aktion",
-                collectStonePile: "<b>F</b> — Stein sammeln"
+                leftClick: "Linksklick"
             },
             inventoryPanel: {
                 keyIdx: "Taste {idx}",
@@ -2440,7 +2431,7 @@
                 riverBacksUpTrickles: "Der Fluss staut sich und rinnt über den Damm. Mit einem Graben oberhalb leitest du ihn um.",
                 everythingAlreadyFilled: "Hier ist schon alles zu.",
                 keepDiggingBitBit: "Grabe Stück für Stück weiter. Wo der Graben an Fluss oder See stößt und tiefer liegt als das Wasser, läuft er voll.",
-                name: "<b>2</b> — {name}",
+                name: "<b>G</b> — {name}",
                 name2: "<b>E</b> — {name}",
                 foundEarthworm1Earthworm: "Regenwurm gefunden! +1 Regenwurm als Angelköder ({worms} dabei).",
                 foundSomeEarthwormsCount: "Regenwürmer gefunden! +{count} Regenwürmer als Angelköder ({worms} dabei).",
@@ -2566,7 +2557,7 @@
                 firstPersonThirdPerson: "Sicht durch die Augen / von hinten",
                 actionGatherBuildSleep: "Aktion (fällen, bauen, schlafen …)",
                 actions: "Aktionen",
-                optionsMenu: "Auswahlmenü",
+                optionsMenu: "Werkzeug umschalten",
                 collect: "Sammeln (aufsammeln, pflücken …)",
                 drinkFillVesselRotate: "Trinken / Gefäß füllen / Bauteil drehen",
                 lightPutOutTorch: "Fackel anzünden / löschen",
@@ -2752,27 +2743,27 @@
                 closeHelp: "Hilfe schließen",
                 movingLookingAround: "Bewegen und umsehen",
                 walkAroundArrowKeys: "[W A S D|move] umhergehen (auch Pfeiltasten)",
-                sameButStayWhere: "[Linksklick] = dasselbe wie [E|interact], aber du bleibst dabei stehen; gedrückt halten wiederholt die Arbeit, Bogen und Speer schießen · [Maus] ziehen = umsehen, Mausrad = Kameraabstand · [V|view] oder ganz hineinzoomen = durch die Augen der Figur sehen, nochmal oder herauszoomen = wieder von hinten · [Mittelklick] = Maus fangen und ohne Taste umsehen, nochmal oder [Esc] lässt sie los. Beim Steuern mit der Maus zeigt ein kleiner weißer Punkt in der Bildmitte, wohin [E|interact] wirkt",
-                leftStickWalkRight: "[Gamepad] linker Stick = gehen, in Kurven dreht sich die Kamera mit, nach hinten läuft die Figur auf dich zu; rechter Stick = umsehen, dann folgt die Kamera erst drei Sekunden nach dem Loslassen wieder von selbst; [A] = springen und auftauchen, [B] = Aktion und sammeln, [X] = Auswahl, wenn hier mehreres möglich ist, [Y] = ducken und tauchen; beim Bauen, Klettern und Zielen wechselt ihre Bedeutung, unten rechts steht immer, was sie gerade tun. [Linken Stick drücken] = hinsetzen, essen und Fackel, alles auf denselben vier Tasten; [B] führt zurück. [LT] = rennen und schneller schwimmen, solange du die Taste hältst, [RT] = zielen, [LB/RB] = Werkzeug wechseln, rechten Stick drücken = Sicht wechseln, [Select/View] = Karte auf und zu. In allen Menüs wandert ein heller Rahmen mit dem linken Stick oder dem Steuerkreuz von Knopf zu Knopf: [A] = auswählen, [B] = zurück, [LB/RB] = nächste Seite, [LT/RT] = nächster Reiter, rechter Stick = Text blättern; auf einem Regler ändern links und rechts den Wert. Auf der Karte verschieben beide Sticks das Blatt unter dem roten Punkt in der Mitte: [A] = Wegpunkt dort setzen, [X] = Wegpunkt löschen, [LT/RT] = Zoom",
+                sameButStayWhere: "[Linksklick] = Werkzeug benutzen: fällen, graben, hämmern, schneiden, angeln; gedrückt halten wiederholt die Arbeit; mit Bogen, Speer und Angel zielst du so lange und lässt zum Schießen, Werfen oder Auswerfen los. Mit leerer Hand macht er dasselbe wie [E|interact] · [Maus] ziehen = umsehen, Mausrad = Kameraabstand · [V|view] oder ganz hineinzoomen = durch die Augen der Figur sehen, nochmal oder herauszoomen = wieder von hinten · [Mittelklick] = Maus fangen und ohne Taste umsehen, nochmal oder [Esc] lässt sie los. Beim Steuern mit der Maus zeigt ein kleiner weißer Punkt in der Bildmitte, wohin du zielst",
+                leftStickWalkRight: "[Gamepad] linker Stick = gehen, in Kurven dreht sich die Kamera mit, nach hinten läuft die Figur auf dich zu; rechter Stick = umsehen, dann folgt die Kamera erst drei Sekunden nach dem Loslassen wieder von selbst; [A] = springen und auftauchen, [B] = interagieren und sammeln; gibt es hier mehreres zu tun, öffnet sich eine Auswahl, [X] = Werkzeug umschalten (Schaufel, Hammer), [Y] = ducken und tauchen; beim Bauen, Klettern und Zielen wechselt ihre Bedeutung, unten rechts steht immer, was sie gerade tun. [Linken Stick drücken] = hinsetzen, essen und Fackel, alles auf denselben vier Tasten; [B] führt zurück. [LT] = rennen und schneller schwimmen, solange du die Taste hältst, [RT] = Werkzeug benutzen; bei Bogen, Speer und Angel halten zum Zielen und loslassen zum Schießen, Werfen oder Auswerfen, [LB/RB] = Werkzeug wechseln, rechten Stick drücken = Sicht wechseln, [Select/View] = Karte auf und zu. In allen Menüs wandert ein heller Rahmen mit dem linken Stick oder dem Steuerkreuz von Knopf zu Knopf: [A] = auswählen, [B] = zurück, [LB/RB] = nächste Seite, [LT/RT] = nächster Reiter, rechter Stick = Text blättern; auf einem Regler ändern links und rechts den Wert. Auf der Karte verschieben beide Sticks das Blatt unter dem roten Punkt in der Mitte: [A] = Wegpunkt dort setzen, [X] = Wegpunkt löschen, [LT/RT] = Zoom",
                 keysGamepadTouchTarget: "Mit Tasten, Gamepad oder Touch wird das Ziel vor dir automatisch ausgewählt und dezent markiert; die zuletzt benutzte Steuerung entscheidet, ob Punkt oder Markierung gilt",
                 runCostsStaminaJump: "[Shift|sprint] rennen (kostet Ausdauer) · [␣|jump] springen; im Gehen landest du auf Steinen, Stümpfen und Stämmen, im Rennen springst du drüber. Vor einem Vorsprung, einer Mauer oder einem großen Stein (bis knapp drei Meter) greifst du beim Springen nach der Kante und ziehst dich hoch. Im Matsch und Morast bleiben Sprünge so niedrig, wie der Boden dich langsam macht; im Moor stecken die Füße fest und Springen geht gar nicht",
                 crouchSneakLieDown: "[C|crouch] ducken und schleichen · [H|prone] hinlegen und kriechen · nochmal drücken oder [␣|jump] = aufstehen. Geduckt bemerken dich Tiere viel später, im hohen Gras und am Bauch noch später — so kommst du an Hirsche, Wildschweine und Leguane heran",
                 waterHoldDiveSurface: "Im Wasser: [C|crouch] gedrückt halten = tauchen · [␣|jump] = auftauchen (Luft beachten!)",
                 steepUnbrokenRockFace: "An einer steilen, durchgehenden Felswand greifst du von selbst zu, wenn du dich dagegen drückst (oder mit [E|interact]): [W]/[S] klettern, [A]/[D] seitlich, [E|interact] loslassen. Ranken, Moos und Risse halten gut; glatter Fels ist langsam, kostet mehr Ausdauer und du rutschst leicht ab — müde oder bei Regen noch leichter. Ein niedriger Vorsprung bleibt Sache des Sprungs: Davor springen, dann ziehst du dich an der Kante hoch",
                 climbTrunkTopPalm: "[W S|climb] am Stamm klettern; an einer Palme erntet [E|interact] oben die Kokosnüsse, an einem Apfelbaum oben alle Äpfel, die noch hängen — [E|interact] rutscht dabei nie hinunter, hinunter geht es bewusst mit [S] oder der Auswahl [G|choice]",
-                treeLeanLadderAgainst: "[G|choice] an einem Baum: eine Leiter anlehnen oder wieder abnehmen (3 Holz, 4 Äste, 2 Seile) — damit steigst du doppelt so schnell hinauf. Das geht auch an Felswänden: Reicht sie nicht bis zur Kante, setzt du am oberen Ende mit [G|choice] die nächste an. Oben in der Krone bindet [G|choice] ein Seil fest (4 Grasbüschel oder 3 Schilf): daran kommst du jederzeit schnell hinauf und hinunter",
-                appleTreeShakeTrunk: "[E|interact] an einem Apfelbaum: den Stamm schütteln, dann fallen ein paar Äpfel herunter und du hebst sie mit [F|collect] vom Boden auf. Das geht mehrmals, jedes Mal fallen weniger — alle bekommst du vom Boden nie, der Rest hängt zu fest. Für den Rest kletterst du mit leerer Hand oder über die Auswahl [G|choice] hinauf und erntest oben mit [E|interact] alle übrigen Äpfel. Jeder Apfelbaum trägt 10 bis 20 Äpfel, gepflückte wachsen über die nächsten Tage nach — auch an deinem eigenen gepflanzten Apfelbaum",
+                treeLeanLadderAgainst: "[E|interact] an einem Baum: eine Leiter anlehnen oder wieder abnehmen (3 Holz, 4 Äste, 2 Seile) — damit steigst du doppelt so schnell hinauf. Das geht auch an Felswänden: Reicht sie nicht bis zur Kante, setzt du am oberen Ende mit [G|choice] die nächste an. Oben in der Krone bindet [G|choice] ein Seil fest (4 Grasbüschel oder 3 Schilf): daran kommst du jederzeit schnell hinauf und hinunter",
+                appleTreeShakeTrunk: "[E|interact] an einem Apfelbaum: in der Auswahl den Stamm schütteln, dann fallen ein paar Äpfel herunter und du hebst sie mit [F|collect] vom Boden auf. Das geht mehrmals, jedes Mal fallen weniger — alle bekommst du vom Boden nie, der Rest hängt zu fest. Für den Rest kletterst du hinauf, auch das steht in der Auswahl von [E|interact], und erntest oben mit [E|interact] alle übrigen Äpfel. Jeder Apfelbaum trägt 10 bis 20 Äpfel, gepflückte wachsen über die nächsten Tage nach — auch an deinem eigenen gepflanzten Apfelbaum",
                 anotherFruitNutTree: "[F|collect] an einem anderen Obst- oder Nussbaum (Birne, Pflaume, Kirsche, Orange, Walnuss, Kastanie, Haselnuss): die Früchte pflücken — nur die Früchte verschwinden, der Baum bleibt stehen. Jede Art kannst du essen, einlagern und in einer Grube pflanzen",
-                chooseHandAxeShovel: "[0–9] Hand / Axt / Schaufel / Hammer / Angel / Messer / Säge / Bogen / Speer / Sichel wählen; [Q|toolCycle] wechselt durch alle Werkzeuge und erreicht so auch Handschaufel, Machete, Bandsäge, Hacke, Sense und Kescher (oder im Inventar antippen) — beim Schwimmen und Tauchen wird das Werkzeug automatisch weggesteckt und an Land wieder ausgerüstet. [E|interact] und [F|collect] wirken nur in einem Sektor nach vorne, so weit, wie das Werkzeug in deiner Hand reicht — liegt kein gültiges Ziel darin, schwingt das Werkzeug ins Leere, nie hinter dich",
+                chooseHandAxeShovel: "[0–9] Hand / Axt / Schaufel / Hammer / Angel / Messer / Säge / Bogen / Speer / Sichel wählen; [Q|toolCycle] wechselt durch alle Werkzeuge und erreicht so auch Handschaufel, Machete, Bandsäge, Hacke, Sense und Kescher (oder im Inventar antippen) — beim Schwimmen und Tauchen wird das Werkzeug automatisch weggesteckt und an Land wieder ausgerüstet. [Linksklick], [E|interact] und [F|collect] wirken nur in einem Sektor nach vorne, so weit, wie das Werkzeug in deiner Hand reicht — liegt kein gültiges Ziel darin, schwingt das Werkzeug ins Leere, nie hinter dich",
                 actions: "Aktionen",
-                gatherFellDigOpen: "Sammeln und Interagieren sind getrennt: [F|collect] sammelt nur auf, was herumliegt — Holz, Stein, Kokosnüsse und Beeren am Boden, Pilze, Blumen und Kräuter, Muscheln, Seesterne, Krabben und Fische am Ufer, gefallene Äpfel, Pfeile und den Speer wieder aufheben, Funde und Relikte mitnehmen und die Fischreuse leeren. [E|interact] interagiert: fällen / graben / Schrank oder Kiste öffnen (dort auch Werkzeuge und Waffen einlagern und wieder entnehmen — eingelagert sind sie nicht am Gürtel) / Felsen zertrümmern / schlafen; am Loch öffnet E das Auswahlmenü (Frucht einsetzen und zugraben, nach Wasser graben oder Grube zuschütten). [E|interact] oder [F|collect] gedrückt halten (am Handy und am Gamepad B) wiederholt die Arbeit — Sägen, Hacken, Hämmern, Sammeln —, solange ein passendes Ziel in Reichweite ist und die Ausdauer reicht; Loslassen, Werkzeugwechsel oder ein Dialog beendet das Wiederholen",
-                shoreFishingRodCast: "[E|interact] am Ufer mit Angel: auswerfen und beim Biss einholen — dafür brauchst du Regenwürmer als Köder, die du mit der Schaufel auf einer Wiese ausgräbst; ein Wurm hängt automatisch am Haken, die Fische nibbeln daran und der Schwimmer wackelt, beim Biss tanzt er und du holst mit E ein; ohne Köder beißt kein Fisch; am Strand nimmst du mit [F|collect] Muschel, Seestern oder Krebs auf und pflückst Blumen und Schwammerl; an ruhigen Ufern mit Seerosen: Frösche mit dem Kescher fangen (geduckt anschleichen), im flachen Wasser auch Fische, ganz ohne Köder, und auf Blumenwiesen Schmetterlinge mit dem Kescher fangen (am leichtesten, wenn sie auf einer Blüte sitzen; im Inventar wieder freilassen); mit Messer an einer Birke: Birkenrinde schneiden; am Lagerfeuer: Fisch, Fleisch, Krebse und Frösche am Stock grillen oder zu zweit in der Pfanne braten (Pfanne: 1 Eisenbarren + 1 Ast in der Schmiede), Birkenkleber herstellen; am Schmelzofen: Ziegel brennen (2 Lehm + 1 Holz, 1 Holzkohle oder 1 Kohle = 2 Ziegel, mit Holzkohle 3); an der Köhlerei: Holzkohle machen (3 Holz = 2 Holzkohle); an der Schmiede: Erz zu Barren schmelzen und Metallteile schmieden; am Räucherofen: Fisch, Fleisch und Krebse räuchern; an der Salzsiedepfanne: Salz sieden; mit leerer Hand im Flachwasser: Fischreuse auslegen, an der Reuse leerst du den Fang mit [F|collect]; am Lagerfeuer mit 2 Mehl: Brot backen",
-                trunkGroundFelledBlown: "[E|interact] an einem liegenden Stamm (gefällt, umgestürzt oder altes Totholz): mit Säge (6) oder Axt (1) Stück für Stück zerlegen — jedes Stück gibt Holz und der Stamm wird sichtbar kürzer, die Säge gibt mehr Holz je Stück",
-                hammer3StonesStone: "[E|interact] mit Hammer (3) an Steinen, Steinhaufen und großen Felsen: zertrümmern und Stein gewinnen; an einer steilen Felswand: Felsen abbauen — Stein und seltene Bonusmaterialien (Kohle, Quarz, Erze, Schwefel, sehr selten Gold). Risse bleiben an der Wand; eine ausgelaugte Stelle gibt kaum noch etwas und erholt sich über Tage. Auch zertrümmerte Felsen geben selten solche Funde",
-                holdBow7Spear: "[E|interact] mit Bogen (7) oder Speer (8) gedrückt halten: Die Kamera rückt zur Seite über die Schulter, und weiße Punkte zeigen die Flugbahn samt Ring an der Stelle, wo Pfeil oder Speer einschlagen wird. Mit Maus, Pfeiltasten, Gamepad (rechter Stick, rechter Trigger spannt) oder Finger zielen — hoch/runter hebt und senkt den Schuss —, Loslassen schießt beziehungsweise wirft, und die Kamera bleibt noch zwei Sekunden stehen, damit du siehst, wo der Schuss landet: Je länger du hältst, desto schneller und flacher fliegt es. [Esc] oder rechte Maustaste senkt die Waffe ohne Schuss; im Wasser, beim Klettern und im Liegen geht Zielen nicht. Pfeile stecken in Boden und Bäumen und lassen sich mit [F|collect] wieder aufheben (Pfeile aus Ast, Stein und Grasbüschel, Taste B). Mit dem Speer stößt du bei einem Tier ganz nah zu, statt zu werfen; nach einem Wurf hebst du ihn mit [F|collect] wieder auf. Hirsche, Wildschweine und Leguane bleiben als Beute liegen: mit [E|interact] zerlegst du sie (Messer nötig) und bekommst rohes Fleisch — am Lagerfeuer wird daraus ein Braten, im Räucherofen geräuchertes Fleisch. Bei ahnungslosen Tieren wirkt ein Treffer stärker, also schleiche dich geduckt an ([C|crouch]). Fische im Wasser kannst du auch treffen",
-                sickle9CutReeds: "[E|interact] mit Sichel (9): Schilf und Gras schnell schneiden. Gras bremst dich, bis du es mit Sichel oder Machete freischneidest. Mit Machete ([Q|toolCycle]) an einem Baum: Äste abschneiden, ohne ihn zu fällen. Mit Handschaufel ([Q|toolCycle]): klein graben und Lehm suchen — großes Loch und Brunnen gehen nur mit der Schaufel (2)",
+                gatherFellDigOpen: "Werkzeug, Interagieren und Sammeln sind getrennt: [Linksklick] benutzt das Werkzeug in der Hand (fällen, graben, Felsen zertrümmern, mähen, angeln); [F|collect] sammelt nur auf, was herumliegt — Holz, Stein, Kokosnüsse und Beeren am Boden, Pilze, Blumen und Kräuter, Muscheln, Seesterne, Krabben und Fische am Ufer, gefallene Äpfel, Pfeile und den Speer wieder aufheben, Funde und Relikte mitnehmen und die Fischreuse leeren. [E|interact] interagiert mit dem, was da ist: Türen / klettern / trinken / kochen / Schrank oder Kiste öffnen (dort auch Werkzeuge und Waffen einlagern und wieder entnehmen — eingelagert sind sie nicht am Gürtel) / schlafen. Gibt es mehreres zu tun, zum Beispiel an einem Baum, öffnet sich eine Auswahl; gibt es nichts, benutzt auch [E|interact] das Werkzeug; am Loch öffnet E das Auswahlmenü (Frucht einsetzen und zugraben, nach Wasser graben oder Grube zuschütten). [Linksklick], [E|interact] oder [F|collect] gedrückt halten (am Handy der Werkzeugknopf oder B, am Gamepad RT oder B) wiederholt die Arbeit — Sägen, Hacken, Hämmern, Sammeln —, solange ein passendes Ziel in Reichweite ist und die Ausdauer reicht; Loslassen, Werkzeugwechsel oder ein Dialog beendet das Wiederholen",
+                shoreFishingRodCast: "[Linksklick] am Ufer mit Angel: halten zum Zielen, loslassen zum Auswerfen, und beim Biss mit einem Klick einholen — dafür brauchst du Regenwürmer als Köder, die du mit der Schaufel auf einer Wiese ausgräbst; ein Wurm hängt automatisch am Haken, die Fische nibbeln daran und der Schwimmer wackelt, beim Biss tanzt er und du holst mit Linksklick ein; ohne Köder beißt kein Fisch; am Strand nimmst du mit [F|collect] Muschel, Seestern oder Krebs auf und pflückst Blumen und Schwammerl; an ruhigen Ufern mit Seerosen: Frösche mit dem Kescher fangen (geduckt anschleichen), im flachen Wasser auch Fische, ganz ohne Köder, und auf Blumenwiesen Schmetterlinge mit dem Kescher fangen (am leichtesten, wenn sie auf einer Blüte sitzen; im Inventar wieder freilassen); mit Messer an einer Birke: Birkenrinde schneiden; mit [E|interact] am Lagerfeuer: Fisch, Fleisch, Krebse und Frösche am Stock grillen oder zu zweit in der Pfanne braten (Pfanne: 1 Eisenbarren + 1 Ast in der Schmiede), Birkenkleber herstellen; am Schmelzofen: Ziegel brennen (2 Lehm + 1 Holz, 1 Holzkohle oder 1 Kohle = 2 Ziegel, mit Holzkohle 3); an der Köhlerei: Holzkohle machen (3 Holz = 2 Holzkohle); an der Schmiede: Erz zu Barren schmelzen und Metallteile schmieden; am Räucherofen: Fisch, Fleisch und Krebse räuchern; an der Salzsiedepfanne: Salz sieden; mit leerer Hand im Flachwasser: Fischreuse auslegen, an der Reuse leerst du den Fang mit [F|collect]; am Lagerfeuer mit 2 Mehl: Brot backen",
+                trunkGroundFelledBlown: "[Linksklick] an einem liegenden Stamm (gefällt, umgestürzt oder altes Totholz): mit Säge (6) oder Axt (1) Stück für Stück zerlegen — jedes Stück gibt Holz und der Stamm wird sichtbar kürzer, die Säge gibt mehr Holz je Stück",
+                hammer3StonesStone: "[Linksklick] mit Hammer (3) an Steinen, Steinhaufen und großen Felsen: zertrümmern und Stein gewinnen; an einer steilen Felswand: Felsen abbauen — Stein und seltene Bonusmaterialien (Kohle, Quarz, Erze, Schwefel, sehr selten Gold). Risse bleiben an der Wand; eine ausgelaugte Stelle gibt kaum noch etwas und erholt sich über Tage. Auch zertrümmerte Felsen geben selten solche Funde",
+                holdBow7Spear: "[Linksklick] mit Bogen (7), Speer (8) oder Angel (4) gedrückt halten: Die Kamera rückt zur Seite über die Schulter, und weiße Punkte zeigen die Flugbahn samt Ring an der Stelle, wo Pfeil, Speer oder Schwimmer landen wird; mit der Angel ist er rot, wo kein tiefes Wasser ist. Mit Maus, Pfeiltasten, Gamepad (rechter Stick, RT spannt) oder Finger zielen — hoch/runter hebt und senkt den Schuss —, Loslassen schießt, wirft oder wirft aus, und die Kamera bleibt noch zwei Sekunden stehen, damit du siehst, wo der Schuss landet: Je länger du hältst, desto schneller und flacher fliegt es. [Esc] oder rechte Maustaste senkt die Waffe ohne Schuss; im Wasser, beim Klettern und im Liegen geht Zielen nicht. Pfeile stecken in Boden und Bäumen und lassen sich mit [F|collect] wieder aufheben (Pfeile aus Ast, Stein und Grasbüschel, Taste B). Mit dem Speer stößt du bei einem Tier ganz nah zu, statt zu werfen; nach einem Wurf hebst du ihn mit [F|collect] wieder auf. Hirsche, Wildschweine und Leguane bleiben als Beute liegen: mit [E|interact] zerlegst du sie (Messer nötig) und bekommst rohes Fleisch — am Lagerfeuer wird daraus ein Braten, im Räucherofen geräuchertes Fleisch. Bei ahnungslosen Tieren wirkt ein Treffer stärker, also schleiche dich geduckt an ([C|crouch]). Fische im Wasser kannst du auch treffen",
+                sickle9CutReeds: "[Linksklick] mit Sichel (9): Schilf und Gras schnell schneiden. Gras bremst dich, bis du es mit Sichel oder Machete freischneidest. Mit Machete ([Q|toolCycle]) an einem Baum: Äste abschneiden, ohne ihn zu fällen. Mit Handschaufel ([Q|toolCycle]): klein graben und Lehm suchen — großes Loch und Brunnen gehen nur mit der Schaufel (2)",
                 veryLargeAncientGiant: "Die ganz großen, uralten Riesenbäume sind zu dick für Axt, normale Säge und Machete — nur die <b>Bandsäge</b> ([Q|toolCycle] durchwechseln, herstellen aus 3 Holz, 2 Ästen und 2 Eisenerz) fällt sie, Durchgang für Durchgang mit sichtbarer Kerbe. Am liegenden Riesenstamm gibt sie am meisten Holz.",
-                optionsMenuWhenMore: "[G|choice] Auswahlmenü, wenn mehr als eine Aktion möglich ist (zum Beispiel Klettern oder Felsen abbauen)",
+                optionsMenuWhenMore: "[G|choice] Werkzeug umschalten: die Schaufel zwischen Loch graben, Graben ziehen und Erde aufschütten (die Punkte am Gürtel zeigen, was gerade gilt), der Hammer öffnet die Bauteile. Auf einem Baum oder an einer Leiter öffnet [G|choice] die Auswahl",
                 collectAndEat: "[F|collect] sammeln (siehe oben); gegessen wird im Inventar ([I|inventory]) oder am Handy und Gamepad mit „Essen“ unter den weiteren Aktionen",
                 drinkFillDrinkingVessel: "[R|drink] trinken / Trinkgefäß füllen",
                 lightPutOutCrafted: "[T|torch] hergestellte Fackel anzünden / löschen (verbraucht 1 Fackel, brennt fünf Minuten; Fackeln aus 1 Birkenkleber + 1 Holz = 2 Stück, Taste B, Versorgung)",
@@ -2781,8 +2772,8 @@
                 menusMap: "Menüs und Karte",
                 openCloseInventoryTabs: "[I|inventory] Inventar öffnen / schließen, mit Reitern: Alle, Nahrung, Materialien, Werkzeuge, Baustoffe, Sonstiges. Seltene Funde erscheinen erst, wenn du sie zum ersten Mal gefunden hast",
                 buildCraftIconLeft: "[B|build] bauen & herstellen (oder Symbol links); Zahlentasten 1–7 bauen im Menü",
-                chooseHoeTillsField: "[Q|toolCycle] Hacke wählen: mit [E|interact] ein Feld umackern, nochmal [E|interact] sät ein Korn; [Q|toolCycle] Sense wählen: reifes Getreide ernten und Gras mähen. Körner gibt es in wildem Getreide und alten Tonkrügen",
-                hammerChoosePartsPlaces: "[3 3] mit dem Hammer: Bauteile wählen; [E|interact] setzt das Teil, [R|drink] dreht es, [Esc] beendet das Bauen; [E|interact] auf ein fertiges Teil: ausbauen oder abreißen",
+                chooseHoeTillsField: "[Q|toolCycle] Hacke wählen: mit [Linksklick] ein Feld umackern, [E|interact] sät ein Korn; [Q|toolCycle] Sense wählen: reifes Getreide ernten und Gras mähen. Körner gibt es in wildem Getreide und alten Tonkrügen",
+                hammerChoosePartsPlaces: "[G|choice] mit dem Hammer: Bauteile wählen; [Linksklick] setzt das Teil, [G|choice] oder [R|drink] dreht es, [Esc] beendet das Bauen; [Linksklick] auf ein fertiges Teil: ausbauen oder abreißen",
                 openCloseLogbookTasks: "[L|logbook] Logbuch öffnen / schließen: Aufgaben mit Fortschritt, Entdeckungen und eigene Notizen, die im Spielstand gespeichert werden",
                 enlargeCloseIslandMap: "[M|map] Inselkarte groß / schließen; auf der großen Karte klicken setzt einen Wegpunkt (erneut klicken verschiebt ihn, Marker oder „Wegpunkt löschen“ entfernt ihn) — oben zeigen Pfeil und Meterzahl die Richtung zum Wegpunkt. Nur mit Debug-Modus (Einstellungen) bringt dich zum Testen [F12] direkt zum roten Kreuz, auf Bodenniveau (im tiefen Wasser schwimmst du dort); ohne Kreuz passiert nichts. Dann steht oben links auch das Feld „Ort“, in dem du mit zwei Zahlen wie 979 / −183 und „Hin“ direkt dorthin springst; setzt du einen Wegpunkt, stehen seine Zahlen schon darin. An der Maus stehen die Koordinaten des Ortes darunter, und alle findbaren Orte und Ruinen stehen auf der Karte, die noch nicht entdeckten rot geschrieben und mit Zettel samt Koordinaten",
                 performanceDisplayOffThen: "[Umschalt + P] Leistungsanzeige ein / aus, [P] misst dann, was am meisten Zeit kostet",
@@ -2793,9 +2784,9 @@
                 bottomLeftWalkAround: "[Joystick] links unten = umhergehen; ziehst du den Finger über den Rand hinaus, rennst du und schwimmst schneller, und der Rand leuchtet",
                 acrossScreenLookAround: "[Wischen] auf dem Bild = umsehen",
                 tapBottomChooseHand: "[Werkzeuggürtel] unten antippen = Hand / Werkzeug wählen; im Wasser wird das Werkzeug weggesteckt und an Land wieder ausgerüstet",
-                tapTwiceChooseParts: "[Hammer] zweimal antippen = Bauteile wählen; dann „Bauen“, „Drehen“ und „Fertig“ rechts",
+                tapTwiceChooseParts: "[Hammer] zweimal antippen oder [X] = Bauteile wählen; dann „Bauen“, „Drehen“ und „Fertig“ rechts",
                 buildInventoryLogbookTasks: "[Lederknöpfe] links, am Handy neben der Karte: bauen, Inventar, Logbuch (Aufgaben, Entdeckungen, Notizen)",
-                rightActionAlsoCast: "[Vier Knöpfe rechts], dieselben wie am Gamepad: [A] = springen, [B] = Aktion (auch Angel auswerfen/einholen und sammeln, was herumliegt), [X] = Auswahl, wenn hier mehreres möglich ist, [Y] = ducken, noch einmal = hinlegen; im Wasser taucht [Y] und [A] taucht auf. Beim Bauen, Klettern und Zielen wechselt ihre Bedeutung, sie steht immer dabei; was gerade nicht geht, ist blass. [Knopf mit den Punkten] = hinsetzen, essen und Fackel, alles auf denselben vier Knöpfen; [B] führt zurück. An einer Palme erntet [B] oben Kokosnüsse, an einem Apfelbaum schüttelt [B] unten den Stamm und erntet oben alle übrigen Äpfel, [Y] rutscht die Palme hinunter",
+                rightActionAlsoCast: "[Großer Knopf rechts] = das Werkzeug benutzen, das darauf zu sehen ist; gedrückt halten wiederholt die Arbeit, bei Bogen, Speer und Angel zielst du, solange du hältst, und schießt, wirfst oder wirfst aus, sobald du loslässt. [Vier Knöpfe daneben], dieselben wie am Gamepad: [A] = springen, [B] = interagieren und sammeln, was herumliegt; gibt es mehreres zu tun, steht die Auswahl auf den Knöpfen, [X] = Werkzeug umschalten (Schaufel, Hammer), [Y] = ducken, noch einmal = hinlegen; im Wasser taucht [Y] und [A] taucht auf. Beim Bauen, Klettern und Zielen wechselt ihre Bedeutung, sie steht immer dabei; was gerade nicht geht, ist blass. [Knopf mit den Punkten] = hinsetzen, essen und Fackel, alles auf denselben vier Knöpfen; [B] führt zurück. An einer Palme erntet [B] oben Kokosnüsse, an einem Apfelbaum schüttelt [B] unten den Stamm und erntet oben alle übrigen Äpfel, [Y] rutscht die Palme hinunter",
                 tapViewLargeTapping: "[Karte] antippen = groß ansehen; auf der großen Karte tippen setzt einen Wegpunkt, Marker antippen oder „Wegpunkt löschen“ entfernt ihn, nur mit Debug-Modus (Einstellungen) bringt dich „Hin“ neben dem Feld „Ort“ zum Testen direkt dorthin, ✕ schließt die Karte; Pfeil und Meterzahl oben zeigen den Weg",
                 topRightHelpGear: "[?] = diese Hilfe; du findest sie auch über den runden Knopf mit dem Fragezeichen am Rand jedes Dialogs, am Handy zum Beispiel nach einem Tipp auf das Zahnrad oben rechts",
                 goodKnow: "Gut zu wissen",
@@ -2805,7 +2796,7 @@
                 buildFurnace10Stone: "Einen Schmelzofen baust du aus 10 Stein und 2 Lehm (Hammer nötig, Taste B, Versorgung). Darin brennst du mit E Ziegel aus 2 Lehm und 1 Holz, 1 Holzkohle oder 1 Kohle (ergibt 2, mit Holzkohle 3) — Baustoff für Fundamente und Wände aus Stein bei den Bauteilen. Der Ofen glüht beim Brennen und bleibt eine Weile heiß.",
                 charcoalKiln8Wood: "In der Köhlerei (8 Holz, 4 Stein, 2 Lehm) verkohlt Holz langsam zu Holzkohle — der Meiler raucht dabei. In der Schmiede (8 Stein, 6 Holz, 4 Lehm) schmilzt du mit Holzkohle oder Kohle Eisenerz und Kupfererz zu Barren und schmiedest am Amboss Metallteile für Türen, Böden und Treppen aus Stein. Holz allein wird zum Schmelzen nicht heiß genug.",
                 buildSmokehouse6Stone: "Einen Räucherofen baust du aus 6 Stein, 6 Holz und 3 Lehm (Hammer nötig, Taste B, Versorgung). In seiner Räucherkammer hängst du mit E je 2 rohe Fische, 2-mal rohes Fleisch oder 2 rohe Krebse über 1 Holz oder 1 Holzkohle in den Rauch — bleib in der Nähe, bis es fertig ist. Geräuchertes macht deutlich satter als Rohes und lässt sich im Schrank als Vorrat einlagern. Beim Räuchern steigt Rauch aus dem Schornstein und die Feuerstelle glüht.",
-                weaveFishTrap4: "Eine Fischreuse flechtest du aus 4 Ästen und 4 Schilf (Taste B, Versorgung) und legst sie im Flachwasser von Meer, Fluss oder See aus — im Inventar oder mit leerer Hand und E, wenn du aufs Wasser schaust. Sie fängt von selbst Fische und im Meer auch Krebse, am besten dort, wo du Fische siehst; Schwimmer und Stange markieren die Stelle, auch auf der Karte. Mit E leerst du sie, mit G reparierst du das Geflecht (2 Schilf, 1 Ast) oder packst sie wieder ein. Nach einigen Leerungen ist sie abgenutzt und fängt nichts mehr, bis du sie reparierst.",
+                weaveFishTrap4: "Eine Fischreuse flechtest du aus 4 Ästen und 4 Schilf (Taste B, Versorgung) und legst sie im Flachwasser von Meer, Fluss oder See aus — im Inventar oder mit leerer Hand und E, wenn du aufs Wasser schaust. Sie fängt von selbst Fische und im Meer auch Krebse, am besten dort, wo du Fische siehst; Schwimmer und Stange markieren die Stelle, auch auf der Karte. Mit F leerst du sie, mit E reparierst du das Geflecht (2 Schilf, 1 Ast) oder packst sie wieder ein. Nach einigen Leerungen ist sie abgenutzt und fängt nichts mehr, bis du sie reparierst.",
                 buildSaltPan6: "Eine Salzsiedepfanne baust du aus 6 Stein, 4 Lehm und 2 Holz (Hammer nötig, Taste B, Versorgung) — nahe am Meer, denn gesiedet wird Meerwasser: Mit E kochst du es über 1 Holz oder 1 Holzkohle zu 2 Salz ein, bleib in der Nähe, bis es fertig ist. Mit 1 Salz salzt du 2 Fische oder 2-mal rohes Fleisch; gesalzen macht es deutlich satter als roh und hält als Vorrat im Schrank, macht aber durstig.",
                 grind3GrainInto: "Aus 3 Körnern mahlst du Mehl (Taste B, Versorgung); am Lagerfeuer backst du aus 2 Mehl ein Brot — bleib in der Nähe, bis es fertig ist. Brot macht richtig satt und lässt sich im Schrank als Vorrat einlagern.",
                 palmsOnlyGrowBeach: "Palmen wachsen nur am Strand, Kokosnüsse liegen direkt unter ihnen. Schwammerl wachsen nur im dichten Wald — der rote Fliegenpilz ist giftig!",

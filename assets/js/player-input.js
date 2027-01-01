@@ -19,9 +19,9 @@
             holdState, holdPress, holdRelease, armHold, clamp, camera, renderer, isBound, gameSettings, atmosphere, hungerBy, updateChunkVisibility, refreshLocalGround, player, steerBy, places, S, parts,
             TOOLS, TOOL_ORDER, initAudio, noiseBurst, sfx, toggleHelp, captureBinding, toggleSettings, toggleInventory, toggleLogbook,
             costText, inDeepWater, equipTool, toast, pickBuildEntry, runBuildEntry, stopPlacing, takeTool, drawMinimap, toggleMap, zoomMap, mapClick, teleportToWaypoint, teleportTo,
-            refreshHUD, bowAim, bowDrawing, cancelBowDraw,
-            canAim, startAim, releaseClick, workAct, releaseAim, closeFind, findOpen, toggleTorch, endFishing,
-            MOVES, toggleBuild, closeStorage, footing, choiceMenuOpen, openActionMenu, closeChoiceMenu, interact, collect, startGame, togglePerf, openRestartDialog,
+            refreshHUD, aim, isAiming, cancelAim,
+            canAim, startAim, releaseClick, workAct, releaseAim, tilt, closeFind, findOpen, toggleTorch, endFishing,
+            MOVES, toggleBuild, closeStorage, footing, choiceMenuOpen, switchMode, closeChoiceMenu, pressKey, collect, startGame, togglePerf, openRestartDialog,
             closeRestartDialog, vesselAction, toggleRest, standUp
         } = game;
         const $ = function (id) {
@@ -150,8 +150,8 @@
             if (S.mode !== "playing") {
                 return;
             }
-            if (e.code === "Escape" && typeof bowAim !== "undefined" && bowDrawing()) {
-                cancelBowDraw();
+            if (e.code === "Escape" && isAiming()) {
+                cancelAim();
                 return;
             }
             if (findOpen()) {
@@ -197,12 +197,12 @@
             if (S.buildOpen && (isBound("interact", e.code) || e.code === "Enter")) {
                 e.preventDefault(); runBuildEntry();
             } else if (isBound("interact", e.code)) {
-                holdPress("key"); interact(); armHold();
+                holdPress("key"); pressKey(); armHold();
             } else if (isBound("collect", e.code)) {
                 /* Collecting has its own key (F), apart from interacting (E). */
                 holdPress("collectKey"); collect(); armHold();
             } else if (isBound("choice", e.code)) {
-                openActionMenu();
+                switchMode();
             } else if (isBound("drink", e.code)) {
                 if (parts.chosen) {
                     parts.turn();
@@ -261,8 +261,7 @@
             if (isBound("collect", e.code)) {
                 holdRelease("collectKey");
             }
-            if (isBound("interact", e.code) && typeof bowAim !== "undefined" &&
-          bowDrawing() && bowAim.source === "key") {
+            if (isBound("interact", e.code) && isAiming() && aim.source === "key") {
                 releaseAim();
             }
         });
@@ -271,9 +270,7 @@
             keys = {};
             endPress();
             InselAdventure.HoldAction.releaseAll(holdState);
-            if (typeof bowAim !== "undefined") {
-                cancelBowDraw(true);
-            }
+            cancelAim(true);
         });
 
         /* ================= Crouching and lying ================= */
@@ -297,9 +294,7 @@
                 game.playerAction = null;
             }
             if (want === 2) {
-                endFishing(); if (typeof bowAim !== "undefined") {
-                    cancelBowDraw(true);
-                }
+                endFishing(); cancelAim(true);
             }
             stance.set(want);
             noiseBurst(0.12, 700, 0.05);
@@ -335,9 +330,7 @@
         }
 
         function jump() {
-            if (typeof bowAim !== "undefined") {
-                cancelBowDraw(true);
-            }
+            cancelAim(true);
             if (game.climbing.climb || S.skid) {
                 return;
             }
@@ -397,10 +390,10 @@
             if (dx) {
                 turnToView = true;
             }
-            /* Aiming bow or spear: up/down raises and lowers the shot along
+            /* Aiming bow, spear or rod: up/down raises and lowers the shot along
                its white line; the camera stays behind the figure. */
-            if (typeof bowAim !== "undefined" && bowDrawing()) {
-                bowAim.elevation = clamp(bowAim.elevation - dy * MOUSE.tilt, -0.6, 1.0);
+            if (isAiming()) {
+                tilt(-dy * MOUSE.tilt);
                 return;
             }
             const eyes = game.ownEyes.on;
@@ -480,13 +473,12 @@
         }
         /* mousedown, unlike pointerdown, also comes while another button is held. */
         cvs.addEventListener("mousedown", function (e) {
-            if (typeof bowAim !== "undefined" && bowDrawing() && e.button === 2) {
-                cancelBowDraw();
+            if (isAiming() && e.button === 2) {
+                cancelAim();
                 return;
             }
-            if (e.button === 0 && lastPointer === "mouse" && typeof bowAim !== "undefined" &&
-          canAim(S.tools.equipped) &&
-          !(S.nearAction && S.nearAction.kind === "thrustSpear")) {
+            if (e.button === 0 && lastPointer === "mouse" && canAim(S.tools.equipped) &&
+          !(S.toolAction && S.toolAction.kind === "thrustSpear")) {
                 setInputMode("mouseLook");
                 startAim(S.tools.equipped, "mouse");
                 return;
@@ -505,8 +497,7 @@
             }
         });
         document.addEventListener("mouseup", function (e) {
-            if (e.button === 0 && typeof bowAim !== "undefined" &&
-          bowDrawing() && bowAim.source === "mouse") {
+            if (e.button === 0 && isAiming() && aim.source === "mouse") {
                 releaseClick();
             }
             if (e.button !== 0) {
@@ -525,8 +516,8 @@
                 /* Taken by Esc, or by another window, which has the focus then. */
                 if (mouseWanted && document.hasFocus()) {
                     mouseLostAt = performance.now();
-                    if (typeof bowAim !== "undefined" && bowDrawing()) {
-                        cancelBowDraw();
+                    if (isAiming()) {
+                        cancelAim();
                     } else {
                         stepBack();
                     }
@@ -615,7 +606,7 @@
         /* What A, B, X and Y do, on the screen and on a gamepad: four-buttons.js. */
         const four = InselAdventure.FourButtons.create(Object.create(game, Object.getOwnPropertyDescriptors({ jump, lowerStance, stance })));
         /* Gamepad: left stick and the pad walk, right stick looks, A, B, X and Y are the
-           buttons of the screen, LT runs while it is held, RT aims, LB/RB cycle the tools, Select
+           buttons of the screen, LT runs while it is held, RT uses the tool, LB/RB cycle the tools, Select
            opens the map, the left stick pressed is "…", Start is Esc.
            Any gamepad activity switches to autofocus, like keys and touch. */
         const padVec = { x: 0, y: 0 };
@@ -687,20 +678,12 @@
                 look(rx * dt * 430, ry * dt * 300);
                 chase.looked();
             }
-            if (typeof bowAim !== "undefined" && pressed[7] && !bowDrawing() &&
-          canAim(S.tools.equipped) &&
-          !(S.nearAction && S.nearAction.kind === "thrustSpear")) {
-                startAim(S.tools.equipped, "pad");
-            } else if (typeof bowAim !== "undefined" && !pressed[7] && bowDrawing() &&
-          bowAim.source === "pad") {
-                releaseAim();
-            }
             padRuns = !!pressed[PAD.run];
             if (tapped(PAD.more)) {
                 four.turnPage();
             }
             InselAdventure.FourButtons.PLACES.forEach(function (/** @type {string} */ place) {
-                const button = PAD.four[place];
+                const button = PAD.four[place] ?? PAD[place];
                 if (tapped(button)) {
                     four.press(place, "padKey");
                 } else if (!pressed[button]) {
@@ -878,7 +861,11 @@
             },
             /** What turns the camera along behind the figure, or null: only with the gamepad, not while aiming or through the own eyes. */
             get chase() {
-                return steering === "gamepad" && !bowDrawing() && !(bowAim && bowAim.watching > 0) && !game.ownEyes.on && !game.ownEyes.wanted ? chase : null;
+                return steering === "gamepad" && !isAiming() && !(aim && aim.watching > 0) && !game.ownEyes.on && !game.ownEyes.wanted ? chase : null;
+            },
+            /** Does a choice stand on the four buttons? Only under the fingers; a gamepad goes through the leather panel. */
+            get choiceOnFour() {
+                return steering !== "gamepad" && window.matchMedia("(pointer: coarse)").matches;
             },
             /** Are the four buttons on the screen? The same condition as in the styles of index.html. */
             get fourShown() {

@@ -185,9 +185,9 @@ test("rock-face mining: detection, yield, exhaustion, regeneration", () => {
 
 test("hunting is wired up", () => {
     const app = require("./app-source.js").appSource;
-    assert.match(app, /function startBowDraw/, "bow draw in first person");
-    assert.match(app, /function releaseBowDraw/, "bow release along the marker");
-    assert.match(app, /function cancelBowDraw/, "bow can be lowered");
+    assert.match(app, /function startAim/, "bow draw in first person");
+    assert.match(app, /function releaseAim/, "bow release along the marker");
+    assert.match(app, /function cancelAim/, "bow can be lowered");
     assert.match(app, /function retrieveArrow/, "stuck arrows come back");
     assert.match(app, /function thrustSpear/, "spear thrust");
     assert.match(app, /function retrieveSpear/, "spear retrieve");

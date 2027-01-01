@@ -38,22 +38,22 @@
         }
         let aimDotState = "";
         function updateAimDot() {
-            /* While bow or spear is held, a ring in the middle fills with
+            /* While bow, spear or rod is held, a ring in the middle fills with
                the draw/wind-up power; the white dots in the world, not this
                ring, show where the shot will land. */
-            const aiming = game.hunting && game.hunting.bowAim.draw.drawing &&
+            const aiming = game.ranged && game.ranged.aim.draw.drawing &&
         game.S && game.S.mode === "playing";
             const show = inputMode === "mouse" && game.S && game.S.mode === "playing" && !game.S.sleeping &&
         !document.body.classList.contains("dialogOpen");
-            const valid = show && !!(game.S.nearAction && InselAdventure.ActionSector.inForward(
-                game.S.px, game.S.pz, controlHeading(), game.S.nearAction.x, game.S.nearAction.z));
+            const valid = show && [game.S.toolAction, game.S.nearAction].some((one) => !!one && InselAdventure.ActionSector.inForward(
+                game.S.px, game.S.pz, controlHeading(), one.x, one.z));
             const state = aiming ? "show bow" : show ? (valid ? "show valid" : "show") : "";
             if (state !== aimDotState) {
                 aimDotState = state; $("aimDot").className = state;
             }
             if (aiming) {
                 $("aimDot").style.setProperty("--draw",
-                    game.hunting.bowAim.draw.power.toFixed(3));
+                    game.ranged.aim.draw.power.toFixed(3));
             }
         }
         const focusMarker = new THREE.Mesh(new THREE.CircleGeometry(0.11, 20),
@@ -231,7 +231,7 @@
                     ctx.stone = true;
                 }
             }
-            if (targets.indexOf("water") >= 0 && game.angling.castSpot()) {
+            if (targets.indexOf("water") >= 0 && game.angling.waterAhead()) {
                 ctx.water = true;
             }
             if (targets.indexOf("animal") >= 0) {
@@ -257,7 +257,7 @@
         function updateActionSector(act, windfall) {
             const tool = game.S.tools.equipped;
             const dialogOpen = document.body.classList.contains("dialogOpen");
-            if (game.hunting && game.hunting.bowAim.draw.drawing) {
+            if (game.ranged && game.ranged.aim.draw.drawing) {
                 hideActionSector(); return;
             }
             if (!InselAdventure.ActionSector.DRAWN || !InselAdventure.ActionSector.shown({

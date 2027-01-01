@@ -21,9 +21,9 @@ function fakeGame(state, own = {}) {
     const game = { S, controlHeading: () => 0, noiseBurst() {}, toast: (text) => calls.push(["toast", text]), equipTool: (tool) => calls.push(["equip", tool]) };
     const fixed = {
         menus: { choiceMenuOpen: () => false }, storage: { openCabinet: null }, climbing: { climb: null }, fields: { tallGrassAhead: () => null },
-        hunting: { thrownSpear: null }, pits: { shovelMode: 0 }, building: { siting: null }, work: { actionBusy: () => false, playerAction: null }
+        hunting: { thrownSpear: null }, angling: { fishing: { phase: "idle" } }, pits: { shovelMode: 0 }, building: { siting: null }, work: { actionBusy: () => false, playerAction: null }
     };
-    for (const name of ["crafting", "buildMenu", "building", "placing", "hunting", "gathering", "apples", "finds", "angling", "mining", "storage", "felling",
+    for (const name of ["crafting", "buildMenu", "building", "placing", "hunting", "ranged", "gathering", "apples", "finds", "angling", "mining", "storage", "felling",
         "fields", "treeWork", "pits", "home", "menus", "sleeping", "work", "mineCart", "drinking", "resting", "climbing"]) {
         game[name] = part(name, Object.assign({}, fixed[name], own[name]));
     }
@@ -60,7 +60,7 @@ test("E does what the prompt says, with what it is about", () => {
         const g = fakeGame({ nearAction: act, ...state }); g.actions.interact(source); return g.calls;
     };
     assert.deepEqual(run({ kind: "chop", tree: "oak" }), [["treeWork.chopTree", "oak"]]);
-    assert.deepEqual(run({ kind: "shoot" }, {}, "mouse"), [["hunting.startBowDraw", "mouse"]]);
+    assert.deepEqual(run({ kind: "shoot" }, {}, "mouse"), [["ranged.holdAim", "mouse"]]);
     assert.deepEqual(run({ kind: "equip", tool: "saw" }), [["equip", "saw"]]);
     assert.deepEqual(run({ kind: "info", info: "Zu tief" }), [["toast", "Zu tief"]]);
     assert.deepEqual(run({ kind: "chop", tree: "oak" }, { sleeping: true }), []);
@@ -77,13 +77,13 @@ test("a workshop with one product makes it, with several it opens the book", () 
 });
 
 test("with nothing in front the tool in hand is used", () => {
-    const use = (tool, own, state) => {
-        const g = fakeGame({ tools: { equipped: tool, [tool]: true }, ...state }, own); g.actions.interact(); return g.calls.map((call) => call[0]);
+    const use = (/** @type {string} */ tool, /** @type {any} */ own = {}, /** @type {any} */ state = {}) => {
+        const g = fakeGame({ tools: { equipped: tool, [tool]: true }, ...state }, own); g.actions.use(); return g.calls.map((/** @type {any[]} */ call) => call[0]);
     };
     assert.deepEqual(use("shovel"), ["pits.digHole"]);
     assert.deepEqual(use("shovel", { pits: { shovelMode: 1 } }), ["pits.digTrench"]);
-    assert.deepEqual(use("rod"), ["angling.startCast"]);
-    assert.deepEqual(use("spear"), ["hunting.startBowDraw"]);
+    assert.deepEqual(use("rod"), ["ranged.holdAim"]);
+    assert.deepEqual(use("spear"), ["ranged.holdAim"]);
     assert.deepEqual(use("spear", { hunting: { thrownSpear: {} } }), ["work.beginAction"], "the spear is gone: an empty swing");
     assert.deepEqual(use("scythe", { fields: { tallGrassAhead: () => "spot" } }), ["fields.cutTallGrass"]);
     assert.deepEqual(use("axe"), ["work.beginAction"]);
@@ -100,7 +100,7 @@ test("with nothing in front the tool in hand is used", () => {
 
 test("the work carries its kind, so holding E repeats it", () => {
     const work = { playerAction: {} };
-    fakeGame({ tools: { equipped: "trowel", trowel: true } }, { work }).actions.interact();
+    fakeGame({ tools: { equipped: "trowel", trowel: true } }, { work }).actions.use();
     assert.equal(work.playerAction.kind, "trowelDig");
 });
 
@@ -132,7 +132,7 @@ test("collecting and interacting are separate: E never collects, F never interac
             assert.equal(f.calls[0][1], call[1], act.kind);
         }
     }
-    for (const act of [{ kind: "chop", tree: "oak" }, { kind: "cabinet", cabinet: "box" },
+    for (const act of [{ kind: "climb", spot: "oak" }, { kind: "cabinet", cabinet: "box" },
         { kind: "door", door: "door" }, { kind: "sleep", spot: "bed" },
         { kind: "shakeApples", tree: "apple" }, { kind: "harvest", hole: "hole" },
         { kind: "fishTrap", trap: "trap", trapTotal: 0 },
@@ -150,12 +150,38 @@ test("collecting and interacting are separate: E never collects, F never interac
     assert.deepEqual(none.calls, []);
 });
 
-test("a stone pile under the hammer is smashed with E and collected with F", () => {
-    const act = { kind: "smashStonePile", node: "stones" };
-    const e = fakeGame({ nearAction: act });
-    e.actions.interact();
-    assert.deepEqual(e.calls, [["gathering.smashStonePile", "stones"]]);
-    const f = fakeGame({ nearAction: act });
+test("the tool and the world each have their own verb", () => {
+    const state = { tools: { equipped: "axe", axe: true }, toolAction: { kind: "chop", tree: "oak" }, nearAction: { kind: "door", door: "door" } };
+    const run = (/** @type {"use" | "interact" | "pressKey"} */ verb, /** @type {any} */ more = {}) => {
+        const g = fakeGame({ ...state, ...more }); g.actions[verb](); return g.calls.map((/** @type {any[]} */ call) => call[0]).join();
+    };
+    assert.equal(run("use"), "treeWork.chopTree");
+    assert.equal(run("interact"), "building.toggleDoor");
+    assert.equal(run("interact", { nearAction: null }), "", "B never swings the tool");
+    assert.equal(run("use", { tools: { equipped: "hand" }, toolAction: null }), "building.toggleDoor", "the empty hand does what E does");
+});
+
+test("the key E is for the world, and for the tool where the world has nothing for it", () => {
+    const press = (/** @type {any} */ nearAction, /** @type {any} */ toolAction) => {
+        const g = fakeGame({ tools: { equipped: "axe", axe: true }, nearAction, toolAction }); g.actions.pressKey(); return g.calls.map((/** @type {any[]} */ call) => call[0]).join();
+    };
+    const chop = { kind: "chop", tree: "oak" }, cast = { kind: "cast" };
+    assert.equal(press({ kind: "choose" }, chop), "menus.openActionMenu");
+    assert.equal(press(null, chop), "treeWork.chopTree");
+    assert.equal(press({ kind: "equip", tool: "hammer" }, chop), "treeWork.chopTree", "taking another tool has to wait");
+    assert.equal(press({ kind: "collect", node: "wood" }, chop), "treeWork.chopTree", "collecting is F");
+    assert.equal(press({ kind: "collect", node: "wood" }, null), "", "and nothing swings at what lies there");
+    assert.equal(press({ kind: "drink" }, chop), "drinking.drinkDirect");
+    assert.equal(press({ kind: "drink" }, cast), "ranged.holdAim", "at the water the line goes first");
+    assert.equal(press(null, null), "work.beginAction");
+});
+
+test("a stone pile under the hammer is smashed with the tool and collected with F", () => {
+    const state = { tools: { equipped: "hammer", hammer: true }, toolAction: { kind: "smashStonePile", node: "stones" }, nearAction: { kind: "collect", node: "stones" } };
+    const tool = fakeGame(state);
+    tool.actions.use();
+    assert.deepEqual(tool.calls, [["gathering.smashStonePile", "stones"]]);
+    const f = fakeGame(state);
     f.actions.collect();
     assert.deepEqual(f.calls, [["gathering.collect", "stones"]]);
 });

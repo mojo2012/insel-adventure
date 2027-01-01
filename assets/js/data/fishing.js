@@ -16,9 +16,10 @@
     /* Fish within so many metres of the float or trap count. */
         seen: 6.5,
         rod: {
-            /* away: how far it is cast, best: preferably; depth: at least; bank: highest stand over the water; leave: walking
-               so far away reels in; coast: 1 is the shore line, less is inland; lake, river, stream: metres to one. */
-            cast: { away: [5, 16], best: 10.5, depth: 0.55, bank: 7.5, leave: 4.5, coast: 0.90, lake: 42, river: 26, stream: 14 },
+            /* How far it flies is with the rod, assets/js/tools/rod.js. ahead: the prompt names water from so near to so far;
+               depth: at least; bank: highest stand over the water; leave: walking so far away reels in; joins: seconds until
+               the float, coming from the tip of the rod, is on the path of the white dots. */
+            cast: { ahead: [4, 16], depth: 0.55, bank: 7.5, leave: 4.5, joins: 0.3 },
             /* Seconds until a fish may bite: after the cast, after a try in vain, after a missed bite. */
             wait: { first: [2.6, 5.0], again: [2.8, 5.4], missed: [3, 5.5] },
             /* Seconds to reel in. */

@@ -25,19 +25,20 @@ test("no touch button of its own for any action", () => {
 test("the prompt names the bound keys", () => {
     const prompt = read("assets/js/interaction-prompt.js");
     assert.ok(!prompt.includes('$("btnCollect")'));
-    assert.ok(prompt.includes('boundCode("collect")'));
-    assert.ok(prompt.includes('boundCode("interact")'));
+    for (const id of ["interact", "collect", "choice"]) {
+        assert.ok(prompt.includes(`label("${id}")`), id);
+    }
     assert.ok(prompt.includes("fourButtons.notes"), "or the four buttons");
 });
 
 test("the choice menu no longer collects", () => {
     const menu = read("assets/js/action-menu.js");
-    assert.ok(!menu.includes("collect(node)"), "no collecting a node from G");
+    assert.ok(!menu.includes("collect(node)"), "no collecting a node from the choice");
 });
 
-test("holding F repeats through collect, holding E through interact", () => {
+test("holding repeats through the verb of the work", () => {
     const work = read("assets/js/work-moves.js");
-    assert.ok(work.includes("game.actions.isCollect(S.nearAction)"));
+    assert.ok(work.includes("game.actions.isCollect(now)"));
     assert.ok(work.includes("game.actions.collect(source)"));
-    assert.ok(work.includes("repeatAct(holdState.sources.mouse"));
+    assert.ok(work.includes("repeatAct(kind, holdState.sources.mouse"));
 });

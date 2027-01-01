@@ -133,15 +133,15 @@ test("aiming never takes the camera into the figure's eyes", () => {
     const fs = require("node:fs");
     const path = require("node:path");
     const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
-    for (const file of ["assets/js/player-view.js", "assets/js/hunting-actions.js",
+    for (const file of ["assets/js/player-view.js", "assets/js/ranged.js",
         "assets/js/player-input.js", "assets/js/aim-view.js"]) {
-        assert.ok(!read(file).includes("bowAim.share"), file + " still blends to first person");
+        assert.ok(!read(file).includes("aim.share"), file + " still blends to first person");
     }
     assert.ok(!read("assets/js/hunting-actions.js").includes("buildBowView"));
     // The white line and its impact ring are drawn while aiming.
-    const hunting = read("assets/js/hunting-actions.js");
-    assert.ok(hunting.includes("trajLine") && hunting.includes("impactMark"));
-    assert.ok(hunting.includes("thrustSpear"));
+    const ranged = read("assets/js/ranged.js");
+    assert.ok(ranged.includes("trajLine") && ranged.includes("impactMark"));
+    assert.ok(read("assets/js/hunting-actions.js").includes("thrustSpear"));
 });
 
 test("a shot carries only so far: bow about 70 m, spear about 30 m", () => {
@@ -176,14 +176,15 @@ test("the spent shot falls and cannot hit, the dots are capped too", () => {
     const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
     const hunting = read("assets/js/hunting-actions.js");
     // Trajectory preview and real projectile share the same range.
-    assert.ok(hunting.includes("flightStop, bowAim.weapon.settings.range)"));
+    const ranged = read("assets/js/ranged.js");
+    assert.ok(ranged.includes("stopAt(skill, p), skill.settings.range)"));
     assert.ok(hunting.includes("range: weaponOf(kind).settings.range"));
     assert.ok(hunting.includes("p.spent = true"));
     assert.ok(hunting.includes("if (!p.remote && !p.spent)"),
         "a spent shot hits no game");
     // Dots, not a ribbon line.
-    assert.ok(hunting.includes("THREE.Points"), "flight shown as dots");
-    assert.ok(!hunting.includes("TRAJ_MAX * 2 * 3"), "no ribbon geometry left");
+    assert.ok(ranged.includes("THREE.Points"), "flight shown as dots");
+    assert.ok(!ranged.includes("TRAJ_MAX * 2 * 3"), "no ribbon geometry left");
 });
 
 test("aiming slides the camera over the shoulder, easing both ways", () => {
@@ -192,7 +193,7 @@ test("aiming slides the camera over the shoulder, easing both ways", () => {
     const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
     const view = read("assets/js/player-view.js");
     assert.ok(view.includes("aimSide"), "side blend exists");
-    assert.ok(view.includes("hunting.bowAim.draw.drawing"),
+    assert.ok(view.includes("ranged.aim.draw.drawing"),
         "drawing drives the side camera");
     assert.ok(view.includes("dt / AIMING.in") && view.includes("dt / AIMING.out"),
         "eases in and back out");
@@ -200,14 +201,47 @@ test("aiming slides the camera over the shoulder, easing both ways", () => {
     assert.ok(view.includes("rx * AIMING.right"), "camera stands beside the figure");
     assert.ok(view.includes("groundSight(eyeY2"), "slope collision for the side camera");
     // Still never first person.
-    assert.ok(!view.includes("bowAim.share"));
+    assert.ok(!view.includes("aim.share"));
 });
 
 test("after the shot the camera stays at the side for two seconds, after giving up it does not", () => {
     const read = (/** @type {string} */ f) => require("node:fs").readFileSync(__dirname + "/../" + f, "utf8");
-    const shots = read("assets/js/hunting-actions.js"), view = read("assets/js/player-view.js");
+    const shots = read("assets/js/ranged.js"), view = read("assets/js/player-view.js");
     assert.match(read("assets/js/data/camera.js"), /watches: 2 /);
-    assert.equal(shots.split("bowAim.watching = ").length, 2, "only a shot starts it");
-    assert.match(shots.slice(shots.indexOf("function releaseAim")), /bowAim\.watching = [\s\S]*?launchProjectile/);
+    assert.equal(shots.split("aim.watching = ").length, 2, "only a shot starts it");
+    assert.match(shots.slice(shots.indexOf("function releaseAim")), /aim\.watching = [\s\S]*?loosed/);
     assert.match(view, /const aiming = !slowOrbit && overShoulder\(\)/);
+});
+
+test("every tool that flies is aimed the same way and says itself what happens", () => {
+    const { ToolAbilities: { Aimed, CastsLine }, Tools: all } = /** @type {any} */ (globalThis).InselAdventure;
+    assert.deepEqual(all.able(Aimed).map((/** @type {any} */ skill) => skill.tool).sort(), ["bow", "rod", "spear"]);
+    const /** @type {any[]} */ done = [];
+    const game = {
+        S: { inv: { arrow: 1 } }, tire: () => {}, refreshToolVisibility: () => {}, ranged: { swing: () => {} },
+        hunting: { thrownSpear: null, animalAt: () => null, launch: (/** @type {any} */ w) => ({ kind: w.missile, at: done.push(w.tool) }) },
+        angling: { fishing: { phase: "idle" }, fishable: (/** @type {number} */ x) => x > 5, cast: (/** @type {any} */ w) => done.push(w.tool) }
+    };
+    const skill = (/** @type {string} */ id) => all.skill(id, Aimed);
+    for (const id of ["bow", "spear", "rod"]) {
+        assert.equal(skill(id).lacks(game), "", id);
+        assert.equal(skill(id).away(game), false, id);
+        assert.equal(skill(id).use(game), skill(id).action, id);
+        skill(id).loosed(game, {});
+    }
+    assert.deepEqual(done, ["bow", "spear", "rod"]);
+    assert.ok(skill("bow").lacks(game), "the last arrow is gone");
+    assert.equal(skill("spear").away(game), true, "it has to be picked up first");
+    game.angling.fishing.phase = "waiting";
+    assert.equal(skill("rod").use(game), null, "the line is out");
+    const rod = all.skill("rod", CastsLine), lands = (/** @type {string} */ hit, /** @type {number} */ x) => rod.lands(game, { hit, impact: { x, z: 0 } });
+    assert.deepEqual([lands("water", 9), lands("water", 1), lands("ground", 9)], [true, false, false]);
+});
+
+test("a cast reaches from the bank to far out, by how long it is held", () => {
+    const { ToolAbilities: { Aimed }, Tools: all } = /** @type {any} */ (globalThis).InselAdventure, rod = all.settings("rod", Aimed);
+    const reach = (/** @type {number} */ power) => BowAim.trajectory({ x: 0, y: 1.6, z: 0 }, BowAim.velocity(rod, Math.PI, -rod.raise, power),
+        (/** @type {any} */ p) => (p.y <= 0 ? "water" : null), rod.range).impact.z;
+    assert.ok(reach(BowAim.powerAt(0)) < 9, "a tap " + reach(BowAim.powerAt(0)));
+    assert.ok(reach(1) > 11 && reach(1) < 20, "fully drawn " + reach(1));
 });
