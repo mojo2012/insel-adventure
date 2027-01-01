@@ -114,8 +114,11 @@
            explains itself: hover or focus shows name, key and short use on
            the tooltip slip, a touch long-press does the same without
            equipping, and title/aria-label carry the same words. */
+        /** @type {Record<string, HTMLElement>} */
         const toolSlots = {};
+        /** @type {HTMLElement | null} */
         let handSlot = null;
+        let shownTool = "";
         function toolKey(type) {
             const idx = TOOL_ORDER.indexOf(type);
             return idx < 9 ? phrase("inventoryPanel.keyIdx", { idx: idx + 1 }) : phrase("inventoryPanel.keySwitchThroughInventory");
@@ -156,22 +159,57 @@
             });
             return InselAdventure.Tips.longPress(el, show);
         }
+        /** On a touch screen the belt is folded up to the tool in the hand. */
+        function beltFolds() {
+            return global.matchMedia("(pointer: coarse)").matches;
+        }
+        /** @param {boolean} open */
+        function openBelt(open) {
+            $("toolbelt").classList.toggle("open", open);
+            if (open) {
+                showEquipped();
+            }
+        }
+        /** The belt scrolls to the tool in the hand. */
+        function showEquipped() {
+            const el = S.tools.equipped === "hand" ? handSlot : toolSlots[S.tools.equipped];
+            if (el && el.scrollIntoView) {
+                el.scrollIntoView({ block: "nearest", inline: "center" });
+            }
+        }
+        /** What a tap on a slot does: the folded belt opens, the open one takes the tool and folds up again.
+         * @param {() => boolean} swallow @param {() => void} take */
+        function slotTap(swallow, take) {
+            return function () {
+                if (swallow()) {
+                    return;
+                }
+                InselAdventure.Tips.hide();
+                initAudio();
+                if (beltFolds() && !$("toolbelt").classList.contains("open")) {
+                    openBelt(true);
+                    return;
+                }
+                openBelt(false);
+                take();
+            };
+        }
         (function buildToolBelt() {
             const belt = $("toolbelt");
+            document.addEventListener("pointerdown", function (/** @type {any} */ e) {
+                if (!belt.contains(e.target)) {
+                    openBelt(false);
+                }
+            }, true);
             const hb = document.createElement("button");
             hb.type = "button";
             hb.className = "toolSlot";
             hb.id = "tool-hand";
             hb.innerHTML = '<span class="tkey">0</span>' + ICONS.hand;
             const swallowHand = attachToolTip(hb, "hand");
-            hb.addEventListener("click", function () {
-                if (swallowHand()) {
-                    return;
-                }
-                InselAdventure.Tips.hide();
-                initAudio();
+            hb.addEventListener("click", slotTap(swallowHand, function () {
                 equipTool("hand", true);
-            });
+            }));
             belt.appendChild(hb);
             handSlot = hb;
             TOOL_ORDER.forEach(function (type, idx) {
@@ -181,19 +219,14 @@
                 b.id = "tool-" + type;
                 b.innerHTML = '<span class="tkey">' + (idx < 9 ? idx + 1 : "Q") + "</span>" + ICONS[type] + '<span class="modes"></span>';
                 const swallow = attachToolTip(b, type);
-                b.addEventListener("click", function () {
-                    if (swallow()) {
-                        return;
-                    }
-                    InselAdventure.Tips.hide();
-                    initAudio();
+                b.addEventListener("click", slotTap(swallow, function () {
                     if (S.tools[type]) {
                         game.building.takeTool(type);
                     } else {
                         game.buildMenu.openBuildTab("tools");
                         game.hud.toast(phrase("inventoryPanel.labelDontHaveYet", { label: TOOLS[type].label, cost: costText(TOOLS[type].cost) }));
                     }
-                });
+                }));
                 belt.appendChild(b);
                 toolSlots[type] = b;
             });
@@ -226,10 +259,12 @@
                 const tip = toolTip(type);
                 el.title = phrase("inventoryPanel.titleText", { title: tip.title, text: tip.text });
                 el.setAttribute("aria-label", el.title);
-                if (S.tools.equipped === type && el.scrollIntoView) {
-                    el.scrollIntoView({ block: "nearest", inline: "nearest" });
-                }
             });
+            /* Only when it changed: the belt must stay where a finger scrolls it. */
+            if (shownTool !== S.tools.equipped) {
+                shownTool = S.tools.equipped;
+                showEquipped();
+            }
         }
 
         /* ================= Inventory overlay + logbook + icon rail =================

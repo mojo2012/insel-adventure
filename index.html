@@ -155,6 +155,8 @@
   .toolSlot.locked { opacity: .45; }
   .toolSlot.locked svg { filter: grayscale(1); }
   .toolSlot:active { transform: scale(.95); }
+  /* For a finger the belt is folded up to the tool in the hand; a tap opens it (inventory-panel.js). */
+  @media (pointer: coarse) { #toolbelt:not(.open) .toolSlot:not(.equipped) { display: none; } }
 
   /* ---------- HUD: left icon rail (build / inventory / logbook) ---------- */
   #rail {
@@ -357,7 +359,7 @@
 
   /* ---------- joystick ---------- */
   #joy {
-    position: fixed; left: 18px; z-index: 6; width: 124px; height: 124px; border-radius: 50%;
+    position: fixed; left: 56px; z-index: 6; width: 124px; height: 124px; border-radius: 50%;
     bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 92px);
     background: rgba(10,32,38,.4); border: 1.5px solid rgba(255,255,255,.28);
     display: none; touch-action: none;
@@ -593,10 +595,11 @@
     #topBar { right: 124px; top: max(10px, env(safe-area-inset-top)); bottom: auto; }
     #rail { position: fixed; flex-direction: row; gap: 4px; right: 169px; top: max(10px, env(safe-area-inset-top)); }
     .railBtn, #btnSettings { width: 41px; height: 41px; min-height: 0; }
-    #joy { width: 104px; height: 104px; bottom: 60px; }
+    #joy { width: 104px; height: 104px; left: 60px; bottom: 72px; }
     #actions { bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 4px); }
     #chatBar { width: min(520px, calc(var(--W) - 380px)); }
-    #toolbelt { gap: 4px; padding: 4px; left: calc(50% - 46px); max-width: calc(var(--W) - 352px); }
+    /* Opened it fills the room between the joystick and the buttons. */
+    #toolbelt { gap: 4px; padding: 4px; left: calc(50% - 21px); max-width: calc(var(--W) - 402px); }
     .toolSlot { width: 42px; height: 42px; }
     .toolSlot svg { width: 26px; height: 26px; }
     #craftHome .craftQueue { display: none; }

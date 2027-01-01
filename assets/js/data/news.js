@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Neu", title: "Mehr Platz am Handy",
+            text: "Die Werkzeugleiste zeigt am Handy nur noch das Werkzeug in der Hand. Tippe sie an, dann wird sie breit: Wische nach links oder rechts und tippe ein Werkzeug an, danach klappt sie wieder zu. Der Joystick sitzt weiter innen, damit ihn der Daumen gut erreicht.",
+            en: { title: "More room on the phone",
+                text: "On a phone the tool belt now only shows the tool in your hand. Tap it and it opens wide: swipe left or right and tap a tool, then it folds up again. The joystick sits further in, where your thumb reaches it easily." } },
         { tag: "Neu", title: "Mit der Angel zielen",
             text: "Die Angel wirfst du jetzt aus wie den Speer: Halte die Taste fürs Werkzeug, die Kamera rückt zur Seite, und weiße Punkte zeigen, wo der Schwimmer landet. Je länger du hältst, desto weiter fliegt er, beim Loslassen wirfst du aus. Ist der Ring rot, ist das Wasser dort nicht tief genug. So triffst du genau die Stelle, an der die Fische stehen.",
             en: { title: "Aiming with the fishing rod",

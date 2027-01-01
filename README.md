@@ -961,7 +961,7 @@ shows the frame rate averaged over half-second windows.
 | Space | Jump; at walking pace you land on stones, stumps and lying trunks up to about 1.2 m, a sprint carries you across; in front of a ledge (up to about 2.9 m) you grab its edge and pull yourself up |
 
 On touch devices: virtual joystick (bottom left) to move, pulled beyond its rim to run (`joystick` in `data/display.js`), swipe to look
-around, tap the tool belt to equip hand/tools, use the icon rail beside the map
+around, tap the tool belt (folded up to the tool in the hand) to open it, swipe along it and tap hand/tools, use the icon rail beside the map
 for building, inventory and the plan panel, and the on-screen shortcut
 buttons (right) for jumping, the context action (which also collects), the choice and crouching;
 while swimming, extra "Tauchen"/"Auftauchen" buttons dive and rise, and

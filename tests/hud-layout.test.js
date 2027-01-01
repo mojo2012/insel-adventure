@@ -80,6 +80,16 @@ test("FPS and build info stack in the corner, clear of the tool belt", () => {
     assert.match(rule("#toolbelt"), /max-width: calc\(100vw - 240px\)/);
 });
 
+test("for a finger the belt is folded up to the tool in the hand, and opened it is clear of the joystick", () => {
+    assert.match(html, /@media \(pointer: coarse\) \{ #toolbelt:not\(\.open\) \.toolSlot:not\(\.equipped\) \{ display: none; \} \}/);
+    const phone = html.slice(html.indexOf("@media (max-height: 520px) and (min-width: 560px)"));
+    const joy = phone.match(/#joy \{ width: (\d+)px; height: \d+px; left: (\d+)px/);
+    const belt = phone.match(/#toolbelt \{[^}]*left: calc\(50% - (\d+)px\); max-width: calc\(var\(--W\) - (\d+)px\)/);
+    assert.ok(joy && belt);
+    /* Left edge of the belt at its widest: half of what it leaves free, moved by its offset. */
+    assert.ok(Number(belt[2]) / 2 - Number(belt[1]) >= Number(joy[1]) + Number(joy[2]), "belt beside the joystick");
+});
+
 test("centre messages keep reserved slots between the side panels", () => {
     const tops = ["#toast", "#saveNote"].map((id) => {
         const match = rule(id).match(/top: calc\(max\(12px, env\(safe-area-inset-top\)\) \+ (\d+)px\)/);
