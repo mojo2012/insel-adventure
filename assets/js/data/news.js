@@ -13,6 +13,14 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Steuerung", title: "Select öffnet die Karte",
+            text: "Am Gamepad öffnet und schließt jetzt Select (View) die Karte. Hinsetzen, Essen und Fackel erreichst du dafür, indem du den linken Stick drückst; damit blätterst du auch durch lange Auswahlen.",
+            en: { title: "Select opens the map",
+                text: "On a gamepad Select (View) now opens and closes the map. In return you reach sit down, eat and torch by pressing the left stick, which also turns the pages of a long choice." } },
+        { tag: "Verbessert", title: "Ladebildschirm mit Maß",
+            text: "Die Karte beim Laden wächst auf großen Bildschirmen nicht mehr bis an den Rand, sondern bleibt höchstens doppelt so breit wie das Startmenü. Auch in der Höhe lässt sie etwas vom Tisch frei.",
+            en: { title: "A loading screen of good measure",
+                text: "On large screens the map shown while loading no longer grows up to the edge, but stays at most twice as wide as the start menu. In height, too, it leaves some of the table free." } },
         { tag: "Behoben", title: "Bogen und Speer richtig halten",
             text: "Die Sehne des Bogens ist jetzt auf der Seite des Schützen, und beim Zielen wird sie sichtbar gespannt. Der Speer zeigt beim Ausholen nach vorn. Deine Figur steht dabei aufrecht, statt zu knien, und hält die Waffe so hoch, wie du zielst.",
             en: { title: "Holding bow and spear the right way",

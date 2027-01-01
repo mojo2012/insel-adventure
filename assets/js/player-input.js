@@ -614,8 +614,9 @@
 
         /* What A, B, X and Y do, on the screen and on a gamepad: four-buttons.js. */
         const four = InselAdventure.FourButtons.create(Object.create(game, Object.getOwnPropertyDescriptors({ jump, lowerStance, stance })));
-        /* Gamepad: left stick and the pad walk, right stick looks, A, B, X, Y and View are the
-           buttons of the screen, LT runs while it is held, RT aims, LB/RB cycle the tools, Start is Esc.
+        /* Gamepad: left stick and the pad walk, right stick looks, A, B, X and Y are the
+           buttons of the screen, LT runs while it is held, RT aims, LB/RB cycle the tools, Select
+           opens the map, the left stick pressed is "…", Start is Esc.
            Any gamepad activity switches to autofocus, like keys and touch. */
         const padVec = { x: 0, y: 0 };
         let padRuns = false, joyRuns = false;   // the trigger is held, the joystick is pulled beyond its rim
@@ -662,6 +663,9 @@
                closes what is open and otherwise opens the settings. */
             if (tapped(PAD.start)) {
                 pressEscape();
+            }
+            if (tapped(PAD.map) && S.mode === "playing" && !S.sleeping && !findOpen()) {
+                initAudio(); toggleMap();
             }
             /* The pad feeds the same vector as the left stick. */
             const x = clamp(lx + (pressed[PAD.right] ? 1 : 0) - (pressed[PAD.left] ? 1 : 0), -1, 1), y = clamp(ly + (pressed[PAD.down] ? 1 : 0) - (pressed[PAD.up] ? 1 : 0), -1, 1);
