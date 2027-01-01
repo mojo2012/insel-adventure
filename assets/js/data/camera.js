@@ -46,11 +46,10 @@
         mouse: { turn: 0.0052, tilt: 0.0042, calm: 0.05, quick: 0.012, many: 24, rest: 0.05,
             /* Slower than below (counts per second) one count turns only this share, faster than above all of it; over: seconds the pace is taken from. */
             fine: { share: 0.2, below: 80, above: 500, over: 0.08 } },
-        /* With the gamepad it turns along (chase-camera.js). curve: turned per second for each radian the stick points aside; about: pulled back so far
-           (radians from straight ahead) the figure turns about, until the stick is less than sideways again; hand: seconds
-           the camera stays as the right stick put it, before it turns along again; rate, most: how quickly the camera
-           comes behind the figure, and radians per second at most; there: near enough. */
-        chase: { curve: 1.1, about: 2.6, sideways: 2.0, hand: 3, rate: 6, most: 5, there: 0.01 },
+        /* With the gamepad it turns along (chase-camera.js). curve: turned per second (radians) with the stick fully aside; hand: seconds the camera
+           stays as the right stick put it; rest: seconds the figure stands before the camera comes behind it; rate, most: how quickly it
+           does, and radians per second at most; there: near enough. */
+        chase: { curve: 1.1, hand: 3, rest: 3, rate: 2, most: 1.5, there: 0.01 },
         menu: 0.12               // radians per second around the figure behind the menu
     };
     if (typeof module !== "undefined" && module.exports) {

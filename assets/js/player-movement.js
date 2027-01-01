@@ -284,9 +284,9 @@
             heading = null;
 
             if (ilen > WALK.least) {
-                let from = S.yaw;   // the direction the stick is meant from
+                const from = S.yaw;   // the direction the stick is meant from
                 if (input.chase) {
-                    ({ from, yaw: S.yaw } = input.chase.walk(dt, S.yaw, ix, iz));
+                    S.yaw = input.chase.walk(dt, S.yaw, ix);
                 }
                 const fwdX = -Math.sin(from), fwdZ = -Math.cos(from);
                 const rightX = Math.cos(from), rightZ = -Math.sin(from);
