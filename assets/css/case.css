@@ -32,6 +32,16 @@ body {
 :is(.dlg, .card) .hand { font-family: var(--serif); -webkit-text-stroke: 0; line-height: inherit; }
 :is(.dlg, .card) .inked { filter: none; }
 
+/* ---------- with a gamepad (pad-menu.js) ---------- */
+body .padAt { scroll-margin: 22px 0; outline: 3px solid #fff3cf !important; outline-offset: 1px !important; box-shadow: 0 0 0 1.5px #140a05, 0 0 14px 3px rgba(255,214,120,.75) !important; }
+:is(.buildCard, .invSlot).padAt { outline-offset: -3px !important; }
+#padHints {
+  position: fixed; z-index: 49; left: 50%; bottom: 0; transform: translateX(-50%); display: flex; gap: 16px; padding: 1px 14px; border-radius: 9px 9px 0 0; white-space: nowrap; pointer-events: none;
+  background: rgba(20,10,5,.85); color: #f0dcae; font: 700 13px/18px var(--serif);
+}
+#padHints[hidden] { display: none; }
+#padHints b { color: var(--gold); }
+
 /* ---------- the leather ---------- */
 .wide, .case, #minimap.expanded { position: relative; border: 0; background: var(--leather); background-size: auto, 460px; box-shadow: var(--edge); border-radius: 26px; }
 .wide::before, .case::before {

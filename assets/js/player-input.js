@@ -619,10 +619,16 @@
            Any gamepad activity switches to autofocus, like keys and touch. */
         const padVec = { x: 0, y: 0 };
         let padButtons = [];
+        function pressEscape() {
+            window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }));
+        }
+        /* The menus have their own way with it: pad-menu.js. */
+        const padMenu = new InselAdventure.PadMenu({ back: pressEscape, turnPage: (/** @type {number} */ step) => game.turnPage(step), zoomMap: (/** @type {number} */ factor) => zoomMap(factor),
+            moveMap: (/** @type {number} */ x, /** @type {number} */ y) => game.minimap.moveMap(x, y) });
         function pollGamepad(dt) {
             padVec.x = 0; padVec.y = 0;
-            if (!navigator.getGamepads || S.mode !== "playing") {
-                four.releaseAll("padKey"); holdRelease("collectPad"); return;
+            if (!navigator.getGamepads) {
+                return;
             }
             let pad = null;
             /** @type {any} */
@@ -643,7 +649,8 @@
             const pressed = pad.buttons.map(function (b) {
                 return !!(b && b.pressed);
             });
-            if (lx || ly || rx || ry || pressed.some(Boolean)) {
+            const used = !!(lx || ly || rx || ry) || pressed.some(Boolean);
+            if (used) {
                 setInputMode("gamepad");
             }
             const PAD = InselAdventure.GameData.display.pad;
@@ -653,20 +660,16 @@
             /* Start goes through the very same key handling as Esc: it
                closes what is open and otherwise opens the settings. */
             if (tapped(PAD.start)) {
-                window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }));
-            }
-            if (document.body.classList.contains("dialogOpen")) {
-                /* B closes, the shoulders turn the pages. */
-                if (tapped(PAD.four.b)) {
-                    window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }));
-                } else if (tapped(PAD.pageBack) || tapped(PAD.pageOn)) {
-                    game.turnPage(tapped(PAD.pageOn) ? 1 : -1);
-                }
-                four.releaseAll("padKey"); holdRelease("collectPad"); padButtons = pressed; return;
+                pressEscape();
             }
             /* The pad feeds the same vector as the left stick. */
-            padVec.x = clamp(lx + (pressed[PAD.right] ? 1 : 0) - (pressed[PAD.left] ? 1 : 0), -1, 1);
-            padVec.y = clamp(ly + (pressed[PAD.down] ? 1 : 0) - (pressed[PAD.up] ? 1 : 0), -1, 1);
+            const x = clamp(lx + (pressed[PAD.right] ? 1 : 0) - (pressed[PAD.left] ? 1 : 0), -1, 1), y = clamp(ly + (pressed[PAD.down] ? 1 : 0) - (pressed[PAD.up] ? 1 : 0), -1, 1);
+            const menuOpen = !!padMenu.open();
+            padMenu.step(dt, { x, y, lookX: rx, lookY: ry, used, tapped: (/** @type {string} */ button) => tapped(PAD[button] ?? PAD.four[button]) });
+            if (S.mode !== "playing" || menuOpen || padMenu.open()) {
+                four.releaseAll("padKey"); holdRelease("collectPad"); padButtons = pressed; return;
+            }
+            padVec.x = x; padVec.y = y;
             if (rx || ry) {
                 look(rx * dt * 430, ry * dt * 300);
                 chase.looked();

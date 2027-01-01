@@ -11,8 +11,9 @@
         /* Standard mapping button numbers: start is the menu button,
            the pad walks like the left stick, four are A, B, X and Y (data/four-buttons.js),
            more is View and stands for the button with the three dots,
-           pageBack and pageOn are the shoulders: in the dialog they turn its pages. */
-        pad: { four: { a: 0, b: 1, x: 2, y: 3 }, more: 8, start: 9, pageBack: 4, pageOn: 5, up: 12, down: 13, left: 14, right: 15 },
+           pageBack and pageOn are the shoulders: in the dialog they turn its pages,
+           tabBack and tabOn the triggers: there they turn the pages within a page. */
+        pad: { four: { a: 0, b: 1, x: 2, y: 3 }, more: 8, start: 9, pageBack: 4, pageOn: 5, tabBack: 6, tabOn: 7, up: 12, down: 13, left: 14, right: 15 },
         /* The pages of the one dialog, as round buttons at its edge from top to bottom: icon is a drawing of
            LeatherIcons, key an action of the key bindings that opens the page; inGame: not on the start screen;
            visit: only there while it is open. Titles: dialog-case.js. */

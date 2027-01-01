@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Steuerung", title: "Alle Menüs mit dem Gamepad",
+            text: "Du kannst jetzt auch die Menüs mit dem Gamepad bedienen, vom Startmenü bis zum Inventar. Ein heller Rahmen wandert mit dem linken Stick oder dem Steuerkreuz von Knopf zu Knopf, A wählt aus und B führt zurück. LB und RB wechseln die Seite, LT und RT den Reiter, und mit dem rechten Stick blätterst du durch lange Texte. Auf der Karte zoomst du mit LT und RT. Was die Tasten gerade tun, steht am unteren Rand.",
+            en: { title: "All menus with the gamepad",
+                text: "You can now use the menus with the gamepad as well, from the start menu to the inventory. A bright frame goes from button to button with the left stick or the directional pad, A chooses and B leads back. LB and RB change the page, LT and RT the tab, and the right stick scrolls through long texts. On the map LT and RT zoom. What the buttons do right now stands at the lower edge." } },
         { tag: "Verbessert", title: "Neue Birken",
             text: "Die Birken sind jetzt ganze, gewachsene Bäume: mit weißer Rinde, dunklem, rissigem Fuß und Zweigen, die in Schleiern herabhängen. Zersägst du eine, bleiben ihre belaubten Äste liegen, und wo du Rinde abziehst, liegt das Holz am Stamm frei. Beim Klettern halten sich Hände und Füße an der Rinde fest, und deine Figur weicht dicken Ästen aus. Die Vorlage stammt von LOLIPOP (sketchfab.com/lolipop_1707, Lizenz CC BY 4.0) und wurde für das Spiel angepasst.",
             en: { title: "New birches",

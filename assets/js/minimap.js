@@ -328,6 +328,12 @@
             mapSettled = performance.now() + 160;
             drawMinimap();
         }
+        /** Moves the large map while it is zoomed in. @param {number} dx pixels @param {number} dy */
+        function moveMap(dx, dy) {
+            if (mapExpanded() && mapView && mapView !== mapFit) {
+                showMapSection(mapView.moved(dx, dy)); mapSettled = performance.now() + 60; drawMinimap();
+            }
+        }
         /** Set, move or clear the waypoint; persists and refreshes HUD/map. */
         function setWaypoint(wp) {
             S.waypoint = InselAdventure.MapRules.normalizeWaypoint(wp, MAP_RANGE);
@@ -422,8 +428,8 @@
             if (other) {
                 const rect = this.getBoundingClientRect(), was = Math.hypot(finger.x - other.x, finger.y - other.y) || 1, is = Math.hypot(e.clientX - other.x, e.clientY - other.y) || 1;
                 zoomMap(is / was, (e.clientX + other.x) / 2 - rect.left, (e.clientY + other.y) / 2 - rect.top);
-            } else if (mapView !== mapFit) {
-                showMapSection(mapView.moved(dx, dy)); mapSettled = performance.now() + 60; drawMinimap();
+            } else {
+                moveMap(dx, dy);
             }
             finger.x = e.clientX; finger.y = e.clientY;
         });
@@ -515,7 +521,7 @@
         }
 
         return {
-            MAP_RANGE, mapExpanded, drawMinimap, toggleMap, zoomMap, setWaypoint, mapClick, refreshMapNotes, get mapDragged() {
+            MAP_RANGE, mapExpanded, drawMinimap, toggleMap, zoomMap, moveMap, setWaypoint, mapClick, refreshMapNotes, get mapDragged() {
                 return mapDragged;
             }, set mapDragged(value) {
                 mapDragged = value;

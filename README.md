@@ -134,7 +134,9 @@ pages of one leather dialog: each is a `.dlg.wide` (the map: `#minimap.expanded`
 in the same place, and the round buttons at its left edge (`#caseTabs`,
 `dialog-case.js`) open the others without closing it. Their list, with drawing
 and key, is `pages` in `assets/js/data/display.js`. The keys of the pages work
-inside the dialog as well; on the gamepad LB and RB turn the pages and B closes.
+inside the dialog as well. With a gamepad a frame goes from button to button in
+every menu (`pad-menu.js`, rules in `data/pad-menu.js`): it takes whatever buttons
+there are, so a new menu only needs its selector in that table.
 On the start screen only settings and help are there. Choices, finds, start menu,
 restart and end are small windows of the same leather (`.case`).
 
@@ -926,7 +928,7 @@ shows the frame rate averaged over half-second windows.
 | Middle mouse button | Capture the mouse to look around without holding a button; again or Esc releases it. Dialogs release it while they are open |
 | Left click | Does what E does, from where the player stands (E steps up to the target); held it repeats the work, dragging looks around instead. Bow and spear: a click draws and looses, holding aims |
 | Mouse wheel | Camera distance (starts at 6.7 m, nearest 4 m); all the way in: first-person view |
-| Gamepad | Left stick move, the camera turns along behind the figure; right stick look (goes before the turning along, which returns 3 s after the last use), A jump, B action and collect in one (E and F), X run (held, or tapped once until standing still), Y crouch; what they do in the water, climbing, building and aiming stands in `data/four-buttons.js`. a choice (G, a pit, a bed, a piece of the base) stands on A, X and Y instead of in its panel, B leaves it; View opens the choice, turns its pages and then puts sit down, eat and torch on the same four; LT collect, RT aim, LB/RB cycle tools; autofocuses like keys and touch |
+| Gamepad | Left stick move, the camera turns along behind the figure; right stick look (goes before the turning along, which returns 3 s after the last use), A jump, B action and collect in one (E and F), X run (held, or tapped once until standing still), Y crouch; what they do in the water, climbing, building and aiming stands in `data/four-buttons.js`. a choice (G, a pit, a bed, a piece of the base) stands on A, X and Y instead of in its panel, B leaves it; View opens the choice, turns its pages and then puts sit down, eat and torch on the same four; LT collect, RT aim, LB/RB cycle tools; autofocuses like keys and touch. In menus: left stick or cross go from button to button, A chooses, B leads back, LB/RB pages, LT/RT tabs (on the map: zoom), right stick scrolls or moves the map; text fields and key bindings need a keyboard |
 | E | Interact (collecting is F, see below): chop, dig, drink, open cabinet or chest, smash boulder, sleep (at a mat, bed, hut or house it opens the sleep-duration dialog, by day or night); at a dug hole it opens the pit menu (plant fruit / dig for water / fill the pit in / cancel, number keys choose, Esc leaves); cast/reel the fishing rod; mine a steep rock face with the hammer; draw and loose the bow and wind up and throw the spear (hold/release, white flight-path line with landing ring), thrust the spear at close game, cut reeds/tall grass with the sickle, prune branches or cut grass with the machete, small-dig with the trowel; cut birch bark with the knife at a birch; make birch glue at a campfire; fire bricks at a furnace; make charcoal at a kiln; smelt and forge at a forge; smoke fish, meat and crab at a smokehouse; boil salt at a salt pan; lay a fish trap in shallow water with an empty hand (emptying it is F); grill, fry in the pan or bake bread at a campfire (`E` asks when several dishes are possible); till and sow with the hoe, harvest grain and mow tall grass with the scythe; search the seabed while diving; on a palm it harvests coconuts in the crown and never slides down; at a lying trunk it cuts off one segment with the equipped axe or saw |
 | G | Choice menu where more than one action is possible; on a trunk it offers harvesting (palms), deliberately sliding down, leaning a ladder on or taking it down again (also at a rock face, stacked on high rock), and up in the crown tying or untying a rope |
 | S / arrow down (while climbing) | Climb down slowly; on a palm this, G, or the touch descend button is the way down, never E |
@@ -1521,6 +1523,8 @@ Three.js dependency and can be tested in Node.
   slow movements aslant are a line and no staircase, and a slow mouse turns it more finely; fast ones stay direct (`mouse` in `data/camera.js`)
 - `assets/js/chase-camera.js` — `ChaseCamera`: with the gamepad the camera turns along behind the
   figure; the right stick goes first, and for a while after (`chase` in `data/camera.js`)
+- `assets/js/pad-menu.js` — `PadMenu`: every menu with a gamepad, a frame that goes
+  from button to button (`data/pad-menu.js`)
 - `assets/js/player-input.js` — `PlayerInput`: keyboard, mouse, touch and
   gamepad, looking around, crouching and jumping, and the buttons of the page
 - `assets/js/four-buttons.js` — `FourButtons`: A, B, X and Y on the screen and on the
