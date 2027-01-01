@@ -71,7 +71,9 @@
             wildlife.update(dt, tNow, {
                 x: S.px, y: S.py, z: S.pz, speed: S.speedNow, swimming: S.swimming,
                 /* Tall grass hides whoever keeps low in it. */
-                noise: input.stance.noise * (input.stance.low > 0.8 && game.grassHold > 0.3 ? 0.65 : 1)
+                noise: input.stance.noise * (input.stance.low > 0.8 && game.grassHold > 0.3 ? 0.65 : 1),
+                /* Where the wind blows to and how strong, for the scent it carries. */
+                wind: { x: windDir.x, z: windDir.z, strength: game.weatherNow.wind }
             });
         }
         const shakingTrees = new Set(), shakingBoulders = new Set();
