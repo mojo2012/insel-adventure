@@ -25,10 +25,11 @@
     /** Where such an animal is and how it moves; every small one has exactly one of these. */
     class Swarm extends Nature {}
 
+    const MOST = 40;   // schools of one sort around the player
     /** Swims in schools in the sea, lakes and rivers. */
     class Schools extends Swarm {
         static fields = {
-            around: byQuality(f.group({ schools: f.whole(0, 40), singles: f.whole(0, 40) })),   // around the player
+            around: byQuality(f.group({ schools: f.whole(0, MOST), shallows: f.whole(0, MOST), singles: f.whole(0, MOST) })),   // around the player; shallows: schools where one can wade
             away: range(f.metres(0, 90)),                              // from the player when they come
             depth: range(f.metres(0.34, 60)), single: f.metres(0.34, 60),   // water they need; single: one alone
             count: range(f.whole(1, 40)), size: range(f.metres(0.02, 5)),   // in a school; length

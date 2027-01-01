@@ -458,7 +458,9 @@ it stands on has to be painted.
 Everything at the shore is life-size and clearly smaller than a
 coconut: fish are 12–30 cm long, crabs 8–16 cm across the shell,
 starfish 8–15 cm and shells 3–9 cm. Fish swim in schools (plus
-singles) in the sea, lakes and deep river stretches, with tail
+singles) in the sea, lakes and deep river stretches, a few schools
+stay in the shallows where one can wade (`shallows` in
+`data/sea-life.js`), with tail
 undulation, banking turns, depth variation and fleeing from the
 player; they stay below the surface and out of the terrain. Crabs
 walk sideways on eight animated legs along the beach and in the
@@ -743,7 +745,7 @@ before, so the wood is finite.
 | Arrows (Pfeile) | 1 branch + 1 stone + 1 grass tuft, yields 3 | Ammunition for the bow |
 | Hoe (Hacke) | 2 wood, 2 stone | Via `Q`/inventory/belt; `E` tills a meadow cell into a field, `E` again sows one grain. Wild grain grows in meadow patches and grain also lies in old jars; a sown cell ripens over days and yields more grain than was sown. Fields, growth and wild-grain regrowth persist in the save; older saves receive hoe, scythe and grain once via the farming kit |
 | Scythe (Sense) | 3 wood, 2 stone | Via `Q`/inventory/belt; `E` harvests ripe grain over a wide sweep (several cells at once, the sickle takes fewer) and mows tall grass wider than sickle or machete |
-| Landing net (Kescher) | 2 branches, 3 grass tufts | Via `Q`/inventory/belt; `E` claps it over a frog or a butterfly within 2.6 m. Frogs live where water lilies float: calm, shallow fresh water near the bank of slow lowland rivers and lakes. They hop, swim and croak at dusk, notice whoever walks or runs up to them and dive away; crouching (`C`) gets close enough. A caught frog is food and comes back after a day; a caught butterfly joins the collection in the inventory and can be released there |
+| Landing net (Kescher) | 2 branches, 3 grass tufts | Via `Q`/inventory/belt; `E` claps it over a frog, a butterfly or a fish within 2.6 m. Fish are caught from the bank or wading, down to 1 m under the surface and without bait; every stroke drives the school off for a moment, and while swimming the net is put away like every tool. Frogs live where water lilies float: calm, shallow fresh water near the bank of slow lowland rivers and lakes. They hop, swim and croak at dusk, notice whoever walks or runs up to them and dive away; crouching (`C`) gets close enough. A caught frog is food and comes back after a day; a caught butterfly joins the collection in the inventory and can be released there |
 | Grain (Körner) | wild grain, fields, old jars | Seed for tilled fields (one grain per cell, several back at harvest); storable in a cabinet. Grind 3 grain into flour anywhere; bake bread from 2 flour at a campfire (hunger +45), storable in a cabinet |
 | Bandsaw (Bandsäge) | 3 wood, 2 branches, 2 iron ore | Via `Q`/inventory/belt; the only tool that fells ancient giant trees (see below) and the most efficient on lying trunks (+6 wood per segment, least stamina) |
 | Bricks (Ziegel) | 2 clay + 1 wood, charcoal or coal, at a furnace, yields 2 (3 with charcoal) | Fired in the Schmelzofen (wood is used before charcoal and rare coal); the job only progresses while you stay near the furnace, which glows while firing and stays hot for a while. Building material for stone-tier foundations and walls; hidden in the inventory until first fired, storable in a cabinet |

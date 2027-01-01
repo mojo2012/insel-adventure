@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Neu", title: "Fische mit dem Kescher fangen",
+            text: "Mit dem Kescher fängst du jetzt auch Fische: Geh ins flache Wasser, warte, bis einer nahe genug schwimmt, und schlag zu. Köder brauchst du keinen, aber nach jedem Schlag flieht der Schwarm kurz.",
+            en: { title: "Catching fish with the net",
+                text: "You can now catch fish with the net, too: wade into shallow water, wait until one swims close enough, and strike. You need no bait, but after every stroke the school flees for a moment." } },
         { tag: "Behoben", title: "Laden am Handy",
             text: "Beim Laden braucht das Spiel jetzt weniger Speicher, und ein Fehler ist behoben, der es in Safari manchmal abbrach. Beendet das Handy das Spiel trotzdem, lädt es beim nächsten Mal von selbst mit einfacher Grafik.",
             en: { title: "Loading on a phone",

@@ -18,7 +18,7 @@
         stream: { far: 95, every: 1.6, away: [10, 72], depth: [0.5, 11] },
 
         schools: {
-            most: 110,           // fish of one kind that are drawn
+            most: 150,           // fish of one kind that are drawn
             /* Where they start: water at least so deep all around them. */
             start: { around: 2.6, depth: 0.32 },
             /* One fish in its school: metres from the middle, over or under the depth they swim at; turns: radians per second. */
@@ -30,6 +30,8 @@
             /* ahead: metres they look forward; between these depths they swim on, otherwise they look for a way, best with
                this much water; way: at least so much there; beached: less than this and they only want out, looking so far. */
             steer: { ahead: 4.5, depth: [0.7, 13], look: 5, best: 2.6, way: 0.45, headings: 12, beached: 0.55, out: 4 },
+            /* Schools that stay where one can wade: like stream above, and how they look for their way, the rest as in steer. */
+            shallows: { far: 42, away: [9, 34], depth: [0.6, 1.1], steer: { ahead: 2.5, depth: [0.6, 1.2], look: 3, best: 0.85, beached: 0.5 } },
             /* Radians per second. */
             turn: { calm: 1.6, beached: 3.4 },
             /* Seconds they flee: from a swimmer, from a float or arrow, when one is caught. scared: metres farther than the
@@ -65,8 +67,9 @@
             /* The first ones at the start: apart: metres between them, seen: from so far; beach, water: metres from the start. */
             start: { apart: 3.2, seen: 85, beach: [5, 34], water: [5, 52], aside: 9 }
         },
-        /* In deeper water one has to dive for it; metres a diver may be above or below: a find, a fish. */
-        grab: { wade: 0.45, find: 2.6, fish: 1.3 }
+        /* In deeper water one has to dive for it; metres a diver may be above or below: a find, a fish;
+           net: so deep under the surface the net reaches a fish. */
+        grab: { wade: 0.45, find: 2.6, fish: 1.3, net: 1 }
     };
     if (typeof module !== "undefined" && module.exports) {
         module.exports = data;
