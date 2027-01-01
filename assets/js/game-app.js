@@ -45,7 +45,9 @@
             return document.getElementById(id);
         };
         const { showLoading, hideLoading, loadStep, papersReady } = IA.LoadingScreen;
-        let islandReady = false;   // before that the menu cannot start a game
+        /* How far the start is. In one object, not in variables: see the parts below.
+           ready: the menu can start a game; beginning: until the start screen shows, or the game goes on by itself. */
+        const stage = { ready: false, beginning: true, warming: false };
         const clamp = IA.MathUtils.clamp;
         const lerp = IA.MathUtils.lerp;
         const smooth = IA.MathUtils.smooth;
@@ -59,9 +61,9 @@
         const saveRepository = new IA.SaveGameRepository();
         let existingSave = saveRepository.load();
         const config = new IA.GameConfig();
-        const guard = new IA.LoadGuard(window.localStorage, (window.InselBuilds || []).reduce((/** @type {number} */ most, /** @type {{ number: number }} */ build) => Math.max(most, build.number), 0));
+        const guard = IA.LightEdition.guard;
         guard.watch(document);
-        await loadStep(6, guard.ended ? phrase("game.lightAfterEnd") : phrase("game.shapingLand"));
+        await loadStep(6, guard.ended ? phrase("game.lightAfterEnd", { percent: guard.endedAt }) : phrase("game.shapingLand"));
         const terrain = new IA.TerrainModel(config);
         const WALK_SPEED = config.walkSpeed;
         const SPRINT_SPEED = config.sprintSpeed;
@@ -155,7 +157,7 @@
         })();
         renderer.setSize(IA.Landscape.size().w, IA.Landscape.size().h);
         /* A small screen, not merely a narrow window. */
-        const phone = Math.min(screen.width, screen.height) < 700;
+        const phone = IA.LightEdition.phone, light = IA.LightEdition.active;
         renderer.setPixelRatio(IA.FrameGovernor.pixelRatio(devicePixelRatio, IA.Landscape.size().w, IA.Landscape.size().h));
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -217,8 +219,8 @@
         const pinnedQuality = requestedQuality ||
   (gameSettings.quality !== "auto" ? gameSettings.quality : null);
         const atmosphere = new IA.Atmosphere(THREE, renderer, scene, {
-            quality: pinnedQuality || (softwareRenderer || guard.light ? "low" : phone ? "medium" : "high"),
-            phone: phone, fixedQuality: !!pinnedQuality, softDistance: gameSettings.softDistance,
+            quality: pinnedQuality || (softwareRenderer || light ? "low" : phone ? "medium" : "high"),
+            shadow: IA.LightEdition.amounts(false).shadow, fixedQuality: !!pinnedQuality, softDistance: gameSettings.softDistance,
             radius: 4300
         });
         if (!softwareRenderer) {
@@ -280,12 +282,17 @@
         /** @type {ReturnType<typeof IA.Resting.create>} */ let resting;
         /** @type {ReturnType<typeof IA.MineCart.create>} */ let mineCart;
         /** @type {ReturnType<typeof IA.MultiplayerSession.create>} */ let session;
+        /* Written twice before anything waits. WebKit takes a variable that was written only once for a
+           constant wherever a getter is read often, and while the game waits it may throw this function's
+           code away; the code it makes anew no longer tells those getters that the variable changes. They would
+           say "undefined" for good, and the game would stop while loading, mostly on phones. */
+        [S, forest, sights, vineRocks, rockArches, cliffs, places, oldPaths, entities, parts, minimap, hunting, angling, input, resting, mineCart, session] = /** @type {any} */ (new Array(17).fill(null));
 
         /* Shared tree and rock parts with their textures (nature-models.js). */
-        const memory = IA.GameData.display.memory, sparing = phone || guard.light || softwareRenderer || atmosphere.quality === "low";
-        const photoScans = await IA.PhotoScans.load(sparing ? memory.scans : memory.full);
+        const memory = IA.LightEdition.amounts(softwareRenderer || atmosphere.quality === "low");
+        const photoScans = await IA.PhotoScans.load(memory.scans, memory.things);
         await IA.LavaLook.load(photoScans);
-        const models = await IA.ModelStore.load(THREE, sparing ? memory.models : undefined), scenes = await IA.ModelStore.loadScenes();
+        const models = await IA.ModelStore.load(THREE, memory.models), scenes = await IA.ModelStore.loadScenes();
         IA.NatureModels.setRockDetail(gameSettings.rockDetail * 2);   // 50 % on the slider is the old 100 %
         const nature = IA.NatureModels.create(THREE, renderer, {
             scans: photoScans, models: models,
@@ -735,7 +742,7 @@
 
         /* Caves, mine, old buildings and what there is to find in them. */
         places = IA.Places.create(THREE, {
-            terrain: terrain, scenes: scenes, models: models, nature: nature, sandMap: ground.groundTex.sand, mossTop: 118, quality: softwareRenderer ? "low" : atmosphere.quality,
+            memory: memory, terrain: terrain, scenes: scenes, models: models, nature: nature, sandMap: ground.groundTex.sand, mossTop: 118, quality: softwareRenderer ? "low" : atmosphere.quality,
             ground: groundH, doors: ground.doorUniform, reducedMotion: reducedMotion,
             tree: { geo: shapes.treeGeo, bark: shapes.treeTex.bark, leaves: nature.leafMaterial, wind: fading.addWind },
             wind: function () {
@@ -1662,7 +1669,7 @@
 
         let leavingPage = false;   // blocks the unload autosave after a restart
         function startGame() {
-            if (!islandReady) {
+            if (!stage.ready) {
                 return;
             }
             sound.initAudio();
@@ -2377,7 +2384,6 @@
             }
         });
         /* For testing: Claude on the same computer can look on and play (docs/claude-link.md). */
-        let beginning = true;   // until the start screen shows, or the game goes on by itself
         const claude = IA.ClaudeTools.create(THREE, {
             S, scene, camera, renderer, atmosphere, terrain, places, sights: SIGHTS, wildlife, sky, boundCode, togglePerf: picture.togglePerf, teleportTo: travel.teleportTo, startGame, saveGame: saving.saveGame,
             refreshHUD: hud.refreshHUD, groundH, waterDepthAt, rendererName, get perfMeter() {
@@ -2385,7 +2391,7 @@
             }, get debug() {
                 return gameSettings.debug;
             }, get beginning() {
-                return beginning;
+                return stage.beginning;
             },
             get climb() {
                 return climbing.climb;
@@ -2431,12 +2437,11 @@
          * island is drawn once behind the loading screen, and the menu waits until the
          * card is done.
          */
-        let warming = false;
         const WARM_VIEWS = 4, WARM_MOST = 120000;   // ms after which the menu opens anyway
         async function warmUp() {
             const yaw = S.yaw;
             let putBack = null;
-            warming = true;
+            stage.warming = true;
             try {
                 places.update(S.px, S.py, S.pz, 0);
                 for (let i = 0; i < WARM_VIEWS; i++) {
@@ -2464,7 +2469,7 @@
             } finally {
                 if (putBack) {
                     putBack();
-                } S.yaw = yaw; warming = false; chunkTimer = 0; lastT = lastRenderT = performance.now();
+                } S.yaw = yaw; stage.warming = false; chunkTimer = 0; lastT = lastRenderT = performance.now();
             }
         }
         function frame(now) {
@@ -2472,7 +2477,7 @@
             /* The card behind must not freeze the game: movement used to crawl and
                snap back after loading while pictures queued up. Only drawing waits. */
             const cardBehind = IA.WebGpu.active && atmosphere.steady.queue.full;
-            if (warming) {
+            if (stage.warming) {
                 return;
             }
             try {
@@ -2558,8 +2563,8 @@
             await warmUp();
         }
         await loadStep(100, phrase("game.ready"));
-        islandReady = true;
-        guard.doneAfter(memory.settled);
+        stage.ready = true;
+        guard.doneAfter(IA.GameData.memory.settled);
         hideLoading();
         $("menuOverlay").classList.add("open");
         try {
@@ -2569,7 +2574,7 @@
         if (IA.WebGpu.resuming() && saving.saveLoaded) {
             startGame();
         }
-        beginning = false;
+        stage.beginning = false;
         claude.link.look();
         /* Small debug/test handle: lets automated checks and the browser
            console inspect live state without reaching into the closure. */

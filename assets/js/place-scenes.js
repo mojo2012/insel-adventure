@@ -93,6 +93,8 @@
         constructor(THREE, mats, levels, frame) {
             this.THREE = THREE; this.mats = mats; this.group = new THREE.Group(); this.obstacles = []; this.solids = []; this.signs = []; this.heaps = {};
             this.far = levels ? new THREE.Group() : null; this.farHeaps = {};
+            /** Surfaces that have simpler shapes at all. @type {Set<string>} */
+            this.simpler = new Set();
             this.inner = frame ? frame.clone().invert() : null;
             if (frame) {
                 frame.decompose(this.group.position, this.group.quaternion, this.group.scale);
@@ -108,7 +110,11 @@
             }
             this.put(this.group, this.heaps, mesh.geometry, mesh.material, world);
             if (this.far) {
-                this.put(this.far, this.farHeaps, FarShapes.of(this.THREE, mesh.geometry), mesh.material, world);
+                const far = FarShapes.of(this.THREE, mesh.geometry);
+                this.put(this.far, this.farHeaps, far, mesh.material, world);
+                if (far !== mesh.geometry) {
+                    this.simpler.add(mesh.material.userData.surface);
+                }
             }
         }
         put(/** @type {any} */ group, /** @type {any} */ heaps, /** @type {any} */ shape, /** @type {any} */ material, /** @type {any} */ world) {
@@ -125,10 +131,14 @@
         }
         finish() {
             Object.keys(this.heaps).forEach((surface) => {
-                this.group.add(this.heaps[surface].mesh(this.THREE, this.mats[surface]));
+                const mesh = this.heaps[surface].mesh(this.THREE, this.mats[surface]);
+                this.group.add(mesh);
+                if (this.far && !this.simpler.has(surface)) {
+                    this.far.add(new this.THREE.Mesh(mesh.geometry, mesh.material));
+                }
             });
             Object.keys(this.farHeaps).forEach((surface) => {
-                if (this.farHeaps[surface].indices) {
+                if (this.simpler.has(surface) && this.farHeaps[surface].indices) {
                     this.far.add(this.farHeaps[surface].mesh(this.THREE, this.mats[surface]));
                 }
             });

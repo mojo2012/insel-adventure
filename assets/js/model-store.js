@@ -284,23 +284,34 @@
     }
 
     /**
-     * Resolves to the packed files { name: packed } as Three.js scenes { name: scene }. One after the
+     * Resolves to packed files, [name, packed] each, as Three.js scenes { name: scene }. One after the
      * other, and what is unpacked is thrown away at once: all together are too much for the memory of a phone.
      */
     async function parse(data) {
         const loader = new InselAdventure.GLTFLoader(), scenes = {};
-        for (const name of Object.keys(data)) {
-            const file = Packing.unpack(data[name]);
-            delete data[name];
-            scenes[name] = FarShapes.take((await loader.parseAsync(file, "")).scene);
+        for await (const [name, packed] of data) {
+            scenes[name] = FarShapes.take((await loader.parseAsync(Packing.unpack(packed), "")).scene);
         }
         return scenes;
+    }
+    /** What a script brought along, each entry given away with its last use. @param {Record<string, any>} data */
+    function* given(data) {
+        for (const name of Object.keys(data)) {
+            const packed = data[name];
+            delete data[name];
+            yield [name, packed];
+        }
+    }
+    /** @param {"models" | "scenes"} which @param {Record<string, any> | null | undefined} data */
+    function source(which, data) {
+        const { LightEdition } = InselAdventure;
+        return LightEdition && LightEdition.arriving(which) || given(data || {});
     }
     /** Resolves to the store with every model of assets/models. most: pixels along the edge of a picture, without it as in the file. @param {any} THREE @param {number} [most] */
     function load(THREE, most) {
         const data = InselAdventure.ModelData || {};
         InselAdventure.ModelData = null;
-        return parse(data).then(function (scenes) {
+        return parse(source("models", data)).then(function (scenes) {
             const store = new ModelStore(THREE);
             Object.keys(scenes).forEach(function (name) {
                 if (most) {
@@ -315,7 +326,7 @@
     function loadScenes() {
         const data = InselAdventure.SceneData || {};
         InselAdventure.SceneData = null;
-        return parse(data);
+        return parse(source("scenes", data));
     }
 
     InselAdventure.ModelStore = { load: load, loadScenes: loadScenes };

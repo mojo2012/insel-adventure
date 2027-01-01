@@ -8,11 +8,6 @@
         /* narrower: a screen at most this wide (CSS pixels) counts as a phone;
            quarter: the turn that makes portrait landscape, degrees. */
         phone: { narrower: 900, quarter: 90 },
-        /* A phone ends a page that takes too much memory. So there, on the simplest graphics and after
-           such an end (load-guard.js) the photographs of ground, rock and wood have scans pixels along
-           an edge and the pictures in the models at most models; else full, and as they are in the file.
-           settled: so many seconds after loading it has gone well. */
-        memory: { scans: 512, models: 1024, full: 1024, settled: 20 },
         /* Standard mapping button numbers: start is the menu button,
            the pad walks like the left stick, four are A, B, X and Y (data/four-buttons.js),
            more is the left stick pressed and stands for the button with the three dots, map is Select (View),

@@ -13,6 +13,8 @@ class GlbFile {
     const length = file.readUInt32LE(12);
     this.json = JSON.parse(file.toString("utf8", 20, 20 + length));
     this.body = file.subarray(28 + length);
+    /** Pictures in place of those in the file, by their buffer view. @type {Map<number, Buffer>} */
+    this.pictures = new Map();
     if (this.json.animations) throw new Error("a file with animations");
   }
   /** @param {string} path */
@@ -112,7 +114,7 @@ class GlbFile {
     for (const skin of json.skins || []) if (skin.inverseBindMatrices != null) skin.inverseBindMatrices = keep(skin.inverseBindMatrices, undefined);
     for (const image of json.images || []) {
       if (image.bufferView == null) continue;
-      const view = this.json.bufferViews[image.bufferView], from = view.byteOffset || 0, bytes = this.body.subarray(from, from + view.byteLength), gap = -bytes.length & 3;
+      const view = this.json.bufferViews[image.bufferView], from = view.byteOffset || 0, bytes = this.pictures.get(image.bufferView) || this.body.subarray(from, from + view.byteLength), gap = -bytes.length & 3;
       image.bufferView = json.bufferViews.push({ buffer: 0, byteOffset: size, byteLength: bytes.length }) - 1;
       parts.push(bytes, Buffer.alloc(gap));
       size += bytes.length + gap;

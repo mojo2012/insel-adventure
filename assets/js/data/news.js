@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Verbessert", title: "Leichte Fassung fürs Handy",
+            text: "Am Handy lädt das Spiel jetzt einfachere Modelle, kleinere Bilder und Höhlenwände erst, wenn du in die Nähe kommst. Es braucht so deutlich weniger Speicher. Wer am Handy lieber die volle Grafik hat, wählt in den Einstellungen Mittel oder Hoch und lädt die Seite neu.",
+            en: { title: "A light edition for phones",
+                text: "On a phone the game now loads simpler models, smaller pictures, and the walls of caves only when you come near. It needs far less memory that way. If you prefer the full graphics on your phone, choose Medium or High in the settings and reload the page." } },
         { tag: "Behoben", title: "Laden am Handy",
             text: "Beim Laden braucht das Spiel jetzt weniger Speicher, und ein Fehler ist behoben, der es in Safari manchmal abbrach. Beendet das Handy das Spiel trotzdem, lädt es beim nächsten Mal von selbst mit einfacher Grafik.",
             en: { title: "Loading on a phone",

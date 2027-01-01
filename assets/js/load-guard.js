@@ -3,8 +3,8 @@
  *
  * A phone ends a page that takes too much memory, without an error and without a word.
  * So it is written down that the game is loading; if that still stands there at the next
- * start, and nobody closed the page, the game starts light: simple graphics and small
- * pictures (data/display.js, memory). That holds until there is a new build.
+ * start, and nobody closed the page, the game starts light: the light
+ * edition (light-edition.js). That holds until there is a new build.
  */
 (function (global) {
     "use strict";
@@ -14,7 +14,7 @@
 
     const KEY = "insel-adventure-loading", SECOND = 1000;
 
-    /** @typedef {{ build: number, loading: boolean, light: boolean }} Note */
+    /** @typedef {{ build: number, loading: boolean, light: boolean, at?: number }} Note at: percent loaded */
 
     /** What to make of the note of the last visit. @param {any} note @param {number} build @returns {{ light: boolean, ended: boolean }} */
     function judge(note, build) {
@@ -25,27 +25,30 @@
     }
 
     class LoadGuard {
-        /** @param {Pick<Storage, "getItem" | "setItem">} storage @param {number} build */
-        constructor(storage, build) {
-            this.storage = storage;
+        /** @param {{ localStorage: Pick<Storage, "getItem" | "setItem"> }} page whoever forbids storage throws already at this name @param {number} build */
+        constructor(page, build) {
+            this.page = page;
             this.build = build;
             this.over = false;
             let note = null;
             try {
-                note = JSON.parse(storage.getItem(KEY) || "null");
+                note = JSON.parse(page.localStorage.getItem(KEY) || "null");
             } catch (e) { /* nothing remembered */ }
             const { light, ended } = judge(note, build);
             /** Load with little memory? */
             this.light = light;
             /** Did the browser end the last visit? */
             this.ended = ended;
+            /** How far the last visit had come, percent. */
+            this.endedAt = ended && Number(note.at) || 0;
+            this.at = 0;
         }
         /** @param {boolean} loading */
         write(loading) {
             /** @type {Note} */
-            const note = { build: this.build, loading, light: this.light };
+            const note = { build: this.build, loading, light: this.light, at: this.at };
             try {
-                this.storage.setItem(KEY, JSON.stringify(note));
+                this.page.localStorage.setItem(KEY, JSON.stringify(note));
             } catch (e) { /* then it is not noticed */ }
         }
         /** From here to done() the page must not vanish. @param {Document} document */
@@ -54,6 +57,11 @@
             /* Whoever closes the page or looks at another one ends it themselves. */
             global.addEventListener("pagehide", () => this.write(false));
             document.addEventListener("visibilitychange", () => this.write(!this.over && !document.hidden));
+        }
+        /** The game has come so far with loading. @param {number} percent */
+        reached(percent) {
+            this.at = Math.round(percent);
+            this.write(!global.document.hidden);
         }
         /** Loaded; the first pictures are the heaviest, so a while longer. @param {number} seconds */
         doneAfter(seconds) {

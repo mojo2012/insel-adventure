@@ -18,7 +18,7 @@ test("the loading screen comes first, the menu only when the island is ready", (
     const finish = app.slice(app.indexOf("requestAnimationFrame(frame);"));
     assert.ok(finish.indexOf('loadStep(100, "Bereit!")') <
     finish.indexOf('$("menuOverlay").classList.add("open")'));
-    assert.match(app, /function startGame\(\) \{\s*if \(!islandReady\) \{\s*return;/);
+    assert.match(app, /function startGame\(\) \{\s*if \(!stage\.ready\) \{\s*return;/);
 });
 
 test("the bar moves at real generation steps, in order", () => {

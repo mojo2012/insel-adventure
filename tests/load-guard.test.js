@@ -13,9 +13,9 @@ function visit(/** @type {Map<string, string>} */ notes, build = BUILD) {
     const page = { hidden: false, addEventListener: (/** @type {string} */ name, /** @type {() => void} */ done) => {
         on[name] = done;
     } };
-    Object.assign(globalThis, { addEventListener: page.addEventListener });
+    Object.assign(globalThis, { addEventListener: page.addEventListener, document: page });
     const storage = { getItem: (/** @type {string} */ key) => notes.get(key) ?? null, setItem: (/** @type {string} */ key, /** @type {string} */ value) => void notes.set(key, value) };
-    const guard = new LoadGuard(storage, build);
+    const guard = new LoadGuard({ localStorage: storage }, build);
     guard.watch(/** @type {any} */ (page));
     return { guard, page, send: (/** @type {string} */ name) => (on[name] || assert.fail(name))() };
 }
@@ -23,8 +23,10 @@ function visit(/** @type {Map<string, string>} */ notes, build = BUILD) {
 test("after the browser ended the game while loading it starts light, until there is a new build", () => {
     const notes = new Map();
     assert.equal(visit(notes).guard.light, false);
+    visit(notes).guard.reached(46);
     /* Gone without a word. */
     const second = visit(notes);
+    assert.equal(second.guard.endedAt, 46);
     assert.equal(second.guard.light && second.guard.ended, true);
     second.send("pagehide");
     const third = visit(notes);
@@ -40,7 +42,7 @@ test("whoever closes the page or looks at another one did not lose the game", ()
     const away = visit(new Map(notes));
     away.page.hidden = true;
     away.send("visibilitychange");
-    assert.equal(JSON.parse(String(away.guard.storage.getItem(LoadGuard.KEY))).loading, false);
+    assert.equal(JSON.parse(String(away.guard.page.localStorage.getItem(LoadGuard.KEY))).loading, false);
 });
 
 test("once it has gone well for a while nothing is noted any more", (/** @type {any} */ t) => {
@@ -60,7 +62,7 @@ test("without storage the game loads as always", () => {
     }, setItem() {
         throw new Error("private");
     } };
-    const guard = new LoadGuard(/** @type {any} */ (broken), BUILD);
+    const guard = new LoadGuard({ localStorage: broken }, BUILD);
     guard.write(true);
     assert.equal(guard.light, false);
 });

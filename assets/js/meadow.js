@@ -226,9 +226,13 @@
             });
             return out;
         }
-        /** The ground with the banks of the old paths. */
+        /** @type {any} */
+        let paths = null;
+        /** The ground with the banks of the old paths. Asked for so often that the paths are kept: WebKit
+            at times reads undefined from the getter when it is asked that quickly. */
         function bankedGroundH(x, z) {
-            return game.oldPaths.groundAt(x, z);
+            paths = paths || game.oldPaths;
+            return paths.groundAt(x, z);
         }
         /* ================= Grass blades ================= */
         /** Ground colour and cover between the terrain vertices. */

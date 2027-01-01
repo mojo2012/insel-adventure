@@ -37,7 +37,8 @@ test("all scans are there and the page loads them before the game", () => {
     assert.ok(data.length < 7e6, "small enough to download");
     const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
     const at = (file) => html.indexOf("assets/js/" + file + '"');
-    assert.ok(at("photo-textures.js") > 0 && at("photo-textures.js") < at("game-app.js") && at("photo-scans.js") < at("game-app.js"));
+    const scans = html.indexOf("LightEdition.photoTag()");   // the whole or the small ones
+    assert.ok(scans > 0 && scans < at("game-app.js") && at("photo-scans.js") < at("game-app.js"));
 });
 
 test("leaves lie on the sheet with the tip on top, each in its own place", () => {

@@ -30,7 +30,7 @@
  "assets/js/animals/monkey.js": 6,
  "assets/js/apple-harvest.js": 61,
  "assets/js/apple-trees.js": 9,
- "assets/js/atmosphere.js": 137,
+ "assets/js/atmosphere.js": 136,
  "assets/js/bow-aim.js": 3,
  "assets/js/build-ghost.js": 1,
  "assets/js/build-menu.js": 1,
@@ -133,7 +133,7 @@
  "assets/js/pit-model.js": 314,
  "assets/js/pit-work.js": 104,
  "assets/js/place-names.js": 9,
- "assets/js/place-parts.js": 568,
+ "assets/js/place-parts.js": 566,
  "assets/js/place-scenes.js": 28,
  "assets/js/places.js": 79,
  "assets/js/plant-cover.js": 1,
@@ -213,5 +213,5 @@
  "assets/js/work-moves.js": 22,
  "assets/js/world-edits.js": 41,
  "assets/js/world-motion.js": 36,
- "assets/js/wreck-model.js": 258
+ "assets/js/wreck-model.js": 255
 }

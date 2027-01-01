@@ -2017,7 +2017,7 @@
                 placePxPzText: "Place {px} / {pz} · height {py} m, {textContent}",
                 webGpuRoomTrees: "WebGPU, room for trees and rocks: {treeRoom}",
                 usedUsedWithoutGroups: "{used} % used, {without} groups without room",
-                lightAfterEnd: "This time with simple graphics …",
+                lightAfterEnd: "Last time only up to {percent} % …",
                 preparingGraphics: "Preparing the graphics …",
                 ready: "Ready!"
             },

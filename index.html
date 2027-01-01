@@ -1137,6 +1137,9 @@
 <script src="assets/js/data/news.js"></script>
 <script src="assets/js/changelog.js"></script>
 <script src="assets/js/settings.js"></script>
+<script src="assets/js/data/memory.js"></script>
+<script src="assets/js/load-guard.js"></script>
+<script src="assets/js/light-edition.js"></script>
 <script src="assets/js/claude-link.js"></script>
 <script src="assets/js/webgpu-start.js"></script>
 <script>document.write(InselAdventure.WebGpu.active ? '<script src="assets/three.webgpu.min.js"><\/script>' : '<script src="assets/three.min.js"><\/script>');</script>
@@ -1317,12 +1320,11 @@
 <script src="assets/js/relics/aurora.js"></script>
 <script src="assets/js/catalogs.js"></script>
 <script src="assets/js/core.js"></script>
-<script src="assets/js/photo-textures.js"></script>
+<script>document.write(InselAdventure.LightEdition.photoTag());</script>
 <script src="assets/js/photo-scans.js"></script>
 <script src="assets/js/mesh-tools.js"></script>
 <script src="assets/gltf-loader.min.js"></script>
-<script src="assets/models/models.js"></script>
-<script src="assets/scenes/scenes.js"></script>
+<script>document.write(InselAdventure.LightEdition.tags());</script>
 <script src="assets/js/model-packing.js"></script>
 <script src="assets/js/far-shapes.js"></script>
 <script src="assets/js/model-store.js"></script>
@@ -1498,7 +1500,6 @@
 <script src="assets/js/tree-shapes.js"></script>
 <script src="assets/js/island-water.js"></script>
 <script src="assets/js/island-ground.js"></script>
-<script src="assets/js/load-guard.js"></script>
 <script src="assets/js/loading-screen.js"></script>
 <script src="assets/js/rock-environment.js"></script>
 <script src="assets/js/ground-finish.js"></script>

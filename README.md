@@ -1645,7 +1645,13 @@ Three.js dependency and can be tested in Node.
   head lies on the layer `SunShadow.SHADOW_ONLY`: the picture leaves it out, the shadow does not. The camera of
   a mirror has to switch that layer on (`camera.layers.enable`), then the figure has its head there as well
 - `assets/js/load-guard.js` — `LoadGuard`: notices at the next start that a phone ended the game while it was loading
-  (too little memory, no error), and then it loads with simple graphics and small pictures
+  (too little memory, no error), says at which percent, and then it loads the light edition
+- `assets/js/light-edition.js` — `LightEdition`: what phones load: `models-light.js` and `scenes-light.js` (every shape
+  with the key `far` is that simpler shape, pictures of 512 pixels), `photo-textures-light.js`, read entry by entry while
+  the file arrives. `data/memory.js` says how large pictures and the shadow map are and how near cave walls are built.
+  Whoever picks medium or high graphics on a phone gets the whole game after a reload; `?light=1` and `?light=0` pin it.
+  The files are written by `tools/models/pack.js` (`light.js`) together with the whole ones; the small pictures by
+  `tools/light-pictures.py`, to be run after a picture in a model or a photo scan has changed
 - `assets/js/loading-screen.js` — `LoadingScreen`: the bar that moves with the real steps
 - `assets/js/rock-environment.js` — `RockEnvironment`: where rocks are damp, shaded or bare
 - `assets/js/ground-finish.js` — `GroundFinish`: last colours of the ground after planting

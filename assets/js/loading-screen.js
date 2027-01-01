@@ -60,6 +60,9 @@
     /** Paint the bar, then let the next block of generation run. */
     function loadStep(pct, label) {
         setLoad(pct, label);
+        if (InselAdventure.LightEdition) {
+            InselAdventure.LightEdition.guard.reached(pct);
+        }
         return /** @type {Promise<void>} */ (new Promise(function (resolve) {
             let done = false;
             function finish() {

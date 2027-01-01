@@ -12,7 +12,7 @@ file=assets/js/build-info.js
 git add "$file"
 # Models and scenes as the page loads them, when one of them is committed.
 if command -v node > /dev/null && git diff --cached --name-only | grep -q "^assets/\(models\|scenes\)/.*\.glb$"; then
-  node tools/models/pack.js > /dev/null && git add assets/models/models.js assets/scenes/scenes.js
+  node tools/models/pack.js > /dev/null && git add assets/models/models.js assets/models/models-light.js assets/scenes/scenes.js assets/scenes/scenes-light.js
 fi
 # The same for the painted maps of the island.
 if command -v node > /dev/null && git diff --cached --name-only | grep -q "^assets/islands/.*/.*\.png$"; then

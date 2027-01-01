@@ -553,9 +553,8 @@
             this.hemi = new THREE.HemisphereLight(0xffffff, 0x8f8468, 1);
             scene.add(this.hemi);
             const sun = this.sun = new THREE.DirectionalLight(0xffffff, 3);
-            const small = options.phone;
             sun.castShadow = true;
-            sun.shadow.mapSize.setScalar(small ? 1536 : this.quality === "high" ? 3072 : 2048);
+            sun.shadow.mapSize.setScalar(options.shadow ? options.shadow : this.quality === "high" ? 3072 : 2048);
             sun.shadow.camera.left = sun.shadow.camera.bottom = -SHADOW_REACH;
             sun.shadow.camera.right = sun.shadow.camera.top = SHADOW_REACH;
             sun.shadow.camera.near = 1; sun.shadow.camera.far = 760;
