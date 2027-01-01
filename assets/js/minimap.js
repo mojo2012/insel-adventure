@@ -54,7 +54,7 @@
         /* ================= Island map =================
            Drawn by paper-map.js as ink on paper. The small one shows the surroundings
            of the player, the large one (M) the whole island, with mouse wheel, two
-           fingers or the buttons also closer. Each has a painted sheet that is made
+           fingers also closer. Each has a painted sheet that is made
            anew in the background; player and waypoint are drawn on top every time. */
         const MAP_RANGE = 2320;
         const paperMap = new InselAdventure.PaperMap((function () {
@@ -280,12 +280,25 @@
             $("mapGoal").textContent = S.waypoint ? phrase("minimap.redCrossMyTarget", { distance: Math.round(InselAdventure.MapRules.distance({ x: S.px, z: S.pz }, S.waypoint)) }) : "";
             $("mapLabel").textContent = mapHint();
             $("btnWaypointClear").hidden = !S.waypoint;
-            $("btnWaypointGo").hidden = !S.waypoint || !debugOn();
             $("mapJump").hidden = !debugOn();
             if (!debugOn()) {
                 hideMapCoords();
             }
             $("mapPlace").placeholder = InselAdventure.MapRules.placeText({ x: S.px, z: S.pz });
+        }
+        /** The numbers of the waypoint in the field "Ort" (debug mode): "Hin" leads there. */
+        function fillPlace() {
+            $("mapPlace").value = S.waypoint ? InselAdventure.MapRules.placeText(S.waypoint) : "";
+        }
+        /** With a gamepad the middle of the paper is red: a waypoint goes there, and one moves the map under it. */
+        let byPad = false;
+        /** @param {boolean} on */
+        function steerByPad(on) {
+            if (on !== byPad) {
+                byPad = on;
+                $("minimap").classList.toggle("byPad", on);
+                showMapSection(mapView); drawMinimap();
+            }
         }
         function toggleMap(force) {
             InselAdventure.Tips.hide();
@@ -299,7 +312,7 @@
                 ? phrase("minimap.islandMapClickSet")
                 : phrase("minimap.enlargeIslandMap"));
             if (open) {
-                showMapSection(mapFit); refreshMapNotes();
+                showMapSection(mapFit); refreshMapNotes(); fillPlace();
             } else {
                 $("mapLabel").textContent = "M"; hideMapCoords();
             }
@@ -311,13 +324,13 @@
             mapView = view;
             if (view && view !== mapFit) {
                 mapView = view.kept(mapBounds());
-                if (view.s <= mapFit.s * 1.02) {
+                if (!byPad && view.s <= mapFit.s * 1.02) {
                     mapView = mapFit;
                 }
             }
             $("minimap").classList.toggle("zoomed", !!mapFit && mapView !== mapFit);
         }
-        function zoomMap(factor, x, y) {
+        function zoomMap(/** @type {number} */ factor, /** @type {number | undefined} */ x, /** @type {number | undefined} */ y) {
             if (!mapExpanded() || !mapView) {
                 return;
             }
@@ -328,21 +341,39 @@
             mapSettled = performance.now() + 160;
             drawMinimap();
         }
-        /** Moves the large map while it is zoomed in. @param {number} dx pixels @param {number} dy */
+        /** Moves the large map: with a gamepad always, else while it is zoomed in. @param {number} dx pixels @param {number} dy */
         function moveMap(dx, dy) {
-            if (mapExpanded() && mapView && mapView !== mapFit) {
+            if (mapExpanded() && mapView && (byPad || mapView !== mapFit)) {
                 showMapSection(mapView.moved(dx, dy)); mapSettled = performance.now() + 60; drawMinimap();
             }
         }
         /** Set, move or clear the waypoint; persists and refreshes HUD/map. */
         function setWaypoint(wp) {
             S.waypoint = InselAdventure.MapRules.normalizeWaypoint(wp, MAP_RANGE);
+            fillPlace();
             if (mapExpanded()) {
                 refreshMapNotes();
             }
             drawMinimap();
             updateMapRing();
             game.saving.saveGame("action");
+        }
+        /** @param {{ x: number, z: number }} place */
+        function placeWaypoint(place) {
+            setWaypoint(place);
+            const dist = Math.round(InselAdventure.MapRules.distance({ x: S.px, z: S.pz }, S.waypoint));
+            toast(phrase("minimap.waypointSetDistAway", { dist }));
+        }
+        function removeWaypoint() {
+            if (S.waypoint) {
+                setWaypoint(null); toast(phrase("minimap.waypointRemoved"));
+            }
+        }
+        /** A on the gamepad: the waypoint goes in the middle of the paper. */
+        function placeInMiddle() {
+            if (mapView && S.mode === "playing") {
+                placeWaypoint({ x: mapView.x, z: mapView.z });
+            }
         }
         /** The mark under a client point, in the view last drawn, or null. */
         function markAt(clientX, clientY) {
@@ -386,13 +417,10 @@
             InselAdventure.Tips.hide();
             /* Tapping the marker itself clears it instead of moving it. */
             if (S.waypoint && Math.hypot(mapView.px(S.waypoint.x) - x, mapView.py(S.waypoint.z) - y) < 22) {
-                setWaypoint(null);
-                toast(phrase("minimap.waypointRemoved"));
+                removeWaypoint();
                 return;
             }
-            setWaypoint(mapView.worldAt(x, y));
-            const dist = Math.round(InselAdventure.MapRules.distance({ x: S.px, z: S.pz }, S.waypoint));
-            toast(phrase("minimap.waypointSetDistAway", { dist }));
+            placeWaypoint(mapView.worldAt(x, y));
         }
         /* Moving and zooming the large map: drag, wheel or two fingers. A drag is no click. */
         const mapFingers = new Map();
@@ -521,7 +549,7 @@
         }
 
         return {
-            MAP_RANGE, mapExpanded, drawMinimap, toggleMap, zoomMap, moveMap, setWaypoint, mapClick, refreshMapNotes, get mapDragged() {
+            MAP_RANGE, mapExpanded, drawMinimap, toggleMap, zoomMap, moveMap, setWaypoint, removeWaypoint, steerByPad, placeInMiddle, mapClick, refreshMapNotes, get mapDragged() {
                 return mapDragged;
             }, set mapDragged(value) {
                 mapDragged = value;

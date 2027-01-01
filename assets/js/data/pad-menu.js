@@ -17,9 +17,9 @@
         busy: "#loadingOverlay.open",
         /* What it stops at, and what it never begins with while there is something else. */
         stops: "button, input, textarea",
-        last: ".dlgClose, .mapBtn.cross, [role=\"tab\"], input, textarea",
+        last: ".dlgClose, [role=\"tab\"], input, textarea",
         /* The upper edge of a menu: left and right only lead there from within it. */
-        edge: ".dlgClose, .mapBtn.cross, [role=\"tab\"]",
+        edge: ".dlgClose, [role=\"tab\"]",
         /* Here it begins, the first one there is. */
         begins: [".buildCard.chosen", ".invSlot.selected", ".menuList .first"],
         /* On these the frame chooses at once, as a click would, and A then does what the button beside them does. */

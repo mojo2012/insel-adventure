@@ -3,7 +3,9 @@
  *
  * It works on whatever buttons a menu has and knows none of them by name; where it may go and how fast
  * stands in data/pad-menu.js. Lists are built afresh when something changes, so the frame remembers
- * its place on the screen and takes what is there now. Mouse, finger and keys put it away.
+ * its place on the screen and takes what is there now. On the map there is none: both sticks move the map, and A sets the
+ * waypoint in the middle of the paper.
+ * Mouse, finger and keys put it away.
  */
 (function (global) {
     "use strict";
@@ -42,8 +44,13 @@
         return far.indexOf(Math.min(...far));
     }
 
+    /**
+     * What one can do on the map.
+     * @typedef {{ steer: (on: boolean) => void, zoom: (factor: number) => void, move: (x: number, y: number) => void,
+     *   hasWaypoint: () => boolean, place: () => void, remove: () => void, canJump: () => boolean, jump: () => void }} MapActions
+     */
     class PadMenu {
-        /** @param {{ back: () => void, turnPage: (step: number) => void, zoomMap: (factor: number) => void, moveMap: (x: number, y: number) => void }} game what B, the shoulders and the map do */
+        /** @param {{ back: () => void, turnPage: (step: number) => void, map: MapActions }} game what B, the shoulders and the map do */
         constructor(game) {
             this.game = game;
             this.rules = InselAdventure.GameData.padMenu;
@@ -66,6 +73,9 @@
                 }
             }, true));
         }
+        onMap() {
+            return document.body.dataset.dialog === "map";
+        }
         /** The selector of the menu that is open now; "" if none is. */
         open() {
             if (document.querySelector(this.rules.busy)) {
@@ -77,6 +87,9 @@
         leave() {
             if (this.at) {
                 this.at.classList.remove("padAt");
+            }
+            if (this.where) {
+                this.game.map.steer(false);
             }
             this.at = null; this.place = null; this.where = "";
             this.tell("");
@@ -142,6 +155,10 @@
         }
         /** Where the frame begins in a menu. */
         begin() {
+            if (this.onMap()) {
+                this.go(undefined); this.game.map.steer(true); return;
+            }
+            this.game.map.steer(false);
             const stops = this.stops(), before = this.before[this.where], back = before && stops.find((el) => el.id === before);
             const begins = back || this.rules.begins.map((/** @type {string} */ one) => stops.find((el) => el.matches(one))).find(Boolean);
             this.go(begins || stops.find((el) => !el.matches(this.rules.last)) || stops[0]);
@@ -222,8 +239,8 @@
         }
         /** LT and RT: the page within the page, round in a circle; on the map nearer and farther. @param {number} step */
         turn(step) {
-            if (document.body.dataset.dialog === "map") {
-                this.game.zoomMap(step > 0 ? this.rules.zoom : 1 / this.rules.zoom); return;
+            if (this.onMap()) {
+                this.game.map.zoom(step > 0 ? this.rules.zoom : 1 / this.rules.zoom); return;
             }
             const tabs = this.tabs(), now = tabs.findIndex((el) => el.getAttribute("aria-selected") === "true");
             if (tabs.length) {
@@ -238,10 +255,11 @@
             }
         }
         hint() {
-            const phrase = InselAdventure.phrase, dialog = document.body.dataset.dialog, map = dialog === "map";
+            const phrase = InselAdventure.phrase, dialog = document.body.dataset.dialog, map = this.onMap(), { hasWaypoint, canJump } = this.game.map;
             /** @type {[string, string, any][]} */
-            const all = [["A", phrase("padMenu.choose"), this.at], ["B", phrase("padMenu.back"), dialog], ["LB RB", phrase("padMenu.page"), document.body.classList.contains("caseOpen")],
-                ["LT RT", map ? phrase("padMenu.zoom") : phrase("padMenu.tab"), map || this.tabs().length], ["R", map ? phrase("padMenu.moveMap") : phrase("padMenu.scroll"), map || this.text()]];
+            const all = [["A", map ? phrase("padMenu.setWaypoint") : phrase("padMenu.choose"), map || this.at], ["X", phrase("padMenu.deleteWaypoint"), map && hasWaypoint()],
+                ["Y", phrase("padMenu.jumpThere"), map && canJump()], ["B", phrase("padMenu.back"), dialog], ["LB RB", phrase("padMenu.page"), document.body.classList.contains("caseOpen")],
+                ["LT RT", map ? phrase("padMenu.zoom") : phrase("padMenu.tab"), map || this.tabs().length], [map ? "L R" : "R", map ? phrase("padMenu.moveMap") : phrase("padMenu.scroll"), map || this.text()]];
             this.tell(all.filter((one) => one[2]).map(([key, says]) => "<span><b>" + key + "</b> " + says + "</span>").join(""));
         }
         /**
@@ -260,7 +278,7 @@
                 this.heading = this.headed(pad); this.wait = this.rules.first;
                 this.hint();
                 /* What only brings the frame does nothing else, but B and the shoulders need none. */
-                if (pad.tapped("a")) {
+                if (pad.tapped("a") || pad.tapped("x") || pad.tapped("y")) {
                     return;
                 }
             }
@@ -271,6 +289,8 @@
                 this.game.turnPage(pad.tapped("pageOn") ? 1 : -1);
             } else if (pad.tapped("tabBack") || pad.tapped("tabOn")) {
                 this.turn(pad.tapped("tabOn") ? 1 : -1);
+            } else if (this.onMap()) {
+                this.point(dt, pad);
             } else if (pad.tapped("a")) {
                 this.press();
             } else {
@@ -281,6 +301,23 @@
                 this.keep(); this.hint();
             } else if (!this.open()) {
                 this.leave();
+            }
+        }
+        /** One picture on the map. @param {number} dt seconds @param {{ x: number, y: number, lookX: number, lookY: number, tapped: (button: string) => boolean }} pad */
+        point(dt, pad) {
+            const map = this.game.map, far = this.rules.scroll * dt;
+            if (pad.tapped("a")) {
+                map.place();
+            } else if (pad.tapped("x")) {
+                map.remove();
+            } else if (pad.tapped("y") && map.canJump()) {
+                map.jump();
+            } else {
+                /* Pushed a little it goes much slower, to hit a spot. */
+                const slow = (/** @type {number} */ x, /** @type {number} */ y) => Math.min(1, Math.hypot(x, y)) * far, left = slow(pad.x, pad.y), right = slow(pad.lookX, pad.lookY);
+                if (left || right) {
+                    map.move(-pad.x * left - pad.lookX * right, -pad.y * left - pad.lookY * right);
+                }
             }
         }
         /** Where the left stick or the cross points. @param {{ x: number, y: number }} pad */
@@ -300,11 +337,7 @@
             }
             this.heading = heading;
             if (pad.lookX || pad.lookY) {
-                if (document.body.dataset.dialog === "map") {
-                    this.game.moveMap(-pad.lookX * this.rules.scroll * dt, -pad.lookY * this.rules.scroll * dt);
-                } else {
-                    this.scroll(pad.lookY * this.rules.scroll * dt);
-                }
+                this.scroll(pad.lookY * this.rules.scroll * dt);
             }
         }
     }

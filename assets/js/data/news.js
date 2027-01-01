@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Steuerung", title: "Wegpunkte mit dem Gamepad",
+            text: "Auf der Karte verschiebst du die Insel jetzt mit dem Stick unter dem roten Punkt in der Mitte: A setzt dort den Wegpunkt, X löscht ihn wieder, LT und RT holen die Karte näher oder weiter weg. Die Knöpfe + und − sind weg, mit Mausrad oder zwei Fingern geht das ohnehin.",
+            en: { title: "Waypoints with the gamepad",
+                text: "On the map the stick now moves the island under the red dot in the middle: A sets the waypoint there, X deletes it again, LT and RT bring the map nearer or farther. The + and − buttons are gone, the mouse wheel or two fingers do that anyway." } },
         { tag: "Neu", title: "Steinige Strände",
             text: "An den Stränden liegen jetzt Steine aller Größen: mächtige Felsen in der Brandung, Brocken zum Zerschlagen und dazwischen Geröll bis hinunter zum Kiesel. An Landzungen und unter steilen Hängen ist die Küste voller Steine, in den Buchten bleibt Sand mit einzelnen Felsen.",
             en: { title: "Stony beaches",
