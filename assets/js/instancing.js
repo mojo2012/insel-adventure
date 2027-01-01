@@ -8,6 +8,7 @@
     /** @type {GameParts} */
     const InselAdventure = global.InselAdventure || (global.InselAdventure = {});
     const CELL = InselAdventure.GridCells.rocks;
+    const SEA_ROCK = [0x8b867c, 118, { mossScale: 0.45 }];   // colour, metres up to which moss grows; the stacks are of the same
 
     function create(THREE, game) {
         const {
@@ -136,13 +137,20 @@
                     { role: "mid", geo: treeGeo.shrubMid, material: crownMidMat }, { role: "far", geo: treeGeo.shrubFar, material: nature.farMaterial("shrubFar") }] },
                 rock:     { geo: nature.geo.rockFar, material: rockMat, cast: true, receive: true, sized: true, farCasts: true, closer: InselAdventure.GameData.display.stones.map(function (/** @type {{ until: number }} */ level, /** @type {number} */ i) {
                     return { geo: i ? nature.geo.rockLess[i - 1] : nature.geo.rock, material: rockMat, until: level.until };
-                }) },
+                }), solid: nature.geo.rock },
                 coconut:  { geo: treeGeo.coconut, material: new THREE.MeshLambertMaterial({ vertexColors: true }), cast: true },
                 berry:    { geo: treeGeo.berry, material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0 }) },
                 log:      { geo: treeGeo.log, material: new THREE.MeshLambertMaterial({ map: treeTex.bark, vertexColors: true, color: 0xc7a87f }), cast: true, receive: true },
                 reed:     { geo: reed, material: reedMat, receive: true, far: { geo: InselAdventure.FarShapes.of(THREE, reed), material: reedMat } },
                 foam:     { geo: foamGeo, material: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, depthWrite: false }) }
             };
+            /* Large rocks by the sea, dark at the foot. */
+            const { models: blocks, near } = InselAdventure.GameData.shore.blocks, blockMat = nature.rockMaterial(...SEA_ROCK);
+            blockMat.vertexColors = true;
+            blocks.forEach(function (/** @type {string} */ model) {
+                const geo = models.shape(model);
+                PARTS[model] = { geo: InselAdventure.FarShapes.of(THREE, geo), material: blockMat, closer: [{ geo: geo, material: blockMat, until: near }], sized: true, farCasts: true, solid: geo, cast: true, receive: true };
+            });
             /* Whole trees from a file: three parts each, that change with the distance all at once. */
             Object.keys(game.whole).forEach(function (kind) {
                 const set = game.whole[kind], leaf = set.leafMaterial(), leafLess = set.leafMaterial(), limb = set.limbMaterial(), limbLess = set.limbMaterial();
@@ -654,8 +662,11 @@
         }
         function addInstance(part, x, y, z, quat, sx, sy, sz, color, ref) {
             const entry = instanceBatcher.add(part, x, y, z, quat, sx, sy, sz, color, ref);
+            if (PARTS[part].solid) {
+                entry.collider = addRockCollider(entry);
+            }
             if (part === "rock") {
-                entry.collider = addRockCollider(entry); registerHammerRock(entry);
+                registerHammerRock(entry);
             } else if (part === "shrub") {
                 addBushCollider(entry);
             }
@@ -701,7 +712,7 @@
             }
             const f = InselAdventure.ellipsoidFootprint(entry.x, entry.z, axes), low = top < 0.42;
             return (low ? stepStones : collisionGrid).addCapsule(f.ax, f.az, f.bx, f.bz, f.r * 0.92, {
-                rock: true, top: low ? InselAdventure.ellipsoidTop(entry.x, entry.y, entry.z, axes, null) : stoneTop(nature.geo.rock, function () {
+                rock: true, top: low ? InselAdventure.ellipsoidTop(entry.x, entry.y, entry.z, axes, null) : stoneTop(PARTS[entry.part].solid, function () {
                     return new THREE.Matrix4().compose(new THREE.Vector3(entry.x, entry.y, entry.z), entry.q, new THREE.Vector3(entry.sx, entry.sy, entry.sz));
                 })
             });
@@ -722,7 +733,7 @@
         }
 
         return {
-            TREE_LOD, LARGEST, setTreeLod, lodNeeded, largeness, leafSheet, sheetMaterial, get PARTS() {
+            SEA_ROCK, TREE_LOD, LARGEST, setTreeLod, lodNeeded, largeness, leafSheet, sheetMaterial, get PARTS() {
                 return PARTS;
             }, partOf, cragShapes, _up, qEuler, qDir, sharedGeometry, setTint, tinted,
             treeFormAt, RIPE_NUT, GREEN_NUT, instanceBatcher, _dummy, _tmpColor, hammerRocks, hammerRockGrid, updateHammerRock, addInstance,

@@ -71,6 +71,9 @@ const SHAPES = [
   [/^nature\/sea-(stack|arch)/, { error: 0.07 }],
   [/^nature\/arch-/, { error: 0.2, paint: 0.5 }],
   [/^nature\/rock$/, { error: 0.12 }],
+  /* Paint: only the dark foot. */
+  [/^nature\/sea-boulder-/, { error: 0.05, paint: 0.15 }],
+  [/^nature\/cobble-/, { error: 0.3 }],
   /* From 300 m on, without the scree at the foot. */
   [/^nature\/vine-rock-/, { error: 0.25, tiny: 1.8, paint: 0.6 }],
   /* Pieces of a base from about 45 m on, see building-models.js; boards and beams have no corner too many. */

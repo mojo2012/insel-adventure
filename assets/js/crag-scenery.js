@@ -181,17 +181,16 @@
             }).forEach(function (c) {
                 collisionGrid.remove(c);
             });
-            /* Trees that stand at a rock. */
-            /* Every other tree that stands at a rock. */
+            /* Every other tree that stands at a rock. Stones on the beach gather no earth around a palm. */
             treeRegistry.forEach(function (tree) {
                 if (!tree.collider) {
                     return;
                 }
                 const x = tree.x, z = tree.z, reach = tree.collider.r + 1.1;
-                if (!crags.near(x, z, reach) && !rockWithin(x, z, reach) && !vineRocks.near(x, z, reach) && !rockArches.near(x, z, reach) &&
-          !boulders.some(function (b) {
-              return Math.hypot(b.x - x, b.z - z) < b.s + reach;
-          })) {
+                const loose = !treeCan(tree, OnBeach) && (rockWithin(x, z, reach) || boulders.some(function (b) {
+                    return Math.hypot(b.x - x, b.z - z) < b.s + reach;
+                }));
+                if (!loose && !crags.near(x, z, reach) && !vineRocks.near(x, z, reach) && !rockArches.near(x, z, reach)) {
                     return;
                 }
                 const trunk = tree.entries.find(function (e) {

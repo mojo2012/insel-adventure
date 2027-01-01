@@ -45,7 +45,7 @@
         /* Loose stones, the finest first: each triangle of the model is split so many times
            over (split), up to a distance of so many times the stone's own size (until). Then
            a corner is off by less than a pixel. Beyond the last one follows the shape key "far". */
-        stones: [{ split: 2, until: 24 }, { split: 1, until: 90 }],
+        stones: [{ split: 2, until: 20 }, { split: 1, until: 45 }, { split: 0, until: 90 }],
         /* Drawn with fewer points than the screen has (share of its width) a picture is
            soft by itself: from there down the distance is not softened on top (softUntil),
            and fine detail is brought out more, from sharpen[0] at full size to sharpen[1]

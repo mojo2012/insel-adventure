@@ -314,6 +314,7 @@ The island is painted, in grey pictures in `assets/islands/home/`, north is up:
   In the shade of a forest and on bare ground none grows all the same.
 - `soil.png`: what lies on the ground, in colours, 8 bit, the same points: red is sand and stones (sand by the sea,
   gravel and earth further up), green grass, blue gravel, black bare earth. Mixed colours are a bit of each.
+  Where a beach is gravel, many loose stones lie on it by themselves (`shingle.js`); the larger ones are in `planting.js`.
 - `wet.png`: soft ground one sinks into, in the same way: red mud, green morass, blue bog, black none.
 - `snow.png`: where snow lies, 8 bit. Steep ground is bare rock whatever is painted.
 
@@ -423,6 +424,9 @@ it stands on has to be painted.
   the beach band, take many axe hits and yield a lot of wood, and
   fall, lie and regrow like any other tree. The landmark giant
   trees and the bespoke Riesenbaum remain the tallest landmarks.
+- **Beaches** have long stretches of stones, mostly on headlands and below steep
+  slopes, with sandy bays between them: about 4,000 rocks in the surf and on the
+  beach, 23,000 stones for the hammer and countless loose ones.
 - **Sea rocks:** stacks, arches, reefs and big beach rocks
   (`sea-rocks.js`) stand along the coast and far out at sea, with foam
   where they meet the water. Rocks within reach are solid. The sea knows
@@ -1129,6 +1133,7 @@ Three.js dependency and can be tested in Node.
 - `assets/js/data/trenches.js` — trenches, dams and the walls beside them, and how water runs in them
 - `assets/js/data/balloon.js` — how the wind drags the balloon in the oak and swings its basket
 - `assets/js/data/movement.js` — how the figure walks, runs, jumps, falls, swims, dives, crouches and slides downhill
+- `assets/js/data/shore.js` — rocks in the surf and on the beach, and the loose stones between them
 - `assets/js/data/climbing.js` — climbing on rock, vines and trunks, slipping, falling off, pulling oneself over an edge
 - `assets/js/data/soft-ground.js` — how deep one sinks into mud, morass and bog and what that does to walking and jumping
 - `assets/js/data/camera.js` — the camera behind the figure, over the shoulder while aiming and through its eyes
@@ -1476,6 +1481,7 @@ Three.js dependency and can be tested in Node.
   outside, measured once on a grid (no Three.js)
 - `assets/js/sea-rocks.js` — `SeaRocks`: places the rocks in and by the
   sea (shapes in `assets/models/nature`); own random sequence, instanced in sectors
+- `assets/js/shingle.js` — `Shingle`: the loose stones on the beach around the player, many on gravel, few on sand
 - `assets/js/distant-islands.js` — `DistantIslands`: the islands on the horizon from
   `assets/models/horizon`, land and woods in one draw call, the foam in another; places in `data/world.js`
 - `assets/js/pond-life.js` — `PondLife`: where water lilies and frogs live, how

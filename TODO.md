@@ -573,6 +573,8 @@ assets, materials, lighting, vegetation, and performance optimization.
       drawn last, and a governor that also copes with screens locked to 30 or 60.
 - [x] Eroded terrain with bays, sea stacks, arches, reefs and shallow-water
       colors (`sea-rocks.js`).
+- [x] Stony beaches: rocks and stones of all sizes in the list, loose ones around the player (`shingle.js`), gravel in `soil.png`.
+- [ ] Measure the stony beaches with WebGPU on a real GPU.
 - [ ] Measure the finer terrain mesh and the sea rocks on a real GPU.
 - [x] Birches with layered white bark, thin limbs and airy foliage of their own.
 - [x] Birches as whole trees from a file (`whole-trees.js`), made from the pack of LOLIPOP (CC BY 4.0).

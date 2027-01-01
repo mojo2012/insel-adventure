@@ -614,10 +614,10 @@
       });
             } },
             models,
-            rockMaterial: nature.rockMaterial(0x8b867c, 118, { mossScale: 0.45 }),
+            rockMaterial: nature.rockMaterial(...instancing.SEA_ROCK),
             surf: terrain.places.able(IA.SiteAbilities.BreaksWaves).map(function (p) {
                 const hull = p.get(IA.SiteAbilities.BreaksWaves).settings; return { x: p.x, z: p.z, turn: p.rot, long: hull.long, wide: hull.wide };
-            }),
+            }).concat(stones.surf),
             addSolid: function (ax, az, bx, bz, r) {
                 instancing.collisionGrid.addCapsule(ax, az, bx, bz, r, { rock: true });
             }
@@ -672,6 +672,11 @@
             treeRegistry: planting.treeRegistry,
             reedBeds: planting.reedBeds, rockNear, bridgeNear: riverside.bridgeNear
         });
+        const shingle = IA.Shingle.create(THREE, {
+            scene, models, terrain, groundH, material: nature.rockMaterial(0xffffff, 0, { mossScale: 0 }), softGround: () => shore.softGround,
+            clearings: meadow.grassClearings, few: softwareRenderer,
+            colours: (/** @type {number} */ x, /** @type {number} */ z, /** @type {boolean} */ wet) => wet ? IA.GameData.shore.wetColours : stones.stoneCols(x, z)
+        });
         cliffs = IA.CragScenery.create(THREE, {
             planter,
             lava: sights.lava, lerp, smooth, get rng() {
@@ -698,12 +703,16 @@
             places: terrain.places, treeRegistry: planting.treeRegistry, treeGrid: planting.treeGrid, nodes: resources.nodes, boulders: stones.boulders,
             crags: cliffs.crags, batcher: instancing.instanceBatcher, parts: instancing.PARTS, colliders: [instancing.collisionGrid, instancing.stepStones]
         });
+        /** Plants and loose stones around a place, at once. */
+        function refreshLocalGround(/** @type {number} */ x, /** @type {number} */ z) {
+            meadow.refreshLocalGround(x, z); shingle.refresh(x, z);
+        }
         instancing.finalizeInstances();
         stones.updateBoulderVisibility(SPAWN.x, SPAWN.z);
         stones.updateDistantDetail(SPAWN.x, SPAWN.z);
         forest.forestStreamer.update(SPAWN.x, SPAWN.z, true);
         instancing.updateChunkVisibility(SPAWN.x, SPAWN.z);
-        meadow.refreshLocalGround(SPAWN.x, SPAWN.z);
+        refreshLocalGround(SPAWN.x, SPAWN.z);
         const aiming = IA.AimView.create(THREE, {
             waterLevelAt, groundH, groundNormal, scene, get S() {
                 return S;
@@ -1649,7 +1658,7 @@
             forest.forestStreamer.update(S.px, S.pz, true);
             felling.deadwood.update(S.px, S.pz, true);
             instancing.updateChunkVisibility(S.px, S.pz);
-            meadow.refreshLocalGround(S.px, S.pz);
+            refreshLocalGround(S.px, S.pz);
             hud.refreshHUD();
         }
 
@@ -1700,7 +1709,7 @@
             }, waterLook: waters.waterLook, hammerRocks: instancing.hammerRocks,
             updateHammerRock: instancing.updateHammerRock, writeEntry: instancing.writeEntry, updateChunkVisibility: instancing.updateChunkVisibility,
             forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry, reedBeds: planting.reedBeds,
-            boulders: stones.boulders, updateBoulderVisual: stones.updateBoulderVisual, refreshLocalGround: meadow.refreshLocalGround,
+            boulders: stones.boulders, updateBoulderVisual: stones.updateBoulderVisual, refreshLocalGround,
             tallGrass: meadow.tallGrass, tallGrassView: meadow.tallGrassView, refreshToolVisibility, seaLife, pondLife, forage, ITEMS: resources.ITEMS,
             nodes: resources.nodes, emptyNode: resources.emptyNode, vineRocks, rockArches, trenches: riverside.trenches,
             riverCourses: riverside.riverCourses, get riverView() {
@@ -1828,7 +1837,7 @@
             get softwareRenderer() {
                 return softwareRenderer;
             }, isBound, gameSettings, atmosphere, hungerBy, updateChunkVisibility: instancing.updateChunkVisibility,
-            refreshLocalGround: meadow.refreshLocalGround, player, steerBy: aiming.setInputMode, places, get crags() {
+            refreshLocalGround, player, steerBy: aiming.setInputMode, places, get crags() {
                 return cliffs.crags;
             }, S, parts, TOOLS, TOOL_ORDER,
             initAudio: sound.initAudio, noiseBurst: sound.noiseBurst, sfx: sound.sfx, get helpOpen() {
@@ -2079,6 +2088,7 @@
             pits.runTrenches(dt);
             forest.forestStreamer.step();
             meadow.followLocalGround(S.px, S.pz);
+            shingle.follow(S.px, S.pz);
         }
         const preview = IA.BuildPreview.create({
             S, groundH, building, placing, crafting

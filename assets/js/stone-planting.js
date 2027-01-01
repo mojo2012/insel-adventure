@@ -167,6 +167,25 @@
                     pick(cols === ROCK_COLS ? usual : cols));
             });
         });
+        /* Large rocks on the beach and in shallow water; there the sea breaks on them (sea-rocks.js). */
+        const BLOCKS = InselAdventure.GameData.shore.blocks, /** @type {{ x: number, z: number, turn: number, long: number, wide: number, reach: number }[]} */ surf = [];
+        planter.teach("shoreBlock", function ({ x, z, size }) {
+            const { sea, sunk, tilt, models: shapes, colours } = BLOCKS, ground = groundBaseY(x, z, size / 2), turn = game.rng() * Math.PI * 2;
+            /** @param {number[]} range */
+            function some([from = 0, to = 0]) {
+                return size * (from + (to - from) * game.rng());
+            }
+            const long = some(BLOCKS.long), wide = some(BLOCKS.wide);
+            let high = some(BLOCKS.high), y = ground - high * sunk;
+            if (ground < -sea.wet) {
+                y = -high * sunk - game.rng() * sea.below; high = Math.max(high, y - ground + sea.foot);
+            }
+            const lean = ground < -sea.wet ? 0 : tilt;
+            addInstance(pick(shapes), x, y, z, qEuler((game.rng() - 0.5) * lean, turn, (game.rng() - 0.5) * lean), long, high, wide, pick(colours));
+            if (ground < 0 && y + high > BLOCKS.surf.out) {
+                surf.push({ x, z, turn, long, wide, reach: BLOCKS.surf.reach + BLOCKS.surf.more * size });
+            }
+        });
         /** Rock that looks out of a slope; look: its colour. */
         planter.teach("outcrop", function ({ x, z, size: s, look }) {
             const cols = stoneCols(x, z);
@@ -210,7 +229,7 @@
         planter.sow();
 
         return {
-            boulders, boulderMaterials, builtStoneMaterial, updateBoulderVisual, trailDist, updateBoulderVisibility, updateDistantDetail
+            boulders, surf, stoneCols, boulderMaterials, builtStoneMaterial, updateBoulderVisual, trailDist, updateBoulderVisibility, updateDistantDetail
         };
     }
 

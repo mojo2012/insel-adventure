@@ -36,11 +36,13 @@ test("every kind of ground is found where it belongs", () => {
         let steep = 0;
         const count = points(id, (x, z) => {
             const h = terrain.groundHeightAt(x, z);
-            assert.ok(h > 0.3, id + " in the sea");
-            assert.ok(terrain.waterDepthAt(x, z) <= 0.5, id + " under water");
             if (id === "gravel") {
+                /* Stony beaches go on a little under the sea. */
+                assert.ok(h > -2.5 && terrain.waterDepthAt(x, z) < 2.5, "gravel in deep water");
                 return;
             }
+            assert.ok(h > 0.3, id + " in the sea");
+            assert.ok(terrain.waterDepthAt(x, z) <= 0.5, id + " under water");
             steep += terrain.slopeAt(x, z) < 0.45 ? 0 : 1;
             assert.ok(terrain.trailDistanceAt(x, z) > 3, id + " on a trail");
             assert.ok(Math.hypot(x - terrain.spawn.x, z - terrain.spawn.z) > 45, id + " at the start");

@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Neu", title: "Steinige Strände",
+            text: "An den Stränden liegen jetzt Steine aller Größen: mächtige Felsen in der Brandung, Brocken zum Zerschlagen und dazwischen Geröll bis hinunter zum Kiesel. An Landzungen und unter steilen Hängen ist die Küste voller Steine, in den Buchten bleibt Sand mit einzelnen Felsen.",
+            en: { title: "Stony beaches",
+                text: "Stones of all sizes now lie on the beaches: mighty rocks in the surf, lumps to smash, and between them loose stones down to pebbles. On headlands and below steep slopes the coast is full of stones, in the bays there is still sand with single rocks." } },
         { tag: "Verbessert", title: "Neue Birken",
             text: "Die Birken sind jetzt ganze, gewachsene Bäume: mit weißer Rinde, dunklem, rissigem Fuß und Zweigen, die in Schleiern herabhängen. Zersägst du eine, bleiben ihre belaubten Äste liegen, und wo du Rinde abziehst, liegt das Holz am Stamm frei. Beim Klettern halten sich Hände und Füße an der Rinde fest, und deine Figur weicht dicken Ästen aus. Die Vorlage stammt von LOLIPOP (sketchfab.com/lolipop_1707, Lizenz CC BY 4.0) und wurde für das Spiel angepasst.",
             en: { title: "New birches",

@@ -18,6 +18,7 @@
     /** Blocks, reefs and foam are only a few pixels beyond this distance (m). */
     const SMALL_FAR = 750;
     const SECTORS = 12;
+    const SURF = 4;   // metres of foam around a wreck
 
     /** How far a rock reaches at the height of the sea, y = 0: a function of the angle around it. */
     function waterline(geometry) {
@@ -243,9 +244,9 @@
             const key = sector + "|" + name + "|" + (rock.r > 11 ? "far" : "near"), bucket = buckets[key] = buckets[key] || { shape: shape, list: [] };
             bucket.list.push({ m: matrix.clone(), c: tints[(i * 7) % tints.length] });
         });
-        /* Foam around other things out there: { x, z, turn, long, wide } (half axes). */
+        /* Foam around other things out there: { x, z, turn, long, wide } (half axes), reach: how wide the foam is. */
         (options.surf || []).forEach(function (s) {
-            foamRing(Math.floor((Math.atan2(s.z, s.x) / 6.28319 + 0.5) * SECTORS) % SECTORS, s.x, s.z, s.turn, 4, function (a) {
+            foamRing(Math.floor((Math.atan2(s.z, s.x) / 6.28319 + 0.5) * SECTORS) % SECTORS, s.x, s.z, s.turn, s.reach || SURF, function (a) {
                 return 1 / Math.hypot(Math.cos(a) / s.long, Math.sin(a) / s.wide);
             });
         });
