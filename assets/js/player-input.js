@@ -669,9 +669,7 @@
             padVec.y = clamp(ly + (pressed[PAD.down] ? 1 : 0) - (pressed[PAD.up] ? 1 : 0), -1, 1);
             if (rx || ry) {
                 look(rx * dt * 430, ry * dt * 300);
-                if (rx) {
-                    chase.looked();
-                }
+                chase.looked();
             }
             if (typeof bowAim !== "undefined" && pressed[7] && !bowDrawing() &&
           canAim(S.tools.equipped) &&

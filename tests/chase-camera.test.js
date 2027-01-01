@@ -33,7 +33,7 @@ test("pulled back the figure turns about once and walks on straight, the camera 
     assert.ok(Math.abs(turn(later.yaw, 0.4 + Math.PI)) < 0.02);
 });
 
-test("standing the camera arrives behind the figure, until the right stick turns it", () => {
+test("standing the camera arrives behind the figure, and only then", () => {
     const camera = new ChaseCamera(chase);
     assert.equal(camera.stand(FRAME, 0.3, 2), 0.3, "nobody walked yet");
     let yaw = walk(camera, 0, 1, 0, 0.5).yaw;
@@ -42,6 +42,29 @@ test("standing the camera arrives behind the figure, until the right stick turns
     }
     assert.ok(Math.abs(turn(yaw, 2)) < 0.02);
     assert.equal(camera.stand(FRAME, yaw, -1), yaw, "it arrived: what the figure does then moves nothing");
-    walk(camera, 0, 0, 1, 0.1); camera.looked();
-    assert.equal(camera.stand(FRAME, 1, 2), 1, "turned by hand");
+});
+
+test("the right stick goes first, and three seconds later the camera turns along again", () => {
+    const camera = new ChaseCamera(chase);
+    camera.looked();
+    let yaw = 1;
+    for (let t = 0; t < chase.hand - 0.1; t += FRAME) {
+        yaw = camera.stand(FRAME, yaw, 2);
+    }
+    assert.equal(yaw, 1, "standing it stays as it was put");
+    for (let t = 0; t < 2; t += FRAME) {
+        yaw = camera.stand(FRAME, yaw, 2);
+    }
+    assert.ok(Math.abs(turn(yaw, 2)) < 0.02, "then it comes behind the figure");
+    camera.looked();
+    assert.equal(walk(camera, 0, 1, 0, chase.hand - 0.1).yaw, 0, "walking nothing turns either");
+    assert.ok(walk(camera, 0, 1, 0, 1).yaw < -0.5, "then it comes round again");
+});
+
+test("turned by hand while the stick is pulled back, the way turns along without a jump", () => {
+    const camera = new ChaseCamera(chase), swung = walk(camera, 0, 0, -1, 2);
+    camera.looked();
+    const same = walk(camera, swung.yaw, 0, -1, FRAME / 2), on = walk(camera, same.yaw + 0.3, 0, -1, FRAME / 2);
+    assert.ok(Math.abs(turn(swung.way, same.way)) < 1e-9);
+    assert.ok(Math.abs(turn(same.way, on.way) - 0.3) < 1e-9);
 });
