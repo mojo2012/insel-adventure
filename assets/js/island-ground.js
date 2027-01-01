@@ -261,7 +261,7 @@
                     });
                     coarse.setIndex(new THREE.BufferAttribute(new Uint32Array(InselAdventure.TerrainTiles.indices(tile.cell, row, stride)), 1));
                     coarse.boundingSphere = g.boundingSphere;
-                    levels.push({ from: InselAdventure.TerrainTiles.reach(InselAdventure.TerrainTiles.error(tile.cell, row, stride, heights)), geo: coarse });
+                    levels.push({ from: InselAdventure.LightEdition.amounts(false).ground * InselAdventure.TerrainTiles.reach(InselAdventure.TerrainTiles.error(tile.cell, row, stride, heights)), geo: coarse });
                 });
                 groundTiles.push({ cell: tile.cell, x: tile.x, z: tile.z, half: tile.half, mesh: m, levels: levels });
             });

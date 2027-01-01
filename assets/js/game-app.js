@@ -2454,6 +2454,8 @@
          * island is drawn once behind the loading screen, and the menu waits until the
          * card is done.
          */
+        const HAND_OVER = 97;    // percent
+        const CARD_BACK = 100;   // ms between two looks whether the graphics card is back
         const WARM_VIEWS = 4, WARM_MOST = 120000;   // ms after which the menu opens anyway
         async function warmUp() {
             const yaw = S.yaw;
@@ -2546,7 +2548,7 @@
                    slower than that draws every one. They say nothing about its speed. */
                 const calm = S.mode === "over" || S.mode === "win" || minimap.mapExpanded();
                 const sinceLast = now - lastRenderT;
-                if (!calm && !picture.perfRuns && atmosphere.monitor((now - lastRenderT) / 1000)) {
+                if (!calm && !picture.perfRuns && !start.running && atmosphere.monitor((now - lastRenderT) / 1000)) {
                     seaLife.setQuality(atmosphere.quality);
                     meadow.grass.setQuality(atmosphere.quality);
                     meadow.tallGrassView.setQuality(atmosphere.quality);
@@ -2570,12 +2572,40 @@
                 if (IA.WebGpu.active) {
                     atmosphere.steady.queue.add(renderer.backend.device.queue.onSubmittedWorkDone());
                 }
+                start.drawn();
             } catch (/** @type {any} */ err) {
-                showErr(err && err.message ? err.message : String(err));
+                /* Without a graphics card everything fails, and the card comes back. */
+                if (!cardLost()) {
+                    showErr(err && err.message ? err.message : String(err));
+                }
+            }
+        }
+        const cardLost = () => !IA.WebGpu.active && renderer.getContext().isContextLost();
+        const start = new IA.GraphicsStart(renderer, scene, IA.GameData.memory.portion);
+        const handOver = () => start.run((/** @type {number} */ share) => loadStep(HAND_OVER + share * 2, phrase("game.preparingGraphics")));
+        let /** @type {Promise<void> | null} */ handing = null;
+        if (!IA.WebGpu.active) {
+            start.watch(() => showLoading(HAND_OVER, phrase("game.graphicsLost")), () => {
+                atmosphere.shadow.plan.reset();
+                handing = Promise.resolve(handing).then(handOver).then(() => {
+                    if (stage.ready && !cardLost()) {
+                        hideLoading();
+                    }
+                });
+            });
+            if (phone || light) {
+                handing = handOver();
             }
         }
         requestAnimationFrame(frame);
         await papersReady();
+        for (let before = null; before !== handing;) {   // lost once more: once more from the start
+            before = handing;
+            await handing;
+            while (cardLost()) {
+                await new Promise((resolve) => setTimeout(resolve, CARD_BACK));
+            }
+        }
         if (IA.WebGpu.active) {
             await warmUp();
         }
@@ -2688,7 +2718,7 @@
             const box = document.getElementById("errBox");
             if (box) {
                 box.style.display = "block";
-                box.textContent = window.InselAdventure.phrase("game.errorMsg", { msg: err && err.message ? err.message : String(err) });
+                box.textContent = window.InselAdventure.phrase("game.errorMsg", { msg: (err && err.message ? err.message : String(err)) + " (" + window.InselAdventure.LightEdition.guard.at + " %)" });
             }
         });
     }

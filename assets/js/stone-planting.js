@@ -9,7 +9,7 @@
 
     function create(THREE, game) {
         const {
-            terrain, VOLCANO, groundBaseY, scene, phone, models, nature, qEuler, addInstance, collisionGrid, stoneTop, forestStreamer,
+            terrain, VOLCANO, groundBaseY, scene, models, nature, qEuler, addInstance, collisionGrid, stoneTop, forestStreamer,
             ROCK_COLS, BASALT_COLS, WET_STONE_COLS, pick
         } = game;
         /** @type {import("./planter.js")} */ const planter = game.planter;
@@ -205,7 +205,7 @@
         /* Distance-cull whole boulder groups (main rock, cracks, rubble);
            called with the chunk visibility update. */
         function updateBoulderVisibility(cx, cz) {
-            const viewDist = game.softwareRenderer ? 300 : (phone ? 420 : 560);
+            const viewDist = game.softwareRenderer ? 300 : InselAdventure.LightEdition.amounts(false).stones;
             const view2 = viewDist * viewDist;
             for (let i = 0; i < boulders.length; i++) {
                 const b = boulders[i];

@@ -1666,6 +1666,8 @@ Three.js dependency and can be tested in Node.
   Whoever picks medium or high graphics on a phone gets the whole game after a reload; `?light=1` and `?light=0` pin it.
   The files are written by `tools/models/pack.js` (`light.js`) together with the whole ones; the small pictures by
   `tools/light-pictures.py`, to be run after a picture in a model or a photo scan has changed
+- `assets/js/graphics-start.js` — `GraphicsStart`: on a phone everything gets to the graphics card in small portions behind
+  the loading screen, and again should the browser take the card away (context lost) and give it back
 - `assets/js/loading-screen.js` — `LoadingScreen`: the bar that moves with the real steps
 - `assets/js/rock-environment.js` — `RockEnvironment`: where rocks are damp, shaded or bare
 - `assets/js/ground-finish.js` — `GroundFinish`: last colours of the ground after planting
