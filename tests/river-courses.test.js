@@ -235,3 +235,12 @@ test("the same earth gives the same rivers to everybody", () => {
     assert.equal(b.courses.dams.length, 1);
     assert.equal(b.trenches.serialize().length, a.trenches.serialize().length, "washed out beds are not saved");
 });
+
+test("outside of a bend there is no water beyond the cross lines of the river", () => {
+    /* East, then north: two stations whose cross lines stand upright on the way there. */
+    const a = { x: 0, z: 0, tx: 1, tz: 0 }, b = { x: 3, z: 0, tx: 1, tz: 0 };
+    assert.deepEqual(RiverSurface.between(a, b, 1.5, 2), { t: 0.5, off: 2 });
+    assert.deepEqual(RiverSurface.between(a, b, 1.5, -2), { t: 0.5, off: -2 });
+    assert.equal(RiverSurface.between(a, b, 9, 5), null, "past the end");
+    assert.equal(RiverSurface.between(a, b, -4, 5), null, "before the start");
+});

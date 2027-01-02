@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Behoben", title: "Fische bleiben im Wasser",
+            text: "An Flussbiegungen schwammen manchmal Fische über dem Ufer in der Luft. Das Spiel hat dort mit Wasser gerechnet, das gar nicht zu sehen war. Jetzt ist nur dort Wasser, wo du es auch siehst.",
+            en: { title: "Fish stay in the water",
+                text: "At bends in a river, fish sometimes swam through the air above the bank. The game counted on water there that could not be seen. Now there is only water where you see it, too." } },
         { tag: "Verbessert", title: "Grube, Graben und Aufschütten passen zusammen",
             text: "Ziehst du einen Graben durch eine Grube, wird sie ein Teil davon. Schüttest du auf einer Grube Erde auf, ist sie weg, und dort wächst wieder Gras. Nach dem Einebnen bleibt nichts mehr in der Luft stehen. Graben kannst du jetzt auch im flachen Wasser, also auch dort weiter, wo dein Graben gerade vollgelaufen ist.",
             en: { title: "Pits, trenches and piling up work together",

@@ -19,6 +19,7 @@
     const STEP = 3, DEPTH = 0.85, FILM = 0.14, CELL = 24;   // metres
     const BESIDE = 9, COARSE = 0.5, FINE = 0.2;               // so far beside its bed a river looks for a bank, in such steps
     const ROW = 65536;   // cells between two rows in the number of a cell
+    const SEAM = 0.05;                                      // metres two pieces of the surface overlap
     const STEEP = 0.07, FALL = 0.75;                        // slope from which pools form, height of one fall
 
     class RiverSurface {
@@ -224,6 +225,19 @@
             }
             return best;
         }
+        /**
+         * Where a point lies between the cross lines of two stations, as the surface is drawn: { t, off } with off in
+         * metres to the right; null before and behind them. So there is no water where none is seen, as outside of a bend.
+         * @param {any} a @param {any} b @param {number} x @param {number} z
+         */
+        static between(a, b, x, z) {
+            const past = (x - a.x) * a.tx + (z - a.z) * a.tz, left = (b.x - x) * b.tx + (b.z - z) * b.tz;
+            if (past < -SEAM || left < -SEAM || past + left <= 0) {
+                return null;
+            }
+            const t = clamp(past / (past + left), 0, 1);
+            return { t: t, off: (z - mix(a.z, b.z, t)) * mix(a.tx, b.tx, t) - (x - mix(a.x, b.x, t)) * mix(a.tz, b.tz, t) };
+        }
         /** Height of the river surface over a point, or null beside the rivers. */
         levelAt(x, z) {
             const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
@@ -232,19 +246,21 @@
                 for (let gz = cz - 1; gz <= cz + 1; gz++) {
                     const cell = this.grid.get(gx * ROW + gz);
                     for (let i = 0; cell && i < cell.length; i++) {
-                        const a = cell[i].a, b = cell[i].b, dx = b.x - a.x, dz = b.z - a.z;
-                        const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1);
-                        const ox = x - a.x - dx * t, oz = z - a.z - dz * t, d = Math.hypot(ox, oz);
-                        if (d >= least) {
+                        const a = cell[i].a, b = cell[i].b, at = RiverSurface.between(a, b, x, z), d = at ? Math.abs(at.off) : Infinity;
+                        if (!at || d >= least) {
                             continue;
                         }
-                        const side = -ox * a.tz + oz * a.tx > 0 ? "right" : "left";
-                        if (d > mix(a[side].d, b[side].d, t) + 0.3) {
+                        const side = at.off > 0 ? "right" : "left";
+                        if (d > mix(a[side].d, b[side].d, at.t) + 0.3) {
                             continue;
                         }
-                        least = d; best = mix(a.level, b.level, t) - (cell[i].river.sink || 0);
+                        least = d; best = mix(a.level, b.level, at.t) - (cell[i].river.sink || 0);
                         if (b[side].open) {
                             best = Math.min(best, this.world.ground(x, z) + (b.sheet === undefined ? FILM : b.sheet));
+                        } else if (a[side].open) {
+                            /* From a film on the ground the surface climbs to the full water of the next station. */
+                            const film = this.at(a, Math.sign(at.off) * Math.min(d, a[side].d)) + (a.sheet === undefined ? FILM : a.sheet);
+                            best = Math.min(best, mix(Math.min(a.level, film), b.level, at.t) - (cell[i].river.sink || 0));
                         }
                     }
                 }

@@ -20,6 +20,7 @@
     }
     const MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
     const { stream: STREAM, schools: SCHOOLS, scuttles: SCUTTLES, places: PLACES, finds: FINDS, grab: GRAB } = InselAdventure.GameData.seaLife;
+    const SIDES = [{ x: 1, z: 0 }, { x: -1, z: 0 }, { x: 0, z: 1 }, { x: 0, z: -1 }];
     const { steer: STEER, flee: FLEE, shallows: SHALLOWS } = SCHOOLS, WADING = Object.assign({}, STEER, SHALLOWS.steer);
 
     function create(THREE, opts) {
@@ -482,6 +483,18 @@
             school.speedNow = speed;
         }
 
+        /** The lowest water around a school; none at all where a river falls, so no fish hangs in the air before the drop. @param {any} school */
+        function lowestAround(school) {
+            const here = waterLevelAt(school.x, school.z);
+            let low = here, high = here;
+            SIDES.forEach(function (side) {
+                const x = school.x + side.x * SCHOOLS.start.around, z = school.z + side.z * SCHOOLS.start.around, level = waterLevelAt(x, z);
+                if (level > groundH(x, z)) {
+                    low = Math.min(low, level); high = Math.max(high, level);
+                }
+            });
+            return high - low > SCHOOLS.falls ? -Infinity : low;
+        }
         function updateFish(dt, t, player) {
             fishUniforms.uTime.value = t;
             shoals.forEach(function (/** @type {any} */ shoal) {
@@ -493,7 +506,7 @@
                     return;
                 }
                 steerSchool(school, dt, t, player);
-                const shoal = school.shoal, fishMesh = shoal.mesh;
+                const shoal = school.shoal, fishMesh = shoal.mesh, lowest = lowestAround(school);
                 school.fish.forEach(function (fish) {
                     const slot = shoal.used;
                     if (slot >= MAX_FISH) {
@@ -507,7 +520,7 @@
                     const oz = Math.sin(fish.angle) * orbit;
                     const fx = school.x + ox, fz = school.z + oz;
                     const ground = groundH(fx, fz);
-                    const surface = waterLevelAt(fx, fz);
+                    const surface = Math.min(waterLevelAt(fx, fz), lowest);
                     const depth = surface - ground;
                     /* A fish is only drawn where real water covers it: fully
                        below the surface and above the bed. Over dry bank it

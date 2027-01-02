@@ -23,8 +23,8 @@
             start: { around: 2.6, depth: 0.32 },
             /* One fish in its school: metres from the middle, over or under the depth they swim at; turns: radians per second. */
             fish: { radius: [0.5, 2.6], up: [-0.5, 0.25], turns: 0.22 },
-            /* Water a fish needs to be seen at all, and what it keeps: under: of the surface as a rule, top and bed: at least. */
-            wet: 0.34, under: 0.38, top: 0.13, bed: 0.15,
+            /* Water a fish needs to be seen at all, falls: no fish where the water around drops by more than that, and what it keeps: under: of the surface as a rule, top and bed: at least. */
+            wet: 0.34, falls: 0.25, under: 0.38, top: 0.13, bed: 0.15,
             /* In water less deep than this the school draws together, but not below this share. */
             tight: { depth: 1.3, least: 0.3 },
             /* ahead: metres they look forward; between these depths they swim on, otherwise they look for a way, best with
