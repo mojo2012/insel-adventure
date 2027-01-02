@@ -50,6 +50,7 @@
             /** @type {number} */ this.mine;
             /** @type {Map<any, any>} */ this.cells;
             /** @type {any[]} */ this.dug;
+            /** @type {Set<number>} */ this.rims;
             this.land = land;
             this.step = land.size / land.segments;
             this.fine = this.step / N;
@@ -62,6 +63,7 @@
             this.mine = 0;              // cells that somebody dug in or heaped earth on
             this.open = new Set();      // grid cells that are no longer plain ground
             this.dug = [];              // small points deeper than nothing
+            this.rims = new Set();   // small points where a river only ends, see findRims()
             this.moving = false;        // water still rises or falls
         }
         get size() {
@@ -119,6 +121,27 @@
                 level = this.land.water(this.x(gx), this.x(gz)); this.rivers.set(key, level);
             }
             return level;
+        }
+        /**
+         * Where a river only ends, as a film on the floor of a trench, the water is that of the trench,
+         * also a little further on: the surface of the river slopes down to that film. Finds these places.
+         */
+        findRims() {
+            const self = this, s = this.land.segments, { rim, slopes } = RULE.surface;
+            this.rims.clear();
+            this.cells.forEach(function (/** @type {any} */ cell, /** @type {number} */ key) {
+                for (let i = 0; cell.bed && i < SIZE; i++) {
+                    const gx = key % s * N + (i & LAST), gz = Math.floor(key / s) * N + (i >> SHIFT);
+                    if (cell.depth[i] <= RULE.counts.trench * CM || (self.natural(gx, gz) ?? Infinity) - self.floor(gx, gz) >= rim) {
+                        continue;
+                    }
+                    for (let dz = -slopes; dz <= slopes; dz++) {
+                        for (let dx = -slopes; dx <= slopes; dx++) {
+                            self.rims.add((gz + dz) * self.row + gx + dx);
+                        }
+                    }
+                }
+            });
         }
         /** Height of the water on a small point, or DRY. */
         level(gx, gz) {
@@ -222,6 +245,12 @@
                 return Math.max(depth, Math.min(depth + BITE * share, MAX_DEPTH * share, plain - RULE.dig.aboveSea));
             }, "depth");
             return this.finish(loose, dug, dug.size && aside ? this.throwAside(x + aside.x * ASIDE, z + aside.z * ASIDE) : null);
+        }
+        /** A pit becomes part of the trench: the ground gives way to so many metres. @param {number} x @param {number} z @param {number} deep */
+        sink(x, z, deep) {
+            return this.shape(x, z, BLADE, function (depth, d, plain) {
+                return Math.max(depth, Math.min(Math.min(deep, MAX_DEPTH) * strength(RULE.dig.full, d), plain - RULE.dig.aboveSea));
+            }, "depth");
         }
         /** Loose earth lands here; what falls into a trench or into water is gone. @param {number} x @param {number} z */
         throwAside(x, z) {
@@ -395,7 +424,16 @@
         /** Find everything that is dug and how high water will stand in it. */
         survey() {
             const self = this, s = this.land.segments, dug = [], at = new Map();
+            /* All that is dug first: how high a river stands over a point depends on the ground around it. */
             this.open.clear();
+            this.cells.forEach(function (cell, key) {
+                for (let i = 0; i < SIZE; i++) {
+                    if (cell.depth[i] || cell.heap && cell.heap[i] || cell.wall && cell.wall[i] || cell.bed && cell.bed[i]) {
+                        self.expose(key, key % s * N + (i & LAST), Math.floor(key / s) * N + (i >> SHIFT));
+                    }
+                }
+            });
+            this.findRims();
             this.cells.forEach(function (cell, key) {
                 const x0 = key % s * N, z0 = Math.floor(key / s) * N;
                 for (let i = 0; i < SIZE; i++) {
@@ -407,9 +445,8 @@
                         continue;
                     }
                     const dx = i & LAST, dz = i >> SHIFT, gx = x0 + dx, gz = z0 + dz, plain = self.plain(gx, gz);
-                    self.expose(key, gx, gz);
                     /* Where a river runs through, the water is its own. */
-                    if (!cell.depth[i] || cell.bed && cell.bed[i] > RULE.bed.owns * CM) {
+                    if (!cell.depth[i] || cell.bed && cell.bed[i] > RULE.bed.owns * CM && !self.rims.has(gz * self.row + gx)) {
                         cell.level[i] = DRY; continue;
                     }
                     const point = { cell: cell, slot: i, gx: gx, gz: gz, plain: plain, floor: self.floor(gx, gz), spring: false, found: DRY };
@@ -643,7 +680,7 @@
             return this.around(touched);
         }
     }
-    Trenches.HEAP = HEAP; Trenches.N = N; Trenches.DRY = DRY; Trenches.MAX_DEPTH = MAX_DEPTH; Trenches.BLADE = BLADE; Trenches.ASIDE = ASIDE;
+    Trenches.HEAP = HEAP; Trenches.N = N; Trenches.DRY = DRY; Trenches.MAX_DEPTH = MAX_DEPTH; Trenches.BLADE = BLADE; Trenches.PITS = RULE.pits; Trenches.ASIDE = ASIDE;
 
     /* ---------- Presentation ---------- */
 
@@ -854,7 +891,7 @@
                 if (found !== undefined) {
                     return found;
                 }
-                const own = t.natural(gx, gz), y = own === null ? height(gx, gz) : own, above = own === null ? 0 : Math.max(0, own - t.plain(gx, gz));
+                const own = t.rims.has(key) ? null : t.natural(gx, gz), y = own === null ? height(gx, gz) : own, above = own === null ? 0 : Math.max(0, own - t.plain(gx, gz));
                 found = position.length / XYZ;
                 position.push(t.x(gx), y - RULE.surface.below, t.x(gz));
                 depths.push(y - t.floor(gx, gz) - above, smooth(0, RULE.surface.shallow, above));

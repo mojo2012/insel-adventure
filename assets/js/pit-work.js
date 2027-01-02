@@ -166,18 +166,26 @@
             building: phrase("pitWork.buildingWay"),
             rock: phrase("pitWork.rockWay"),
             pit: phrase("pitWork.alreadyHole"),
-            patch: phrase("pitWork.digRightPatchBrown")
+            patch: phrase("pitWork.digRightPatchBrown"),
+            planted: phrase("pitWork.plantedHere")
         };
-        /** Everything a new pit must not overlap, as PitRules obstacles. */
-        function digObstacles(spot, ignoreHole) {
-            const list = [];
+        /**
+         * Everything a new pit must not overlap, as PitRules obstacles. A trench takes pits and
+         * patches in (trench), only where something is planted nobody digs.
+         * @param {{ x: number, z: number }} spot @param {any} [ignoreHole] @param {boolean} [trench]
+         */
+        function digObstacles(spot, ignoreHole, trench) {
+            const /** @type {any[]} */ list = [];
             holes().forEach(function (hole) {
-                if (hole === ignoreHole) {
+                const hollow = hole.get(Hollow);
+                if (hole === ignoreHole || hollow.level) {
                     return;
                 }
-                if (hole.get(Hollow).filled) {
+                if (hollow.covered) {
+                    list.push({ kind: "planted", x: hole.x, z: hole.z, r: 1.25 });
+                } else if (hollow.filled && !trench) {
                     list.push({ kind: "patch", x: hole.x, z: hole.z, r: 0.95, allow: 1.25 });
-                } else {
+                } else if (!trench) {
                     list.push({ kind: "pit", x: hole.x, z: hole.z, r: 1.25 });
                 }
             });
@@ -243,7 +251,8 @@
         /**
          * Why digging here is impossible, in standard German, or null.
          * opts.obstaclesOnly skips terrain (for save cleanup, where the
-         * pit was dug legally and only overlaps matter).
+         * pit was dug legally and only overlaps matter), opts.trench lets
+         * pits and patches be: a trench takes them in.
          */
         function digBlockReason(spot, opts) {
             opts = opts || {};
@@ -255,6 +264,9 @@
             }
             if (!opts.obstaclesOnly && trenches.near(spot.x, spot.z, 1.5)) {
                 return phrase("pitWork.alreadyTrench");
+            }
+            if (!opts.obstaclesOnly && !opts.field && groundMoved(spot)) {
+                return phrase("pitWork.looseHeap");
             }
             if (!opts.obstaclesOnly) {
                 if (S.swimming) {
@@ -288,7 +300,7 @@
                     return phrase("pitWork.cantDigUnderBridge");
                 }
             }
-            const kind = InselAdventure.PitRules.digBlock(spot, digObstacles(spot, opts.ignoreHole));
+            const kind = InselAdventure.PitRules.digBlock(spot, digObstacles(spot, opts.ignoreHole, opts.trench));
             return kind ? DIG_BLOCK_REASONS[kind] : null;
         }
         /** What the shovel does; G, X or its key pressed again takes the next. */
@@ -311,9 +323,76 @@
         function heapUnder(spot) {
             return trenches.depthAt(spot.x, spot.z) < -0.05;
         }
+        const { PITS } = InselAdventure.Trenches;
+        /** Was the ground under a pit dug away or heaped up? Its model stands on the ground as it was. @param {{ x: number, z: number }} spot */
+        function groundMoved(spot) {
+            return [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(function (to) {
+                return Math.abs(trenches.depthAt(spot.x + to[0] * PITS.around, spot.z + to[1] * PITS.around)) > PITS.moved;
+            });
+        }
+        /** Pits with nothing planted that a stroke here reaches, patches too; the nearest first. @param {{ x: number, z: number }} spot @param {number} reach */
+        function pitsAt(spot, reach) {
+            const far = function (/** @type {any} */ hole) {
+                return Math.hypot(hole.x - spot.x, hole.z - spot.z);
+            };
+            return holes().filter(function (hole) {
+                const hollow = hole.get(Hollow); return !hollow.level && !hollow.covered && far(hole) < reach;
+            }).sort(function (a, b) {
+                return far(a) - far(b);
+            });
+        }
+        /** The open pit that a shovel of earth thrown here falls into, or null. @param {{ x: number, z: number }} spot */
+        function pitToFill(spot) {
+            return pitsAt(spot, PITS.fills).find(function (hole) {
+                return hole.get(Hollow).open;
+            }) || null;
+        }
+        /** A trench is dug into pits: they become part of it, as deep as they were. Returns the cells. @param {{ x: number, z: number }} spot @param {Set<number>} changed */
+        function joinPits(spot, changed) {
+            let told = "";
+            pitsAt(spot, PITS.joins).forEach(function (hole) {
+                const hollow = hole.get(Hollow);
+                if (hollow.open) {
+                    told = hole.get(Seep).sips() !== null ? phrase("pitWork.pitJoinsWater") : told || phrase("pitWork.pitJoins");
+                    trenches.sink(hole.x, hole.z, InselAdventure.PitModel.DEPTH * depthScale(hollow)).forEach(function (key) {
+                        changed.add(key);
+                    });
+                }
+                hollow.vanish();
+            });
+            if (told) {
+                toast(told);
+            }
+        }
+        /** Where the ground was dug away or heaped up, no pit and no patch is left standing in the air. */
+        function clearPits() {
+            holes().forEach(function (hole) {
+                const hollow = hole.get(Hollow);
+                if (!hollow.covered && !hollow.level && groundMoved(hole)) {
+                    hollow.vanish();
+                }
+            });
+        }
+        /** Earth flies where the shovel strikes. @param {{ x: number, z: number }} spot */
+        function crumble(spot) {
+            chipBurst(spot.x, groundH(spot.x, spot.z) + 0.35, spot.z, crumbColor(spot.x, spot.z), 18, 2.6, 2.4);
+        }
+        /** One shovel of earth and the pit is gone: the ground is as it was before. @param {any} hole @param {any} digs */
+        function levelPit(hole, digs) {
+            const losesWater = hole.get(Seep).sips() !== null;
+            tire(digs.settings.trench.stamina);
+            hole.get(Hollow).vanish();
+            crumble(hole);
+            grass.renew(hole.x, hole.z, PITS.grass); tallGrassView.renew(hole.x, hole.z, PITS.grass);
+            toast(losesWater ? phrase("pitWork.pitLevelWater") : phrase("pitWork.pitLevel"));
+            game.saving.saveGame("action");
+        }
         /** Why no trench can be dug or filled in here, or null. */
         function trenchBlockReason(spot, filling) {
             if (filling) {
+                if (pitToFill(spot)) {
+                    return null;
+                }
                 if (trenches.near(spot.x, spot.z, InselAdventure.Trenches.BLADE * 0.8) && !riverCourses.inStream(spot.x, spot.z, 0)) {
                     return null;
                 }
@@ -329,6 +408,11 @@
                 if (trenches.full) {
                     return phrase("pitWork.cantMoveAnyMore");
                 }
+                if (holes().some(function (hole) {
+                    return hole.get(Hollow).covered && Math.hypot(hole.x - spot.x, hole.z - spot.z) < PITS.planted;
+                })) {
+                    return DIG_BLOCK_REASONS.planted;
+                }
                 return groundH(spot.x, spot.z) > damTop(spot) - 0.06 ? phrase("pitWork.damWontGetAny") : null;
             }
             if (heapUnder(spot)) {
@@ -337,8 +421,9 @@
             if (places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null) {
                 return phrase("pitWork.noSoil");
             }
-            if (S.swimming || terrain.naturalWaterAt(spot.x, spot.z) > 0) {
-                return phrase("pitWork.cantDigWaterStart");
+            /* As long as one could stand in the water, one can dig in it, also on where the own trench has let it in: how deep that is dug does not count. */
+            if (S.swimming || terrain.waterDepthAt(spot.x, spot.z) - Math.max(0, trenches.depthAt(spot.x, spot.z)) > InselAdventure.GameData.movement.swim.depth.begins) {
+                return phrase("pitWork.cantDigWaterDeep");
             }
             if (trenches.full) {
                 return phrase("pitWork.cantDigAnyMore");
@@ -362,7 +447,7 @@
             if (siteTaken(x, z, 1)) {
                 return phrase("pitWork.oldStonesGround");
             }
-            const why = digBlockReason(spot, { obstaclesOnly: true });
+            const why = digBlockReason(spot, { obstaclesOnly: true, trench: true });
             if (why) {
                 return why;
             }
@@ -435,6 +520,7 @@
             if (!keys.size) {
                 return;
             }
+            clearPits();
             game.trenchView.refresh(keys, gently);
             game.fixtures.settle(keys);
             updateGroundTiles(camera.position.x, camera.position.z);
@@ -465,13 +551,20 @@
                 if (trenchBlockReason(spot, filling)) {
                     return;
                 }
+                const pit = filling ? pitToFill(spot) : null;
+                if (pit) {
+                    levelPit(pit, digs); return;
+                }
                 const dam = filling && !(trenches.near(spot.x, spot.z, InselAdventure.Trenches.BLADE * 0.8) && !riverCourses.inStream(spot.x, spot.z, 0));
                 const aside = filling ? null : throwTo(spot), changed = !filling ? trenches.dig(spot.x, spot.z, aside) : dam ? trenches.heap(spot.x, spot.z, damTop(spot)) : trenches.fill(spot.x, spot.z);
                 if (!changed.size) {
                     toast(filling ? phrase("pitWork.everythingAlreadyFilled") : phrase("pitWork.cantGoAnyDeeper")); return;
                 }
+                if (!filling) {
+                    joinPits(spot, changed);
+                }
                 tire(digs.settings.trench.stamina);
-                chipBurst(spot.x, groundH(spot.x, spot.z) + 0.35, spot.z, crumbColor(spot.x, spot.z), 18, 2.6, 2.4);
+                crumble(spot);
                 if (aside) {
                     const ax = spot.x + aside.x * InselAdventure.Trenches.ASIDE, az = spot.z + aside.z * InselAdventure.Trenches.ASIDE;
                     chipBurst(ax, groundH(ax, az) + 0.5, az, crumbColor(ax, az), 14, 1.6, 1);
@@ -537,7 +630,11 @@
          */
         function cleanupOverlappingPits() {
             let changed = false;
+            clearPits();
             holes().forEach(function (hole) {
+                if (hole.get(Hollow).level) {
+                    game.entities.remove(hole); return;
+                }
                 if (!hole.get(Hollow).open) {
                     return;
                 }

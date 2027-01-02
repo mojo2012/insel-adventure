@@ -24,6 +24,9 @@
         wall: { aside: 2.2, radius: 1.05, full: 0.15, laid: 0.24, highest: 0.42, taken: 0.4, reach: 3.6, nearer: 0.2, takes: 1.2, rest: { dug: 0.03, taken: 0.05 }, into: 0.02 },
         /* Filling in: radius, times that of digging; everything gives way fully up to "full". */
         fill: { radius: 1.2, full: 0.5, rest: 0.05 },
+        /* Pits and a trench, in metres. joins: a stroke so near takes a pit into the trench; fills: so near earth falls into it; planted: so far
+           from something planted nothing is heaped up; around: of its middle the ground has to be untouched, moved: up to so much; grass: comes back. */
+        pits: { joins: 2.4, fills: 2, planted: 3.1, around: 1, moved: 0.05, grass: 2 },
         /* What counts as a trench, as a wall and as water for whoever asks whether one is near; a heap; a dam that holds a river back. */
         counts: { trench: 0.04, wall: 0.15, water: 0.1, heap: 0.05, dam: 0.1 },
         /* Water runs where it is higher than the ground by film, ends below the bank by freeboard and rises so many metres per second; a
@@ -57,8 +60,9 @@
             color: [1, 0.965, 0.92], dam: 0.92, damp: 0.8, wet: { depth: [0.15, 0.45], less: 0.2 }, dark: { depth: [0, 1.2], less: 0.4 },
             meadow: [0.55, 0.35], mud: [0.2, 0.4]
         },
-        /* The water in a trench lies that much below that of the river, which fades out in so shallow water. */
-        surface: { below: 0.004, shallow: 0.1 }
+        /* The water in a trench lies that much below that of the river, which fades out in so shallow water;
+           rim: where a river is no deeper than that in a trench, it only ends there, and slopes down to it over so many small points. */
+        surface: { below: 0.004, shallow: 0.1, rim: 0.16, slopes: 4 }
     };
     if (typeof module !== "undefined" && module.exports) {
         module.exports = data;

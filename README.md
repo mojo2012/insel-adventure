@@ -363,8 +363,13 @@ it stands on has to be painted.
   never above its lowest bank; filled in, it cuts the water off and the rest
   drains away. One can drink from it, and fields within 4 m of the water grow
   half as fast again. Trenches are saved and
-  shared with other players. Not on the beach, on steep ground, under bridges
-  or where something stands or lies.
+  shared with other players. One can also dig in shallow water, so on in a trench that has just
+  been flooded; only where one would have to swim it is too deep. Not on the beach, on steep ground, under bridges
+  or where something stands or lies. Pits and trenches belong together (numbers in
+  `data/trenches.js`, `pits`): a trench dug into a pit takes it in, as deep as it
+  was, and earth heaped on a pit fills it until nothing is left to see. Wherever
+  the ground under a pit or a patch of loose earth changes, they go; where
+  something is planted nobody digs or heaps. No pit is dug into heaped earth.
 - **Diverting rivers** (`river-courses.js`): a trench that leads from a river
   or lake to lower ground lets the water out, only through that opening and
   only as wide as it was dug. Width times depth at its narrowest is the amount

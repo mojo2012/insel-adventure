@@ -324,3 +324,23 @@ test("save cleanup turns an overlapping open pit into the brown patch", () => {
     assert.match(app, /if \(!hole\.get\(Hollow\)\.open\) \{\s*return;/);
     assert.match(app, /Hier ist ein Baumstumpf im Weg\./);
 });
+
+test("a pit that was levelled leaves no trace, and the others hear of it", () => {
+    const { read, world } = ground(), hole = read([3, 4, null, null, 0, 2, 1, 100, null]), hollow = hole.get(Hollow);
+    hollow.vanish();
+    assert.strictEqual(hollow.model, null);
+    assert.strictEqual(hollow.open, false);
+    assert.strictEqual(hole.get(Seep).sips(), null, "its water is gone");
+    assert.strictEqual(hole.entry()[8], 2);
+    /* Another player still has the open pit. */
+    const other = read([3, 4, null, null, 0, 1, null, null, null]);
+    other.merge(EntityWorld.read(Hole, hole.entry()).saved);
+    assert.strictEqual(other.get(Hollow).level, true);
+    /* A planted one is safe. */
+    const planted = read([9, 9, 90, null, "apple", 1, null, null, null]);
+    planted.get(Hollow).vanish();
+    assert.strictEqual(planted.get(Hollow).level, false);
+    /* After a while nobody has to be told any more. */
+    world.update(hollow.settings.trace + 1); world.update(hollow.settings.trace + 1);
+    assert.deepStrictEqual(world.with(Hollow), [planted]);
+});

@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Verbessert", title: "Grube, Graben und Aufschütten passen zusammen",
+            text: "Ziehst du einen Graben durch eine Grube, wird sie ein Teil davon. Schüttest du auf einer Grube Erde auf, ist sie weg, und dort wächst wieder Gras. Nach dem Einebnen bleibt nichts mehr in der Luft stehen. Graben kannst du jetzt auch im flachen Wasser, also auch dort weiter, wo dein Graben gerade vollgelaufen ist.",
+            en: { title: "Pits, trenches and piling up work together",
+                text: "Dig a trench through a pit and the pit becomes part of it. Pile up earth on a pit and it is gone, and grass grows there again. Nothing is left hanging in the air once you level the ground. You can now also dig in shallow water, so you can carry on where your trench has just filled up." } },
         { tag: "Verbessert", title: "Überflutetes Land bleibt, wie es ist",
             text: "Leitest du einen Fluss um, gräbt sich das Wasser hinter deinem Graben kein eigenes Bett mehr. Es fließt über die Wiese, wie sie ist: Gras, Blumen und Bäume bleiben stehen, nur eben im Wasser. In Mulden staut es sich.",
             en: { title: "Flooded land stays as it is",

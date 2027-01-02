@@ -304,7 +304,10 @@
             }   // first planting happens before any building exists
             let /** @type {any[]} */ list = [];
             game.entities.with(InselAdventure.Abilities.Hollow).forEach(function (/** @type {any} */ e) {
-                list.push({ x: e.x, z: e.z, r: e.get(InselAdventure.Abilities.Hollow).settings.grass });
+                const hollow = e.get(InselAdventure.Abilities.Hollow);
+                if (!hollow.level) {
+                    list.push({ x: e.x, z: e.z, r: hollow.settings.grass });
+                }
             });
             game.entities.with(InselAdventure.Abilities.Placement).forEach(function (/** @type {any} */ e) {
                 const { grass, area } = e.get(InselAdventure.Abilities.Placement).settings, c = Math.cos(e.rot), s = Math.sin(e.rot);

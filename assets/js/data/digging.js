@@ -13,8 +13,9 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.digging = {
-    /* deepest: stages; room: metres it needs with its heap of soil; fill: stamina for filling in, and more per stage. */
-        pit: { deepest: 3, room: 1.15, fill: { stamina: 4, perStage: 1 } },
+    /* deepest: stages; room: metres it needs with its heap of soil; fill: stamina for filling in, and more per stage;
+           trace: seconds one that vanished is still told to other players. */
+        pit: { deepest: 3, room: 1.15, fill: { stamina: 4, perStage: 1 }, trace: 30 },
         /* A hole with groundwater. sips it holds, hours until one has seeped in. */
         seep: { holds: 3, sipHours: 3 },
         /* Of water when a pit is dug deeper: always so much, more or less by the site, deeper: per stage after the first.

@@ -321,3 +321,26 @@ test("walls are saved, and older saves without them still load", () => {
     assert.equal(c.depthAt(at, 8), 0);
     assert.equal(c.depthAt(4, 8), t.depthAt(4, 8));
 });
+
+test("a pit sinks into the trench only as deep as it was", () => {
+    const t = meadow(() => 5.5);
+    t.sink(20, 3, 0.62);
+    assert.ok(Math.abs(t.depthAt(20, 3) - 0.62) < 0.05);
+    assert.equal(t.sink(20, 3, 0.62).size, 0, "nothing more gives");
+    t.dig(20, 3); t.sink(20, 3, 0.62);
+    assert.ok(t.depthAt(20, 3) > 1.2, "a deeper trench stays as it is");
+});
+
+test("where a new course only ends as a film on the floor, the trench keeps its water", () => {
+    /** @type {any} */
+    let t = null;
+    /* The river left of x = 0; a course that came out of the trench and thins out to a film at x = 10. */
+    t = meadow(() => 5.5, (/** @type {number} */ x, /** @type {number} */ z) => x < 0 ? 5 : t && x > 9 && x < 11 && Math.abs(z - 3) < 1 ? 5.5 - t.depthAt(x, z) + 0.14 : null);
+    trench(t, -1, 20, 3);
+    const touched = new Set();
+    for (let gx = Math.round((9 + t.land.size / 2) / t.fine); t.x(gx) < 11; gx++) {
+        t.wash(gx, Math.round((3 + t.land.size / 2) / t.fine), 0.06, touched);
+    }
+    t.rivers.clear(); t.survey(); t.settle();
+    assert.ok(t.levelAt(10, 3) > 4.5, `no hole in the water: ${t.levelAt(10, 3)}`);
+});

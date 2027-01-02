@@ -14,7 +14,7 @@
     if (typeof require === "function" && !InselAdventure.Abilities) {
         require("../abilities.js");
     }
-    const Ability = InselAdventure.Ability, f = InselAdventure.fields;
+    const Ability = InselAdventure.Ability, f = InselAdventure.fields, FAR = 10;   // metres, the most anything of a pit may reach
 
     /**
      * Dug with the shovel, in stages. It is open, covered with earth once something is planted, or
@@ -22,12 +22,13 @@
      */
     class Hollow extends Ability {
         static fields = {
-            reach: f.metres(0.5, 10),   // to open its menu
+            reach: f.metres(0.5, FAR),   // to open its menu
             /* So far other things stay away from the open or planted hollow, besides their own size. */
-            building: f.metres(0, 10), base: f.metres(0, 10),
+            building: f.metres(0, FAR), base: f.metres(0, FAR),
             grass: f.metres(0, 5),      // no grass around it, not even on the patch
             deepest: f.whole(1, 9),     // stages
             fill: f.group({ stamina: f.number(0, 50), perStage: f.number(0, 20) }),   // for filling in, and more per stage
+            trace: f.number(1, 600),    // seconds until one that vanished is forgotten
             strokes: f.whole(1, 9)      // of the shovel until a new one is open
         };
         static get fresh() {
@@ -38,6 +39,9 @@
         side = null;
         /** A patch of loose earth? */
         filled = false;
+        /** No trace is left of it, grass grows again. It stays for a moment, so that other players hear of it. */
+        level = false;
+        gone = 0;
         /** Something is planted in it. */
         covered = false;
         /** Its model. @type {any} */
@@ -49,7 +53,7 @@
             return !this.filled && !this.covered;
         }
         save() {
-            return { depth: this.depth, side: this.side, filled: this.filled };
+            return { depth: this.depth, side: this.side, filled: this.filled, level: this.level };
         }
         /** @param {any} saved */
         load(saved) {
@@ -62,7 +66,14 @@
             if (Number.isFinite(saved.side)) {
                 this.side = saved.side;
             }
-            this.filled = saved.filled === true;
+            this.level = saved.level === true;
+            this.filled = this.level || saved.filled === true;
+        }
+        /** Another player filled it in. @param {any} saved */
+        merge(saved) {
+            if (saved && saved.level && !this.covered) {
+                this.vanish();
+            }
         }
         shaped() {
             const self = this;
@@ -90,6 +101,13 @@
         /** @param {number} dt */
         update(dt) {
             const work = this.digging;
+            if (this.level) {
+                this.gone += dt;
+                if (this.gone > this.settings.trace) {
+                    this.entity.world.remove(this.entity);
+                }
+                return;
+            }
             if (!work) {
                 return;
             }
@@ -124,6 +142,16 @@
             this.entity.emit("filled");
             return true;
         }
+        /** It is gone without a trace: a trench took it in, or earth was heaped on it. */
+        vanish() {
+            if (this.level || this.covered) {
+                return;
+            }
+            this.level = this.filled = true;
+            this.look();
+            this.game.pits.forget(this.entity);
+            this.entity.emit("filled");
+        }
         /** Can it be filled in? reason: "planted", "shovel" or "stamina" when not. @param {{ shovel: boolean, stamina: number }} who */
         filling(who) {
             const cost = this.settings.fill.stamina + this.settings.fill.perStage * this.depth;
@@ -132,7 +160,7 @@
         }
         /** Makes its model anew when it became something else. */
         look() {
-            const now = (this.open ? "open" : this.filled ? "patch" : "covered") + this.depth, pits = this.game.pits;
+            const now = (this.level ? "level" : this.open ? "open" : this.filled ? "patch" : "covered") + this.depth, pits = this.game.pits;
             if (now === this.made) {
                 return;
             }
@@ -141,7 +169,10 @@
             if (this.model) {
                 this.entity.group.remove(this.model); pits.dropModel(this.model);
             }
-            this.entity.group.add(this.model = pits.hollow(this));
+            this.model = null;
+            if (!this.level) {
+                this.entity.group.add(this.model = pits.hollow(this));
+            }
             pits.updatePitCutouts(true);
         }
         /** The patch of loose earth so near to a spot, or null. @param {any} world @param {number} x @param {number} z @param {number} radius */
