@@ -29,12 +29,15 @@ body {
 :is(.dlg, .card) :is(h1, h2, h3, p, ul) { margin: 0; }
 :is(.dlg, .card) button { font-family: inherit; font-variant-numeric: inherit; color: inherit; cursor: pointer; }
 :is(.dlg, .card, #caseTabs) :is(button, input, textarea):focus-visible { outline: 2.5px solid var(--gold); outline-offset: 2px; }
+:is(.dlg, .card, #caseTabs) :is(.buildCard, .invSlot, .pitOption):focus-visible { outline-offset: -2.5px; }
 :is(.dlg, .card) .hand { font-family: var(--serif); -webkit-text-stroke: 0; line-height: inherit; }
 :is(.dlg, .card) .inked { filter: none; }
 
 /* ---------- with a gamepad (pad-menu.js) ---------- */
 body .padAt { scroll-margin: 22px 0; outline: 3px solid #fff3cf !important; outline-offset: 1px !important; box-shadow: 0 0 0 1.5px #140a05, 0 0 14px 3px rgba(255,214,120,.75) !important; }
-:is(.buildCard, .invSlot).padAt { outline-offset: -3px !important; }
+/* These fill the list they scroll in, which would cut off a frame around them. */
+:is(.buildCard, .invSlot, .pitOption).padAt { outline-offset: -3px !important; }
+.pitOption.padAt { box-shadow: inset 0 0 14px 3px rgba(255,214,120,.4) !important; }
 #padHints {
   position: fixed; z-index: 49; left: 50%; bottom: 0; transform: translateX(-50%); display: flex; gap: 16px; padding: 1px 14px; border-radius: 9px 9px 0 0; white-space: nowrap; pointer-events: none;
   background: rgba(20,10,5,.85); color: #f0dcae; font: 700 13px/18px var(--serif);
