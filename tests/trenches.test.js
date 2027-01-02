@@ -54,6 +54,13 @@ test("a trench never reaches below the sea", () => {
     assert.ok(0.6 - t.depthAt(20, 3) > 0);
 });
 
+test("one may dig down the beach, until hardly any ground is left above the sea", () => {
+    assert.ok(meadow(() => 0.6, () => null).aboveSea(20, 3));
+    assert.ok(meadow(() => 0.2, () => null).aboveSea(20, 3));
+    assert.ok(!meadow(() => 0.1, () => null).aboveSea(20, 3));
+    assert.ok(!meadow(() => -1, () => null).aboveSea(20, 3));
+});
+
 test("water runs in from the river, bit by bit, and stands below the bank", () => {
     const t = meadow(() => 5.5);
     trench(t, 0, 24);

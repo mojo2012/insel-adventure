@@ -2278,13 +2278,11 @@
             playerView.orbitCam(dt, tNow, false);
             sky.updateSky();
             const camWater = waterLevelAt(camera.position.x, camera.position.z);
-            const underF = clamp((camWater - camera.position.y) / 1.4, 0, 1);
+            atmosphere.setDive(camWater > groundH(camera.position.x, camera.position.z) ? camWater - camera.position.y : null, camWater > 0.05);
             const underEl = $("underwater");
-            /* Only a stand-in where the water is not drawn (Atmosphere.setDive). */
             if (underEl) {
-                underEl.style.opacity = atmosphere.quality === "low" ? underF * 0.92 : 0;
+                atmosphere.tint(underEl, camera);
             }
-            atmosphere.setDive(waterDepthAt(camera.position.x, camera.position.z) > 0 ? camWater - camera.position.y : 0, camWater > 0.05);
 
             hudTimer -= dt;
             if (hudTimer <= 0) {

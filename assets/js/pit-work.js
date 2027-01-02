@@ -428,8 +428,8 @@
             if (trenches.full) {
                 return phrase("pitWork.cantDigAnyMore");
             }
-            if (terrain.naturalHeightAt(spot.x, spot.z) < 0.6) {
-                return phrase("pitWork.closeSeaEveryTrench");
+            if (!trenches.aboveSea(spot.x, spot.z)) {
+                return phrase("pitWork.notBelowSea");
             }
             if (trenches.depthAt(spot.x, spot.z) > InselAdventure.Trenches.MAX_DEPTH - 0.08) {
                 return phrase("pitWork.cantGoAnyDeeper");

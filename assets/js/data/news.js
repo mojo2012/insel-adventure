@@ -13,6 +13,18 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Behoben", title: "Ruhiges Wasser auf flachem Land",
+            text: "Wo ein Fluss über flachen Sand läuft, war sein Rand zackig wie eine Säge. Jetzt liegt das Wasser dort ruhig und mit glattem Ufer.",
+            en: { title: "Calm water on flat land",
+                text: "Where a river runs over flat sand, its edge was jagged like a saw. Now the water lies calm there, with a smooth shore." } },
+        { tag: "Verbessert", title: "Gräben bis ins Meer",
+            text: "Du kannst jetzt auch am Strand graben und so einen Bach bis ins Meer führen. Nur tiefer als das Meer geht es nicht.",
+            en: { title: "Trenches down to the sea",
+                text: "You can now dig on the beach, too, and lead a stream all the way into the sea. You just cannot dig deeper than the sea." } },
+        { tag: "Behoben", title: "Unter Wasser ist es immer blau",
+            text: "Die Kamera geriet an manchen Flussstellen unter Wasser, ohne dass es danach aussah. Jetzt bleibt sie dort darüber. Taucht sie doch ein, siehst du alles unter der Oberfläche wie beim Tauchen.",
+            en: { title: "It is always blue under water",
+                text: "At some places in rivers the camera got under water without looking like it. Now it stays above. If it does dip in, you see everything below the surface as when diving." } },
         { tag: "Behoben", title: "Fische bleiben im Wasser",
             text: "An Flussbiegungen schwammen manchmal Fische über dem Ufer in der Luft. Das Spiel hat dort mit Wasser gerechnet, das gar nicht zu sehen war. Jetzt ist nur dort Wasser, wo du es auch siehst.",
             en: { title: "Fish stay in the water",

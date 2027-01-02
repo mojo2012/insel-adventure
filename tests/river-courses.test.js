@@ -244,3 +244,23 @@ test("outside of a bend there is no water beyond the cross lines of the river", 
     assert.equal(RiverSurface.between(a, b, 9, 5), null, "past the end");
     assert.equal(RiverSurface.between(a, b, -4, 5), null, "before the start");
 });
+
+test("on flat land the shore of a river moves only little by little", () => {
+    const station = (/** @type {number} */ d, /** @type {boolean} */ open) => ({ pool: null, level: 1.14, floor: 1, left: { d, open }, right: { d: 20, open: true } });
+    /* A bump of a few centimetres stops the water at one station and not at the next. */
+    const list = [station(20, true), station(9, false), station(20, true), station(20, true), station(9, false)];
+    RiverSurface.even(list);
+    const shore = list.map((p) => p.left.d);
+    assert.ok(shore.every((d, i) => !i || Math.abs(d - Number(shore[i - 1])) <= 1), "no teeth: " + shore);
+    /* A real bank stays where it is. */
+    const deep = Object.assign(station(9, false), { level: 2 });
+    RiverSurface.even([station(20, true), deep, station(20, true)]);
+    assert.deepEqual(deep.left, { d: 9, open: false });
+});
+
+test("between a film and full water the surface climbs as it is drawn", () => {
+    const land = island(), full = { x: 0, z: 0, tx: 1, tz: 0, level: 9, left: { d: 4, open: false }, right: { d: 4, open: false } };
+    assert.equal(land.surface.heightAt(full, "right", 0.5, 0, 2), 9);
+    const film = Object.assign({}, full, { level: 1e3, right: { d: 4, open: true } });
+    assert.ok(Math.abs(land.surface.heightAt(film, "right", 1, 0, 4) - land.surface.world.ground(0, 4) - 0.14) < 1e-9);
+});

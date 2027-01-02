@@ -14,8 +14,9 @@
     data.trenches = {
         /* most: squares of the ground that may be dug up on the whole island. */
         most: 300,
-        /* One stroke: how deep, its radius; deepest; above the sea: every hole below that would be part of it. */
-        dig: { bite: 0.75, radius: 1.3, full: 0.35, deepest: 1.8, aboveSea: 0.05 },
+        /* One stroke: how deep, its radius; deepest; above the sea: every hole below that would be part of it;
+           least: where less than that could be dug out above it, one does not begin. */
+        dig: { bite: 0.75, radius: 1.3, full: 0.35, deepest: 1.8, aboveSea: 0.05, least: 0.1 },
         /* A dam: highest, radius of a stroke; bite: times that of digging; broad: times, so its top gets broad. away: taking it away. */
         dam: { highest: 2.5, radius: 1.9, bite: 1.2, full: 0.5, broad: 1.6, away: { full: 0.6, rest: 0.05 } },
         /* The wall beside a trench. aside: metres from the middle of a stroke; laid, taken: by one stroke; reach: from how far away it

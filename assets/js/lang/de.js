@@ -2429,7 +2429,7 @@
                 noSoil: "Hier ist kein Erdboden.",
                 cantDigWaterDeep: "Hier ist das Wasser zu tief zum Graben.",
                 cantDigAnyMore: "Mehr Gräben kannst du nicht ziehen. Schütte zuerst einen zu.",
-                closeSeaEveryTrench: "So nah am Meer fällt jeder Graben wieder zusammen.",
+                notBelowSea: "Tiefer als das Meer kannst du nicht graben. Von hier läuft ein Bach von selbst hinein.",
                 cantGoAnyDeeper: "Tiefer geht es hier nicht. Grabe ein Stück weiter vorne.",
                 oldStonesGround: "Hier liegen alte Steine im Boden.",
                 somethingLyingGrowingWay: "Hier liegt oder wächst etwas im Weg.",

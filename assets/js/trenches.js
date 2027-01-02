@@ -246,6 +246,11 @@
             }, "depth");
             return this.finish(loose, dug, dug.size && aside ? this.throwAside(x + aside.x * ASIDE, z + aside.z * ASIDE) : null);
         }
+        /** Does the land lie high enough above the sea to dig here? @param {number} x @param {number} z */
+        aboveSea(x, z) {
+            const to = (/** @type {number} */ at) => Math.round((at + this.land.size / 2) / this.fine);
+            return this.plain(to(x), to(z)) >= RULE.dig.aboveSea + RULE.dig.least;
+        }
         /** A pit becomes part of the trench: the ground gives way to so many metres. @param {number} x @param {number} z @param {number} deep */
         sink(x, z, deep) {
             return this.shape(x, z, BLADE, function (depth, d, plain) {

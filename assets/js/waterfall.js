@@ -20,7 +20,8 @@
     const G = 9.8, FILM = 0.14;
     const CALM = 1.1;                            // m/s; texture length of one second everywhere
     const LEDGE = 0.35, CLIFF = 1.9, HIGH = 2.4; // drop per station that makes a step or a fall, least height of a fall
-    const ACROSS = [-1.2, -1, -0.78, -0.52, -0.26, 0, 0.26, 0.52, 0.78, 1, 1.2], N = ACROSS.length;
+    const BEYOND = 1.2, HALF = InselAdventure.RiverSurface.COLUMNS.slice(1).concat(BEYOND);   // the last one in the bank
+    const ACROSS = HALF.map((c) => -c).reverse().concat(0, HALF), N = ACROSS.length;
     const CHUNK = 60;                            // stations per mesh
 
     /** @param {number} a @param {number} b @param {number} x */

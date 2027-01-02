@@ -391,7 +391,7 @@
         "uniform vec2 uAoTexel; uniform vec2 uTexel; uniform float uSoftFar; uniform float uAoOn; uniform float uBloom; uniform vec3 uShaftColor; uniform float uExposure; uniform float uDetail;",
         GRADE_GLSL,
         VIEW_POS,
-        "uniform vec4 uDive; uniform mat4 uCamera; uniform float uTime;",
+        "uniform vec4 uDive; uniform float uPane; uniform mat4 uCamera; uniform float uTime;",
         "uniform sampler2D tHistory; uniform mat4 uPrevViewProj; uniform float uHistoryOn;",
         "/* The far distance softened a little, as a camera and the haze do:",
         "   detail beyond some hundred metres is smaller than a pixel and only",
@@ -443,7 +443,7 @@
         "  }",
         "  return pow(clamp(v / 3.0, 0.0, 1.0), 5.0);",
         "}",
-        "/* uDive: colour of the water, w = metres the camera is below its surface. */",
+        "/* uDive: colour of the water, w = metres the camera is below its surface, negative above it; uPane: metres to where the picture begins. */",
         "vec3 underWater(vec3 c) {",
         "  vec3 p = viewPos(vUv), ray = (uCamera * vec4(normalize(p), 0.0)).xyz;",
         "  float dist = length(p), up = ray.y > 0.001 ? uDive.w / ray.y : 1e6;",
@@ -470,7 +470,11 @@
         "    float aoAmt = mix(ao, 1.0, 0.45 * smoothstep(0.1, 0.8, max(c.r, c.g)));",
         "    c *= mix(1.0, aoAmt, clamp(uDetail, 0.0, 1.0));",
         "  }",
-        "  if (uDive.w > 0.0) c = underWater(c);",
+        "  /* The picture begins on a pane ahead of the camera: what of it is in the water is seen",
+        "     through the water, also while the camera itself is still above it. */",
+        "  vec3 ahead = normalize(viewPos(vUv));",
+        "  float sunk = uDive.w + (uCamera * vec4(ahead, 0.0)).y * uPane / ahead.z;",
+        "  if (sunk > 0.0) c = mix(c, underWater(c), smoothstep(0.0, 0.012, sunk));",
         "  c += texture2D(tBloom, vUv).rgb * uBloom + texture2D(tShafts, vUv).r * uShaftColor + texture2D(tBeams, vUv).r * uBeamColor;",
         "  vec2 q = vUv - 0.5;",
         "  c = filmGrade(c * uExposure * (1.0 - dot(q, q) * 0.42));",
@@ -492,6 +496,12 @@
     const BLOOM = 0.055;
     /* Under water less than a thousandth is left after so many metres. */
     const DIVE_SIGHT = 110;
+    /* No water near the camera: so far above its surface. */
+    const DRY = -1e4;
+    /* Where a matrix keeps how far its upward and its backward axis point up. */
+    const UPWARD = 5, BACKWARD = 9;
+    /* The tint on the lowest level, just below the surface and where it is deep (metres). */
+    const TINT = { least: 0.45, most: 0.92, deep: 1.4 };
     /* Way through haze of density 1, up to a height of 300 m, that leaves one percent. */
     const FOG_SIGHT = 6.2;
     /* On the lowest level distance ends here in a veil of haze, and nothing beyond is drawn. */
@@ -527,8 +537,8 @@
             /** What the eye has got used to (adaptEye), and when that was. */
             this.eye = 1; this.eyeTime = 0;
             this.look = new THREE.Vector3();
-            /** Colour of the water around the camera and its depth below the surface, 0 = not under water. */
-            this.dive = new THREE.Vector4(0, 0, 0, 0);
+            /** Colour of the water around the camera and its depth below the surface, negative above it. */
+            this.dive = new THREE.Vector4(0, 0, 0, DRY);
             /** Deep in a cave with nothing of the outside in the picture. */
             this.sheltered = false;
             /** State of WeatherModel.at() plus flash (0..1); null = fair. */
@@ -716,14 +726,28 @@
                 this.refreshEnvironment();
             }
         }
-        /** depth: metres of the camera below the water surface, negative above it. */
+        /** The water at the camera. @param {number | null} depth metres of the camera below its surface, negative above it; null: there is none @param {boolean} fresh */
         setDive(depth, fresh) {
             const c = this.dive, r = atmos[0], g = atmos[1], b = atmos[2];
             if (fresh) {
-                c.set(r * 0.13, g * 0.21, b * 0.10, Math.max(0, depth));
+                c.set(r * 0.13, g * 0.21, b * 0.10, depth ?? DRY);
             } else {
-                c.set(r * 0.05, g * 0.26, b * 0.34, Math.max(0, depth));
+                c.set(r * 0.05, g * 0.26, b * 0.34, depth ?? DRY);
             }
+        }
+        /**
+         * Where in the picture the water begins: 0 all of it is under water, 1 nothing. The pane on which the picture
+         * begins is ahead of the camera, so its lower edge dips in first. @param {any} camera
+         */
+        waterLine(camera) {
+            const m = camera.matrixWorld.elements, tall = m[UPWARD] / camera.projectionMatrix.elements[UPWARD];
+            return InselAdventure.MathUtils.clamp((1 - (this.dive.w / camera.near + m[BACKWARD]) / tall) / 2, 0, 1);
+        }
+        /** Colours the picture on the lowest level, where the water under the surface is not drawn. @param {HTMLElement} sheet @param {any} camera */
+        tint(sheet, camera) {
+            const line = this.quality === "low" ? this.waterLine(camera) : 1;
+            sheet.style.opacity = String(line < 1 ? InselAdventure.MathUtils.lerp(TINT.least, TINT.most, InselAdventure.MathUtils.clamp(this.dive.w / TINT.deep, 0, 1)) : 0);
+            sheet.style.clipPath = "inset(calc(100% * " + line + ") 0 0 0)";
         }
         aim(position, target, dir, minY, x, y, z, anchor) {
             /* Move in whole shadow texels, seen from the light, so shadow edges
@@ -837,7 +861,7 @@
                     tScene: { value: null }, tAO: { value: null }, tBloom: { value: null }, tShafts: { value: null }, tBeams: { value: null }, uBeamColor: { value: new THREE.Color() },
                     uAoTexel: v2(), uTexel: v2(), uSoftFar: { value: 1 }, uAoOn: { value: 0 }, uBloom: { value: BLOOM }, uDetail: { value: 1 },
                     uShaftColor: { value: new THREE.Color() }, uExposure: { value: 1 },
-                    tDepth: { value: null }, uInvProj: { value: null }, uDive: { value: this.dive }, uCamera: { value: null }, uTime: this.uniforms.uTime,
+                    tDepth: { value: null }, uInvProj: { value: null }, uDive: { value: this.dive }, uPane: { value: 0 }, uCamera: { value: null }, uTime: this.uniforms.uTime,
                     tHistory: { value: null }, uPrevViewProj: { value: new THREE.Matrix4() }, uHistoryOn: { value: 0 }
                 })
             };
@@ -899,7 +923,7 @@
         }
         /** Metres from the camera at which water or fog has swallowed everything. */
         sightRange(camera) {
-            if (this.dive.w > 0 && this.quality !== "low") {
+            if (this.quality !== "low" && this.waterLine(camera) <= 0) {
                 return DIVE_SIGHT;
             }
             const veil = atmos[15] ? 1 / atmos[15] : Infinity;
@@ -908,6 +932,7 @@
         render(camera) {
             const far = camera.far, all = this.scene.children;
             this.updateShadow();
+            camera.updateMatrixWorld();
             camera.far = Math.min(far, this.sightRange(camera));
             if (camera.far !== far) {
                 camera.updateProjectionMatrix();
@@ -1022,6 +1047,7 @@
             u.tDepth.value = depth;
             u.uInvProj.value = camera.projectionMatrixInverse;
             u.uCamera.value = camera.matrixWorld;
+            u.uPane.value = camera.near;
             u.tBloom.value = t.bloom[0].texture;
             u.tShafts.value = t.shaftsSoft.texture;
             u.tBeams.value = t.beamsSoft.texture;

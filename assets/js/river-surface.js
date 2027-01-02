@@ -19,6 +19,8 @@
     const STEP = 3, DEPTH = 0.85, FILM = 0.14, CELL = 24;   // metres
     const BESIDE = 9, COARSE = 0.5, FINE = 0.2;               // so far beside its bed a river looks for a bank, in such steps
     const ROW = 65536;   // cells between two rows in the number of a cell
+    const BUMP = 0.1, WIDENS = 1;                           // water so little deeper than a film has no bank; metres its shore moves from station to station
+    const COLUMNS = [0, 0.26, 0.52, 0.78, 1];               // points of the drawn surface from the middle to a shore, as shares of the way
     const SEAM = 0.05;                                      // metres two pieces of the surface overlap
     const STEEP = 0.07, FALL = 0.75;                        // slope from which pools form, height of one fall
 
@@ -74,11 +76,41 @@
             stations.forEach(function (p) {
                 p.left = self.reach(p, -1, ground); p.right = self.reach(p, 1, ground);
             });
+            if (!river.wideAt) {
+                RiverSurface.even(stations);
+            }
             for (i = 0; i < stations.length; i++) {
                 const up = stations[Math.max(0, i - 1)];
                 stations[i].fall = clamp((up.level - stations[i].level) / STEP * 2.2 - 0.12, 0, 1);
             }
             return { stations: this.cutAtSea(stations), source: river };
+        }
+        /**
+         * On nearly flat land a bump of a few centimetres is no bank: the water lies there as a film, and its shore
+         * moves only little by little from station to station instead of jumping in and out like the teeth of a saw.
+         * @param {any[]} stations
+         */
+        static even(stations) {
+            const sides = /** @type {("left" | "right")[]} */ (["left", "right"]);
+            /** @param {any} p @param {any} beside */
+            function hold(p, beside) {
+                sides.forEach(function (side) {
+                    if (p[side].open) {
+                        p[side].d = Math.min(p[side].d, beside[side].d + WIDENS);
+                    }
+                });
+            }
+            stations.forEach(function (p) {
+                if (p.pool === null && p.level < p.floor + FILM + BUMP) {
+                    p.left.open = p.right.open = true;
+                }
+            });
+            for (let i = 1; i < stations.length; i++) {
+                hold(stations[i], stations[i - 1]);
+            }
+            for (let i = stations.length - 2; i >= 0; i--) {
+                hold(stations[i], stations[i + 1]);
+            }
         }
         /** Nothing to draw or to find once the river is part of the sea. */
         cutAtSea(stations) {
@@ -238,7 +270,26 @@
             const t = clamp(past / (past + left), 0, 1);
             return { t: t, off: (z - mix(a.z, b.z, t)) * mix(a.tx, b.tx, t) - (x - mix(a.x, b.x, t)) * mix(a.tz, b.tz, t) };
         }
-        /** Height of the river surface over a point, or null beside the rivers. */
+        /**
+         * Height of the surface on the cross line of a station, as it is drawn: level where a bank holds the water, else down
+         * to a film on the ground, straight from one column of points to the next. So the surface also climbs from a film to the
+         * full water of the next station as the drawn one does, and neither the camera nor a fish gets on the wrong side of it.
+         * @param {any} p @param {"left" | "right"} side @param {number} share of the way to the shore @param {number} x @param {number} z where a sheet of water lies
+         */
+        heightAt(p, side, share, x, z) {
+            if (!p[side].open || p.hollow) {
+                return p.level;
+            }
+            if (p.sheet !== undefined) {
+                return Math.min(p.level, this.world.ground(x, z) + p.sheet);
+            }
+            const c = Math.min(share, 1), k = COLUMNS.findIndex(function (column) {
+                    return column >= c;
+                }), to = Number(COLUMNS[k]), from = Number(COLUMNS[Math.max(k - 1, 0)]), way = (side === "right" ? 1 : -1) * p[side].d;
+            const film = (/** @type {number} */ column) => column ? Math.min(p.level, this.at(p, way * column) + FILM) : p.level;
+            return to > from ? mix(film(from), film(to), (c - from) / (to - from)) : film(to);
+        }
+        /** Height of the river surface over a point, or null beside the rivers. @param {number} x @param {number} z */
         levelAt(x, z) {
             const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
             let best = null, least = 1e9;
@@ -251,17 +302,11 @@
                             continue;
                         }
                         const side = at.off > 0 ? "right" : "left";
-                        if (d > mix(a[side].d, b[side].d, at.t) + 0.3) {
+                        const reach = mix(a[side].d, b[side].d, at.t);
+                        if (d > reach + 0.3) {
                             continue;
                         }
-                        least = d; best = mix(a.level, b.level, at.t) - (cell[i].river.sink || 0);
-                        if (b[side].open) {
-                            best = Math.min(best, this.world.ground(x, z) + (b.sheet === undefined ? FILM : b.sheet));
-                        } else if (a[side].open) {
-                            /* From a film on the ground the surface climbs to the full water of the next station. */
-                            const film = this.at(a, Math.sign(at.off) * Math.min(d, a[side].d)) + (a.sheet === undefined ? FILM : a.sheet);
-                            best = Math.min(best, mix(Math.min(a.level, film), b.level, at.t) - (cell[i].river.sink || 0));
-                        }
+                        least = d; best = mix(this.heightAt(a, side, d / reach, x, z), this.heightAt(b, side, d / reach, x, z), at.t) - (cell[i].river.sink || 0);
                     }
                 }
             }
@@ -269,6 +314,7 @@
         }
     }
     RiverSurface.STEP = STEP;
+    RiverSurface.COLUMNS = COLUMNS;
 
     InselAdventure.RiverSurface = RiverSurface;
     if (typeof module !== "undefined" && module.exports) {

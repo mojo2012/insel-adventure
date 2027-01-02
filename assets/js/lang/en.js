@@ -2429,7 +2429,7 @@
                 noSoil: "There is no soil here.",
                 cantDigWaterDeep: "The water is too deep to dig here.",
                 cantDigAnyMore: "You can't dig any more trenches. Fill one in first.",
-                closeSeaEveryTrench: "This close to the sea, every trench caves in again.",
+                notBelowSea: "You can't dig deeper than the sea. From here a stream runs into it by itself.",
                 cantGoAnyDeeper: "You can't go any deeper here. Dig a little farther along.",
                 oldStonesGround: "There are old stones in the ground here.",
                 somethingLyingGrowingWay: "Something is lying or growing in the way here.",

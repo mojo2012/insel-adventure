@@ -491,7 +491,8 @@
                     } else if (w.out <= 0.2) {
                         node.into = w;
                     }
-                } else if (g.h < 0.05) {
+                } else if (!g.dug && g.h < 0.05) {
+                    /* The bottom of a trench is down there before the shore is reached. */
                     node.into = { sea: true, level: 0 };
                 }
                 if (!node.into && self.taken.has(i + "," + j)) {
