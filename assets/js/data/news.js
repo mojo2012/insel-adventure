@@ -13,6 +13,10 @@
     const data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
     data.news = [
+        { tag: "Verbessert", title: "Überflutetes Land bleibt, wie es ist",
+            text: "Leitest du einen Fluss um, gräbt sich das Wasser hinter deinem Graben kein eigenes Bett mehr. Es fließt über die Wiese, wie sie ist: Gras, Blumen und Bäume bleiben stehen, nur eben im Wasser. In Mulden staut es sich.",
+            en: { title: "Flooded land stays as it is",
+                text: "When you divert a river, the water no longer digs a bed of its own beyond your trench. It runs over the meadow as it is: grass, flowers and trees stay where they are, just in the water. In hollows it backs up." } },
         { tag: "Verbessert", title: "Flüsse sauber umleiten",
             text: "Das Wasser läuft jetzt nur noch dort durch, wo du gegraben hast, und nur so breit wie dein Graben. Aus einem einzigen Spatenstich am Ufer wird höchstens ein Rinnsal, das bald versickert. Je breiter und tiefer du gräbst, desto mehr Wasser kommt durch und desto weiter fließt es. Es fließt auch schneller los, geht ohne Kante in den Fluss über, und die Wiese ringsum flackert dabei nicht mehr.",
             en: { title: "Diverting rivers, done properly",

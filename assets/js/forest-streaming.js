@@ -195,9 +195,6 @@
             excluded(x, z) {
                 /* Read once, see sampleGround in meadow.js. */
                 const { oldPaths, cliffs } = game;
-                if (game.riverside.riverCourses && game.riverside.riverCourses.streams.length && game.riverside.riverCourses.inStream(x, z, 0.3)) {
-                    return true;
-                }
                 if (oldPaths && oldPaths.keepsFree(x, z)) {
                     return true;
                 }
@@ -325,7 +322,7 @@
                     for (let ix = 0; ix < steps; ix++) {
                         const gx = cx * steps + ix, gz = cz * steps + iz;
                         const spot = this.candidateAt(gx, gz);
-                        if (!spot || !this.grows(spot) || this.excluded(spot.x, spot.z) || this.terrain.waterDepthAt(spot.x, spot.z) > 0.05) {
+                        if (!spot || !this.grows(spot) || this.excluded(spot.x, spot.z) || this.terrain.rootedDepthAt(spot.x, spot.z) > 0.05) {
                             continue;
                         }
                         const id = gx + ":" + gz, isPine = spot.pine;
@@ -716,10 +713,6 @@
             }
             rebuildLoaded() {
                 this.rebuild(Object.keys(this.chunks));
-            }
-            /** Plants the chunks of these trees anew, only them. @param {{ x: number, z: number }[]} trees */
-            rebuildWith(trees) {
-                this.rebuild(Array.from(new Set(trees.map((tree) => Math.floor(tree.x / this.chunkSize) + "," + Math.floor(tree.z / this.chunkSize)))));
             }
             addExclusion(x, z, r) {
                 this.exclusions.push({ x: x, z: z, r: r });

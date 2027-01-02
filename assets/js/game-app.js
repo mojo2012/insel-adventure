@@ -1781,7 +1781,7 @@
             }, deadwood: felling.deadwood, setTreeVisible: felling.setTreeVisible,
             restoreFelled: felling.restoreFelled, refreshBarkPatch: felling.refreshBarkPatch, showReeds: fields.showReeds,
             farm: fields.farm, regrowCheck: treeWork.regrowCheck,
-            updatePlanted: pits.updatePlanted, clearStreamBeds: pits.clearStreamBeds, leadRivers: pits.leadRivers, forgetRivers: pits.forgetRivers,
+            updatePlanted: pits.updatePlanted, leadRivers: pits.leadRivers, forgetRivers: pits.forgetRivers,
             showTrenches: pits.showTrenches, cleanupOverlappingPits: pits.cleanupOverlappingPits, resetGame, get leavingPage() {
                 return leavingPage;
             },

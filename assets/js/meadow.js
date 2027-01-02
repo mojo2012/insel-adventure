@@ -10,7 +10,7 @@
     function create(THREE, game) {
         const {
             clamp, lerp, smooth, reducedMotion, VOLCANO, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, vnoise, moisture, riverInfo,
-            terrain, waterLevelAt, waterDepthAt, groundH, scene, atmosphere, siteTaken, models, sheetMaterial, _dummy, _tmpColor,
+            terrain, waterLevelAt, groundH, scene, atmosphere, siteTaken, models, sheetMaterial, _dummy, _tmpColor,
             meadowRng, windTime, addWind, rockNear, everyBuilding, absHours, groundDetail
         } = game;
 
@@ -112,7 +112,7 @@
                 const dist = Math.hypot(wx - px, wz - pz);
                 let s = 0, gy = 0;
                 if (dist < cfg.radius + 6) {
-                    const h = groundH(wx, wz), deep = waterDepthAt(wx, wz);
+                    const h = groundH(wx, wz), deep = terrain.rootedDepthAt(wx, wz);
                     if (water) {
                         if (deep > water[0] && deep < water[1] && !!cfg.sea === (waterLevelAt(wx, wz) < 0.05) &&
                 vnoise(wx * cfg.patch[0] + cfg.patch[2], wz * cfg.patch[0] + cfg.patch[2] * 1.7) > cfg.patch[1] &&
@@ -253,14 +253,14 @@
             out.dune = 0;
             /* What is not built yet is read once: Safari sometimes finds places at the first look and not at the second. */
             const { sights, places, cliffs: { crags } } = game;
-            if (waterDepthAt(x, z) > 0.02 || sights && sights.lava.plan.singed(x, z) || game.resources.nodeCells && game.resources.nodeCovers(x, z) || places && places.bare(x, z) || rockNear(x, z, -0.6) || crags && crags.covers(x, z, groundH(x, z), 0.15) || game.riverside.bridgeNear(x, z, 0.1)) {
+            if (terrain.rootedDepthAt(x, z) > 0.02 || sights && sights.lava.plan.singed(x, z) || game.resources.nodeCells && game.resources.nodeCovers(x, z) || places && places.bare(x, z) || rockNear(x, z, -0.6) || crags && crags.covers(x, z, groundH(x, z), 0.15) || game.riverside.bridgeNear(x, z, 0.1)) {
                 out.meadow = 0; return;
             }
             if (at(game.groundAttrs, 1) > 0.3 && out.meadow < 0.6) {
                 const h = groundH(x, z), ri = h > 3 ? riverInfo(x, z) : null;
                 /* Clumps between the stones, thicker away from the middle of a trail. */
                 if (ri) {
-                    out.dune = ri.dist < 5 || waterDepthAt(x, z) > 0 ? 0
+                    out.dune = ri.dist < 5 || terrain.rootedDepthAt(x, z) > 0 ? 0
                         : smooth(0.35, 0.6, vnoise(x * 0.24 + 20, z * 0.24) + smooth(6, 22, ri.dist) * 0.7) * 0.8;
                 } else if (h > 1.3 && h < 3) {
                     out.dune = smooth(0.42, 0.62, vnoise(x * 0.30 + 40, z * 0.30)) * smooth(-0.1, 0.4, vnoise(x * 0.03, z * 0.03 + 60));

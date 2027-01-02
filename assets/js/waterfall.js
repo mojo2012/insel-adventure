@@ -23,6 +23,7 @@
     const ACROSS = [-1.2, -1, -0.78, -0.52, -0.26, 0, 0.26, 0.52, 0.78, 1, 1.2], N = ACROSS.length;
     const CHUNK = 60;                            // stations per mesh
 
+    /** @param {number} a @param {number} b @param {number} x */
     function smooth(a, b, x) {
         x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x);
     }
@@ -58,6 +59,13 @@
             out.push(k === steps ? half + side * 9 : half + side * half * (k - 0.5) / steps);
         }
         return out;
+    }
+
+    const UNDER = -0.15;                         // metres: so deep in the ground a sheet of water ends
+
+    /** Water over land nobody dug: how deep it is in the middle, nothing at its edges (c = -1 and 1). @param {number} deep @param {number} c */
+    function sheet(deep, c) {
+        return Math.abs(c) > 1 ? UNDER : deep * (1 - c * c * c * c);
     }
 
     class Course {
@@ -176,9 +184,11 @@
                 let share = st.share;
                 if (!off) {
                     const g = st.hollow ? -99 : ground(p.x, p.z);
-                    if (side.open && c && !st.hollow) {
-                        h = Math.min(h, g + (Math.abs(c) > 1 ? -0.15 : FILM));
-                    } else if (Math.abs(c) < 1 && g + 0.1 > h && g < this.levelAt(at) + 0.3) {
+                    if (st.sheet !== undefined && (c ? side.open : st.left.open && st.right.open)) {
+                        h = Math.min(h, g + sheet(st.sheet, c));
+                    } else if (side.open && c && !st.hollow) {
+                        h = Math.min(h, g + (Math.abs(c) > 1 ? UNDER : FILM));
+                    } else if (st.sheet === undefined && Math.abs(c) < 1 && g + 0.1 > h && g < this.levelAt(at) + 0.3) {
                         /* Down a chute the bed can rise above the next pool. */
                         h = g + 0.1;
                     }

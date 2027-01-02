@@ -11,7 +11,7 @@
 
     function create(THREE, game) {
         const {
-            models, smooth, mulberry, reducedMotion, terrain, LAKES, RIVERS, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, riverInfo, waterLevelAt,
+            models, mulberry, reducedMotion, terrain, LAKES, RIVERS, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, riverInfo, waterLevelAt,
             waterDepthAt, groundH, groundSlope, scene, atmosphere, nature, siteTaken, waterLook, treeTex, qEuler, addInstance, collisionGrid,
             stepStones, forestStreamer, WET_STONE_COLS, trailDist, vineRocks, rockArches, rockNear
         } = game;
@@ -38,20 +38,9 @@
             surface: terrain.riverSurface, trenches: trenches, lakes: LAKES,
             blocked: function (x, z) {
                 return rockNear(x, z, 0.5) || !!game.cliffs.crags && game.cliffs.crags.near(x, z, 0.5) || siteTaken(x, z, 1.5) || game.parts.near(x, z, 2.5) || fixtures.apart(x, z) < 1.8;
-            },
-            /* Roots and big stones hold the ground: the water washes around them. */
-            firm: function (x, z) {
-                const key = Math.round(x * 8) * 1e5 + Math.round(z * 8);
-                let firm = firmGround.get(key);
-                if (firm === undefined) {
-                    firm = rockNear(x, z, 0.8) || game.cliffs.crags.near(x, z, 0.8) || siteTaken(x, z, 1) ? 1 : 1 - smooth(0.5, 2, fixtures.apart(x, z));
-                    firmGround.set(key, firm);
-                }
-                return firm || (game.parts.bases.length && game.parts.near(x, z, 1.5) ? 1 : 0);
             }
         });
         let riverView = null, fixtures = null;
-        const firmGround = new Map();
         /* Log bridges at the fords, from bank to bank (log-bridge.js). */
         /** End grain: growth rings, drying cracks and a rim of bark. */
         function cutWoodTexture() {

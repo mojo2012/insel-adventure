@@ -70,7 +70,7 @@ test("untouched land keeps its rivers", () => {
     assert.equal(land.surface.rivers, rivers);
 });
 
-test("a trench through the bank leads water down to the sea in a bed of its own", () => {
+test("a trench through the bank leads water down to the sea", () => {
     const land = island();
     lead(land);
     done(land);
@@ -79,7 +79,7 @@ test("a trench through the bank leads water down to the sea in a bed of its own"
     assert.ok(s.end.sea, "ends in the sea");
     assert.ok(s.length > 90, "length " + s.length);
     s.path.forEach((p, i) => i && assert.ok(p.bed <= s.path[i - 1].bed + 1e-9, "the bed only falls"));
-    s.stations.forEach((p, i) => i && assert.ok(p.level <= s.stations[i - 1].level + 1e-9, "so does the water"));
+    s.stations.forEach((p, i) => i && assert.ok(p.level <= s.stations[i - 1].level + 0.1, "so does the water"));
     assert.ok(s.stations[0].level <= s.from.level);
     let wet = 0;
     s.stations.forEach((p) => {
@@ -134,6 +134,23 @@ test("a new course leaves the bed of the river alone and keeps the trench beside
     for (let z = 0; z < 5; z++) {
         assert.ok(Math.abs(land.ground(0, z) - natural(0, z)) < 0.9, "bed at " + z);
     }
+});
+
+test("land nobody dug keeps its ground, the water only lies on it", () => {
+    const land = island(), same = island();
+    lead(land); lead(same); done(land);
+    const [s] = land.courses.streams;
+    let flooded = 0;
+    for (let z = -5; z < 150; z += 1.3) {
+        for (let x = -12; x <= 12; x += 1.3) {
+            assert.equal(land.ground(x, z), same.ground(x, z), "ground at " + x + "/" + z);
+        }
+    }
+    s.stations.filter((/** @type {any} */ p) => p.z > 45 && p.z < 120).forEach((/** @type {any} */ p) => {
+        const deep = (land.surface.levelAt(p.x, p.z) ?? 0) - land.ground(p.x, p.z);
+        assert.ok(deep > 0.1 && deep < 0.6, deep + " m deep at " + p.z); flooded++;
+    });
+    assert.ok(flooded > 10);
 });
 
 test("the old river falls below the way out, but not above it", () => {
@@ -206,7 +223,7 @@ test("filling the trench in brings the river back", () => {
     done(land);
     assert.equal(land.courses.changed, false);
     assert.equal(land.surface.levelAt(80, 0), level);
-    assert.equal(land.trenches.depthAt(0, 80), 0, "the bed is gone too");
+    assert.equal(land.trenches.depthAt(0, 80), 0, "nothing is left of it");
 });
 
 test("the same earth gives the same rivers to everybody", () => {

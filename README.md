@@ -372,9 +372,10 @@ it stands on has to be painted.
   untouched land before it seeps away and how much the old river gets lower: a
   single stroke gives a rill, an arm of the river needs a real channel (numbers
   in `data/trenches.js`, `stream`). It runs down the lowest way,
-  washes out its own bed a few metres at a time, falls over steps, goes around
-  trees, rocks, old places and buildings, and ends in another river, a lake,
-  the sea, or seeps away in a hollow; the old river gets lower. Earth heaped
+  falls over steps, goes around rocks, old places and buildings, and ends in another river, a lake,
+  the sea, or seeps away in a hollow; the old river gets lower. Past the trench the ground stays as it
+  is, with its grass and trees: the water lies on it, and stands deeper where
+  the land rises again. Earth heaped
   up from bank to bank makes a dam: alone, the water backs up and runs over
   it; with a trench above it, the old bed falls dry down to the next
   tributary. Dig the dam away or fill the trench in, and the river comes back.
@@ -1456,10 +1457,10 @@ Three.js dependency and can be tested in Node.
   mist per group of falls, all moved in the shaders. Fewer particles at lower
   quality and with distance, slower with reduced motion.
 - `assets/js/trenches.js` — `Trenches`: ground dug away in small cells, and
-  the water that finds its way in; also the wall beside it, earth heaped up and beds washed out by
-  rivers. `Trenches.view` draws them.
+  the water that finds its way in; also the wall beside it, earth heaped up and what of it
+  belongs to a river. `Trenches.view` draws them.
 - `assets/js/river-courses.js` — `RiverCourses`: finds dams and ways out of
-  rivers and lakes, searches the lowest way down, lays the new bed and cuts
+  rivers and lakes, searches the lowest way down, lays the water over the land and cuts
   the old rivers into wet and dry pieces (`solve`), and lets the water run on
   (`flow`, `settle`). `RiverCourses.view` draws the pieces with `waterfall.js`.
 - `assets/js/water-material.js` — `WaterMaterial`: the one shader of sea,

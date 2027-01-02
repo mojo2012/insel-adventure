@@ -291,25 +291,6 @@
             const kind = InselAdventure.PitRules.digBlock(spot, digObstacles(spot, opts.ignoreHole));
             return kind ? DIG_BLOCK_REASONS[kind] : null;
         }
-        /** Forest trees in the way are carried off. */
-        function clearStreamBeds() {
-            const standing = /** @type {any[]} */ ([]);
-            riverCourses.streams.forEach(function (s) {
-                const step = InselAdventure.RiverCourses.STEP, from = s.cleared || 0, to = s.front >= s.length ? s.length : Math.floor(s.front / 45) * 45;
-                if (to <= from) {
-                    return;
-                }
-                s.cleared = to;
-                for (let i = Math.floor(from / step); i <= Math.min(s.path.length - 1, Math.ceil(to / step)); i++) {
-                    forestStreamer.entriesNear(s.path[i].x, s.path[i].z, s.half + step).forEach(function (/** @type {any} */ tree) {
-                        if (riverCourses.inStream(tree.x, tree.z, 0.3)) {
-                            standing.push(tree);
-                        }
-                    });
-                }
-            });
-            forestStreamer.rebuildWith(standing);
-        }
         /** What the shovel does; G, X or its key pressed again takes the next. */
         const SHOVEL_MODES = [
             { name: phrase("pitWork.digHole"), told: phrase("pitWork.shovelDigHole") },
@@ -526,7 +507,6 @@
                     if (opened.size) {
                         trenches.rivers.clear(); trenches.survey();
                         showTrenches(opened, false, true);
-                        clearStreamBeds();
                     }
                     if (!riverCourses.moving) {
                         trenches.rivers.clear(); trenches.survey(); waterLook.cover(terrain.riverSurface.rivers);
@@ -828,7 +808,7 @@
 
         return {
             depthScale, reachesSea, hollow, dropModel, pool, shoot, plant, trunk, hanging, showFruit, forget, thrown, updatePitCutouts, updatePlanted, anyNear,
-            digSpot, digBlockReason, clearStreamBeds, SHOVEL_MODES, get shovelMode() {
+            digSpot, digBlockReason, SHOVEL_MODES, get shovelMode() {
                 return shovelMode;
             }, set shovelMode(value) {
                 shovelMode = value;

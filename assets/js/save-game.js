@@ -20,7 +20,7 @@
             refreshCraftPanel, toast, MAP_RANGE, refreshAllCracks, projectileMesh, isNight, palmNuts, appleCrop, isPlantedAppleHole, plantedAppleTree,
             appleKeyOf, appleCapacity, showApples, showAllWildApples, serializeFallenApples, restoreFallenApples, TORCH_SECONDS, setTorch, absHours,
             barkCuts, deadwood, setTreeVisible, restoreFelled, refreshBarkPatch, showReeds, farm, regrowCheck,
-            updatePlanted, clearStreamBeds, leadRivers, forgetRivers, showTrenches, cleanupOverlappingPits, resetGame
+            updatePlanted, leadRivers, forgetRivers, showTrenches, cleanupOverlappingPits, resetGame
         } = game;
         const { WildAbilities: { Shaken, treeCan } } = InselAdventure;
         const Placement = InselAdventure.Abilities.Placement;
@@ -243,7 +243,6 @@
                     waterLook.cover(terrain.riverSurface.rivers);
                     trenches.rivers.clear(); trenches.survey();
                     showTrenches(dug, true);
-                    clearStreamBeds();
                 }
                 trenches.settle();
                 game.trenchView.refresh([]);

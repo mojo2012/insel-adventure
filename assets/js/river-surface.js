@@ -195,6 +195,11 @@
         flowsNear(x, z, r) {
             return !!this.nearest(this.grid, x, z, r);
         }
+        /** Does a new course run over this land, where no river was before? @param {number} x @param {number} z */
+        flooded(x, z) {
+            const found = this.grid === this.first ? null : this.nearest(this.grid, x, z, 0.5);
+            return !!found && !!found.river.stream && !this.locate(x, z, 0);
+        }
         nearest(grid, x, z, margin) {
             const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
             let best = null, least = 1e9;
@@ -239,7 +244,7 @@
                         }
                         least = d; best = mix(a.level, b.level, t) - (cell[i].river.sink || 0);
                         if (b[side].open) {
-                            best = Math.min(best, this.world.ground(x, z) + FILM);
+                            best = Math.min(best, this.world.ground(x, z) + (b.sheet === undefined ? FILM : b.sheet));
                         }
                     }
                 }

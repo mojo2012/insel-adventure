@@ -443,6 +443,10 @@
                could clamp into floating above the bank. */
             return Math.max(0, depth);
         }
+        /** The same for whatever grows: a new course floods what stands there, but nothing vanishes because of it. @param {number} x @param {number} z */
+        rootedDepthAt(x, z) {
+            return this.riverSurface && this.riverSurface.flooded(x, z) ? 0 : this.waterDepthAt(x, z);
+        }
 
         /** Metres to the nearest trail, very many where none is near. @param {number} x @param {number} z @returns {number} */
         trailDistanceAt(x, z) {
